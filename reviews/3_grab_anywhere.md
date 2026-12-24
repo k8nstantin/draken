@@ -23,7 +23,7 @@ file: src/desk/shells.rs bf18b9a02891c584d84b0f2c5056d79038f0c61cbbd4bf817d29c0a
 file: src/desk/through.rs 195b5179a4dcfe1e0413e21b8d3d7dd528f8ae2188c0c46e93c576ba593922e2
 file: src/desk/timing.rs 021cb21355dbc258bcb600fefa76591dd78565d7b839163df42523204921e3d4
 file: src/grab.rs c6a9dc2e23e183a7b936d3b63834c8e57362171286a597c32cec65066be87d78
-file: src/hand.rs 5c8a3e4902a9b0a302f787b200b85322c5d4e67bea7e90c4a45ba1c07ebb47cb
+file: src/hand.rs 959006ce4c11b6bf69e132822f2bc125c6e0fd35d2890dc114259950416d07be
 file: src/lib.rs aa7f335851c03e81532855e771208c94b543fe45dbe44e34100496999ccd261c
 file: src/windows.rs 3d8c2390a21adec6906ea151d04aac3d75e68e20d92f8b62d872ad394ff1ebf9
 file: tests/whole/agents.rs 82ac55023a74e7c8e6f44ad2d6806d37f0a6e254f0c3b809e76b8fe4c278ca91
@@ -69,12 +69,12 @@ file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c5514
 - [not here] errors-are-typed: no error is made; that of the window library is logged as it is
 - [ok] nothing-is-dropped-in-silence: src/desk/grabbing.rs:45 the press that became a grab is kept from its program on purpose, as wanted 6 says; every other withheld press is sent at :68
 - [not here] secrets-stay-out-of-the-code: the change reads, holds and logs no secret
-- [ok] use-what-the-workspace-holds: src/hand.rs:65 the place of the mouse and the look of the pointer come from objc2-app-kit, which was in the program already
+- [ok] use-what-the-workspace-holds: src/hand.rs:67 the place of the mouse and the look of the pointer come from objc2-app-kit, which was in the program already
 - [ok] a-new-dependency-is-the-operators: src/hand.rs:3 Cargo.lock gains no package, only the line objc2-app-kit 0.3.2 under draken; the issue names it
 - [ok] dependencies-are-audited: src/hand.rs:3 cargo audit ran on this Cargo.lock and exited with 0, with the one allowed warning of before
-- [ok] the-documentation-was-read: src/hand.rs:45 read in the source of winit 0.30.13 and objc2-app-kit 0.3.2: how the size, the place and the look are set. No test of the repository covers it; a throwaway program took a real window in all nine ways with the mouse at rest: the window kept its place and size, the pointer was the hand or another look than the arrow, and the arrow after it
+- [ok] the-documentation-was-read: src/hand.rs:45 read in the source of winit 0.30.13 and objc2-app-kit 0.3.2: how the size, the place and the look are set. tools/qa/run.py covers it in real windows: all eight edges and corners, the smallest size, and the pointer while it is held, moved and let go
 - [not here] public-names-only: one crate; nothing is copied from another
-- [ok] borrow-before-clone: src/hand.rs:45 a move of the mouse allocates nothing of its own
+- [ok] borrow-before-clone: src/hand.rs:45 a move of the mouse allocates nothing of its own; the pointer that is set again at each move is one the Mac holds ready
 - [not here] a-log-answers-what-happened: no unit of work is added; a grab is not logged, as a drag of the strip is not
 - [ok] a-failure-log-says-what-next: src/hand.rs:27 the one line names the cause and that the window stays where it is, once for a grab
 - [ok] logs-hold-no-content: src/hand.rs:27 only the error of the window library
@@ -84,8 +84,8 @@ file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c5514
 - [ok] tests-touch-nothing-real: tests/whole/grabbing.rs:21 a desk in the world of the tests; no path, port or host
 - [not here] tests-clean-up-after-themselves: the new tests make no file, folder or process
 - [ok] no-test-is-weakened: tests/whole/grabbing.rs:1 no assertion that was there before is changed; the tests of the mouse and of the bar pass as they were
-- [ok] say-what-was-tested-and-what-was-not: src/hand.rs:45 not tested: a drag with a real mouse, two screens of different scale, a window that fills the screen in the real app. The operator tries the app
-- [ok] done-is-proved: src/hand.rs:83 after the last change to the code: patterns 0, format 0, lints 0, tests 0 with 430 passed, advisories 0, and the 8 speed tests of a release build 0. Check 10 of the spec, the try in the real app, is not done
+- [ok] say-what-was-tested-and-what-was-not: src/hand.rs:45 tried in 12 real windows with a scripted mouse. Not tested: a real hand on the mouse, and two screens; the pull request says so
+- [ok] done-is-proved: src/hand.rs:53 after the last change to the code, on the branch of the pull request: patterns 0, tests of the rules 0, format 0, lints 0, tests 0 with 430 passed, advisories 0, the 8 speed tests 0, and tools/qa/run.py 0 with 486 passed. Check 10 of the spec, the hand of the operator, is not done
 - [ok] nothing-left-behind-in-the-code: src/desk/grabbing.rs:1 git diff holds the task; no TODO and no debug print
 - [ok] nothing-left-behind-on-the-machine: src/hand.rs:1 made outside the diff: the text of issue 3, the branch 3_grab_anywhere set anew on 12_no_spaces, and target/bundle/Draken.app, all kept; the throwaway program was removed and no process is left
 - [ok] the-diff-is-only-the-task: src/desk/bar_pull.rs:1 every changed path is named by the spec, this move too
