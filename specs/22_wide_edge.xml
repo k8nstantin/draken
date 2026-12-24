@@ -32,6 +32,7 @@
     <file>src/windows.rs</file>
     <file>src/parts.rs</file>
     <file>src/menu.rs</file>
+    <file>src/panel.rs</file>
     <file>src/config.rs</file>
     <file>src/desk.rs</file>
     <file>src/desk/*.rs</file>
@@ -52,10 +53,10 @@
   <how>
     <step id="1">src/layout.rs: Layout gets edge, in pixels, 0 for none. Every place it answers lies inside of the edge. The share of a split still goes to the middle of the line; the room it loses is the whole edge at the border of the window and half of it at a line. Under gets Edge, asked first.</step>
     <step id="2">src/grab.rs: edge_at answers which side or corner a place on the edge belongs to, or none. pull_at goes, with grab_edge_points.</step>
-    <step id="3">src/desk/edging.rs, new: what of the edge or the lines the mouse is near, kept in the pointer; a change draws one frame and orders Point. src/desk/pointer.rs asks it for each move without a button, and at a press of the left one before any sheet.</step>
+    <step id="3">src/desk/edging.rs, new: what of the edge or the lines the mouse is near, kept in the pointer; a change draws one frame and orders Point. src/desk/pointer.rs asks it for each move without a button, and at a press of the left one before any sheet. pointer.rs is at its 500 lines: what the wheel does moves unchanged into src/desk/wheel.rs first.</step>
     <step id="4">Order Point, with the side and the colour, or none. src/arrows.rs, core: the picture of the arrows as plain bytes. src/app.rs makes a pointer of it with winit; src/hand.rs keeps showing it while the window changes under the mouse.</step>
     <step id="5">src/compose/borders.rs lights the side: a quad over the width of the edge and a brighter one along its middle.</step>
-    <step id="6">The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
+    <step id="6">The sheets are placed in the window without its edge: Ground gives that place instead of the size of the window. The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
     <step id="7">The tests that count pixels are given edge_points = 0 by their support, and so show that nothing moved there. The new tests set the edge themselves.</step>
     <step id="8">tools/qa/script.rs presses on the edge instead of holding near it. It is built, and run when the operator orders it.</step>
   </how>
@@ -90,7 +91,7 @@
     <answer rule="no-code-before-an-approved-spec">The operator approved the issue; this file is committed before the code.</answer>
     <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
     <answer rule="a-spec-states-volume">The part volume.</answer>
-    <answer rule="a-spec-leaves-no-choice-open">Decided here: Cmd on the edge keeps going through the glass; the title stays in line with the buttons of the Mac until issue 23; the edge is asked before the sheets, so that a window with an open panel can be resized.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: Cmd on the edge keeps going through the glass; the title goes down with the strip, beside the small monsters, so that the lit edge never covers it; the edge is asked before the sheets, so that a window with an open panel can be resized.</answer>
     <answer rule="speed-has-a-budget">The budgets of today hold; a terminal at rest still does no work.</answer>
   </answers>
 </spec>
