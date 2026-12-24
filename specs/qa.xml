@@ -62,5 +62,6 @@
     <part id="full-screen-edge">Only with --full-screen: a window that fills the screen has no edge, and the green button of the Mac fills the screen and Cmd-Return puts it back.</part>
     <part id="failed-files">When a check of the saved files fails, they are kept in target/qa/failed until the next run.</part>
     <part id="narrow-prompt">The splits of window 11 are narrower than their prompt. The window gets narrower and wider, and no split loses the line above its prompt.</part>
+    <part id="full-screen-real">Only with --full-screen: the copy is an ordinary app for that time, because the Mac does not let a background app fill the screen. The Mac itself is asked whether the window fills it, and its size is compared with the screen's.</part>
   </added>
 </qa>

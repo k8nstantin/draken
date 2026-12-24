@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSApplication, NSCursor, NSEvent, NSEventModifierFlags as Held, NSEventType as Kind, NSScreen,
-    NSView, NSWindow, NSWindowButton,
+    NSApplication, NSApplicationActivationPolicy, NSCursor, NSEvent, NSEventModifierFlags as Held,
+    NSEventType as Kind, NSScreen, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
 };
 use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
 use winit::dpi::{LogicalPosition, LogicalSize};
@@ -990,17 +990,34 @@ fn keyboard_untouched(qa: &mut Qa, when: &str) {
     );
 }
 
-/// The Mac gives the keyboard to an app that fills the screen. It is given back as soon as that is over.
+/// The Mac lets only an ordinary app fill the screen, so the copy is one for that time and has the keyboard. It is given
+/// back as soon as that is over.
 fn full_screen(qa: &mut Qa) {
     let w = 5;
     keyboard_untouched(qa, "until it fills the screen");
     qa.bring(w);
     let before = qa.outline(w);
-    let fills = move |app: &mut App| app.shown[&w].window.fullscreen().is_some();
+    qa.ask(move |app, _| {
+        this_app().setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        app.shown[&w].window.focus_window();
+    });
+    nap(800); // until the keyboard is there
+    // The Mac is asked: winit says so as soon as it was ordered, also when nothing comes of it.
+    let fills = move |app: &mut App| {
+        let mask = of_mac(&app.shown[&w].window).styleMask();
+        mask.contains(NSWindowStyleMask::FullScreen)
+    };
     qa.command('\r');
     let goes = qa.until(COMES, fills);
     nap(1500); // the Mac slides it in
-    qa.check("Cmd-Return fills the screen", goes, ());
+    let (_, size) = qa.outline(w);
+    let screen = qa.ask(|_, _| main_screen());
+    let whole = size[0] >= screen[0] - 1.0 && size[1] >= screen[1] - 40.0; // a notch may stay free
+    qa.check(
+        "Cmd-Return fills the screen",
+        goes && whole,
+        (goes, size, screen),
+    );
     let held = qa.hold(w, [400.0, 400.0]);
     qa.up(w, NONE);
     qa.check(
@@ -1032,7 +1049,10 @@ fn full_screen(qa: &mut Qa) {
     nap(1500);
     let now = qa.outline(w);
     qa.check("and it goes back", back && near(now, before), now);
-    qa.ask(|_, _| this_app().deactivate());
+    qa.ask(|_, _| {
+        this_app().setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        this_app().deactivate();
+    });
     nap(500);
     TOOK_KEYBOARD.store(false, Ordering::SeqCst);
 }
