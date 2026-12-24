@@ -24,6 +24,7 @@ impl Desk {
             self.due.save,
             self.due.exit,
             self.due.key,
+            self.pointer.rests,
             self.idle_at(),
             moods.min(),
             leaving.min(),

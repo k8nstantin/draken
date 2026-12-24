@@ -3,8 +3,10 @@
 
 mod answers;
 mod asking;
+mod bar_pull;
 mod commands;
 mod ending;
+mod grabbing;
 mod keyboard;
 mod orders;
 mod painting;
@@ -357,6 +359,9 @@ impl Desk {
         }
         if is_due(self.due.save) {
             self.save_look(now);
+        }
+        if is_due(self.pointer.rests) {
+            self.grab(now);
         }
         if is_due(self.idle_at()) {
             self.idle = Some(now);

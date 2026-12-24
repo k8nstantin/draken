@@ -1,5 +1,7 @@
 //! What a desk wants done with its window, or with others.
 
+use crate::grab::Pull;
+
 /// Something the window has to do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Order {
@@ -15,6 +17,10 @@ pub enum Order {
     Hide,
     /// Follow the mouse until its button comes up.
     Drag,
+    /// The mouse holds this part of the window: the window follows it until `LetGo`.
+    Grab(Pull),
+    /// The mouse holds the window no longer.
+    LetGo,
     /// Let the Dock icon bounce once.
     Attention,
     /// Open another window.

@@ -18,7 +18,7 @@ const REST: Duration = Duration::from_millis(200); // constant: longer than the 
 
 /// What a button that is down is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-enum Holding {
+pub(super) enum Holding {
     /// None is down.
     #[default]
     Nothing,
@@ -26,6 +26,10 @@ enum Holding {
     Selecting,
     /// It was reported to the program, as this button.
     Reported(Button),
+    /// It went down on this cell of a terminal, whose program does not know of it yet.
+    Withheld(Number, Spot),
+    /// It moves or resizes the window.
+    Grabbed,
     /// It pulls the line behind the split with this place.
     Line(usize),
     /// It pulls the bar of the selected terminal, held so many pixels below its top.
@@ -55,13 +59,17 @@ enum Target {
 #[derive(Debug, Default)]
 pub(super) struct Pointer {
     pub(super) at: [f32; 2],
-    holding: Holding,
+    pub(super) holding: Holding,
+    /// When the window is grabbed, if the mouse rests until then.
+    pub(super) rests: Option<Instant>,
+    /// Whether the window fills the screen, where it cannot be grabbed.
+    pub(super) filling: bool,
     /// Whether the left button went down with Control held: then it is the right one until it comes up.
     turned: bool,
-    /// Where the button went down that selects now.
-    pressed: [f32; 2],
+    /// Where the button went down last on a cell.
+    pub(super) pressed: [f32; 2],
     /// The last press on a cell, and how many came before it on the same one.
-    click: Option<(Instant, Spot, usize)>,
+    pub(super) click: Option<(Instant, Spot, usize)>,
     /// The part of a row the wheel has turned so far.
     wheel: f32,
     /// The way the wheel turned when it began to dissolve.
@@ -132,7 +140,7 @@ impl Desk {
     /// The mouse is at another place, in pixels.
     pub fn mouse_moved(&mut self, at: [f32; 2], mods: Mods, now: Instant) {
         self.pointer.at = at;
-        if self.moved_on_sheet(self.flat(), now) {
+        if self.is_kept(now) || self.moved_on_sheet(self.flat(), now) {
             return;
         }
         let Some(front) = self.stack.front() else {
@@ -163,7 +171,11 @@ impl Desk {
                 return;
             }
             Holding::Reported(button) => button,
-            Holding::Nothing | Holding::Line(_) | Holding::Bar(_) => Button::None,
+            Holding::Nothing
+            | Holding::Line(_)
+            | Holding::Bar(_)
+            | Holding::Withheld(..)
+            | Holding::Grabbed => Button::None,
         };
         if number == front {
             self.report(front, (button, Act::Drag), spot, mods, now);
@@ -199,6 +211,14 @@ impl Desk {
 
     /// A button of the mouse went down.
     pub fn mouse_pressed(&mut self, button: Button, mods: Mods, now: Instant) {
+        if self.pointer.holding == Holding::Grabbed {
+            if button != Button::Left {
+                return;
+            }
+            // Its button came up without a word.
+            self.let_go_of_window();
+        }
+        self.stop_resting(now);
         self.pointer.turned = button == Button::Left && mods.has(Mods::CTRL);
         let button = self.turned(button);
         if self.wake_from_rain(now) || self.pressed_on_sheet(button, self.flat(), now) {
@@ -222,17 +242,35 @@ impl Desk {
                     self.take_bar(number);
                 }
             }
-            Target::Cell(number, spot) => {
-                self.select(number);
-                // With Cmd a click is not the program's: it goes through the glass.
-                let own = button == Button::Left && mods.has(Mods::CMD);
-                if !own && self.report(number, (button, Act::Press), spot, mods, now) {
-                    self.pointer.holding = Holding::Reported(button);
-                } else if button == Button::Left {
-                    self.press_on(spot, now);
-                }
-            }
+            Target::Cell(number, spot) => self.press_cell(number, spot, (button, mods), now),
             Target::Line(_) | Target::Nothing => {}
+        }
+    }
+
+    /// A press on a cell selects its terminal. What more it means may show only when the mouse moves, or rests.
+    fn press_cell(
+        &mut self,
+        number: Number,
+        spot: Spot,
+        (button, mods): (Button, Mods),
+        now: Instant,
+    ) {
+        self.select(number);
+        self.pointer.pressed = self.pointer.at;
+        let rests = self.may_grab(button, mods, now);
+        let modes = self.terminals.get(&number).map(Terminal::modes);
+        if rests.is_some() && modes.is_some_and(|modes| modes.mouse != Asked::Nothing) {
+            self.pointer.holding = Holding::Withheld(number, spot);
+            self.pointer.rests = rests;
+            return;
+        }
+        // With Cmd a click is not the program's: it goes through the glass.
+        let own = button == Button::Left && mods.has(Mods::CMD);
+        if !own && self.report(number, (button, Act::Press), spot, mods, now) {
+            self.pointer.holding = Holding::Reported(button);
+        } else if button == Button::Left {
+            let is_first = self.press_on(spot, now) == Grain::Letters;
+            self.pointer.rests = rests.filter(|_| is_first);
         }
     }
 
@@ -258,40 +296,8 @@ impl Desk {
         }
     }
 
-    /// A press on the bar of a terminal takes hold of it. Beside the bar it comes to the mouse first.
-    fn take_bar(&mut self, number: Number) {
-        let (Some(room), Some(terminal)) = (self.room(number), self.terminals.get(&number)) else {
-            return;
-        };
-        let screen = &terminal.screen;
-        let bar = self.layout.bar(&room, screen.held);
-        let [_, top, _, high] = bar.place(screen.scrolled_back);
-        let y = self.flat()[1];
-        let grip = if (top..top + high).contains(&y) {
-            y - top
-        } else {
-            high / 2.0
-        };
-        self.pointer.holding = Holding::Bar(grip);
-        self.pull_bar(number, y - grip);
-    }
-
-    /// Scrolls a terminal to where the top of its bar is pulled.
-    fn pull_bar(&mut self, number: Number, top: f32) {
-        let (Some(room), Some(terminal)) = (self.room(number), self.terminals.get_mut(&number))
-        else {
-            return;
-        };
-        let back = self.layout.bar(&room, terminal.screen.held).back(top);
-        if let Some(shell) = terminal.shell() {
-            shell.scroll(Scroll::To(back));
-        }
-        terminal.stale = true;
-        self.pacing.changed = true;
-    }
-
-    /// A press that selects: once for letters, twice for words, three times for rows.
-    fn press_on(&mut self, spot: Spot, now: Instant) {
+    /// A press that selects: once for letters, twice for words, three times for rows. Answers which of them.
+    fn press_on(&mut self, spot: Spot, now: Instant) -> Grain {
         let quick = self.config.double_click_ms;
         let before = self.pointer.click.filter(|(at, last, _)| {
             now.saturating_duration_since(*at) < quick
@@ -300,17 +306,17 @@ impl Desk {
         let count = before.map_or(0, |(_, _, count)| (count + 1) % 3);
         self.pointer.click = Some((now, spot, count));
         self.pointer.holding = Holding::Selecting;
-        self.pointer.pressed = self.pointer.at;
         let grain = match count {
             0 => Grain::Letters,
             1 => Grain::Words,
             _ => Grain::Rows,
         };
         self.mark_text(Select::From(spot, grain));
+        grain
     }
 
     /// Changes which text of the selected terminal is marked.
-    fn mark_text(&mut self, change: Select) {
+    pub(super) fn mark_text(&mut self, change: Select) {
         if let Some(shell) = self.front_mut().and_then(Terminal::shell) {
             shell.select(change);
             self.front_is_stale();
@@ -322,6 +328,11 @@ impl Desk {
         let button = self.turned(button);
         if button == Button::Left {
             self.let_go_of_slider();
+            if self.pointer.holding == Holding::Grabbed {
+                self.let_go_of_window();
+                return;
+            }
+            self.stop_resting(now);
         }
         // Only the button that holds something lets go of it.
         let held = if let Holding::Reported(held) = self.pointer.holding {
@@ -349,7 +360,7 @@ impl Desk {
     /// Reports what the mouse did in a terminal to its program, if that asked for it. With Shift the mouse stays the
     /// operator's, but for the right button: that comes here only when Shift gave it to the program, which hears neither
     /// of Shift nor of the Control that made it out of the left one.
-    fn report(
+    pub(super) fn report(
         &mut self,
         number: Number,
         (button, act): (Button, Act),

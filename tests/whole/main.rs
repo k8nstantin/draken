@@ -11,6 +11,8 @@ mod frames;
 #[cfg(test)]
 mod glass;
 #[cfg(test)]
+mod grabbing;
+#[cfg(test)]
 mod laying;
 #[cfg(test)]
 mod logging;

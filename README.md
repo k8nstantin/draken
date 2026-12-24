@@ -74,6 +74,7 @@ Right-click for everything you need: split, save, a new window, colors.
 | `⌘ ⌥ [` `⌘ ⌥ ]` | letters fainter, stronger |
 | `⌘ G` | background solid, or see-through again |
 | `⌘` click | bring the Draken window behind the mouse to the front |
+| hold the mouse still, then drag | move the window from anywhere; near an edge or a corner, resize it |
 | `⌘ L` `⌘ ⇧ L` | next color of the letters, of the background |
 | `⌘ M` | next monster |
 | `⌘ R` | rain on or off |
