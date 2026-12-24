@@ -217,6 +217,8 @@ impl Windows {
             | Order::FullScreen
             | Order::Hide
             | Order::Drag
+            | Order::Grab(_)
+            | Order::LetGo
             | Order::Attention
             | Order::Front => left.push((number, order)),
         }

@@ -21,6 +21,8 @@ use winit::window::{Fullscreen, UserAttentionType, Window, WindowId};
 use crate::config::OptionAsAlt;
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gpu::window::WindowCanvas;
+use crate::grab::LEAST;
+use crate::hand::Hand;
 use crate::input::{button, press};
 use crate::keys::Mods;
 use crate::log::Log;
@@ -44,6 +46,8 @@ struct Shown {
     focused: bool,
     covered: bool,
     option_as_alt: Option<OptionAsAlt>,
+    /// What the mouse holds of it.
+    hand: Option<Hand>,
 }
 
 /// Draken as an app of the Mac.
@@ -178,7 +182,7 @@ impl Shown {
         }
     }
 
-    fn carry_out(&self, order: Order, events: &ActiveEventLoop) {
+    fn carry_out(&mut self, order: Order, events: &ActiveEventLoop) {
         let window = &self.window;
         match order {
             Order::Blur(blur) => window.set_blur(blur),
@@ -191,6 +195,12 @@ impl Shown {
             Order::Drag => {
                 if let Err(error) = window.drag_window() {
                     info!(%error, "window not dragged");
+                }
+            }
+            Order::Grab(pull) => self.hand = Hand::take(window, pull),
+            Order::LetGo => {
+                if let Some(hand) = self.hand.take() {
+                    hand.let_go(window);
                 }
             }
             Order::Attention => {
@@ -218,7 +228,7 @@ impl App {
         let mut wanted = Window::default_attributes()
             .with_title(title(number))
             .with_inner_size(LogicalSize::new(width, height))
-            .with_min_inner_size(LogicalSize::new(240.0, 120.0)) // constant: below this nothing can be read
+            .with_min_inner_size(LogicalSize::new(LEAST[0], LEAST[1]))
             .with_transparent(true)
             .with_titlebar_transparent(true)
             .with_title_hidden(true)
@@ -256,6 +266,7 @@ impl App {
             focused: true,
             covered: false,
             option_as_alt: None,
+            hand: None,
         };
         if let Some(place) = shown.place() {
             self.windows.moved(number, place);
@@ -293,7 +304,7 @@ impl App {
             if self.windows.order().is_empty() {
                 events.exit();
             }
-        } else if let Some(shown) = self.shown.get(&number) {
+        } else if let Some(shown) = self.shown.get_mut(&number) {
             shown.carry_out(order, events);
         }
     }
@@ -435,10 +446,16 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
         }
         WindowEvent::Ime(Ime::Commit(text)) => desk.text(&text, now),
         WindowEvent::CursorMoved { position, .. } => {
+            if let Some(hand) = &shown.hand {
+                hand.follow(&shown.window);
+            }
             let at = [position.x, position.y].map(crate::units::narrow);
             desk.mouse_moved(at, shown.mods, now);
         }
-        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),
+        WindowEvent::MouseInput { state, button, .. } => {
+            desk.fills_screen(shown.window.fullscreen().is_some());
+            mouse(desk, shown.mods, button, state);
+        }
         WindowEvent::MouseWheel { delta, phase, .. } => wheel(desk, shown.mods, delta, phase),
         // These ask nothing of a terminal, or were taken before; a new scale comes with a new size.
         WindowEvent::Focused(_)

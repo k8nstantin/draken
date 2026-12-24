@@ -120,6 +120,10 @@ start_columns = 110
 start_rows = 32
 # How soon a second click makes a double click.
 double_click_ms = 400
+# How long the mouse is held still on a window until it moves or resizes it; 0 is never.
+grab_hold_ms = 500
+# How near to an edge, in points, a held mouse resizes the window instead of moving it.
+grab_edge_points = 40.0
 # How far to scroll, in points, for a whole dissolve.
 dissolve_points = 400.0
 

@@ -386,6 +386,7 @@ dependencies = [
  "bytemuck",
  "cosmic-text",
  "notify-rust",
+ "objc2-app-kit 0.3.2",
  "pollster",
  "toml",
  "tracing",

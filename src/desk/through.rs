@@ -99,13 +99,19 @@ impl Desk {
         }
     }
 
+    /// Whether the mouse is further from a place than a hand that rests lets it go.
+    pub(super) fn has_left(&self, [x, y]: [f32; 2]) -> bool {
+        let at = self.pointer.at;
+        let moved = [at[0] - x, at[1] - y];
+        moved.iter().any(|by| by.abs() > STILL * self.layout.scale)
+    }
+
     /// The left button came up in the selected terminal where it went down. With Cmd the window that lies behind
     /// there comes to the front, or a terminal of this window whose letter shows there. Without, only a letter that
     /// shows brings its terminal, and a program that asked for the mouse keeps the click.
     pub(super) fn clicked(&mut self, from: [f32; 2], mods: Mods, now: Instant) {
         let at = self.pointer.at;
-        let moved = [at[0] - from[0], at[1] - from[1]];
-        let far = moved.iter().any(|by| by.abs() > STILL * self.layout.scale);
+        let far = self.has_left(from);
         let with_cmd = mods.has(Mods::CMD);
         // A window that began to close while the button was down has no terminal, and nothing goes through it.
         let Some(front) = self.front_mut() else {
