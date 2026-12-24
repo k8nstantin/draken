@@ -62,7 +62,7 @@
     <step id="5">src/compose/borders.rs lights the side: a quad over the width of the edge and a brighter one along its middle.</step>
     <step id="6">The sheets are placed in the window without its edge: Ground gives that place instead of the size of the window. The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
     <step id="7">The tests that count pixels are given edge_points = 0 by their support, and so show that nothing moved there. The new tests set the edge themselves.</step>
-    <step id="8">tools/qa/script.rs presses on the edge instead of holding near it. It is built, and run when the operator orders it. Before that run it gets a part for each new thing: the edge beside the title bar of the Mac, the line between two splits, the width as a setting, and the buttons of the Mac.</step>
+    <step id="8">tools/qa/script.rs presses on the edge instead of holding near it. It is built, and run when the operator orders it. Before that run it gets a part for each new thing: the edge beside the title bar of the Mac, the line between two splits, the width as a setting, and the buttons of the Mac. When a check of the saved files fails, they are kept in target/qa/failed until the next run, so that the cause can be found.</step>
   </how>
 
   <volume>At most two sides are lit, with four quads. A move of the mouse compares a few numbers and draws nothing unless what is near changed. One picture of 32 by 32 pixels for each change of the pointer.</volume>
@@ -83,6 +83,9 @@
     <case>The button comes up without a word: the next press lets go first, as today.</case>
     <case>The mouse goes from one window into another, and the Mac does not say that it left the first: a move in one window puts out the light of all others.</case>
     <case>The mouse goes from the edge of one window straight to that of another, and both are told in one turn: the arrows stay, whichever window is told last.</case>
+    <case>A window is split often: a split needs room for ten columns beside the part of the edge that it really has, all of it at the border of the window and half of it at a line. A window of 1500 points holds 12 with letters of 12 points.</case>
+    <case>The button comes up on the edge after text was marked: the side is lit at once, not only when the mouse moves again.</case>
+    <case>The colour of the letters changes while the mouse rests on the edge: the arrows take it at once.</case>
     <case>In the outermost 10 to 13 points of a corner the Mac takes the press before Draken hears of it, and resizes by the same corner.</case>
     <case>The window closes while the mouse is on its edge, as with its red button: the Mac may drag the others again.</case>
     <case>The splits change while a line is lit: it is looked up by its place in each frame, and one that is gone is not drawn.</case>
