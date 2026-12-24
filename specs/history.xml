@@ -9,4 +9,5 @@
   <spec issue="3" name="3_grab_anywhere" day="2026-12-24">Move and resize a window by holding the mouse on it anywhere</spec>
   <spec issue="20" name="20_readme_and_pictures" day="2026-12-24">Docs: the README shows everything Draken can do today, with new pictures</spec>
   <spec issue="22" name="22_wide_edge" day="2026-12-24">Feature: a wide edge around every window and split, to resize it without aiming</spec>
+  <spec issue="11" name="11_drop_anything" day="2026-12-24">Fix: a file or folder dropped on a window does nothing</spec>
 </history>
