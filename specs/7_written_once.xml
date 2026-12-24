@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="7" name="7_written_once" branch="7_written_once">
+  <title>Fix: two pieces of code written twice, and one missing test, left over from the Cmd-click</title>
+
+  <source>GitHub issue 7 of k8nstantin/draken, approved by the operator on 2026-12-24. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">What of the splits lies at a place across a window, a line between two or a split, is found by one function. The mouse in its own window and the click with Cmd from another window both ask it.</item>
+    <item id="2">The words "on" and "off" of a switch stand in one place. The menu and the settings panel both take them from there.</item>
+    <item id="3">A window behind that closes between press and release of a click with Cmd is passed over: the next Draken window that lies there comes, or none. That holds also while it is still closing: its terminals are gone, and it waits for its programs, at most stop_secs.</item>
+    <item id="4">A window in front that closes between press and release brings nothing, also while it is still closing.</item>
+  </wanted>
+
+  <left-out>
+    <item>Any change to what a click does where no window closes, to the menu or to the settings panel.</item>
+    <item>Moving or resizing a window by grabbing it anywhere: issue 3.</item>
+    <item>The font library ttf-parser, RUSTSEC-2026-0192.</item>
+    <item>src/layout.rs: line_at stays there as it is, with its tests.</item>
+  </left-out>
+
+  <files>
+    <file>src/parts.rs</file>
+    <file>src/control.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/desk/pointer.rs</file>
+    <file>src/desk/through.rs</file>
+    <file>tests/whole/through.rs</file>
+    <file>reviews/7_written_once.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/parts.rs: at(x, layout) answers Across::Line with the place of the line, Across::Split with the terminal, or None where the window is not split or one split fills it. A line goes before the splits beside it, as today. src/desk/pointer.rs and src/desk/through.rs ask it and have no search of their own.</step>
+    <step id="2">src/control.rs: the constants ON and OFF, which told uses. src/menu.rs uses these and loses its own.</step>
+    <step id="3">tests/whole/through.rs: the tests of checks 3 and 4 are written first and run on the code as it is. src/windows.rs: behind goes on to the next window when a window has no terminal to give. src/desk/through.rs: clicked does nothing in a window without a terminal.</step>
+  </how>
+
+  <checked>
+    <check id="1" of="1">In src/parts.rs, three splits in 900 pixels: a place in each gives that split, a place at each line gives that line, a window that is not split and one that is filled give none. The tests that exist for pulling a line, for a click in a split and for a click with Cmd on a split pass unchanged.</check>
+    <check id="2" of="2">The tests that exist read "on" and "off" in the menu and "on" in the panel, and pass unchanged; one more reads "off" in the panel. A search finds each word once in src outside of tests.</check>
+    <check id="3" of="3">Three windows, two of them behind at the place. The nearer closes between press and release: gone whole, and still closing because its program ignores the hang-up. Each time the farther comes. With the farther one closing too, nothing comes.</check>
+    <check id="4" of="4">The window in front closes between press and release: gone whole, the release does nothing in the window that has the keys then; still closing, the release brings nothing.</check>
+  </checked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">No new module. parts uses layout now, which uses neither parts nor desk. menu uses control, which uses kept and shape only. app, the edge, is not changed.</answer>
+    <answer rule="policy-is-a-parameter">No parameter is added. ON and OFF are the words of the panel, constants with their marker, as they were.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The four numbered checks, each with the item it proves.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the issue is approved.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">A window whose last program ends is told so at its next turn: src/desk/shells.rs closes the terminal, src/desk/ending.rs keeps the window until its programs have stopped or stop_secs have passed. In that time it is on the screen, in the list of src/windows.rs, and without a terminal. A click with Cmd there found that window and stopped at it: the fault that item 3 mends. src/app.rs drops what the mouse does in a window that is gone.</answer>
+    <answer rule="a-spec-states-volume">A window has a handful of splits and there are at most 64 windows: one short list is made for each move of the mouse, as today.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: the function answers the line too, not only the split, because the search for the line stood twice as well. src/windows.rs is a file more than the issue counts, for the fault the issue foresaw.</answer>
+  </answers>
+</spec>

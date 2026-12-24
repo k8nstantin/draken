@@ -8,6 +8,7 @@ use crate::layout::Under;
 use crate::menu::Menu;
 use crate::mouse::{self, Act, Asked, Button, Event};
 use crate::outside::{Grain, Scroll, Select, Spot};
+use crate::parts::Across;
 use crate::prompt::{CELLS, ROWS, live_mark};
 use crate::stack::Number;
 use crate::terminal::Terminal;
@@ -77,19 +78,12 @@ impl Desk {
             Under::Strip => return Target::Strip,
             Under::Below(place) => place,
         };
-        if self.parts.split() && !self.parts.filled {
-            let spans = self.parts.spans(self.layout.window[0]);
-            if let Some(line) = self.layout.line_at(x, spans.iter().map(|(_, span)| *span)) {
-                return Target::Line(line);
-            }
-            let inside = |(_, [from, to]): &&(Number, [f32; 2])| (*from..*to).contains(&x);
-            if let Some((number, _)) = spans.iter().find(inside) {
-                return self.in_room(*number, [x, y]);
-            }
-        }
-        self.stack
-            .front()
-            .map_or(Target::Nothing, |front| self.in_room(front, [x, y]))
+        let number = match self.parts.at(x, &self.layout) {
+            Some(Across::Line(line)) => return Target::Line(line),
+            Some(Across::Split(number)) => Some(number),
+            None => self.stack.front(),
+        };
+        number.map_or(Target::Nothing, |number| self.in_room(number, [x, y]))
     }
 
     /// What of a terminal is at a place: its bar, or a cell.

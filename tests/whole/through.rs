@@ -4,7 +4,7 @@ use draken::commands::Command;
 use draken::config::{Config, Tab};
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
-use draken::outside::Select;
+use draken::outside::{Select, ShellEvent};
 use draken::pace::Seen;
 use draken::sheet::{Act, Shows};
 
@@ -340,6 +340,74 @@ fn of_several_windows_behind_the_nearest_one_at_the_place_comes() {
         3,
         "and nothing comes where only that one lies"
     );
+}
+
+/// How far a window is with closing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Closing {
+    /// It is gone.
+    Gone,
+    /// It is still on the screen without a terminal, and waits for a program that ignores the hang-up.
+    Still,
+}
+
+/// The only program of a window ends by itself, and the window closes.
+fn closes(several: &mut Several, number: usize, closing: Closing) {
+    let shell = several.shell(number - 1);
+    let mut puppet = shell.lock().unwrap();
+    puppet.ignores_hang_up = closing == Closing::Still;
+    puppet.events.push_back(ShellEvent::Ended(Some(0)));
+    puppet.output = true;
+    drop(puppet);
+    several.turn();
+    several.turn();
+    let is_there = several.windows.order().contains(&number);
+    assert_eq!(is_there, closing == Closing::Still);
+    assert!(!is_there || several.desk(number).order().is_empty());
+}
+
+/// A click with Cmd in the third of three windows, during which these windows close.
+fn click_while_closing(several: &mut Several, at: [f32; 2], windows: &[(usize, Closing)]) {
+    let now = several.now;
+    let desk = several.desk(3);
+    desk.mouse_moved(at, Mods::CMD, now);
+    desk.mouse_pressed(Button::Left, Mods::CMD, now);
+    for (number, closing) in windows {
+        closes(several, *number, *closing);
+    }
+    // The app drops what the mouse does in a window that is gone; at the worst the next one hears of it.
+    let hears = several.front();
+    let desk = several.desk(hears);
+    desk.mouse_released(Button::Left, Mods::CMD, now);
+    several.turn();
+}
+
+#[test]
+fn a_window_behind_that_closes_during_the_click_is_passed_over() {
+    let both = [250.0, 150.0];
+    for closing in [Closing::Gone, Closing::Still] {
+        let mut several = three_windows();
+        click_while_closing(&mut several, both, &[(2, closing)]);
+        assert_eq!(several.front(), 1, "the next one there, {closing:?}");
+        assert_eq!(
+            several.orders.last(),
+            Some(&(1, draken::desk::Order::Front))
+        );
+        let mut several = three_windows();
+        click_while_closing(&mut several, both, &[(2, closing), (1, closing)]);
+        assert_eq!(several.front(), 3, "none is left there, {closing:?}");
+    }
+}
+
+#[test]
+fn a_window_in_front_that_closes_during_the_click_brings_nothing() {
+    let only_the_first = [120.0, 150.0];
+    let mut several = three_windows();
+    click_while_closing(&mut several, only_the_first, &[(3, Closing::Gone)]);
+    assert_eq!(several.windows.order(), [2, 1]);
+    let mut several = three_windows();
+    click_while_closing(&mut several, only_the_first, &[(3, Closing::Still)]);
+    assert_eq!(several.windows.order(), [3, 2, 1]);
 }
 
 #[test]
