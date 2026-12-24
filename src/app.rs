@@ -16,13 +16,13 @@ use winit::keyboard::ModifiersKeyState;
 use winit::platform::macos::{
     ActiveEventLoopExtMacOS, EventLoopBuilderExtMacOS, WindowAttributesExtMacOS, WindowExtMacOS,
 };
-use winit::window::{Fullscreen, UserAttentionType, Window, WindowId};
+use winit::window::{Cursor, Fullscreen, UserAttentionType, Window, WindowId};
 
 use crate::config::OptionAsAlt;
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gpu::window::WindowCanvas;
 use crate::grab::LEAST;
-use crate::hand::Hand;
+use crate::hand::{Hand, give_title_bar, pointer};
 use crate::input::{button, press};
 use crate::keys::Mods;
 use crate::log::Log;
@@ -48,6 +48,8 @@ struct Shown {
     option_as_alt: Option<OptionAsAlt>,
     /// What the mouse holds of it.
     hand: Option<Hand>,
+    /// What the pointer looks like in it while nothing is held.
+    pointer: Cursor,
 }
 
 /// Draken as an app of the Mac.
@@ -141,8 +143,10 @@ impl Shown {
         }
     }
 
-    /// Tells the window which Option key types symbols, and where the cursor is, for the window of an input method.
+    /// Tells the desk whether the window fills the screen, and the window which Option key types symbols and where the
+    /// cursor is, for the window of an input method.
     fn tell(&mut self, desk: &mut Desk) {
+        desk.fills_screen(self.window.fullscreen().is_some());
         let wanted = desk.config().option_as_alt;
         if self.option_as_alt != Some(wanted) {
             self.option_as_alt = Some(wanted);
@@ -200,8 +204,12 @@ impl Shown {
             Order::Grab(pull) => self.hand = Hand::take(window, pull),
             Order::LetGo => {
                 if let Some(hand) = self.hand.take() {
-                    hand.let_go(window);
+                    hand.let_go(window, self.pointer.clone());
                 }
+            }
+            Order::Point(shown) => {
+                self.pointer = pointer(shown, events);
+                window.set_cursor(self.pointer.clone());
             }
             Order::Attention => {
                 window.request_user_attention(Some(UserAttentionType::Informational))
@@ -267,6 +275,7 @@ impl App {
             covered: false,
             option_as_alt: None,
             hand: None,
+            pointer: Cursor::default(),
         };
         if let Some(place) = shown.place() {
             self.windows.moved(number, place);
@@ -306,6 +315,10 @@ impl App {
             }
         } else if let Some(shown) = self.shown.get_mut(&number) {
             shown.carry_out(order, events);
+        }
+        // A window that closed may have had the mouse on its edge.
+        if matches!(order, Order::Point(_) | Order::Exit) {
+            give_title_bar(self.shown.values().map(|one| &one.pointer));
         }
     }
 
@@ -452,10 +465,8 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
             let at = [position.x, position.y].map(crate::units::narrow);
             desk.mouse_moved(at, shown.mods, now);
         }
-        WindowEvent::MouseInput { state, button, .. } => {
-            desk.fills_screen(shown.window.fullscreen().is_some());
-            mouse(desk, shown.mods, button, state);
-        }
+        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),
+        WindowEvent::CursorLeft { .. } => desk.mouse_left(),
         WindowEvent::MouseWheel { delta, phase, .. } => wheel(desk, shown.mods, delta, phase),
         // These ask nothing of a terminal, or were taken before; a new scale comes with a new size.
         WindowEvent::Focused(_)
@@ -469,7 +480,6 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
         | WindowEvent::KeyboardInput { .. }
         | WindowEvent::Ime(_)
         | WindowEvent::CursorEntered { .. }
-        | WindowEvent::CursorLeft { .. }
         | WindowEvent::PinchGesture { .. }
         | WindowEvent::PanGesture { .. }
         | WindowEvent::DoubleTapGesture { .. }

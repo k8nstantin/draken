@@ -128,6 +128,15 @@ pub fn place_of(sheet: &Sheet, act: &Act) -> [f32; 2] {
     place.unwrap_or_else(|| panic!("{act:?} is covered"))
 }
 
+/// These settings in a window without an edge, for a test that counts pixels, unless they say how wide the edge is.
+pub fn with_edge(settings: &str) -> String {
+    if settings.contains("edge_points") {
+        settings.to_owned()
+    } else {
+        format!("{settings}\nedge_points = 0.0")
+    }
+}
+
 pub struct Table {
     pub desk: Desk,
     pub world: Arc<World>,
@@ -141,7 +150,7 @@ impl Table {
     /// A desk whose first terminal runs, with these settings.
     pub fn new(settings: &str) -> Self {
         let world = World::default();
-        world.edit(settings);
+        world.edit(&with_edge(settings));
         let mut table = Self::in_world(Arc::new(world));
         table.open();
         table.settle();

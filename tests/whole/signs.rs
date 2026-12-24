@@ -90,6 +90,7 @@ impl Prompts {
             in_front: true,
             notice: None,
             sheets: &[],
+            near: None,
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);

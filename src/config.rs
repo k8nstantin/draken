@@ -157,6 +157,8 @@ parameters! {
     new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
+    /// How wide the edge is that resizes a window, and the line between two splits, in points; 0 is none.
+    edge_points: f32 = 16.0, Between(0.0, 60.0), Yes, Look;
     /// The font, one with letters of equal width.
     font: String = FALLBACK_FONT.to_owned(), Text(1, 100), Yes, Text;
     /// The size of the letters in points.
@@ -237,10 +239,8 @@ parameters! {
     start_rows: usize = 32, Whole(5, 200), No, Text;
     /// How soon a second click makes a double click.
     double_click_ms: Duration = ms(400), Millis(50, 2_000), Yes, Shell;
-    /// How long the mouse is held still on a window until it moves or resizes it; 0 is never.
+    /// How long the mouse is held still on a window until it moves it; 0 is never.
     grab_hold_ms: Duration = ms(500), Millis(0, 5_000), Yes, Shell;
-    /// How near to an edge, in points, a held mouse resizes the window instead of moving it.
-    grab_edge_points: f32 = 40.0, Between(0.0, 200.0), Yes, Shell;
     /// How far to scroll, in points, for a whole dissolve.
     dissolve_points: f32 = 400.0, Between(50.0, 5_000.0), Yes, Motion;
     /// The most frames in a second.

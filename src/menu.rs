@@ -96,9 +96,9 @@ pub struct Offer<'a> {
 /// What a sheet is drawn with, and what it stands in.
 #[derive(Debug, Clone, Copy)]
 pub struct Ground {
-    /// The size of the window in pixels.
-    pub window: [f32; 2],
-    /// The height of the strip at the top, which stays free where there is room.
+    /// The window without its edge: left, top, width and height in pixels.
+    pub inside: [f32; 4],
+    /// Where the strip at the top ends, which stays free where there is room.
     pub strip: f32,
     /// How many pixels a point has.
     pub scale: f32,
@@ -163,7 +163,7 @@ pub const fn lights_up(act: &Act) -> bool {
 #[must_use]
 pub fn menu(menu: Menu, ground: Ground, offer: &Offer<'_>, lit: Option<&Act>) -> Sheet {
     let Ground {
-        window,
+        inside: [_, _, most_wide, most_high],
         scale,
         cell,
         ink,
@@ -171,14 +171,14 @@ pub fn menu(menu: Menu, ground: Ground, offer: &Offer<'_>, lit: Option<&Act>) ->
     } = ground;
     let lines = lines_of(offer);
     let whole = (COLOURS + MONSTERS + LINE * measure(lines.len()) + EDGE) * scale;
-    let unit = scale * (window[1] / whole).min(1.0);
+    let unit = scale * (most_high / whole).min(1.0);
     // A key has two letters, and there is room for two more before it.
     let longest = lines.iter().map(|line| width_of(line.says, cell[0]));
     let with_themes = width_of(SPLIT, cell[0]) + THEME * scale * measure(offer.themes.len());
     let widest = longest.fold(with_themes, f32::max) + 4.0 * cell[0];
-    let wide = (widest + 2.0 * SIDE * scale).min(window[0]);
+    let wide = (widest + 2.0 * SIDE * scale).min(most_wide);
     // As high as its lines, and in a lower window as high as that: said so, that no rounding makes it higher.
-    let mut sheet = Sheet::new(menu.place([wide, whole.min(window[1])], ground), ink);
+    let mut sheet = Sheet::new(menu.place([wide, whole.min(most_high)], ground), ink);
     let [left, top, ..] = sheet.place;
     let (left, inner) = (left + SIDE * scale, wide - 2.0 * SIDE * scale);
     colours(&mut sheet, [left, top, inner], unit, (offer.colours, ink));
@@ -257,20 +257,23 @@ fn monsters(
 #[must_use]
 pub fn question(text: &str, ground: Ground, lit: Option<&Act>) -> Sheet {
     let Ground {
-        window,
+        inside: [from, above, most_wide, most_high],
         scale,
         cell,
         ink,
         ..
     } = ground;
     let sides = 2.0 * SIDE * scale;
-    let wide = (width_of(text, cell[0]) + sides).min(window[0]);
+    let wide = (width_of(text, cell[0]) + sides).min(most_wide);
     let rows = wrapped(text, letters_in(wide - sides, cell[0]));
     let head = measure(rows.len()) * cell[1] + 2.0 * EDGE * scale;
-    let room = (window[1] - head - EDGE * scale) / measure(ANSWERS.len());
+    let room = (most_high - head - EDGE * scale) / measure(ANSWERS.len());
     let each = (LINE * scale).min(room.max(1.0));
     let high = head + each * measure(ANSWERS.len()) + EDGE * scale;
-    let at = [(window[0] - wide) / 2.0, (window[1] - high) / 2.0];
+    let at = [
+        from + (most_wide - wide) / 2.0,
+        above + (most_high - high) / 2.0,
+    ];
     let mut sheet = Sheet::new(held(at, [wide, high], ground), ink);
     let [left, top, ..] = sheet.place;
     for (place, row) in rows.into_iter().enumerate() {
@@ -328,27 +331,30 @@ impl Menu {
     /// Where the menu lies when it has this size: under the monster, or right of the mouse and below it. Where there is
     /// no room for that it lies left of the mouse, or above it.
     fn place(self, size: [f32; 2], ground: Ground) -> [f32; 4] {
-        let beside = |at: f32, long: f32, window: f32| {
-            if at + long > window { at - long } else { at }
+        let [left, top, most_wide, most_high] = ground.inside;
+        let beside = |at: f32, long: f32, end: f32| {
+            if at + long > end { at - long } else { at }
         };
         let [wide, high] = size;
         let at = match self {
             Self::Under(at) => at,
             Self::Mouse([x, y]) => [
-                beside(x, wide, ground.window[0]),
-                beside(y, high, ground.window[1]),
+                beside(x, wide, left + most_wide),
+                beside(y, high, top + most_high),
             ],
         };
         held(at, size, ground)
     }
 }
 
-/// A sheet of this size at a place, moved so that all of it is inside the window, and below the strip if it can be.
+/// A sheet of this size at a place, moved so that all of it is inside the edge of the window, and below the strip if it can be.
 fn held([x, y]: [f32; 2], [wide, high]: [f32; 2], ground: Ground) -> [f32; 4] {
-    let hold = |at: f32, long: f32, window: f32| at.min(window - long).max(0.0).round();
+    let [left, top, most_wide, most_high] = ground.inside;
+    let hold =
+        |at: f32, long: f32, [from, room]: [f32; 2]| at.min(from + room - long).max(from).round();
     [
-        hold(x, wide, ground.window[0]),
-        hold(y.max(ground.strip), high, ground.window[1]),
+        hold(x, wide, [left, most_wide]),
+        hold(y.max(ground.strip), high, [top, most_high]),
         wide,
         high,
     ]
@@ -368,9 +374,9 @@ mod tests {
         Colour::WHITE,
     ];
 
-    fn ground(window: [f32; 2]) -> Ground {
+    fn ground([width, height]: [f32; 2]) -> Ground {
         Ground {
-            window,
+            inside: [0.0, 0.0, width, height],
             strip: 56.0,
             scale: 2.0,
             cell: [16.0, 32.0],

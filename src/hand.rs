@@ -1,13 +1,15 @@
 //! The hand of the operator on a window of the Mac: the window follows the mouse, and the pointer shows what is held.
 
-use objc2_app_kit::{
-    NSCursor, NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent,
-};
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSCursor, NSEvent};
 use tracing::info;
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::window::{CursorIcon, Window};
+use winit::event_loop::ActiveEventLoop;
+use winit::window::{Cursor, CursorIcon, CustomCursor, Window};
 
-use crate::grab::{End, LEAST, Outline, Pull};
+use crate::arrows::{SIDE, Way, picture};
+use crate::grab::{LEAST, Outline, Pull};
+use crate::theme::Colour;
 
 /// A window that is held.
 pub struct Hand {
@@ -29,8 +31,11 @@ impl Hand {
             }
         };
         let size = window.inner_size().to_logical::<f64>(window.scale_factor());
-        window.set_cursor(icon(pull));
-        point(pull);
+        if pull == Pull::WHOLE {
+            window.set_cursor(CursorIcon::Grabbing);
+            // The Mac takes the look that a window has set only after the button came up.
+            NSCursor::closedHandCursor().set();
+        }
         Some(Self {
             pull,
             from: Outline {
@@ -51,14 +56,14 @@ impl Hand {
             let _later = window.request_inner_size(LogicalSize::new(size[0], size[1]));
         }
         window.set_outer_position(LogicalPosition::new(place[0], place[1]));
-        // An edge that moves under the mouse can make the Mac show the arrow again.
-        point(self.pull);
     }
 
-    /// Lets go of the window.
-    pub fn let_go(self, window: &Window) {
-        window.set_cursor(CursorIcon::Default);
-        NSCursor::arrowCursor().set();
+    /// Lets go of the window, where the pointer looks like this again.
+    pub fn let_go(self, window: &Window, usual: Cursor) {
+        window.set_cursor(usual);
+        if self.pull == Pull::WHOLE {
+            NSCursor::arrowCursor().set();
+        }
     }
 }
 
@@ -70,34 +75,44 @@ fn mouse_on_screen() -> [f64; 2] {
     [at.x, -at.y]
 }
 
-/// What the pointer looks like while this is held.
-const fn icon(pull: Pull) -> CursorIcon {
-    match (pull.across, pull.down) {
-        (End::Neither, End::Neither) => CursorIcon::Grabbing,
-        (End::First | End::Last, End::Neither) => CursorIcon::EwResize,
-        (End::Neither, End::First | End::Last) => CursorIcon::NsResize,
-        (End::First, End::First) | (End::Last, End::Last) => CursorIcon::NwseResize,
-        (End::First, End::Last) | (End::Last, End::First) => CursorIcon::NeswResize,
+/// What the pointer looks like in a window: arrows drawn by Draken, or the arrow of the Mac.
+pub fn pointer(shown: Option<(Way, Colour)>, events: &ActiveEventLoop) -> Cursor {
+    let Some((way, ink)) = shown else {
+        return Cursor::default();
+    };
+    let middle = SIDE / 2;
+    match CustomCursor::from_rgba(picture(way, ink), SIDE, SIDE, middle, middle) {
+        Ok(source) => events.create_custom_cursor(source).into(),
+        Err(error) => {
+            info!(%error, next = "the arrows of the Mac", "no pointer from the picture");
+            icon(way).into()
+        }
     }
 }
 
-/// Shows at once what is held: the Mac takes the look that a window has set only after the button came up.
-fn point(pull: Pull) {
-    use NSCursorFrameResizePosition as At;
-    let at = match (pull.across, pull.down) {
-        (End::Neither, End::Neither) => {
-            NSCursor::closedHandCursor().set();
-            return;
-        }
-        (End::First, End::First) => At::TopLeft,
-        (End::Neither, End::First) => At::Top,
-        (End::Last, End::First) => At::TopRight,
-        (End::First, End::Neither) => At::Left,
-        (End::Last, End::Neither) => At::Right,
-        (End::First, End::Last) => At::BottomLeft,
-        (End::Neither, End::Last) => At::Bottom,
-        (End::Last, End::Last) => At::BottomRight,
+/// Says whether the Mac may drag the windows of Draken by the title bar, which lies over their top: not while one of
+/// these pointers, one for each window, shows arrows. Then the mouse is on an edge, where a press resizes.
+pub fn give_title_bar<'a>(pointers: impl IntoIterator<Item = &'a Cursor>) {
+    let Some(main) = MainThreadMarker::new() else {
+        info!(
+            next = "the Mac drags them as before",
+            "windows asked for on another thread"
+        );
+        return;
     };
-    let both_ways = NSCursorFrameResizeDirections::All;
-    NSCursor::frameResizeCursorFromPosition_inDirections(at, both_ways).set();
+    let usual = Cursor::default();
+    let is_free = pointers.into_iter().all(|pointer| *pointer == usual);
+    for window in NSApplication::sharedApplication(main).windows() {
+        window.setMovable(is_free);
+    }
+}
+
+/// The Mac's own arrows for a way.
+const fn icon(way: Way) -> CursorIcon {
+    match way {
+        Way::Across => CursorIcon::EwResize,
+        Way::UpDown => CursorIcon::NsResize,
+        Way::Falling => CursorIcon::NwseResize,
+        Way::Rising => CursorIcon::NeswResize,
+    }
 }

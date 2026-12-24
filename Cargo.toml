@@ -14,7 +14,8 @@ arboard = { version = "3.7", default-features = false }
 bytemuck = { version = "1", features = ["derive"] }
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 notify-rust = { version = "4", default-features = false }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSCursor", "NSEvent"] }
+objc2 = { version = "0.6", default-features = false, features = ["std"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSWindow"] }
 pollster = "0.4"
 toml = "1"
 tracing = { version = "0.1", default-features = false, features = ["std"] }

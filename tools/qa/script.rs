@@ -49,6 +49,8 @@ const COMES: f64 = 10.0;
 const HEARD_WITHIN: Duration = Duration::from_millis(100);
 const NONE: Held = Held(0);
 const CMD: Held = Held::Command;
+/// So far from a side, in points, the mouse is on the edge that resizes.
+const ON_EDGE: f64 = 7.0;
 /// The eight places that resize: how far across and down, in halves.
 const EDGES: [(&str, usize, usize); 8] = [
     ("left top corner", 0, 0),
@@ -382,14 +384,14 @@ fn resize_all(qa: &mut Qa) {
     }
 }
 
-/// Holds a window at an edge or a corner and pulls. The opposite edge has to stay.
+/// Presses on the edge of a window or in a corner and pulls, without a rest. The opposite side has to stay.
 fn resize(qa: &mut Qa, w: usize, (name, across, down): (&str, usize, usize), by: Point) {
     let (place, size) = qa.outline(w);
     let at = [
-        [20.0, size[0] * 0.47, size[0] - 20.0][across],
-        [38.0, size[1] * 0.6, size[1] - 20.0][down],
+        [ON_EDGE, size[0] * 0.47, size[0] - ON_EDGE][across],
+        [ON_EDGE, size[1] * 0.6, size[1] - ON_EDGE][down],
     ];
-    let held = qa.hold(w, at);
+    let held = qa.takes(w, at);
     qa.drag(w, by, NONE);
     qa.up(w, NONE);
     let side = |half: usize, by: f64| [(by, -by), (0.0, 0.0), (0.0, by)][half];
@@ -407,7 +409,7 @@ fn smallest(qa: &mut Qa) {
     let w = 2;
     qa.bring(w);
     let (place, size) = qa.outline(w);
-    let held = qa.hold(w, [size[0] - 20.0, size[1] - 20.0]);
+    let held = qa.takes(w, [size[0] - ON_EDGE, size[1] - ON_EDGE]);
     qa.drag(w, [-2000.0, -1200.0], NONE);
     let now = qa.outline(w);
     let stops = held && near(now, (place, [240.0, 120.0]));
@@ -460,8 +462,8 @@ fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 4])> {
         ("right bottom corner", 1.0, 1.0),
     ] {
         let at = [
-            (size[0] * x).clamp(20.0, size[0] - 20.0),
-            (size[1] * y).min(size[1] - 20.0),
+            (size[0] * x).clamp(ON_EDGE, size[0] - ON_EDGE),
+            (size[1] * y).min(size[1] - ON_EDGE),
         ];
         qa.place(w, ([real[0] - at[0], real[1] - at[1]], size));
         qa.hold(w, at);
@@ -1106,6 +1108,12 @@ impl Qa {
     fn click(&mut self, w: usize, at: Point, held: Held) {
         self.down(w, at, held);
         self.up(w, held);
+    }
+
+    /// Presses. Answers whether the window is held at once.
+    fn takes(&mut self, w: usize, at: Point) -> bool {
+        self.down(w, at, NONE);
+        self.held(w)
     }
 
     /// Presses and rests. Answers whether the window is held.

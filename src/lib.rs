@@ -4,6 +4,7 @@
 //! chip. The edge uses the core, never the other way round.
 
 pub mod app;
+pub mod arrows;
 pub mod bar;
 pub mod boxes;
 pub mod cells;

@@ -5,6 +5,8 @@ mod agents;
 #[cfg(test)]
 mod closing;
 #[cfg(test)]
+mod edge;
+#[cfg(test)]
 mod fire;
 #[cfg(test)]
 mod frames;

@@ -248,6 +248,7 @@ mod tests {
         let layout = Layout {
             window: [900.0, 520.0],
             scale: 1.0,
+            edge: 0.0,
         };
         let mut parts = Parts::default().with(1, 2).with(2, 3);
         for (x, there) in [

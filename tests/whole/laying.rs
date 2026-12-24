@@ -100,6 +100,7 @@ impl Page {
             in_front: self.in_front,
             notice: None,
             sheets: &[],
+            near: None,
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);

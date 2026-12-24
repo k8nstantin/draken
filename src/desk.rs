@@ -5,6 +5,7 @@ mod answers;
 mod asking;
 mod bar_pull;
 mod commands;
+mod edging;
 mod ending;
 mod grabbing;
 mod keyboard;
@@ -17,6 +18,7 @@ mod sheets;
 mod shells;
 mod through;
 mod timing;
+mod wheel;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -201,6 +203,7 @@ impl Desk {
             layout: Layout {
                 window: [1.0, 1.0],
                 scale: 1.0,
+                edge: 0.0,
             },
             own: Print {
                 points: 1.0,
@@ -285,11 +288,10 @@ impl Desk {
             let [width, height] = size.map(crate::units::whole);
             canvas.resize(width, height);
         }
-        self.pacing.changed = true;
         if !same_letters {
             self.set_letters();
         }
-        self.fit();
+        self.lay_edge();
         self.open_first(now);
     }
 

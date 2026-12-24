@@ -15,4 +15,5 @@ pub const PRINT: Print = Print {
 pub const LAYOUT: Layout = Layout {
     window: [424.0, 280.0],
     scale: 1.0,
+    edge: 0.0,
 };

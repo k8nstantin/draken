@@ -38,7 +38,8 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **Split as often as there is room.** Pull the line between two splits to give one more. A split starts in the folder of the one beside it.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
 - **Stack terminals** behind each other in one window with `⌘ T`, and open as many windows as you need with `⌘ N`.
-- **Move and resize from anywhere.** Hold the mouse still on a window for half a second. In the middle the pointer turns into a hand and the window moves; near an edge or a corner it turns into arrows and the window resizes.
+- **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. The line between two splits works the same way. How wide the edge is, you say in the settings.
+- **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
 
 ### See-through glass
@@ -100,7 +101,8 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 
 | Mouse | |
 |---|---|
-| hold still, then drag | move the window from anywhere; near an edge or a corner, resize it |
+| press on the edge, then drag | resize the window, or two splits at the line between them |
+| hold still, then drag | move the window from anywhere |
 | drag right away | mark text; hold `⇧` if you want to rest first |
 | `⌘` click | bring the Draken window behind the mouse to the front |
 | right click | the menu |

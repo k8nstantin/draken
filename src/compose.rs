@@ -14,6 +14,7 @@ use crate::config::{Config, Effects, Kind};
 use crate::curve::BULGE;
 use crate::decode::{Decode, katakana};
 use crate::frame::{Finish, Frame, Layer, Paint, Quad};
+use crate::grab::Near;
 use crate::layout::{Layout, Room};
 use crate::look::Print;
 use crate::mood::Mood;
@@ -105,6 +106,8 @@ pub struct Scene<'a> {
     pub notice: Option<&'a str>,
     /// The menu, the question and the panel, the topmost last.
     pub sheets: &'a [Sheet],
+    /// The side or the line that is lit, because the mouse can pull it.
+    pub near: Option<Near>,
 }
 
 /// Puts the frame together. What the frame held before is gone.
@@ -197,6 +200,7 @@ impl Composer<'_> {
         let from = self.quads.len();
         self.borders();
         self.bars();
+        self.lit();
         self.above()?;
         self.sheets()?;
         layers.push(Layer {

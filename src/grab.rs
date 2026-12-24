@@ -1,12 +1,10 @@
 //! Which part of a window a place takes hold of, and what becomes of the window when that part is pulled.
 
-use crate::layout::Layout;
-
 /// The smallest a window gets, in points. constant: below this nothing can be read.
 pub const LEAST: [f64; 2] = [240.0, 120.0];
 
-/// The most of a side that one of its ends takes. constant: the middle of a small window can be held too.
-const SHARE: f32 = 0.25;
+/// How far a corner reaches along both sides, in widths of the edge. constant: easy to hit, and most of each side is left.
+const CORNER: f32 = 2.0;
 
 /// Which end of a side is pulled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,13 +17,22 @@ pub enum End {
     Last,
 }
 
-/// What the mouse holds of a window: an edge, a corner, or with neither end of both sides all of it.
+/// What the mouse holds of a window: a side, a corner, or with neither end of both sides all of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pull {
-    /// The left or the right edge.
+    /// The left or the right side.
     pub across: End,
-    /// The top or the bottom edge.
+    /// The top or the bottom side.
     pub down: End,
+}
+
+/// What the mouse can pull where it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Near {
+    /// A side or a corner of the window.
+    Side(Pull),
+    /// The line behind the split with this place.
+    Line(usize),
 }
 
 /// Where a window is and how large, in points.
@@ -81,23 +88,35 @@ impl End {
     }
 }
 
-/// What a place of the window in pixels takes hold of, when an edge is taken from so many points on. The top edge is
-/// taken below the strip, which has its own way to move the window.
+/// Which side or corner a place on the edge of a window takes, all in pixels; `None` inside of the edge. Near a corner
+/// both sides are taken.
 #[must_use]
-pub fn pull_at(layout: &Layout, [x, y]: [f32; 2], edge_points: f32) -> Pull {
-    let [width, height] = layout.window;
-    let (strip, edge) = (layout.strip(), edge_points * layout.scale);
-    Pull {
-        across: end_at(x, width, edge),
-        down: end_at(y - strip, height - strip, edge),
+pub fn edge_at([width, height]: [f32; 2], edge: f32, [x, y]: [f32; 2]) -> Option<Pull> {
+    let sides = |reach: f32| (end_at(x, width, reach), end_at(y, height, reach));
+    if sides(edge) == (End::Neither, End::Neither) {
+        return None;
     }
+    // What is on one side takes the other one from further away.
+    let (across, down) = sides(edge * CORNER);
+    let (on_across, on_down) = sides(edge);
+    Some(Pull {
+        across: if on_down == End::Neither {
+            on_across
+        } else {
+            across
+        },
+        down: if on_across == End::Neither {
+            on_down
+        } else {
+            down
+        },
+    })
 }
 
-fn end_at(at: f32, long: f32, edge: f32) -> End {
-    let edge = edge.min(long * SHARE);
-    if at < edge {
+fn end_at(at: f32, long: f32, reach: f32) -> End {
+    if at < reach {
         End::First
-    } else if at >= long - edge {
+    } else if at >= long - reach {
         End::Last
     } else {
         End::Neither
@@ -171,50 +190,39 @@ mod tests {
     }
 
     #[test]
-    fn a_place_near_an_edge_takes_that_edge() {
-        let layout = Layout {
-            window: [800.0, 528.0],
-            scale: 1.0,
-        };
-        let at = |x, y| {
-            let Pull { across, down } = pull_at(&layout, [x, y], 40.0);
-            (across, down)
-        };
-        // The strip is 28 points high, so 500 are left below it.
-        assert_eq!(at(39.0, 67.0), (First, First));
-        assert_eq!(at(40.0, 68.0), (Neither, Neither));
-        assert_eq!(at(400.0, 67.0), (Neither, First));
-        assert_eq!(at(39.0, 300.0), (First, Neither));
-        assert_eq!(at(759.0, 487.0), (Neither, Neither));
-        assert_eq!(at(760.0, 488.0), (Last, Last));
-        assert_eq!(at(760.0, 67.0), (Last, First));
-        assert_eq!(at(39.0, 488.0), (First, Last));
-        let fine = Layout {
-            window: [1_600.0, 1_056.0],
-            scale: 2.0,
-        };
-        assert_eq!(pull_at(&fine, [79.0, 300.0], 40.0).across, First);
-        assert_eq!(pull_at(&fine, [80.0, 300.0], 40.0).across, Neither);
+    fn a_place_on_the_edge_takes_that_side_and_near_a_corner_both() {
+        let at = |x, y| edge_at([800.0, 500.0], 16.0, [x, y]).map(|pull| (pull.across, pull.down));
+        for (x, y, wanted) in [
+            (400.0, 0.0, (Neither, First)),
+            (400.0, 15.0, (Neither, First)),
+            (400.0, 484.0, (Neither, Last)),
+            (0.0, 250.0, (First, Neither)),
+            (15.0, 250.0, (First, Neither)),
+            (784.0, 250.0, (Last, Neither)),
+            // A corner reaches 32 along both sides.
+            (31.0, 0.0, (First, First)),
+            (32.0, 0.0, (Neither, First)),
+            (0.0, 31.0, (First, First)),
+            (0.0, 32.0, (First, Neither)),
+            (768.0, 3.0, (Last, First)),
+            (767.0, 3.0, (Neither, First)),
+            (3.0, 468.0, (First, Last)),
+            (799.0, 499.0, (Last, Last)),
+            // Glass that bulges shows places beyond the border.
+            (-9.0, -9.0, (First, First)),
+            (809.0, 250.0, (Last, Neither)),
+        ] {
+            assert_eq!(at(x, y), Some(wanted), "{x} {y}");
+        }
+        for (x, y) in [(16.0, 16.0), (783.0, 483.0), (400.0, 250.0)] {
+            assert_eq!(at(x, y), None, "{x} {y}");
+        }
     }
 
     #[test]
-    fn the_middle_of_the_smallest_window_can_be_held() {
-        let layout = Layout {
-            window: [240.0, 120.0],
-            scale: 1.0,
-        };
-        let at = |x, y| pull_at(&layout, [x, y], 200.0);
-        assert_eq!(at(120.0, 74.0), Pull::WHOLE);
-        // A quarter of 240 and of the 92 below the strip.
-        assert_eq!(
-            (at(59.0, 74.0).across, at(60.0, 74.0).across),
-            (First, Neither)
-        );
-        assert_eq!(
-            (at(120.0, 50.0).down, at(120.0, 51.0).down),
-            (First, Neither)
-        );
-        let none = |x| pull_at(&layout, [x, 74.0], 0.0);
-        assert_eq!((none(0.0), none(239.0)), (Pull::WHOLE, Pull::WHOLE));
+    fn a_window_without_an_edge_is_taken_nowhere() {
+        for at in [[0.0, 0.0], [799.0, 499.0], [400.0, 0.0]] {
+            assert_eq!(edge_at([800.0, 500.0], 0.0, at), None, "{at:?}");
+        }
     }
 }

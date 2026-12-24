@@ -34,12 +34,12 @@ impl Composer<'_> {
             })?;
         }
         for (index, view) in scene.views.iter().enumerate() {
-            let [left, _, wide, high] = scene.layout.small_monster(index, scene.views.len());
+            let [left, top, wide, high] = scene.layout.small_monster(index, scene.views.len());
             // Where many stand they are smaller, so that none covers the next.
             let pixel = (1.35 * scene.layout.scale).min(wide * 0.9 / measure(WIDE));
             let at = [
                 left + (wide - pixel * measure(WIDE)) / 2.0,
-                (high - pixel * measure(HIGH)) / 2.0 + pixel,
+                top + (high - pixel * measure(HIGH)) / 2.0 + pixel,
             ];
             let is_front = front.is_some_and(|front| front.number == view.number);
             let pose = self.pose(view, Shown::Alive);
@@ -56,7 +56,7 @@ impl Composer<'_> {
             if is_front && scene.views.len() > 1 {
                 let line = [
                     at[0],
-                    high - scene.layout.scale * 1.5,
+                    top + high - scene.layout.scale * 1.5,
                     pixel * measure(WIDE),
                     scene.layout.scale * 1.5,
                 ];
@@ -71,14 +71,14 @@ impl Composer<'_> {
     }
 
     fn notice(&mut self, text: &str, colour: Colour) -> Result<(), Full> {
-        let [width, height] = self.scene.layout.window;
+        let [left, top, width, height] = self.scene.layout.inside();
         let cell = self.scene.own.cell;
         let most = floor(width / cell[0]).saturating_sub(4);
         let text: String = text.chars().take(most).collect();
         let long = measure(text.chars().count()) * cell[0];
         let at = [
-            ((width - long) / 2.0).round(),
-            (height - cell[1] * 2.2).round(),
+            (left + (width - long) / 2.0).round(),
+            (top + height - cell[1] * 2.2).round(),
         ];
         let plate = [
             at[0] - cell[0],

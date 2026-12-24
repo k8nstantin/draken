@@ -1,9 +1,9 @@
-//! The window in the hand of the operator: a mouse that rests with its button down moves or resizes it.
+//! The window in the hand of the operator: a mouse that rests with its button down moves it.
 
 use std::time::Duration;
 
 use draken::desk::Order;
-use draken::grab::{End, Pull};
+use draken::grab::Pull;
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
 use draken::outside::{Grain, Select};
@@ -51,10 +51,6 @@ fn takes_the_mouse(table: &mut Table) {
     table.pass(Duration::from_millis(100)); // constant: some frames
 }
 
-const fn pull(across: End, down: End) -> Order {
-    Order::Grab(Pull { across, down })
-}
-
 const MOVE: Order = Order::Grab(Pull::WHOLE);
 
 #[test]
@@ -95,33 +91,24 @@ fn the_text_it_began_to_mark_is_not_marked_and_the_next_press_works_as_ever() {
 }
 
 #[test]
-fn near_an_edge_or_a_corner_it_takes_that_one() {
-    use End::{First, Last, Neither};
-    let rows = [
-        ([39.0, 67.0], pull(First, First)),
-        ([400.0, 67.0], pull(Neither, First)),
-        ([785.0, 67.0], pull(Last, First)),
-        ([39.0, 300.0], pull(First, Neither)),
-        ([785.0, 300.0], pull(Last, Neither)),
-        ([39.0, 481.0], pull(First, Last)),
-        ([400.0, 481.0], pull(Neither, Last)),
-        ([785.0, 481.0], pull(Last, Last)),
-        // Beside the letters, at the very edge.
-        ([1.0, 300.0], pull(First, Neither)),
-        // Just inside of all of them.
-        ([40.0, 68.0], MOVE),
-        ([783.0, 479.0], MOVE),
-    ];
+fn held_anywhere_it_moves_near_a_border_too() {
     for split in [false, true] {
         let mut table = Table::new("");
         if split {
             table.split();
         }
-        for (at, wanted) in rows {
+        for at in [
+            [1.0, 300.0],
+            [39.0, 67.0],
+            [400.0, 67.0],
+            [785.0, 300.0],
+            [400.0, 519.0],
+            [785.0, 481.0],
+        ] {
             // The line between two splits lies at 412, and 400 is a cell beside it.
             down(&mut table, at, Mods::NONE);
             table.pass(LONG);
-            assert_eq!(held(&mut table), [wanted], "{at:?} {split}");
+            assert_eq!(held(&mut table), [MOVE], "{at:?} {split}");
             up(&mut table);
             assert_eq!(held(&mut table), [Order::LetGo]);
         }
@@ -260,17 +247,17 @@ fn a_key_a_double_click_and_a_window_that_fills_the_screen_do_not_take_it() {
 }
 
 #[test]
-fn the_settings_say_how_long_and_how_near() {
+fn the_setting_says_how_long() {
     let mut table = Table::new("grab_hold_ms = 0");
     down(&mut table, MIDDLE, Mods::NONE);
     table.pass(LONG * 20);
     assert_eq!(held(&mut table), [], "0 is never");
-    let mut table = Table::new("grab_hold_ms = 2000\ngrab_edge_points = 100.0");
-    down(&mut table, [99.0, 300.0], Mods::NONE);
+    let mut table = Table::new("grab_hold_ms = 2000");
+    down(&mut table, MIDDLE, Mods::NONE);
     table.pass(LONG);
     assert_eq!(held(&mut table), []);
     table.pass(LONG * 3);
-    assert_eq!(held(&mut table), [pull(End::First, End::Neither)]);
+    assert_eq!(held(&mut table), [MOVE]);
 }
 
 #[test]

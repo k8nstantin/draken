@@ -57,7 +57,7 @@ impl Desk {
             .front()
             .and_then(|front| self.terminals.get(&front));
         Ground {
-            window: self.layout.window,
+            inside: self.layout.inside(),
             strip: self.layout.strip(),
             scale: self.layout.scale,
             cell: self.own.cell,

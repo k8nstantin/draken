@@ -42,9 +42,9 @@ BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
 
 # What is changed in the copies: the file, the words that stand there once, and the words that take their place.
 CHANGES = [
-    (COPY / "Cargo.toml", 'features = ["std", "NSCursor", "NSEvent"] }',
-     'features = ["std", "NSCursor", "NSEvent", "NSGraphicsContext", "NSApplication", "NSResponder", '
-     '"NSRunningApplication", "NSWindow", "NSView", "NSScreen", "NSImage"] }\nobjc2 = "0.6"\n'
+    (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSWindow"] }',
+     'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSWindow", "NSGraphicsContext", '
+     '"NSRunningApplication", "NSView", "NSScreen", "NSImage"] }\n'
      'objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", '
      '"NSDate", "NSProcessInfo", "NSArray"] }'),
     (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
@@ -59,8 +59,9 @@ CHANGES = [
     (COPY / "src/app.rs", "fn user_event(&mut self, _: &ActiveEventLoop, news: News) {\n        match news {\n",
      "fn user_event(&mut self, events: &ActiveEventLoop, news: News) {\n        match news {\n"
      "            News::Script(work) => work(self, events),\n"),
-    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => {\n",
-     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"),
+    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),\n",
+     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"
+     "            mouse(desk, shown.mods, button, state);\n        }\n"),
     # It opens on top, without the keyboard.
     (COPY / "src/app.rs", "        .with_default_menu(false)\n",
      "        .with_default_menu(false)\n"
