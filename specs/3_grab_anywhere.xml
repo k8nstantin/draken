@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="3" name="3_grab_anywhere" branch="3_grab_anywhere">
+  <title>Move and resize a window by holding the mouse on it anywhere</title>
+
+  <source>GitHub issue 3 of k8nstantin/draken, approved by the operator on 2026-12-24. Where this file and the issue differ, the issue holds. It takes the place of an earlier spec with the Option key, which was never built.</source>
+
+  <wanted>
+    <item id="1">Hold. The left button goes down on a terminal, its margins included, and the mouse rests, within 3 points, for grab_hold_ms: the window is grabbed.</item>
+    <item id="2">Move. Grabbed in its middle, the pointer is a closed hand and the window follows the mouse on the screen until the button comes up.</item>
+    <item id="3">Resize. Grabbed within grab_edge_points of an edge, or of two at a corner, the pointer has the arrows of that edge or corner, which follows the mouse. The opposite edge or corner stays where it is. The zone at the top begins below the strip. A zone is never more than a quarter of the side it lies on, the height counted below the strip.</item>
+    <item id="4">The window never gets smaller than 240 by 120 points, its smallest size today. Pulled further it stays at that size, and the opposite edge does not move.</item>
+    <item id="5">A mouse that moves further than 3 points before the time is over marks text as today. A click that is shorter does what it does today.</item>
+    <item id="6">A program that asked for the mouse hears of the press when the mouse moves on, or another button goes down, or the button comes up, at the place and with the keys of the press. When the window was grabbed it hears nothing of press, drag and release.</item>
+    <item id="7">No grab: with Shift, Cmd, Option or Control held; on the second and third press of a double click; while a menu, a question or the panel is open; in a window that fills the screen; with grab_hold_ms at 0; on the strip, a small monster, the monster at the prompt, a line between two splits or the bar of old text.</item>
+    <item id="8">When the window is grabbed the text that the press began to mark is not marked, and when the button comes up nothing is clicked. The pointer is the arrow again.</item>
+    <item id="9">The settings grab_hold_ms, 500, 0 to 5000, 0 is never, and grab_edge_points, 40, 0 to 200. Both are live, in the panel under Shell and in the example settings file.</item>
+  </wanted>
+
+  <left-out>
+    <item>A key for the grab, another pointer before the hold is over, windows that snap or open where they were.</item>
+    <item>The strip at the top: the Mac moves the window there, as today.</item>
+  </left-out>
+
+  <files>
+    <file>Cargo.toml</file>
+    <file>Cargo.lock</file>
+    <file>src/lib.rs</file>
+    <file>src/grab.rs</file>
+    <file>src/hand.rs</file>
+    <file>src/config.rs</file>
+    <file>src/app.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>config.example.toml</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always libraries spec</when>
+
+  <how>
+    <step id="1">src/grab.rs, core: Pull says for each of the two directions whether the first edge (left, top), the last (right, bottom) or neither is pulled; neither twice is a move. pull_at answers it from the layout, a place in pixels and grab_edge_points. pulled answers the place and the size of the window from those at the start, how far the mouse has gone since, and the smallest size.</step>
+    <step id="2">src/desk/pointer.rs has 488 lines of the 500 allowed. First the pulling of the bar of old text, take_bar and pull_bar, moves unchanged into src/desk/bar_pull.rs.</step>
+    <step id="3">src/desk/grabbing.rs: the wait. A press on a cell that may grab sets the moment at which the wait is over; Desk::next counts it, and the turn at that moment grabs. The press marks text at once, as today, and that mark is taken back by the grab. For a program with the mouse the press is withheld instead.</step>
+    <step id="4">Two orders of the desk: Grab with its Pull, and LetGo. windows.rs hands both to the app.</step>
+    <step id="5">src/hand.rs, edge: at Grab it keeps the place of the mouse on the screen and the place and size of the window; at each move of the mouse it asks for the place on the screen again, lets pulled decide and gives the window its size and left top; at LetGo it ends. The place on the screen comes from NSEvent::mouseLocation of objc2-app-kit 0.3, whose call is safe. The place in the window will not do: it is measured from a window that moves itself.</step>
+    <step id="6">The pointer: set_cursor of winit, which holds as long as the mouse is in the window. The Mac does not look at that while a button is down, so the hand and the straight arrows are also set directly with NSCursor::set. The slanted arrows are set by winit alone, because the Mac has a public name for them only from version 15 on.</step>
+    <step id="7">Before each press the app tells the desk whether the window fills the screen.</step>
+    <step id="8">The smallest size, a pair of numbers in src/app.rs today, gets a name in src/grab.rs, and both uses name it.</step>
+  </how>
+
+  <volume>One window is grabbed at a time. While the mouse moves, about 120 times in a second at most, one place is asked for and the window is given a size and a place; a resize draws as many frames as one by the edge does, at most fps_max. Nothing is kept after the button comes up. A wait costs one turn of the desk.</volume>
+
+  <checked>
+    <check id="1" of="1 2">Held in the middle for 500 ms: one order Grab that moves, not before the time and only once; the desk asks for a turn at that moment.</check>
+    <check id="2" of="3">Held in each of the eight zones and just inside of them: the order names that edge or corner, or a move; also in a split window and at two pixels a point. The strip still gives Drag.</check>
+    <check id="3" of="3 4">pulled as a table of plain values: a move, each edge and corner outward and inward, and beyond the smallest size.</check>
+    <check id="4" of="5">Moved by 4 points before the time: text is marked from the press to the mouse and no order comes, however long the button stays down. Moved by 2 points: it is still grabbed.</check>
+    <check id="5" of="6">A program with the mouse: a click gives press and release, a drag press, drag and release, a hold nothing; a right button in between comes after the press.</check>
+    <check id="6" of="7">Each case of item 7 gives no order, and with Shift, Cmd and on a double click the text is marked.</check>
+    <check id="7" of="8">After the grab nothing is marked, LetGo comes once with the button, no window or terminal comes to the front, and the next press works as ever. A right button while it is grabbed does nothing.</check>
+    <check id="8" of="9">The settings are read, refused when wrong, and in the example file, as the tests of all settings check.</check>
+    <check id="9" of="2">Two windows: the orders name the window that was held.</check>
+    <check id="10" of="2 3 8">In the real app: the hand, the arrows, a move, a resize from edges and corners, with an agent in front.</check>
+  </checked>
+
+  <walked>
+    <case>The terminal closes, or a menu or a question opens, during the wait: nothing is grabbed, and a withheld press goes to its program if that is still in front.</case>
+    <case>The button comes up outside of the window: the Mac reports it to the window it went down in.</case>
+    <case>The button never comes up for Draken: the next press of the left button ends the grab and begins anew.</case>
+    <case>The app hears of the moment late, because the thread was busy: a move that comes after the time is over grabs first.</case>
+    <case>The window goes to a screen with another number of pixels: the place of the mouse, the left top and the size are all in points.</case>
+    <case>The Mac gives no left top of the window: nothing follows, and it is logged once for the grab.</case>
+    <case>The window closes while it is grabbed: what follows the mouse goes with it.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">grab is core and uses layout and units. desk uses grab. hand is edge and uses grab; app uses hand. No core module uses hand or app.</answer>
+    <answer rule="policy-is-a-parameter">The time and the width of the zone are parameters. Constants: the smallest size, and the 3 points a hand is not still, which src/desk/through.rs has already and both name. That a zone is at most a quarter of its side keeps the middle free and is needed for the move to be reachable.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">Both are read at a press, from the settings in memory.</answer>
+    <answer rule="performance-settings-are-parameters">None is added: the frames are bounded by fps_max.</answer>
+    <answer rule="a-test-for-every-behaviour">The checks, each with the item it proves. src/hand.rs talks to the Mac alone and is tried by check 10.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the issue is approved.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked. That the calls of objc2-app-kit 0.3.2 are safe was read in its NSEvent.rs line 1142 and NSCursor.rs line 156; that the version is in Cargo.lock already, by arboard, was seen with cargo tree.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here and named in the issue: no grab with a key held or on a double click, and the quarter of a side. Decided here alone: 3 points of rest.</answer>
+  </answers>
+</spec>
