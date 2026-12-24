@@ -20,6 +20,8 @@ glass_opacity = 0.0
 opacity_step = 0.1
 # Blur what is behind the window.
 glass_blur = false
+# Whether a click with Cmd on a Draken window behind brings it to the front.
+click_through = true
 # The faintest the cursor gets.
 cursor_floor = 0.3
 # The faintest the letters are when Draken starts. (restart)

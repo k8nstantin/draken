@@ -45,6 +45,9 @@ impl Desk {
             Command::GlowStronger => self.step_glow(self.config.glow_step, now),
             Command::GlowWeaker => self.step_glow(-self.config.glow_step, now),
             Command::FlipRain => self.flip_rain(now),
+            Command::FlipClickThrough => {
+                self.remember("click_through", !self.config.click_through, now);
+            }
             Command::NewTerminal => self.open_terminal(now),
             Command::Split => self.split(None, now),
             Command::SelectLeft => self.select_beside(Side::Left),

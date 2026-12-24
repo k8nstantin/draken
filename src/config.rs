@@ -139,6 +139,8 @@ parameters! {
     opacity_step: f32 = 0.1, Between(0.01, 0.5), Yes, Glass;
     /// Blur what is behind the window.
     glass_blur: bool = false, Flag, Yes, Glass;
+    /// Whether a click with Cmd on a Draken window behind brings it to the front.
+    click_through: bool = true, Flag, Yes, Glass;
     /// The faintest the cursor gets.
     cursor_floor: f32 = 0.3, Between(0.0, 1.0), Yes, Glass;
     /// The faintest the letters are when Draken starts.
@@ -417,6 +419,7 @@ mod tests {
             "fire_width = -1",
             "new_look = \"other\"",
             "ask_save = \"yes\"",
+            "click_through = \"yes\"",
             "save_folder = \"texts\"",
             "save_timeout_secs = 0",
             "history_max_bytes = -1",

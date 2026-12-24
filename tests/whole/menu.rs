@@ -85,6 +85,9 @@ fn every_line_does_once_what_its_key_does() {
         }),
         (Command::NewTerminal, |table| table.desk.order() == [2, 1]),
         (Command::Save, |table| table.world.calls("save") == 1),
+        (Command::FlipClickThrough, |table| {
+            !table.desk.config().click_through
+        }),
         (Command::Settings, |table| is_open(table)),
         (Command::Close, |table| table.desk.question().is_some()),
     ] {
@@ -140,8 +143,8 @@ fn colours_and_monsters_are_picked_while_it_stays_open() {
 #[test]
 fn the_arrows_and_return_go_through_the_lines() {
     let mut table = open("");
-    // Without a selected text there are seven lines to go through, and the second of them splits.
-    for _ in 0..10 {
+    // Without a selected text there are eight lines to go through, and the second of them splits.
+    for _ in 0..11 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Up, "", Mods::NONE);

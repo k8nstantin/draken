@@ -13,7 +13,7 @@
 - **Every session is recorded.** Each split keeps its text from the first line on, up to 2 GB, or with no limit if you like. When you close it, Draken asks whether to save it, as plain text in a folder for the day: `~/draken/2026-12-24/08.31.24 shop.txt`. `⌘ S` saves it at any time.
 - **You always know where you are typing.** A glowing border runs around the split you are in.
 - **Each split is its own.** Give the agent you talk to large letters and the logs small ones, or give each agent its own color.
-- **Watch one agent while you work with another.** Make the window see-through and follow what happens behind it. Click the text behind, and that terminal comes to the front.
+- **Watch one agent while you work with another.** Make the window see-through and follow what happens behind it. Hold `⌘` and click anywhere on a Draken window behind, and it comes to the front. "Click through" in the menu of the right click turns that off.
 
 Draken runs the agents you already have: anything that works in a terminal. It does not come with one of its own.
 
@@ -73,6 +73,7 @@ Right-click for everything you need: split, save, a new window, colors.
 | `⌘ {` `⌘ }` | less glow, more glow |
 | `⌘ ⌥ [` `⌘ ⌥ ]` | letters fainter, stronger |
 | `⌘ G` | background solid, or see-through again |
+| `⌘` click | bring the Draken window behind the mouse to the front |
 | `⌘ L` `⌘ ⇧ L` | next color of the letters, of the background |
 | `⌘ M` | next monster |
 | `⌘ R` | rain on or off |

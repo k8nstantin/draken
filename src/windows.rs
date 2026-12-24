@@ -99,11 +99,14 @@ impl Windows {
         }
     }
 
-    /// The nearest letter that shows through a window at a place of it in pixels: its window and its terminal.
+    /// What a click through a window brings, at a place of it in pixels: a window behind and a terminal of it. With
+    /// Cmd that is the nearest window that lies there, with the terminal there. Without, the nearest letter that
+    /// shows there.
     fn behind(
         &self,
         number: WindowNumber,
         at: [f32; 2],
+        with_cmd: bool,
         now: Instant,
     ) -> Option<(WindowNumber, Number)> {
         let mut windows = self.order.iter().skip_while(|one| one.number != number);
@@ -121,6 +124,9 @@ impl Windows {
             ];
             if !(0.0..window[0]).contains(&inside[0]) || !(0.0..window[1]).contains(&inside[1]) {
                 continue;
+            }
+            if with_cmd {
+                return one.desk.lies(inside).map(|terminal| (one.number, terminal));
             }
             match one.desk.shows(inside, now) {
                 Showing::Letter(terminal) => return Some((one.number, terminal)),
@@ -177,8 +183,9 @@ impl Windows {
                     left.push((last, Order::Front));
                 }
             }
-            Order::Through(at) => {
-                if let Some((window, terminal)) = self.behind(number, at, now) {
+            Order::Through(click) => {
+                if let Some((window, terminal)) = self.behind(number, click.at, click.with_cmd, now)
+                {
                     if let Some(desk) = self.desk_mut(window) {
                         desk.select(terminal);
                     }

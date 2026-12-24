@@ -21,7 +21,7 @@ const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 /// A place in each of three parts, from which the menu has room to the right or to the left.
 const PARTS: [[f32; 2]; 3] = [[100.0, 100.0], [400.0, 100.0], [700.0, 100.0]];
 /// The menu with six themes in it: its width and its height with these letters.
-const MENU: [f32; 2] = [316.0, 366.0];
+const MENU: [f32; 2] = [316.0, 400.0];
 /// The six themes, with the names Draken gives them.
 const THEMES: [(&str, Kind); 6] = [
     ("#4fd8ff", Kind::Squid),
@@ -133,8 +133,8 @@ fn assert_whole(sheet: &Sheet, [wide, high]: [f32; 2], at: [f32; 2]) {
     assert!(left >= 0.0 && top >= 0.0, "{at:?}");
     assert!(left + w <= wide && top + h <= high, "{at:?}");
     let acts = sheet.pieces.iter().filter(|one| one.act.is_some());
-    // Seven lines, for Copy is faint, and six colours, six monsters and six themes.
-    assert_eq!(acts.clone().count(), 7 + 18, "{at:?}");
+    // Eight lines, for Copy is faint, and six colours, six monsters and six themes.
+    assert_eq!(acts.clone().count(), 8 + 18, "{at:?}");
     for piece in acts {
         let [x, y, w, h] = piece.place;
         assert!(w > 0.0 && h > 0.0 && x >= left && y >= top, "{piece:?}");
@@ -165,7 +165,7 @@ fn the_menu_is_whole_inside_the_window_wherever_it_is_clicked() {
 fn every_line_does_what_it_says_once_and_for_the_part_that_was_clicked() {
     /// What there is to see when a line was clicked in the menu of the second part.
     type Check = fn(&Table) -> bool;
-    let lines: [(Command, Check); 8] = [
+    let lines: [(Command, Check); 9] = [
         (Command::Copy, |table| {
             table.world.state.lock().unwrap().clipboard.as_deref() == Some("of the second")
         }),
@@ -183,6 +183,9 @@ fn every_line_does_what_it_says_once_and_for_the_part_that_was_clicked() {
         (Command::Save, |table| {
             let saved = &table.world.state.lock().unwrap().saved;
             saved.iter().map(|one| one.text.as_str()).eq(["text 1\n"])
+        }),
+        (Command::FlipClickThrough, |table| {
+            !table.desk.config().click_through
         }),
         (Command::Settings, |table| {
             let sheets = table.desk.sheets();
@@ -241,6 +244,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         ["New window", "⌘N"],
         ["New terminal", "⌘T"],
         ["Save the text", "⌘S"],
+        ["Click through", "on"],
         ["Settings", "⌘,"],
         ["Close this split", "⌘W"],
     ];
