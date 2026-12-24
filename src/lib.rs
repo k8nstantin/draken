@@ -4,6 +4,7 @@
 //! chip. The edge uses the core, never the other way round.
 
 pub mod app;
+pub mod arrows;
 pub mod bar;
 pub mod boxes;
 pub mod cells;
@@ -46,8 +47,10 @@ pub mod panel;
 pub mod parts;
 pub mod past;
 pub mod paste;
+pub mod pointer;
 pub mod prompt;
 pub mod rain;
+pub mod redraw;
 pub mod rows;
 pub mod saving;
 pub mod screen;

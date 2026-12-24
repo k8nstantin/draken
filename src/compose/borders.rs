@@ -1,10 +1,13 @@
-//! What lies between the splits: thin lines, the fire around the selected one, and a red line around one that calls.
+//! What lies around the splits: thin lines, the fire around the selected one, a red line around one that calls, and the
+//! part of the edge that is lit.
 
 use std::time::Duration;
 
 use super::{Composer, View};
 use crate::fire::{Hearth, fire, outline};
 use crate::frame::{Paint, Quad};
+use crate::grab::Near;
+use crate::menu::grown;
 use crate::theme::Colour;
 use crate::units::{wave, whole};
 
@@ -12,6 +15,9 @@ use crate::units::{wave, whole};
 const STILL: Duration = Duration::from_millis(900); // constant: one with flames on every side
 /// How dark the lines are in the window with the keys, and in one behind it. constant: the look of the lines.
 const DARK: [f32; 2] = [0.45, 0.75];
+/// How solid the lit part of the edge is, of 255, and the bright bar along its middle. constant: the look of the light.
+const LIT: [u8; 2] = [70, 235];
+
 /// What a radian of the red line's blinking takes in milliseconds: it blinks every 1.6 seconds.
 const BLINK: f64 = 255.0; // constant: slow enough to be calm, and still seen from the side
 
@@ -30,9 +36,9 @@ impl Composer<'_> {
         let [in_front, behind] = DARK;
         let dark = if scene.in_front { in_front } else { behind };
         for view in views.iter().take(views.len().saturating_sub(1)) {
-            let [left, top, width, height] = scene.layout.hearth(&view.room);
+            let [left, top, width, height] = scene.layout.between(&view.room);
             let thin = scene.layout.scale;
-            let line = [left + width - thin / 2.0, top, thin, height];
+            let line = [left + (width - thin) / 2.0, top, thin, height];
             let ink = view.letters.toward(Colour::BLACK, dark);
             self.quads.push(Quad::plain(line, ink, 255, Paint::Always));
         }
@@ -55,6 +61,31 @@ impl Composer<'_> {
                 let bar = Quad::plain(place, view.letters, 150, Paint::Always);
                 self.quads.push(bar);
             }
+        }
+    }
+
+    /// The side, the corner or the line that the mouse can pull where it is.
+    pub(super) fn lit(&mut self) {
+        let scene = self.scene;
+        let view = |number| scene.views.iter().find(|view| view.number == number);
+        let (Some(near), Some(front)) = (scene.near, scene.selected.and_then(view)) else {
+            return;
+        };
+        let parts = match near {
+            Near::Side(pull) => scene.layout.sides(pull),
+            Near::Line(line) => {
+                let left = scene.places.get(line).and_then(|place| view(place.number));
+                [left.map(|left| scene.layout.between(&left.room)), None]
+            }
+        };
+        // The bar takes the middle third, and keeps as far from the ends as from the sides.
+        let free = scene.layout.edge / 3.0;
+        for place in parts.into_iter().flatten() {
+            let [ground, bar] = LIT;
+            let ground = Quad::plain(place, front.letters, ground, Paint::Always);
+            let inner = grown(place, -free);
+            let bar = Quad::plain(inner, front.letters, bar, Paint::Always);
+            self.quads.extend([ground, bar]);
         }
     }
 

@@ -14,7 +14,7 @@ use draken::prompt::MARK;
 use draken::store::{Fonts, Upload};
 
 use super::support::chip::{Chip, Picture};
-use super::support::table::{Blocks, Table};
+use super::support::table::{Blocks, Table, with_edge};
 use super::support::world::World;
 
 const SIZE: [u32; 2] = [824, 520];
@@ -50,7 +50,7 @@ impl Canvas for Glass {
 /// A window with two splits, the right one selected, with nothing in them.
 fn two(settings: &str) -> (Table, Glass) {
     let world = World::default();
-    world.edit(settings);
+    world.edit(&with_edge(settings));
     let mut table = Table::in_world(Arc::new(world));
     table.wait_for(|table| {
         let mut orders = table.orders.iter();

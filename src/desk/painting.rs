@@ -182,6 +182,7 @@ impl Desk {
             in_front: !still,
             notice: said.or(ended),
             sheets: &sheets,
+            near: self.pointer.near,
         };
         // A full store is emptied, and then it holds what this frame needs, and no more.
         if compose(&scene, &mut self.stock, &mut **fonts, &mut self.frame).is_err() {

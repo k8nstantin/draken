@@ -38,6 +38,8 @@ stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
 new_look = "start"
 # How wide the fire around the selected split is, in points; 0 makes it a plain line.
 fire_width = 6.0
+# How wide the edge is that resizes a window, and the line between two splits, in points; 0 is none.
+edge_points = 16.0
 
 # --- Letters ---
 
@@ -120,10 +122,8 @@ start_columns = 110
 start_rows = 32
 # How soon a second click makes a double click.
 double_click_ms = 400
-# How long the mouse is held still on a window until it moves or resizes it; 0 is never.
+# How long the mouse is held still on a window until it moves it; 0 is never.
 grab_hold_ms = 500
-# How near to an edge, in points, a held mouse resizes the window instead of moving it.
-grab_edge_points = 40.0
 # How far to scroll, in points, for a whole dissolve.
 dissolve_points = 400.0
 

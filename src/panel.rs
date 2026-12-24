@@ -165,13 +165,13 @@ impl Panel {
     /// Lays all of it out.
     fn page(&self, facts: &Facts<'_>) -> Page {
         let Ground {
-            window,
+            inside: [left, above, most_wide, most_high],
             strip: top,
             scale,
             ..
         } = facts.ground;
-        let wide = (WIDE * scale).min(window[0]);
-        let high = (window[1] - top).max(1.0);
+        let wide = (WIDE * scale).min(most_wide);
+        let high = (above + most_high - top).max(1.0);
         let mut tabs = Strips::new(facts.ground, wide - 2.0 * SIDE * scale);
         self.tabs(&mut tabs);
         let mut head = tabs.done();
@@ -208,7 +208,7 @@ impl Panel {
             last -= 1;
         }
         Page {
-            place: [window[0] - wide, top, wide, high],
+            place: [left + most_wide - wide, top, wide, high],
             head,
             list,
             last,
@@ -384,10 +384,10 @@ struct Page {
 mod tests {
     use super::*;
 
-    fn facts(config: &Config, window: [f32; 2]) -> Facts<'_> {
+    fn facts(config: &Config, [width, height]: [f32; 2]) -> Facts<'_> {
         Facts {
             ground: Ground {
-                window,
+                inside: [0.0, 0.0, width, height],
                 strip: 28.0,
                 scale: 1.0,
                 cell: [8.0, 16.0],
@@ -424,7 +424,7 @@ mod tests {
                 let middle = [x + wide / 2.0, y + high / 2.0];
                 assert_eq!(sheet.at(middle), Some(act));
                 assert!(
-                    middle[1] < facts.ground.window[1],
+                    middle[1] < facts.ground.inside[3],
                     "{act:?} is out of reach"
                 );
                 if !found.contains(act) {

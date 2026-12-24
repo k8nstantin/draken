@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
-COPY, WINIT, BUILD, REPORT = (PLACE / name for name in ("copy", "winit", "build", "last.log"))
+COPY, WINIT, BUILD, REPORT, FAILED = (PLACE / name for name in ("copy", "winit", "build", "last.log", "failed"))
 SCRIPT = Path(__file__).with_name("script.rs")
 
 LONGEST_SECS = 600
@@ -42,11 +42,11 @@ BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
 
 # What is changed in the copies: the file, the words that stand there once, and the words that take their place.
 CHANGES = [
-    (COPY / "Cargo.toml", 'features = ["std", "NSCursor", "NSEvent"] }',
-     'features = ["std", "NSCursor", "NSEvent", "NSGraphicsContext", "NSApplication", "NSResponder", '
-     '"NSRunningApplication", "NSWindow", "NSView", "NSScreen", "NSImage"] }\nobjc2 = "0.6"\n'
-     'objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", '
-     '"NSDate", "NSProcessInfo", "NSArray"] }'),
+    (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow"] }',
+     'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow", '
+     '"NSGraphicsContext", "NSRunningApplication", "NSView", "NSScreen", "NSButton", "NSControl"] }'),
+    (COPY / "Cargo.toml", 'features = ["std", "NSData", "NSGeometry"] }',
+     'features = ["std", "NSData", "NSGeometry", "NSString", "NSDate", "NSProcessInfo", "NSArray"] }'),
     (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
@@ -59,8 +59,9 @@ CHANGES = [
     (COPY / "src/app.rs", "fn user_event(&mut self, _: &ActiveEventLoop, news: News) {\n        match news {\n",
      "fn user_event(&mut self, events: &ActiveEventLoop, news: News) {\n        match news {\n"
      "            News::Script(work) => work(self, events),\n"),
-    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => {\n",
-     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"),
+    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),\n",
+     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"
+     "            mouse(desk, shown.mods, button, state);\n        }\n"),
     # It opens on top, without the keyboard.
     (COPY / "src/app.rs", "        .with_default_menu(false)\n",
      "        .with_default_menu(false)\n"
@@ -314,7 +315,12 @@ def main():
         report = Report()
         drive(program, str(home), options.full_screen, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
+        before = len(report.failed)
         read_files(home, report)
+        shutil.rmtree(FAILED, ignore_errors=True)
+        if len(report.failed) > before:
+            shutil.copytree(home / "draken", FAILED)
+            report.line(f"note  the saved files are kept in {FAILED}")
     except (CannotRun, OSError) as cause:
         print(f"qa: {cause}", file=sys.stderr)
         return 2

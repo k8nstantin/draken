@@ -35,7 +35,8 @@ fn a_frame_of_three_full_terminals_is_cheap() {
     let mut live = Live::new(
         "frame",
         FULL,
-        "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3",
+        // Without an edge: that is the most a window can show.
+        "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3\nedge_points = 0.0",
     );
     live.desk.command(Command::NewTerminal, Instant::now());
     live.desk.command(Command::NewTerminal, Instant::now());
@@ -245,7 +246,8 @@ fn the_letters_are_there_within_a_second() {
     live.run_until("the text", |live| live.shows("hello"));
     let took = start.elapsed();
     let picture = live.chip.borrow().read();
-    let row = picture.height * 28 / 1440 + 10;
+    // Below the edge of 16 points and the strip of 28.
+    let row = picture.height * 44 / 1440 + 10;
     assert!(
         (0..200).any(|x| picture.at(x, row)[1] > 200),
         "the letters are on the picture"

@@ -167,7 +167,12 @@ impl Desk {
             (config.font_size * 0.602).round(),
             (config.font_size * config.line_height).round(),
         ];
-        let size = Layout::window_for(config.start_columns, config.start_rows, cell);
+        let size = Layout::window_for(
+            config.start_columns,
+            config.start_rows,
+            cell,
+            config.edge_points,
+        );
         self.orders.push(Order::Open(size));
         self.orders.push(Order::Blur(self.config.glass_blur));
     }

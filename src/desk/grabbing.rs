@@ -4,17 +4,12 @@ use std::time::Instant;
 
 use super::pointer::Holding;
 use super::{Desk, Order};
-use crate::grab::pull_at;
+use crate::grab::Pull;
 use crate::keys::Mods;
 use crate::mouse::{Act, Button};
 use crate::outside::Select;
 
 impl Desk {
-    /// Says whether the window fills the screen. There it cannot be grabbed.
-    pub const fn fills_screen(&mut self, filling: bool) {
-        self.pointer.filling = filling;
-    }
-
     /// When a press on a terminal grabs the window, if the mouse rests until then; `None` is never.
     pub(super) fn may_grab(&self, button: Button, mods: Mods, now: Instant) -> Option<Instant> {
         let after = self.config.grab_hold_ms;
@@ -41,7 +36,7 @@ impl Desk {
         )
     }
 
-    /// The mouse has rested long enough: it takes hold of the window, and the press means nothing else any more.
+    /// The mouse has rested long enough: the window moves with it, and the press means nothing else any more.
     pub(super) fn grab(&mut self, now: Instant) {
         if self.covered() || self.stack.front().is_none() {
             self.stop_resting(now);
@@ -53,15 +48,14 @@ impl Desk {
         }
         self.pointer.click = None;
         self.pointer.holding = Holding::Grabbed;
-        let edge_points = self.config.grab_edge_points;
-        let pull = pull_at(&self.layout, self.pointer.pressed, edge_points);
-        self.orders.push(Order::Grab(pull));
+        self.orders.push(Order::Grab(Pull::WHOLE));
     }
 
     /// The button that held the window came up.
     pub(super) fn let_go_of_window(&mut self) {
         self.pointer.holding = Holding::Nothing;
         self.orders.push(Order::LetGo);
+        self.look_at_edge();
     }
 
     /// The press will not grab the window. A program that does not know of it yet hears of it now.

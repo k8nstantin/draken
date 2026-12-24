@@ -131,7 +131,7 @@ fn change(table: &mut Table, about: &About, wanted: &Value) {
 fn every_parameter_can_be_changed_and_put_back_and_refuses_what_it_may_not_be() {
     for about in Config::about() {
         let name = about.name;
-        let mut table = open("");
+        let mut table = open("edge_points = 16.0");
         table.choose(&Act::Tab(about.tab));
         let start = entry(&Config::default(), name).value;
         let wanted = another(name, &about.control);

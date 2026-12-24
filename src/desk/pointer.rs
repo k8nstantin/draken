@@ -1,8 +1,10 @@
-//! The mouse: selecting, scrolling, the small monsters, and the gesture that dissolves a terminal.
+//! The mouse: selecting, the small monsters, and what a button holds.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{Desk, Order};
+use crate::arrows::Way;
+use crate::grab::Near;
 use crate::keys::Mods;
 use crate::layout::Under;
 use crate::menu::Menu;
@@ -12,9 +14,7 @@ use crate::parts::Across;
 use crate::prompt::{CELLS, ROWS, live_mark};
 use crate::stack::Number;
 use crate::terminal::Terminal;
-
-/// How long the wheel must rest before it can dissolve again.
-const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
+use crate::theme::Colour;
 
 /// What a button that is down is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -38,7 +38,7 @@ pub(super) enum Holding {
 
 /// What the mouse points at.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Target {
+pub(super) enum Target {
     /// The small monster with this place in the row.
     SmallMonster(usize),
     /// The strip at the top.
@@ -64,6 +64,10 @@ pub(super) struct Pointer {
     pub(super) rests: Option<Instant>,
     /// Whether the window fills the screen, where it cannot be grabbed.
     pub(super) filling: bool,
+    /// The side or the line that is lit, because the mouse is there.
+    pub(super) near: Option<Near>,
+    /// The arrows the window was told to show.
+    pub(super) shown: Option<(Way, Colour)>,
     /// Whether the left button went down with Control held: then it is the right one until it comes up.
     turned: bool,
     /// Where the button went down last on a cell.
@@ -71,20 +75,22 @@ pub(super) struct Pointer {
     /// The last press on a cell, and how many came before it on the same one.
     pub(super) click: Option<(Instant, Spot, usize)>,
     /// The part of a row the wheel has turned so far.
-    wheel: f32,
+    pub(super) wheel: f32,
     /// The way the wheel turned when it began to dissolve.
-    way: f32,
+    pub(super) way: f32,
     /// Since when the wheel turns without being heard, after a dissolve was let go.
-    ignored: Option<Instant>,
+    pub(super) ignored: Option<Instant>,
 }
 
 impl Desk {
-    fn target(&self) -> Target {
+    pub(super) fn target(&self) -> Target {
         let count = self.terminals.len();
         let [x, y] = match self.layout.under(self.pointer.at, self.bulge(), count) {
             Under::SmallMonster(index) => return Target::SmallMonster(index),
             Under::Strip => return Target::Strip,
             Under::Below(place) => place,
+            // Only what does not pull the window asks this: the cell beside the edge.
+            Under::Edge(_) => self.flat(),
         };
         let number = match self.parts.at(x, &self.layout) {
             Some(Across::Line(line)) => return Target::Line(line),
@@ -140,7 +146,7 @@ impl Desk {
     /// The mouse is at another place, in pixels.
     pub fn mouse_moved(&mut self, at: [f32; 2], mods: Mods, now: Instant) {
         self.pointer.at = at;
-        if self.is_kept(now) || self.moved_on_sheet(self.flat(), now) {
+        if self.is_kept(now) || self.moved_on_edge() || self.moved_on_sheet(self.flat(), now) {
             return;
         }
         let Some(front) = self.stack.front() else {
@@ -221,7 +227,10 @@ impl Desk {
         self.stop_resting(now);
         self.pointer.turned = button == Button::Left && mods.has(Mods::CTRL);
         let button = self.turned(button);
-        if self.wake_from_rain(now) || self.pressed_on_sheet(button, self.flat(), now) {
+        if self.wake_from_rain(now)
+            || self.pressed_on_edge(button, mods)
+            || self.pressed_on_sheet(button, self.flat(), now)
+        {
             return;
         }
         if button == Button::Right {
@@ -344,6 +353,7 @@ impl Desk {
             return;
         }
         let holding = std::mem::take(&mut self.pointer.holding);
+        self.look_at_edge();
         if holding == Holding::Selecting && !self.covered() {
             self.clicked(self.pointer.pressed, mods, now);
         }
@@ -390,110 +400,5 @@ impl Desk {
         };
         self.send_to(number, bytes, now);
         true
-    }
-
-    /// The wheel turned by so many pixels; above zero is away from the operator.
-    pub fn wheel(&mut self, pixels: f32, mods: Mods, now: Instant) {
-        if self.wheel_on_sheet(pixels) {
-            return;
-        }
-        if mods.has(Mods::CMD) && mods.has(Mods::OPTION) {
-            self.pull(pixels, now);
-            return;
-        }
-        if self.wake_from_rain(now) {
-            return;
-        }
-        self.pointer.wheel += pixels / self.row_height();
-        let lines = self.pointer.wheel.trunc();
-        self.pointer.wheel -= lines;
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a wheel turns by a few rows, and a cast stops at the end"
-        )]
-        let lines = lines as i32;
-        if lines != 0 {
-            self.scroll(lines, mods, now);
-        }
-    }
-
-    /// Scrolls the terminal under the mouse. Which one is selected does not change.
-    fn scroll(&mut self, lines: i32, mods: Mods, now: Instant) {
-        let Some(number) = self.pointed() else {
-            return;
-        };
-        let Some(terminal) = self.terminals.get_mut(&number) else {
-            return;
-        };
-        let modes = terminal.modes();
-        let count = usize::try_from(lines.unsigned_abs())
-            .unwrap_or(1)
-            .min(terminal.size().rows);
-        if modes.mouse != Asked::Nothing && !mods.has(Mods::SHIFT) {
-            let Target::Cell(_, spot) = self.target() else {
-                return;
-            };
-            let button = if lines > 0 {
-                Button::WheelUp
-            } else {
-                Button::WheelDown
-            };
-            for _ in 0..count {
-                self.report(number, (button, Act::Press), spot, mods, now);
-            }
-        } else if modes.full_screen {
-            // A full-screen program keeps no lines to scroll in: it gets arrow keys, as in every terminal.
-            let way = if lines > 0 { "A" } else { "B" };
-            let start = if modes.keys.application_cursor {
-                "\x1bO"
-            } else {
-                "\x1b["
-            };
-            self.send_to(
-                number,
-                format!("{start}{way}").repeat(count).into_bytes(),
-                now,
-            );
-        } else {
-            if let Some(shell) = terminal.shell() {
-                shell.scroll(Scroll::Lines(lines));
-            }
-            terminal.stale = true;
-            self.pacing.changed = true;
-        }
-    }
-
-    /// Dissolves the front terminal as far as the wheel turns, whichever way it turned first.
-    fn pull(&mut self, pixels: f32, now: Instant) {
-        let resting = self
-            .pointer
-            .ignored
-            .is_none_or(|since| now.saturating_duration_since(since) >= REST);
-        // In a split window nothing of the same window lies behind.
-        if !resting || self.stack.settling() || self.parts.split() {
-            self.pointer.ignored = Some(now);
-            return;
-        }
-        self.pointer.ignored = None;
-        self.last_input = now;
-        if !self.stack.held() {
-            self.pointer.way = pixels.signum();
-        }
-        let whole = self.config.dissolve_points * self.layout.scale;
-        self.stack.pull(
-            pixels * self.pointer.way / whole,
-            now,
-            self.config.dissolve_settle_ms,
-        );
-        self.pacing.changed = true;
-    }
-
-    /// The operator let go of the wheel, or of the keys held with it.
-    pub fn let_go(&mut self, now: Instant) {
-        if self.stack.held() {
-            self.stack.let_go(now);
-            self.pointer.ignored = Some(now);
-            self.pacing.changed = true;
-        }
     }
 }

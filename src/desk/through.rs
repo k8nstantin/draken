@@ -90,8 +90,10 @@ impl Desk {
     #[must_use]
     pub fn lies(&self, at: [f32; 2]) -> Option<Number> {
         let front = self.stack.front();
-        let Under::Below([x, _]) = self.layout.under(at, self.bulge(), self.terminals.len()) else {
-            return front;
+        let x = match self.layout.under(at, self.bulge(), self.terminals.len()) {
+            Under::Below([x, _]) => x,
+            Under::Edge(_) => self.layout.seen(at, self.bulge())[0],
+            Under::SmallMonster(_) | Under::Strip => return front,
         };
         match self.parts.at(x, &self.layout) {
             Some(Across::Split(number)) => Some(number),

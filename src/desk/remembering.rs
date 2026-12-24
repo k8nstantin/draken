@@ -163,6 +163,9 @@ impl Desk {
             self.set_letters();
             self.fit();
         }
+        if old.edge_points.to_bits() != self.config.edge_points.to_bits() {
+            self.lay_edge();
+        }
         if old.glass_blur != self.config.glass_blur {
             self.orders.push(Order::Blur(self.config.glass_blur));
         }

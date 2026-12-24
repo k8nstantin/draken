@@ -60,9 +60,9 @@ fn no_shell_starts_before_the_settings_are_known() {
 #[test]
 fn a_change_of_the_file_takes_effect_while_running() {
     let mut table = Table::new("letters = \"#00ff41\"");
-    table
-        .world
-        .edit("letters = \"#ff0000\"\nrain = 0.0\nglass_blur = true\nfont_size = 30");
+    table.world.edit(
+        "letters = \"#ff0000\"\nrain = 0.0\nglass_blur = true\nfont_size = 30\nedge_points = 0.0",
+    );
     table.pass(SECOND);
     table.settle();
     assert_eq!(table.desk.config().rain, 0.0);

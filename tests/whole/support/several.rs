@@ -13,7 +13,7 @@ use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
-use super::table::{Blocks, Paper, Shown, chance, place_of, sessions};
+use super::table::{Blocks, Paper, Shown, chance, place_of, sessions, with_edge};
 use super::text::screen;
 use super::world::{Strings, World};
 
@@ -34,7 +34,7 @@ impl Several {
     /// Draken with its first window open.
     pub fn new(settings: &str) -> Self {
         let world = Arc::new(World::default());
-        world.edit(settings);
+        world.edit(&with_edge(settings));
         let (wake, woken) = sync_channel(1);
         let ways = Ways {
             outside: Arc::clone(&world) as Arc<dyn Outside>,

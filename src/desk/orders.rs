@@ -1,6 +1,8 @@
 //! What a desk wants done with its window, or with others.
 
+use crate::arrows::Way;
 use crate::grab::Pull;
+use crate::theme::Colour;
 
 /// Something the window has to do.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,6 +23,8 @@ pub enum Order {
     Grab(Pull),
     /// The mouse holds the window no longer.
     LetGo,
+    /// The pointer shows arrows along this way, in this colour; with none it is the usual one.
+    Point(Option<(Way, Colour)>),
     /// Let the Dock icon bounce once.
     Attention,
     /// Open another window.

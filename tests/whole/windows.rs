@@ -212,7 +212,7 @@ fn what_is_remembered_holds_in_every_window() {
     assert_eq!(remembered(&mut several, "glow"), None);
     // The panel remembers from every window, and it holds in all of them.
     several.cmd(',');
-    several.wheel(-400.0);
+    several.wheel(-460.0);
     several.choose(&Act::Set("effects", "clean".into()));
     several.press(Key::Escape, "", Mods::NONE);
     let effects = [1, 2].map(|number| several.desk(number).config().effects);
