@@ -1,0 +1,310 @@
+//! Each budget, measured. The numbers are printed, so that they can be compared from one time to the next.
+
+use std::io::Write;
+use std::time::{Duration, Instant};
+
+use draken::commands::Command;
+use draken::prompt::MARK;
+
+use super::live::{Live, memory};
+
+/// Fills the screen with coloured text, the last rows of it behind monsters and signs, then echoes what is typed.
+const FULL: &str = r#"i=0; while [ $i -lt 95 ]; do
+printf '\033[3%dm%s\033[1;3%dm%s\033[0m%s\n' $((i%8)) "$(printf 'The quick brown fox jumps %.0s' 1 2 3 4)" $((i%7)) "$(printf 'over_the lazy {dog} [%.0s' 1 2 3 4)" "$(printf '0123456789 abcdefghij %.0s' 1 2 3 4)"
+i=$((i+1)); done; i=0; while [ $i -lt 9 ]; do printf '~ \364\217\202\240     >>> %s\n' "$(printf 'The quick brown fox jumps %.0s' 1 2 3 4 5 6 7 8 9 10)"; i=$((i+1)); done
+echo ready; printf '~ \364\217\202\240     >>> '; exec cat"#;
+
+fn report(what: &str, value: impl std::fmt::Display) {
+    writeln!(std::io::stderr(), "BUDGET {what}: {value}").unwrap();
+}
+
+/// The middle value and the one that 95 of 100 stay under.
+fn middle_and_most(mut values: Vec<Duration>) -> (Duration, Duration) {
+    values.sort();
+    (values[values.len() / 2], values[values.len() * 95 / 100])
+}
+
+/// The least of some rounds. Other programs take cores and the chip away from this one, and a round they disturb says
+/// more about them; what Draken itself needs shows in the round they disturb least.
+fn least(rounds: &[Duration]) -> Duration {
+    rounds.iter().copied().min().unwrap()
+}
+
+#[test]
+fn a_frame_of_three_full_terminals_is_cheap() {
+    let mut live = Live::new(
+        "frame",
+        FULL,
+        "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3",
+    );
+    live.desk.command(Command::NewTerminal, Instant::now());
+    live.desk.command(Command::NewTerminal, Instant::now());
+    live.run_until("the text", |live| {
+        live.shows("ready") && live.desk.settled()
+    });
+    let screen = &live.desk.terminal(3).unwrap().screen;
+    report("cells", format!("{} x {}", screen.columns, screen.rows));
+    // 5120 x 2880 at 14 pt, less the margins and the strip.
+    assert!(screen.columns * screen.rows > 24_000);
+    let monsters = screen.cells.iter().filter(|cell| cell.char == MARK).count();
+    assert_eq!(monsters, 10);
+    assert_cheap(&mut live);
+}
+
+#[test]
+fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
+    let mut live = Live::new(
+        "splits",
+        FULL,
+        "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3\nfire_width = 12",
+    );
+    for smaller in 0..3 {
+        live.run_until("the text", |live| {
+            live.desk.settled() && live.shows("ready")
+        });
+        live.desk.command(Command::Split, Instant::now());
+        for _ in 0..smaller {
+            live.desk.command(Command::Smaller, Instant::now());
+        }
+    }
+    live.run_until("the text", |live| {
+        live.desk.settled() && live.shows("ready")
+    });
+    let sizes: Vec<f32> = (1..=4)
+        .map(|number| live.desk.terminal(number).unwrap().print.points)
+        .collect();
+    assert_eq!(sizes, [14.0, 14.0, 13.0, 11.0]);
+    live.desk.command(Command::Settings, Instant::now());
+    assert_eq!(
+        (live.desk.parts().row().len(), live.desk.sheets().len()),
+        (4, 1)
+    );
+    assert_cheap(&mut live);
+}
+
+/// Frames in which everything moves take the main thread and the chip no longer than they may.
+fn assert_cheap(live: &mut Live) {
+    let rounds: Vec<Duration> = (0..5)
+        .map(|_| middle_and_most(frames(live, 50)).0)
+        .collect();
+    report(
+        "main thread, one frame, the middle of each round",
+        format!("{rounds:?}"),
+    );
+    *live.work.borrow_mut() = Some(Vec::new());
+    live.run_until("the chip", |live| {
+        live.work
+            .borrow()
+            .as_ref()
+            .is_some_and(|work| work.len() >= 60)
+    });
+    let chip = live.work.take().unwrap();
+    report(
+        "graphics chip, one frame, least",
+        format!("{:?}", least(&chip)),
+    );
+    report(
+        "graphics chip, one frame, middle",
+        format!("{:?}", middle_and_most(chip.clone()).0),
+    );
+    assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");
+    assert!(least(&chip) <= Duration::from_millis(8), "{chip:?}");
+}
+
+/// What the main thread did for each of so many frames, all of them with a key in it.
+fn frames(live: &mut Live, count: usize) -> Vec<Duration> {
+    let mut work = Vec::with_capacity(count);
+    while work.len() < count {
+        let before = live.handed.borrow().len();
+        live.desk.text("x", Instant::now());
+        let took = live.turn();
+        if live.handed.borrow().len() > before {
+            live.chip.borrow().wait();
+            work.push(took);
+        }
+    }
+    work
+}
+
+#[test]
+fn a_key_is_on_its_way_to_the_screen_within_a_frame() {
+    let mut live = Live::new("key", FULL, "effects = \"glow\"");
+    live.run_until("the text", |live| {
+        live.shows("ready") && live.desk.settled()
+    });
+    let mut took = Vec::new();
+    for number in 0..50_u32 {
+        // Fingers know nothing of frames, so the keys come at every distance from the last one.
+        let after = Duration::from_micros(16_667) * (number * 7 % 50) / 50;
+        let seen = live.handed.borrow().len();
+        live.run_until("a frame", |live| live.handed.borrow().len() > seen);
+        let key = Instant::now() + after;
+        while Instant::now() < key {
+            std::hint::spin_loop();
+        }
+        let start = Instant::now();
+        live.desk.text("k", start);
+        let text = "k".repeat(usize::try_from(number).unwrap() + 1);
+        live.run_until("the letter", |live| live.shows(&text));
+        took.push(live.handed.borrow().last().unwrap().duration_since(start));
+    }
+    let (middle, most) = middle_and_most(took);
+    report(
+        "key to frame, middle and 95 of 100",
+        format!("{middle:?} {most:?}"),
+    );
+    assert!(
+        middle <= Duration::from_micros(16_667 + 5_000),
+        "{middle:?}"
+    );
+}
+
+#[test]
+fn a_hundred_mebibytes_of_output_pass_while_frames_and_keys_go_on() {
+    // The lines the budget was set with, out of a file with `cat`: `head` would write them one by one, and then it is
+    // the slow one.
+    let flood =
+        "while read go; do cat \"$(dirname \"$0\")/flood\"; echo; echo \"finished $go\"; done";
+    let mut live = Live::new("flood", flood, "effects = \"glow\"");
+    let line = " the quick brown fox jumps over the lazy dog and keeps running\n";
+    let lines = (100 << 20) / (line.len() + 7);
+    let text = (1_000_000..1_000_000 + lines).map(|number| format!("{number}{line}"));
+    live.write("flood", &text.collect::<String>());
+    live.run_until("the program", |live| {
+        live.desk.settled() && live.handed.borrow().len() > 2
+    });
+    rest(&mut live);
+    let before = memory();
+    let mut rounds = Vec::new();
+    for round in ["one", "two", "three"] {
+        let first = live.handed.borrow().len();
+        let start = Instant::now();
+        live.desk.text(&format!("{round}\n"), start);
+        live.run_until("the end", |live| live.shows(&format!("finished {round}")));
+        let took = start.elapsed();
+        let last = format!("{} the quick brown fox", 1_000_000 + lines - 1);
+        assert!(live.shows(&last), "the last line is there");
+        let frames = live.handed.borrow()[first..].to_vec();
+        let gap = frames.windows(2).map(|two| two[1] - two[0]).max().unwrap();
+        report(
+            "100 MiB",
+            format!("{took:?}, {} frames, longest gap {gap:?}", frames.len()),
+        );
+        rounds.push((took, gap));
+    }
+    let at_the_end = memory();
+    rest(&mut live);
+    let after = memory();
+    report(
+        "memory before, at the end and after",
+        format!("{before:.0} MiB, {at_the_end:.0} MiB, {after:.0} MiB"),
+    );
+    assert!(
+        after - before <= 150.0,
+        "more than the lines that stay in memory: {before} {after}"
+    );
+    // The round that other programs disturbed least, as with the frames.
+    let (took, gap) = *rounds.iter().min().unwrap();
+    assert!(took <= Duration::from_secs(4), "{rounds:?}");
+    assert!(gap <= Duration::from_millis(100), "{rounds:?}");
+}
+
+/// Lets time pass until the keepers of old lines have tidied up.
+fn rest(live: &mut Live) {
+    let end = Instant::now() + Duration::from_millis(1_500); // constant: longer than they wait for that
+    live.run_until("the end of the pause", |_| Instant::now() > end);
+}
+
+#[test]
+fn memory_stays_inside_its_bounds() {
+    let fill = "seq -f %.0f 1 12000; echo filled; exec cat";
+    let mut live = Live::new("memory", fill, "effects = \"full\"");
+    live.run_until("the text", |live| {
+        live.shows("filled") && live.desk.settled()
+    });
+    rest(&mut live);
+    let one = memory();
+    live.desk.command(Command::NewTerminal, Instant::now());
+    live.run_until("the text", |live| {
+        live.desk.settled() && live.shows("filled")
+    });
+    rest(&mut live);
+    let two = memory();
+    report(
+        "memory, one terminal and each more",
+        format!("{one:.0} MiB, {:.0} MiB", two - one),
+    );
+    assert!(one <= 450.0, "{one}");
+    assert!(two - one <= 75.0, "{}", two - one);
+}
+
+#[test]
+fn the_letters_are_there_within_a_second() {
+    let start = Instant::now();
+    let mut live = Live::new("start", "echo hello; exec cat", "");
+    live.run_until("the text", |live| live.shows("hello"));
+    let took = start.elapsed();
+    let picture = live.chip.borrow().read();
+    let row = picture.height * 28 / 1440 + 10;
+    assert!(
+        (0..200).any(|x| picture.at(x, row)[1] > 200),
+        "the letters are on the picture"
+    );
+    report("start to letters, without the window", format!("{took:?}"));
+    assert!(took <= Duration::from_secs(1), "{took:?}");
+}
+
+#[test]
+fn another_window_is_soon_there_and_costs_little() {
+    let mut live = Live::new("windows", "echo hello; exec cat", "effects = \"full\"");
+    live.run_until("the text", |live| {
+        live.shows("hello") && live.handed.borrow().len() > 5
+    });
+    live.chip.borrow().wait();
+    let before = memory();
+    let mut took = Vec::new();
+    let mut more = Vec::new();
+    for _ in 0..3 {
+        let start = Instant::now();
+        let mut other = live.another();
+        other.run_until("the text", |live| live.shows("hello"));
+        other.chip.borrow().wait();
+        took.push(start.elapsed());
+        other.run_until("some frames", |live| live.handed.borrow().len() > 5);
+        more.push(memory() - before);
+    }
+    report("another window, to its letters", format!("{took:?}"));
+    report("another window, memory in MiB", format!("{more:.0?}"));
+    assert!(least(&took) <= Duration::from_millis(700), "{took:?}");
+    assert!(more[0] <= 230.0, "{more:?}");
+}
+
+#[test]
+fn a_terminal_where_nothing_happens_does_no_work() {
+    // Many lines, and then one without an end: whatever is in memory, the keeper of old lines comes to rest.
+    let fill = "seq 1 100000; head -c 9000000 /dev/zero | tr '\\0' x; echo; echo filled; exec cat";
+    let mut live = Live::new("rest", fill, "scrollback_lines = 0");
+    live.run_until("the text", |live| {
+        live.shows("filled") && live.desk.settled()
+    });
+    rest(&mut live);
+    let before = work();
+    std::thread::sleep(Duration::from_millis(1_500)); // real-time: nothing happens meanwhile // constant: long enough
+    let took = work() - before;
+    report("work in 1.5 s of rest", format!("{took:.2} s"));
+    assert!(took <= 0.05, "{took}");
+}
+
+/// The seconds of work this process has done so far.
+fn work() -> f64 {
+    let about = std::process::Command::new("ps")
+        .args(["-o", "cputime=", "-p", &std::process::id().to_string()])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(about.stdout).unwrap();
+    let parts = text
+        .trim()
+        .split(':')
+        .map(|part| part.parse::<f64>().unwrap());
+    parts.fold(0.0, |sum, part| sum * 60.0 + part)
+}

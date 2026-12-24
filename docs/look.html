@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>kterm look</title>
+<meta name="claude:search" content="Interactive preview of a Matrix-style terminal for Mac in black and fluorescent green. Fade the background and the letters separately, slide through a stack of terminals to the one behind, pick colours, font and size, and choose a pixel monster that lives at the prompt and reacts to commands and coding agents. Dark, glowing, digital rain. Also: terminal theme designer, prompt mascot picker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#020b06;--panel:#06170d;--line:#17452a;--ink:#d9ffe4;--soft:#8fc7a3;--hot:#00ff41}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,legend{font-family:"Pixelify Sans",ui-monospace,monospace;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,42px);font-weight:700}h2{font-size:26px;font-weight:500}
+header,main,footer{padding-inline:max(4vw,16px)}
+header{padding-block:18px 14px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+header p{margin:0;color:var(--soft)}
+#view{display:block;width:100%;height:clamp(400px,62vh,640px);touch-action:pan-y}
+#say{display:flex;gap:10px;align-items:center;padding-block:14px;flex-wrap:wrap}
+#say label{font-weight:600}#say input{flex:1 1 220px}
+input,select,button{font:inherit;font-size:16px;color:inherit;min-height:44px}
+input[type=text],select{background:#000;border:1px solid var(--line);border-radius:8px;padding:0 12px;width:100%}
+#cmd{font-family:ui-monospace,Menlo,monospace}
+input[type=range]{width:100%;accent-color:var(--hot);margin:0;display:block}
+input[type=color]{width:52px;padding:4px;background:#000;border:1px solid var(--line);border-radius:8px}
+button{background:#0b2a17;border:1px solid var(--line);border-radius:8px;padding:0 16px;cursor:pointer}
+button:hover{background:#114023}button[aria-pressed=true]{background:var(--hot);color:#001a07;border-color:var(--hot);font-weight:600}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 40px;padding-block:14px 40px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:14px;align-content:start}
+legend{font-size:26px;font-weight:500;padding:0;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dial span{display:flex;justify-content:space-between;font-weight:600}output{color:var(--hot);font-variant-numeric:tabular-nums}
+.sw{width:44px;padding:0}.wide{grid-column:1/-1}
+@media(min-width:1000px){main{grid-template-columns:repeat(3,minmax(0,1fr))}footer{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#mons{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#mons button{height:auto;padding:14px 8px 10px;display:grid;justify-items:center;gap:6px;background:#000}
+#mons button[aria-pressed=true]{color:var(--hot);box-shadow:inset 0 0 0 2px var(--hot)}
+#mons canvas{width:120px;height:104px}
+footer{background:var(--panel);padding-block:32px 44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 40px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;margin:14px 0 0}dt{font-weight:600;color:var(--hot);white-space:nowrap}dd{margin:0}
+pre{overflow-x:auto;background:#000;border:1px solid var(--line);border-radius:8px;padding:16px;font:15px/1.6 ui-monospace,Menlo,monospace;color:var(--hot);margin:14px 0}
+small{font-size:14px;color:var(--soft)}
+</style></head><body>
+<header><h1>kterm look</h1><p>Three sample terminals, stacked. The small monsters at the top right show what each one is doing: click one to bring it forward.</p></header>
+<canvas id="view" role="img" aria-label="Preview of the terminal window with digital rain, a monster at the prompt and other terminals showing through"></canvas>
+<div style="padding-inline:max(4vw,16px)"><form id="say"><label for="cmd">Type in it</label><input id="cmd" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="try: build, fail, ls, next"><button>Run</button></form></div>
+<main>
+<fieldset><legend>See through</legend>
+<label class="dial"><span>Background <output id="obg"></output></span><input id="bg" type="range" min="0" max="100"></label>
+<label class="dial"><span>Letters <output id="olet"></output></span><input id="let" type="range" min="0" max="100"></label>
+<label class="dial"><span>Dissolve to the next terminal <output id="odis"></output></span><input id="dis" type="range" min="0" max="100" value="0"></label>
+<div class="row" id="presets"></div></fieldset>
+<fieldset><legend>Colour and type</legend>
+<div><b>Letters</b><div class="row" id="inks"></div></div>
+<div><b>Background</b><div class="row" id="papers"></div></div>
+<label class="dial"><span>Size <output id="osize"></output></span><input id="size" type="range" min="10" max="28"></label>
+<label><b>Font</b><select id="font"></select></label></fieldset>
+<fieldset><legend>Effects</legend>
+<div class="row" id="fx"></div>
+<label class="dial"><span>Rain <output id="orain"></output></span><input id="rain" type="range" min="0" max="100"></label>
+<small>Full adds scanlines and dark edges. The curved glass comes with the real app.</small></fieldset>
+<fieldset class="wide"><legend>Pick a monster for this terminal</legend>
+<div id="mons"></div>
+<div><b>Shape-shift into another one</b><div class="row" id="shift"></div></div>
+<div><b>Watch it react</b><div class="row" id="moods"></div></div></fieldset>
+</main>
+<footer>
+<section><h2>Proposed keys</h2><dl id="keys"></dl></section>
+<section><h2>Your settings</h2><pre id="conf"></pre><button id="copy" type="button">Copy settings</button> <small id="copied" role="status"></small></section>
+</footer>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('view'),g=cv.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const KANA='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
+const kana=n=>KANA[Math.floor(hash(n)*KANA.length)];
+const mix=(a,b,t)=>a+(b-a)*t,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lighter=(h,t)=>`rgb(${rgb(h).map(v=>Math.round(mix(v,255,t)))})`;
+const INKS=['#00ff41','#4fd8ff','#ffb000','#ff4fa3','#b9ff00','#ffffff'],PAPERS=['#000000','#001a08','#0a0d1f','#1c0010','#1a1200','#101010'];
+const FONTS=[['Menlo','Menlo,monospace'],['Monaco','Monaco,monospace'],['SF Mono','"SF Mono",ui-monospace,monospace'],['Courier New','"Courier New",monospace']];
+const FX=['Clean','Glow','Full'],SHIFT=['Never','Every command'],MOODS=['ready','typing','working','done','failed','needs you','asleep'];
+// Each body is the left half of 18 x 14 pixels, mirrored. x hole, + light, - dark. eyes: column, row, width, height. mouth: column, row, width
+const HOLE='#02140a',tone=(h,t)=>{const c=h[0]==='#'?rgb(h):h.match(/\d+/g).map(Number);return`rgb(${c.map(v=>Math.round(mix(v,t>0?255:0,Math.abs(t))))})`};
+const MONS=[
+{name:'Dragon',fire:1,look:'slit',eyes:[[3,5,4,2],[11,5,4,2]],mouth:[5,10,8],half:['#........','##.....#.','.##...###','..#######','..#######','.########','#########','.########','..#######','...####x#','...######','....#####','.....####','......###']},
+{name:'Skull',look:'hollow',eyes:[[2,4,5,4],[11,4,5,4]],half:['...######','..#######','.########','#########','#########','#########','#########','#########','.#######x','..######x','...######','...#x#x#x','...#x#x#x','....#x#x#'],move:(a,b,q,busy)=>[0,b>10&&busy?Math.abs(Math.sin(q/110))*2:0]},
+{name:'Shades',look:'shades',eyes:[[3,5,5,2],[10,5,5,2]],mouth:[7,9,4],half:['....-----','...------','..-------','..--+++++','..-++++++','..xxxxxxx','..+xxxxxx','..+++++++','...++++++','...++++++','....+++++','..###--xx','.####--#x','#####--#x']},
+{name:'Squid',look:'glow',eyes:[[3,4,2,2],[6,2,2,2],[6,5,2,2],[10,2,2,2],[10,5,2,2],[13,4,2,2]],half:['.....####','...######','..#######','.########','.########','.########','..#######','...######','.#.#.##.#','#..#.#..#','#.#..#.#.','.#.#..#.#','.#..#.#..','..#..#..#'],move:(a,b,q,busy)=>[b>7?Math.round(Math.sin(q/(busy?80:320)+b*.8+a)):0,0]},
+{name:'Fang',look:'ball',eyes:[[6,5,2,2],[10,5,2,2]],mouth:[6,8,6],half:['.........','#.....#..','##....##.','###...###','####.####','#########','#########','#########','.########','..#.#####','.....####','......###','.......##','.........'],move:(a,b,q,busy)=>{const d=a<5?5-a:a>12?a-12:0;return[0,Math.round(Math.sin(q/(busy?65:260))*d*.55)]}},
+{name:'Slime',look:'ball',eyes:[[4,4,4,4],[11,5,3,3]],mouth:[5,9,8],half:['.........','.....####','...######','..#######','.########','.########','#########','#########','#########','#########','#########','#########','##.###.##','#...#...#'],move:(a,b,q,busy)=>[Math.sin(q/(busy?90:420)+b*.45)*.45,Math.sin(q/(busy?90:420))*.6*(14-b)/14]}];
+for(const M of MONS){const r=M.half.map(h=>h+[...h].reverse().join('')),at=(a,b)=>r[b]?.[a]??'.';M.dots=[];r.forEach((s,b)=>[...s].forEach((k,a)=>{if(k!=='.')M.dots.push([a,b,k,at(a,b-1)==='.',at(a,b+1)==='.'||(b>1&&at(a+1,b)==='.'&&a>9)])}))}
+const NOW=performance.now(),old=NOW-1e5,L=(...a)=>a.map(s=>['+-!'.includes(s[0])?s[0]:' ','+-!'.includes(s[0])?s.slice(1):s,old]);
+const T=[
+{name:'code',path:'~/code',lines:L('-~/code >>> cargo test','   Compiling engine v0.4.0','   Compiling window v0.4.0','    Finished test profile in 6.21s','running 42 tests','test rain::falls_behind_the_text ... ok','test glass::letters_stay_green ... ok','test stack::next_comes_forward ... ok','+test result: ok. 42 passed; 0 failed','-~/code >>> git status','On branch main','nothing to commit, working tree clean')},
+{name:'server',path:'~/server',lines:L('-~/server >>> tail -f app.log','12:04:11 GET  /health       200   2 ms','12:04:12 GET  /orders       200  18 ms','12:04:14 POST /orders       201  41 ms','12:04:15 GET  /orders/118   200   9 ms','!12:04:17 POST /payments    502  5003 ms','+12:04:18 retry 1 in 1s','12:04:19 POST /payments     201  88 ms','12:04:22 GET  /health       200   2 ms','12:04:25 GET  /orders       200  17 ms')},
+{name:'agent',path:'~/shop',base:'needs you',lines:L('-~/shop >>> agent "fix the failing payment test"','Read  src/payments.rs','Read  tests/payments.rs','The retry drops the second attempt.','Edit  src/payments.rs   +6 -2','+Ready to run the tests.','Run cargo test? Type y or n')}];
+for(const t of T)Object.assign(t,{typed:'',mood:'ready',hold:0,key:old,cx:0});
+let S={terms:[{ink:'#00ff41',paper:'#000000',bg:38,let:100,mon:0},{ink:'#4fd8ff',paper:'#000000',bg:62,let:100,mon:5},{ink:'#ffb000',paper:'#000000',bg:80,let:100,mon:2}],order:[0,1,2],shift:0,size:15,font:0,fx:1,rain:45};
+let spots=[],dis=0,slide=0,W=0,H=0,dpr=1,wall=null;
+const mk=()=>document.createElement('canvas'),off=mk(),tiny=mk(),dark=mk(),lines=mk();
+lines.width=4;lines.height=3;{const c=lines.getContext('2d');c.fillStyle='rgba(0,0,0,.34)';c.fillRect(0,0,4,1)}
+const front=()=>S.order[0],look=()=>S.terms[front()];
+
+function paintWall(){wall=mk();wall.width=W*dpr;wall.height=H*dpr;const c=wall.getContext('2d');c.scale(dpr,dpr);
+ const s=c.createLinearGradient(0,0,0,H);s.addColorStop(0,'#125e75');s.addColorStop(.55,'#f2946b');s.addColorStop(1,'#ffd992');c.fillStyle=s;c.fillRect(0,0,W,H);
+ c.fillStyle='#fff1c4';c.beginPath();c.arc(W*.7,H*.42,H*.13,0,7);c.fill();
+ [['#c9695c',.56,.16,3],['#7d4257',.68,.14,5],['#33263f',.82,.12,8]].forEach(([col,y,a,k])=>{c.fillStyle=col;c.beginPath();c.moveTo(0,H);for(let x=0;x<=W+20;x+=20)c.lineTo(x,H*(y-a*Math.abs(Math.sin(x/W*k+k))*(.6+.4*Math.sin(x/W*k*2.3))));c.lineTo(W,H);c.fill()})}
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(r.width===W&&r.height===H&&d===dpr&&wall)return;W=r.width;H=r.height;dpr=d;cv.width=W*dpr;cv.height=H*dpr;paintWall()}
+
+function monster(c,k,x,y,p,mood,t,ink,key){
+ const M=MONS[k],q=calm.matches?0:t,busy=mood==='working',sad=mood==='failed',alpha=c.globalAlpha;let ox=0,oy=0;
+ if(mood==='done')oy=-Math.abs(Math.sin(q/120))*2.6;if(mood==='needs you')oy=-Math.max(0,Math.sin(q/170))*1.8;if(mood==='asleep')oy=Math.sin(q/700)*.4;if(sad){ox=Math.sin(q/26)*.6;ink='#ff4a3d'}
+ const hi=tone(ink,.5),lo=tone(ink,-.42),dot=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+(a+ox)*p,y+(b+oy)*p,w*p+.35,h*p+.35)};
+ for(const[a,b,s,top,low]of M.dots){const[u,v]=M.move?M.move(a,b,q,busy):[0,0];dot(a+u,b+v,1,1,s==='x'?HOLE:s==='+'?hi:s==='-'?lo:top?hi:low?lo:ink)}
+ const shut=mood==='asleep'||(mood==='ready'&&q%3600<130),side=mood==='typing'||busy?1:(Math.sin(q/900)+1)/2;
+ M.eyes.forEach(([a,b,w,h],n)=>{
+  if(M.look==='shades'){if(sad)dot(a+1.5,b+.4,2,1.2,'#ff2a1a');else if(mood==='needs you')dot(a+1,b+.3,3,1.3,'#fff');else if(!shut){const g=q/(busy?260:1100)%2.4;if(g<1)dot(a+g*(w-1),b+.2,.9,1.6,hi)}return}
+  if(M.look==='glow'){dot(a-.3,b-.3,w+.6,h+.6,HOLE);c.globalAlpha=alpha*(shut?.2:.65+.35*Math.sin(q/(busy?70:260)+n*1.3));dot(a,b,w,h,sad?'#fff':'#ff5146');c.globalAlpha=alpha;return}
+  if(shut)return dot(a,b+Math.floor(h/2),w,.9,HOLE);
+  if(mood==='done'){dot(a,b+1,.9,1,HOLE);dot(a+.8,b+.3,w-1.6,.9,HOLE);return dot(a+w-.9,b+1,.9,1,HOLE)}
+  if(M.look==='slit'){dot(a,b,w,h,'#ffe45c');dot(a+.6+side*(w-2.2),b,1,h,HOLE)}
+  else if(M.look==='hollow'){dot(a,b,w,h,HOLE);const z=mood==='needs you'?2.6:1.7;dot(a+.5+side*(w-1-z),b+(h-z)/2,z,z,sad?'#fff':hi)}
+  else{dot(a,b,w,h,'#fff');const z=w>2?1.7:1.1;dot(a+side*(w-z),b+h-z-(mood==='ready'?.2:0),z,z,HOLE)}
+  if(sad)dot(n?a:a-.3,b-.2,w+.3,.9,lo)});
+ if(M.mouth){const[a,b,w]=M.mouth,teeth=(d)=>{for(let i=0;i<w;i+=2)dot(a+i+.2,b,1,d,'#fff')};
+  if(busy){const o=.7+Math.abs(Math.sin(q/110))*2.4;dot(a,b,w,o,HOLE);if(M.look!=='shades')teeth(Math.min(1,o*.5))}
+  else if(mood==='needs you')dot(a+w/2-1.2,b-.2,2.4,2.2,HOLE);
+  else if(mood==='typing')dot(a,b,w,t-key<110?1.7:.7,HOLE);
+  else if(mood==='done'){dot(a,b,w,1.3,HOLE);dot(a-.8,b-.7,1,1,HOLE);dot(a+w-.2,b-.7,1,1,HOLE);if(M.look!=='shades')teeth(.6)}
+  else if(sad)for(let i=0;i<w;i++)dot(a+i,b+(i%2?.7:0),1,.8,HOLE);
+  else if(mood==='asleep')dot(a+w/2-.7,b,1.4,.9,HOLE);
+  else{dot(a,b,w,.8,HOLE);if(M.look!=='shades'){dot(a+.4,b,1,1.7,'#fff');dot(a+w-1.4,b,1,1.7,'#fff')}}}
+ if(mood==='needs you'){dot(19,-3.5-oy,1.9,5.2,hi);dot(19,2.7-oy,1.9,1.9,hi)}
+ if(mood==='asleep'){c.fillStyle=ink;c.font=`${p*4.5}px ui-monospace,monospace`;const f=q/900%1;c.globalAlpha=alpha*(1-f);c.fillText('z',x+18*p+f*p*3,y-f*p*5);c.globalAlpha=alpha}
+}
+function pet(c,i,x,y,p,m,t){const o=T[i],s=S.terms[i],d=t-(o.swap??-1e9);if(d>450||calm.matches)return monster(c,s.mon,x,y,p,m,t,s.ink,o.key);
+ for(let b=-5;b<17;b++){c.save();c.beginPath();c.rect(x-6*p,y+b*p,34*p,p+.5);c.clip();c.translate((hash(b,Math.floor(t/45))-.5)*7*p,0);monster(c,hash(b,3)<d/450?s.mon:o.from,x,y,p,m,t,s.ink,o.key);c.restore()}}
+const turn=(i,k)=>{if(k===S.terms[i].mon)return;T[i].from=S.terms[i].mon;T[i].swap=performance.now();S.terms[i].mon=k};
+function mood(o,t){if(o.hold>t)return o.mood;if(o.base&&t-o.key>700)return o.base;if(o.mood==='working')return'working';if(o.mood==='failed'&&o.key<o.failed)return'failed';if(t-o.key<700)return'typing';return t-o.key>25e3&&t-NOW>25e3?'asleep':'ready'}
+
+function letters(i,d,w,h,t){
+ const o=T[i],s=S.terms[i],c=off.getContext('2d');off.width=w*dpr;off.height=h*dpr;c.scale(dpr,dpr);
+ const f=`${S.size}px ${FONTS[S.font][1]}`;c.font=f;c.textBaseline='top';const cw=c.measureText('M').width,ch=S.size*1.32,x0=16,y0=42,m=mood(o,t);
+ ['#ff5f57','#febc2e','#28c840'].forEach((k,n)=>{c.fillStyle=k;c.beginPath();c.arc(20+n*18,19,5.5,0,7);c.fill()});
+ c.fillStyle=s.ink;c.globalAlpha=.75;c.font=`13px ${FONTS[S.font][1]}`;c.fillText(`${o.name}  ${i+1}/${T.length}`,82,12);c.font=f;c.globalAlpha=1;
+ const rows=Math.max(1,Math.floor((h-y0-14)/ch)-2),show=o.lines.slice(-rows),gone=d===0?dis:0;
+ show.forEach(([st,tx,born],r)=>{const y=y0+r*ch,age=t-born,n=Math.min(tx.length,Math.floor((w-2*x0)/cw)),dec=!calm.matches&&age<n*7+320;
+  c.fillStyle=st==='!'?'#ff5a4f':st==='+'?lighter(s.ink,.6):s.ink;c.globalAlpha=st==='-'?.62:1;
+  if(!dec&&!gone)return c.fillText(tx.slice(0,n),x0,y);
+  for(let j=0;j<n;j++){if(tx[j]===' ')continue;let k=tx[j];if(dec){if(age<j*7)break;if(age<j*7+120+200*hash(j,r))k=kana(j*3+r+Math.floor(t/50))}
+   if(gone){const v=hash(j+7,r+3),e=gone*1.25-.1;if(v<e-.12)continue;if(v<e)k=kana(j+r*5+Math.floor(t/60))}c.fillText(k,x0+j*cw,y)}});
+ const y=y0+show.length*ch+ch*1.05,p=ch*2/14,ma=Math.ceil(18*p/cw+.6)*cw,x1=x0+(o.path.length+1)*cw;c.globalAlpha=(1-gone);
+ c.globalAlpha*=.75;c.fillStyle=s.ink;c.fillText(o.path,x0,y);c.globalAlpha=1-gone;
+ pet(c,i,x1,y-ch*.95,p,m,t);
+ c.font=f;c.fillStyle=m==='failed'?'#ff4a3d':lighter(s.ink,.35);const x2=x1+ma,run=m==='working'&&!calm.matches;c.save();c.beginPath();c.rect(x2-cw*.3,y-4,cw*3.4,ch+8);c.clip();
+ for(let n=0;n<(run?4:3);n++){if(run&&MONS[s.mon].fire)c.fillStyle=['#ffe45c','#ff9a2e','#ff5a2a','#ff3a1a'][(n+Math.floor(t/70))%4];c.fillText('>',x2+n*cw+(run?(MONS[s.mon].fire?t/70%1-1:-(t/90%1))*cw:0),y)}c.restore();
+ const x3=x2+cw*3.8;c.fillStyle=lighter(s.ink,.25);const room=Math.max(4,Math.floor((w-x3-24)/cw)),typed=o.typed.slice(-room);c.fillText(typed,x3,y);
+ const goal=x3+typed.length*cw;o.cx=o.cx?mix(o.cx,goal,calm.matches?1:.28):goal;c.fillStyle=s.ink;c.globalAlpha=.35*(1-gone);c.fillRect(Math.min(o.cx,goal),y-1,Math.abs(goal-o.cx),ch*.9);
+ if(d===0){c.globalAlpha=(calm.matches||t%1100<700||t-o.key<500?1:.25)*(1-gone);c.fillRect(goal,y-1,cw,ch*.9)}
+ c.globalAlpha=1;return{x:goal,y,cw,ch}}
+
+function rain(i,w,h,t,a){const z=15,s=S.terms[i];g.font=`${z}px "Hiragino Sans",monospace`;g.textBaseline='top';g.fillStyle=s.ink;const q=calm.matches?4e4:t;
+ for(let x=0;x*z<w-8;x++){const sp=.05+.09*hash(x,i+1),len=6+Math.floor(hash(x,9)*12),span=h+len*z+hash(x,4)*h,head=Math.floor((q*sp+hash(x,2)*span)%span/z);
+  if(hash(x,5)>.35+S.rain/100*.65)continue;for(let n=0;n<len;n++){const y=(head-n)*z;if(y<0||y>h-z)continue;g.globalAlpha=a*(n?(1-n/len)*.75:1.4);g.fillText(kana(x*31+(head-n)*7+Math.floor(q/400+hash(x,n)*9)),6+x*z,y)}}g.globalAlpha=1}
+
+function term(i,d,x,y,w,h,t){
+ const s=S.terms[i],a=d?1:1-dis,near=d===1?mix(.58,1,dis):d?.4:1,k=d===1?mix(.955,1,dis):d?.915:1+dis*.05,ba=s.bg/100*a,la=s.let/100;
+ g.save();g.translate(x+w/2,y+h/2);g.scale(k,k);g.translate(-w/2,-h/2+(d?-(1-k)*h*.62:0));g.beginPath();g.roundRect(0,0,w,h,12);
+ g.globalAlpha=ba;g.fillStyle=s.paper;g.fill();g.globalAlpha=.5*a*near;g.strokeStyle=s.ink;g.lineWidth=1;g.stroke();g.globalAlpha=1;g.clip();
+ if(d===0&&S.rain)rain(i,w,h,t,S.rain/100*.42*a+Math.sin(Math.PI*dis)*.35);
+ const at=letters(i,d,w,h,t),tw=Math.ceil(w/7),th=Math.ceil(h/7);
+ for(const c of[tiny,dark]){c.width=tw;c.height=th}tiny.getContext('2d').drawImage(off,0,0,tw,th);
+ const dc=dark.getContext('2d');dc.drawImage(tiny,0,0);dc.globalCompositeOperation='source-in';dc.fillRect(0,0,tw,th);
+ g.globalAlpha=(1-ba)*la*a*near;for(let n=0;n<3;n++)g.drawImage(dark,0,0,w,h);
+ if(S.fx){g.globalCompositeOperation='lighter';g.globalAlpha=la*near*(d?.4:.75);g.drawImage(tiny,0,0,w,h);if(S.fx>1)g.drawImage(tiny,0,0,w,h);g.globalCompositeOperation='source-over'}
+ g.globalAlpha=la*near;g.drawImage(off,0,0,w,h);
+ if(!d&&la<.3){g.globalAlpha=.3*a;g.fillStyle=s.ink;g.fillRect(at.x,at.y-1,at.cw,at.ch*.9)}
+ if(!d)T.forEach((o,n)=>{const c=mk(),px=w-10-(T.length-n)*54,m=mood(o,t);c.width=48*dpr;c.height=38*dpr;const q=c.getContext('2d');q.scale(dpr,dpr);pet(q,n,3,10,1.9,m,t);g.globalAlpha=n===i?1:.8;g.drawImage(c,px,0,48,38);if(n===i){g.fillStyle=S.terms[n].ink;g.fillRect(px+3,38,34,2)}spots[n]=[x+px,y,48,44]});
+ if(S.fx>1){g.globalAlpha=Math.max(.3,ba)*a;g.fillStyle=g.createPattern(lines,'repeat');g.fillRect(0,0,w,h);const v=g.createRadialGradient(w/2,h/2,h*.4,w/2,h/2,w*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=v;g.fillRect(0,0,w,h)}
+ g.restore()}
+
+function next(){S.order.push(S.order.shift());dis=0;slide=0;show()}
+let last=NOW;
+function frame(t){const dt=Math.min(60,t-last);last=t;size();
+ if(slide){dis=Math.min(1,dis+dt/(calm.matches?1:850));if(dis>=1)next();$('dis').value=dis*100;$('odis').textContent=Math.round(dis*100)+'%'}
+ g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.drawImage(wall,0,0,W,H);
+ const mx=Math.max(10,W*.05),w=Math.min(W-2*mx,1900),x=(W-w)/2,y=H*.075,h=H*.87;
+ for(let d=S.order.length-1;d>=0;d--)term(S.order[d],d,x,y,w,h,t);
+ document.querySelectorAll('#mons canvas').forEach((c,k)=>{const q=c.getContext('2d');c.width=240;c.height=208;const o=T[front()];monster(q,k,30,52,10,mood(o,t),t+k*500,look().ink,o.key)});
+ requestAnimationFrame(frame)}
+
+function add(o,...rows){for(const r of rows)o.lines.push(['+-!'.includes(r[0])?r[0]:' ','+-!'.includes(r[0])?r.slice(1):r,performance.now()]);if(o.lines.length>200)o.lines.splice(0,50)}
+const end=(o,m)=>{o.mood=m;o.hold=performance.now()+1500;if(m==='failed'){o.failed=performance.now()+1;o.hold=0}};
+function run(text){const o=T[front()],c=text.trim();add(o,`-${o.path} >>> ${c}`);o.typed='';o.key=performance.now()-800;
+ if(!c)return;
+ if(S.shift)turn(front(),(look().mon+1+Math.floor(Math.random()*(MONS.length-1)))%MONS.length),show();
+ if(c==='build'){o.mood='working';['   Compiling rain v0.1.0','   Compiling monster v0.1.0','   Compiling kterm v0.1.0','+    Finished release build'].forEach((r,n)=>setTimeout(()=>{add(o,r);if(n===3)end(o,'done')},700*(n+1)));return}
+ if(c==='fail'){add(o,'!error: that did not work (exit 1)');return end(o,'failed')}
+ if(c==='next'){slide=1;return}
+ if(o.base&&(c==='y'||c==='n')){o.base='';if(c==='n'){add(o,'Stopped. Nothing was run.');return end(o,'done')}o.mood='working';setTimeout(()=>add(o,'running 18 tests'),700);setTimeout(()=>{add(o,'+test result: ok. 18 passed; 0 failed');end(o,'done')},2600);return}
+ if(c==='ls')add(o,'Cargo.toml   README.md   docs   rules   src   tools');
+ else if(c==='help')add(o,'build, fail, ls, next');
+ else{add(o,`!command not found: ${c.slice(0,60)}`);return end(o,'failed')}
+ end(o,'done')}
+
+const conf=()=>{const s=look();return`[look]
+letters = "${s.ink}"
+letters_opacity = ${(s.let/100).toFixed(2)}
+background = "${s.paper}"
+background_opacity = ${(s.bg/100).toFixed(2)}
+font = "${FONTS[S.font][0]}"
+font_size = ${S.size}
+effects = "${FX[S.fx].toLowerCase()}"
+rain = ${(S.rain/100).toFixed(2)}
+monster = "${MONS[s.mon].name.toLowerCase()}"
+monster_changes = "${SHIFT[S.shift].toLowerCase()}"`};
+function show(){const s=look();for(const[k,v]of[['bg',s.bg],['let',s.let],['size',S.size],['rain',S.rain],['dis',Math.round(dis*100)]]){$(k).value=v;$('o'+k).textContent=k==='size'?v+' pt':v+'%'}
+ $('font').value=S.font;const press=(id,f)=>[...$(id).querySelectorAll('button')].forEach((b,n)=>b.setAttribute('aria-pressed',f(n)));
+ press('inks',n=>INKS[n]===s.ink);press('papers',n=>PAPERS[n]===s.paper);press('fx',n=>n===S.fx);press('mons',n=>n===s.mon);press('shift',n=>n===S.shift);
+ $('ink').value=s.ink;$('paper').value=s.paper;$('conf').textContent=conf();try{localStorage.setItem('kterm-look',JSON.stringify(S))}catch{}}
+
+const sw=(a,w)=>a.map(c=>`<button type="button" class="sw" style="background:${c}" aria-label="${w} ${c}"></button>`).join('');
+$('inks').innerHTML=sw(INKS,'Letters')+'<input id="ink" type="color" aria-label="Any letter colour">';
+$('papers').innerHTML=sw(PAPERS,'Background')+'<input id="paper" type="color" aria-label="Any background colour">';
+$('font').innerHTML=FONTS.map((f,n)=>`<option value="${n}">${f[0]}</option>`).join('');
+$('fx').innerHTML=FX.map(f=>`<button type="button">${f}</button>`).join('');
+$('mons').innerHTML=MONS.map(m=>`<button type="button"><canvas aria-hidden="true"></canvas>${m.name}</button>`).join('');
+$('shift').innerHTML=SHIFT.map(f=>`<button type="button">${f}</button>`).join('');
+$('moods').innerHTML=MOODS.map(m=>`<button type="button">${m[0].toUpperCase()+m.slice(1)}</button>`).join('');
+const PRE=[['Full black',100,100],['Glass',0,100],['Smoke',45,100],['Ghost letters',70,18],['Vanish',0,0]];
+$('presets').innerHTML=PRE.map(p=>`<button type="button">${p[0]}</button>`).join('')+'<button type="button" id="fwd">Bring next forward</button>';
+$('keys').innerHTML=[['⌘ G','Flip the background: solid or see-through'],['⌘ [ and ]','Background a step darker or clearer'],['⌘ ⇧ G','Letters vanish, or come back'],['⌘ ⇧ [ and ]','Letters a step fainter or stronger'],['⌘ ⌥ scroll','Dissolve through to the terminal behind'],['⌘ N','New terminal on top of the stack'],['⌘ 1 to 8','Bring that terminal straight to the front'],['⌘ + − 0','Letter size: bigger, smaller, reset'],['⌘ L','Next letter colour'],['⌘ E','Effects: clean, glow, full'],['⌘ M','Next monster'],['⌘ ,','Open the settings file']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+const each=(id,f)=>[...$(id).querySelectorAll('button')].forEach((b,n)=>b.addEventListener('click',()=>{f(n);show()}));
+each('inks',n=>look().ink=INKS[n]);each('papers',n=>look().paper=PAPERS[n]);each('fx',n=>S.fx=n);each('mons',n=>turn(front(),n));each('shift',n=>S.shift=n);
+each('moods',n=>{const o=T[front()];o.mood=MOODS[n];o.hold=performance.now()+6e3;if(MOODS[n]==='working')setTimeout(()=>{if(o.mood==='working')o.mood='ready'},6e3)});
+each('presets',n=>{if(n<PRE.length)[,look().bg,look().let]=PRE[n];else slide=1});
+$('ink').addEventListener('input',e=>{look().ink=e.target.value;show()});$('paper').addEventListener('input',e=>{look().paper=e.target.value;show()});
+for(const k of['bg','let'])$(k).addEventListener('input',e=>{look()[k]=+e.target.value;show()});
+for(const k of['size','rain'])$(k).addEventListener('input',e=>{S[k]=+e.target.value;show()});
+$('font').addEventListener('change',e=>{S.font=+e.target.value;show()});
+$('dis').addEventListener('input',e=>{slide=0;dis=e.target.value/100;if(dis>=1)next();else $('odis').textContent=e.target.value+'%'});
+$('cmd').addEventListener('input',e=>{const o=T[front()];o.typed=e.target.value;o.key=performance.now()});
+$('say').addEventListener('submit',e=>{e.preventDefault();run($('cmd').value);$('cmd').value=''});
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),n=spots.findIndex(([a,b,w,h])=>e.clientX-r.left>=a&&e.clientX-r.left<a+w&&e.clientY-r.top>=b&&e.clientY-r.top<b+h);if(n>=0&&n!==front()){S.order=[n,...S.order.filter(k=>k!==n)];dis=0;slide=0;show()}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(conf());$('copied').textContent='Copied'}catch{$('copied').textContent='Select the text above and copy it'}});
+function start(d){let v=d&&d.terms?d:null;if(!v)try{v=JSON.parse(localStorage.getItem('kterm-look'))}catch{}if(v&&v.terms&&v.terms.length===3&&v.order)S={...S,...v,terms:v.terms.map((s,n)=>({...S.terms[n],...s,mon:s.mon<MONS.length?s.mon:S.terms[n].mon}))};show();requestAnimationFrame(frame)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script></body></html>

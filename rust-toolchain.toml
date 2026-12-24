@@ -1,0 +1,5 @@
+# The native toolchain of this Mac. Its default is the Intel one, which runs translated and slower.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

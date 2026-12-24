@@ -1,0 +1,11 @@
+# Written from the parameters of rules/code.xml that name a clippy key.
+too-many-lines-threshold = 60
+excessive-nesting-threshold = 5
+too-many-arguments-threshold = 7
+cognitive-complexity-threshold = 15
+max-fn-params-bools = 1
+max-struct-bools = 3
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

@@ -1,0 +1,496 @@
+//! Every parameter of Draken: its name, its fallback, the shape it must have and when a change of it takes effect.
+//!
+//! This is the only file that holds a value the operator may want different. The settings file is TOML; a section
+//! `[look]` reads the same as no section, so what the preview page copies can be pasted as it is.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+pub use crate::choices::{Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Tab};
+use crate::kept::{Bytes, Folder, History, Kept};
+use crate::shape::{
+    Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
+    Text, Whole, adopt, flat, take, unknown,
+};
+use crate::theme::{Colour, Palette};
+
+/// The strongest glow, as a multiple of the usual one.
+pub const GLOW_MOST: f32 = 3.0;
+
+/// The widest fire in points: the room there is between the edge of a split and its letters.
+pub const FIRE_MOST: f32 = 12.0;
+
+/// One parameter as `draken --settings` prints it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    /// Its name.
+    pub name: &'static str,
+    /// Its value, written as in the settings file.
+    pub value: String,
+    /// When a change takes effect.
+    pub live: Live,
+}
+
+/// What the settings panel knows of a parameter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct About {
+    /// Its name.
+    pub name: &'static str,
+    /// What it does, in one line.
+    pub does: &'static str,
+    /// The tab it stands in.
+    pub tab: Tab,
+    /// What it is changed with.
+    pub control: Control,
+    /// What is allowed, in words.
+    pub wants: String,
+    /// When a change takes effect.
+    pub live: Live,
+}
+
+macro_rules! parameters {
+    ($( #[doc = $doc:expr] $name:ident: $kind:ty = $fallback:expr, $check:expr, $live:ident, $tab:ident; )+) => {
+        /// The parameters in force.
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct Config { $( #[doc = $doc] pub $name: $kind, )+ }
+
+        impl Default for Config {
+            fn default() -> Self {
+                Self { $( $name: $fallback, )+ }
+            }
+        }
+
+        impl Config {
+            /// The names of all parameters.
+            pub const NAMES: &'static [&'static str] = &[$( stringify!($name), )+];
+
+            /// Reads a table: what is missing or of the wrong shape runs on its fallback, and the wrong ones are named.
+            #[must_use]
+            pub fn read(table: &toml::Table) -> (Self, Vec<Refusal>) {
+                let table = &flat(table);
+                let mut config = Self::default();
+                let mut refused = Vec::new();
+                $( take(table, stringify!($name), &$check, &mut config.$name, &mut refused); )+
+                unknown(table, Self::NAMES, &mut refused);
+                config.hold_together();
+                (config, refused)
+            }
+
+            /// Takes the new values that may change while running; answers the names of those that must wait for a restart.
+            pub fn adopt(&mut self, new: &Self) -> Vec<&'static str> {
+                let mut waiting = Vec::new();
+                $( adopt(&mut self.$name, &new.$name, (stringify!($name), Live::$live), &mut waiting); )+
+                waiting
+            }
+
+            /// Every parameter with its value in force.
+            #[must_use]
+            pub fn entries(&self) -> Vec<Entry> {
+                vec![$( Entry { name: stringify!($name), value: self.$name.written(stringify!($name)), live: Live::$live }, )+]
+            }
+
+            /// What a parameter should be, when this value is not taken for it.
+            #[must_use]
+            pub fn refusal(name: &str, value: &toml::Value) -> Option<String> {
+                let table = std::iter::once((name.to_owned(), value.clone())).collect();
+                Self::read(&table).1.pop().map(|refusal| refusal.wants)
+            }
+
+            /// Every parameter as the settings panel shows it.
+            #[must_use]
+            pub fn about() -> Vec<About> {
+                vec![$( About {
+                    name: stringify!($name),
+                    does: $doc.trim_ascii(),
+                    tab: Tab::$tab,
+                    control: Check::<$kind>::control(&$check),
+                    wants: Check::<$kind>::wants(&$check),
+                    live: Live::$live,
+                }, )+]
+            }
+        }
+    };
+}
+
+const fn ms(count: u64) -> Duration {
+    Duration::from_millis(count)
+}
+
+const fn secs(count: u64) -> Duration {
+    Duration::from_secs(count)
+}
+
+fn colours(list: &[u32]) -> Vec<Colour> {
+    list.iter().copied().map(Colour::hex).collect()
+}
+
+parameters! {
+    /// The colour of the letters, the rain, the monster and the fire.
+    letters: Colour = Colour::hex(0x4f_d8_ff), Colours::ONE, Yes, Look;
+    /// The colour of the background.
+    background: Colour = Colour::BLACK, Colours::ONE, Yes, Look;
+    /// How solid the letters are.
+    letters_opacity: f32 = 1.0, Between(0.0, 1.0), Yes, Glass;
+    /// How solid the background is.
+    background_opacity: f32 = 0.38, Between(0.0, 1.0), Yes, Look;
+    /// Where the background goes the first time it is flipped to see-through.
+    glass_opacity: f32 = 0.0, Between(0.0, 1.0), Yes, Glass;
+    /// One step of the opacity keys.
+    opacity_step: f32 = 0.1, Between(0.01, 0.5), Yes, Glass;
+    /// Blur what is behind the window.
+    glass_blur: bool = false, Flag, Yes, Glass;
+    /// The faintest the cursor gets.
+    cursor_floor: f32 = 0.3, Between(0.0, 1.0), Yes, Glass;
+    /// The faintest the letters are when Draken starts.
+    letters_start_floor: f32 = 0.3, Between(0.0, 1.0), No, Glass;
+    /// What Cmd L goes through, and the colours of the themes the menu offers.
+    letter_colours: Vec<Colour> = colours(&[0x4f_d8_ff, 0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0xff_ff_ff]), Colours::LIST, Yes, Look;
+    /// What Cmd Shift L goes through.
+    background_colours: Vec<Colour> = colours(&[0x00_00_00, 0x00_1a_08, 0x0a_0d_1f, 0x1c_00_10, 0x1a_12_00, 0x10_10_10]), Colours::LIST, Yes, Look;
+    /// The 16 basic colours programs get.
+    palette: Palette = Palette::Matrix, Choice, Yes, Look;
+    /// The letters of the second, third and further windows, with new_look on next.
+    stack_colours: Vec<Colour> = colours(&[0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0x4f_d8_ff]), Colours::LIST, NewTerminals, Look;
+    /// Whether a new window has the theme Draken starts with, or the next one.
+    new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
+    /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
+    fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
+    /// The font, one with letters of equal width.
+    font: String = FALLBACK_FONT.to_owned(), Text(1, 100), Yes, Text;
+    /// The size of the letters in points.
+    font_size: f32 = 15.0, Between(4.0, 200.0), Yes, Text;
+    /// The smallest size the keys reach.
+    size_min: f32 = 6.0, Between(4.0, 200.0), Yes, Text;
+    /// The largest size the keys reach.
+    size_max: f32 = 72.0, Between(4.0, 200.0), Yes, Text;
+    /// The height of a row, as a multiple of the size of the letters.
+    line_height: f32 = 1.2, Between(1.0, 2.0), Yes, Text;
+    /// How much the picture is dressed up.
+    effects: Effects = Effects::Glow, Choice, Yes, Look;
+    /// How strong the glow is; 1 is the usual, 0 is none.
+    glow: f32 = 1.0, Between(0.0, GLOW_MOST), Yes, Look;
+    /// One step of the glow keys.
+    glow_step: f32 = 0.25, Between(0.05, 1.0), Yes, Look;
+    /// How much rain falls; 0 is none.
+    rain: f32 = 0.45, Between(0.0, 1.0), Yes, Look;
+    /// The monster Draken starts with.
+    monster: Kind = Kind::Squid, Choice, Yes, Monster;
+    /// The monsters of the themes the menu offers, the last one first, and of further windows, with new_look on next.
+    stack_monsters: Vec<Kind> = vec![Kind::Slime, Kind::Shades, Kind::Dragon, Kind::Skull, Kind::Fang, Kind::Squid], Choices, NewTerminals, Monster;
+    /// When the monster turns into another one.
+    monster_changes: MonsterChanges = MonsterChanges::Never, Choice, Yes, Monster;
+    /// Whether the monster moves; its moods show either way.
+    monster_moves: bool = true, Flag, Yes, Monster;
+    /// Whose prompt is shown.
+    prompt: Prompt = Prompt::Monster, Choice, No, Monster;
+    /// What stands after the monster.
+    sign: Sign = Sign::Code, Choice, Yes, Monster;
+    /// How long the background and the letters take to fade.
+    glass_fade_ms: Duration = ms(250), Millis(0, 5_000), Yes, Glass;
+    /// How long a dissolve that was let go takes to settle.
+    dissolve_settle_ms: Duration = ms(300), Millis(0, 5_000), Yes, Motion;
+    /// How long new letters flicker.
+    decode_ms: Duration = ms(120), Millis(0, 2_000), Yes, Motion;
+    /// Above this many new letters at once none flickers.
+    decode_max_cells: usize = 400, Whole(0, 100_000), Yes, Motion;
+    /// How long after a key new letters do not flicker.
+    typing_quiet_ms: Duration = ms(150), Millis(0, 5_000), Yes, Motion;
+    /// How long a bell jolts the picture.
+    glitch_ms: Duration = ms(180), Millis(0, 2_000), Yes, Motion;
+    /// How long the streak behind the cursor stays.
+    streak_ms: Duration = ms(160), Millis(0, 2_000), Yes, Motion;
+    /// Without a key for this long the rain takes over; 0 is never.
+    idle_rain_secs: Duration = secs(300), Secs(0, 86_400), Yes, Motion;
+    /// Without a key for this long the monster sleeps.
+    asleep_secs: Duration = secs(60), Secs(1, 86_400), Yes, Monster;
+    /// How long after a key the monster watches the operator type.
+    typing_ms: Duration = ms(700), Millis(0, 10_000), Yes, Monster;
+    /// How long the monster is glad of a command that ended well.
+    done_ms: Duration = ms(1_500), Millis(0, 60_000), Yes, Monster;
+    /// Whether an agent that needs the operator raises a Mac notification.
+    notify: bool = true, Flag, Yes, Shell;
+    /// How long a line on the screen stays.
+    notice_secs: Duration = secs(3), Secs(1, 60), Yes, Shell;
+    /// Whether closing a terminal asks to save its text.
+    ask_save: bool = true, Flag, Yes, Saving;
+    /// Where the folders of the days are made, for saved text.
+    save_folder: String = "~/draken".to_owned(), Folder(1_024), Yes, Saving;
+    /// How long saving the text of one terminal may take.
+    save_timeout_secs: Duration = secs(120), Secs(5, 3_600), No, Saving;
+    /// How much old text of each terminal is kept on the disk; 0 is none.
+    history_max_bytes: Kept = Kept::Bytes(2 << 30), History(1 << 40), Yes, Saving;
+    /// What always stays free on the disk; before that the oldest text goes.
+    disk_free_min_bytes: u64 = 10 << 30, Bytes(1 << 30, 100 << 30), Yes, Saving;
+    /// The program to run; empty is the operator's own shell.
+    shell: String = String::new(), Text(0, 1_000), NewTerminals, Shell;
+    /// The locale, where none is set.
+    lang: String = "en_US.UTF-8".to_owned(), Text(1, 100), NewTerminals, Shell;
+    /// Which Option keys act as Alt.
+    option_as_alt: OptionAsAlt = OptionAsAlt::Left, Choice, Yes, Shell;
+    /// What Shift Return sends.
+    shift_return: String = "\u{1b}\r".to_owned(), Text(1, 32), Yes, Shell;
+    /// How wide the window opens, in letters.
+    start_columns: usize = 110, Whole(20, 500), No, Text;
+    /// How high the window opens, in rows.
+    start_rows: usize = 32, Whole(5, 200), No, Text;
+    /// How soon a second click makes a double click.
+    double_click_ms: Duration = ms(400), Millis(50, 2_000), Yes, Shell;
+    /// How far to scroll, in points, for a whole dissolve.
+    dissolve_points: f32 = 400.0, Between(50.0, 5_000.0), Yes, Motion;
+    /// The most frames in a second.
+    fps_max: u32 = 60, Whole(1, 240), Yes, Motion;
+    /// The frames in a second while only rain and monsters move.
+    effects_fps: u32 = 30, Whole(1, 240), Yes, Motion;
+    /// The most frames in a second while another app is in front.
+    unfocused_fps: u32 = 10, Whole(1, 240), Yes, Motion;
+    /// The wait after the first frame that failed.
+    frame_retry_secs: Duration = secs(1), Secs(1, 60), Yes, Limits;
+    /// The longest wait after frames that failed.
+    frame_retry_max_secs: Duration = secs(30), Secs(1, 3_600), Yes, Limits;
+    /// The most windows.
+    windows_max: usize = 16, Whole(1, 64), Yes, Limits;
+    /// The most terminals of one window.
+    stack_max: usize = 32, Whole(1, 64), No, Limits;
+    /// How many terminals of the stack are drawn.
+    stack_visible: usize = 3, Whole(1, 8), Yes, Limits;
+    /// How many of the newest lines of each terminal stay in memory.
+    scrollback_lines: usize = 10_000, Whole(0, 1_000_000), NewTerminals, Saving;
+    /// How many drawn letters are kept.
+    letter_store_max: usize = 4_096, Whole(256, 65_536), No, Limits;
+    /// The largest paste, and the most that may wait for a program that does not read.
+    paste_max_bytes: usize = 16_777_216, Whole(1_024, 268_435_456), Yes, Shell;
+    /// The longest mark a shell or an agent may send.
+    mark_max_bytes: usize = 1_100, Whole(64, 4_096), No, Limits;
+    /// The largest settings file.
+    config_max_bytes: usize = 65_536, Whole(1_024, 1_048_576), No, Limits;
+    /// How often the settings file is looked at while Draken is in front.
+    config_check_secs: Duration = secs(1), Secs(1, 3_600), No, Limits;
+    /// How long after the last key a changed look is written.
+    look_save_ms: Duration = ms(500), Millis(0, 60_000), No, Limits;
+    /// How many jobs may wait for a helper.
+    helper_queue: usize = 8, Whole(1, 1_000), No, Limits;
+    /// How long a helper may take.
+    helper_timeout_secs: Duration = secs(3), Secs(1, 60), No, Limits;
+    /// How many events of one terminal may wait for the window.
+    events_max: usize = 256, Whole(16, 65_536), No, Limits;
+    /// How long a stop may take.
+    stop_secs: Duration = secs(2), Secs(1, 60), No, Limits;
+    /// The size at which the log starts a new file.
+    log_max_bytes: usize = 5_242_880, Whole(65_536, 1_073_741_824), No, Limits;
+}
+
+impl Config {
+    /// Brings parameters that lean on each other into order.
+    fn hold_together(&mut self) {
+        self.size_max = self.size_max.max(self.size_min);
+        self.font_size = self.font_size.clamp(self.size_min, self.size_max);
+        self.frame_retry_max_secs = self.frame_retry_max_secs.max(self.frame_retry_secs);
+    }
+}
+
+/// The folders of Draken, all under the operator's home.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Places {
+    /// The operator's home, where a terminal started from the Dock begins.
+    pub home: PathBuf,
+    /// The settings file, the operator's.
+    pub settings: PathBuf,
+    /// What the keys changed, Draken's own.
+    pub look: PathBuf,
+    /// The folder of the zsh part, Draken's own.
+    pub zsh: PathBuf,
+    /// The log.
+    pub log: PathBuf,
+    /// The folder on whose disk the old lines lie, in files without a name.
+    pub old_lines: PathBuf,
+}
+
+impl Places {
+    /// The folders under a home folder.
+    #[must_use]
+    pub fn under(home: PathBuf) -> Self {
+        Self {
+            settings: home.join(".config/draken/config.toml"),
+            look: home.join(".config/draken/look.toml"),
+            zsh: home.join("Library/Application Support/draken/zsh"),
+            log: home.join("Library/Logs/draken/draken.log"),
+            old_lines: home.join("Library/Caches/draken"),
+            home,
+        }
+    }
+
+    /// The folder a setting names, which may begin at home.
+    #[must_use]
+    pub fn folder(&self, named: &str) -> PathBuf {
+        named
+            .strip_prefix(HOME)
+            .map_or_else(|| PathBuf::from(named), |rest| self.home.join(rest))
+    }
+
+    /// How a place is told to the operator: short, when it is under their home.
+    #[must_use]
+    pub fn said(&self, place: &Path) -> String {
+        place.strip_prefix(&self.home).map_or_else(
+            |_| place.display().to_string(),
+            |rest| format!("{HOME}{}", rest.display()),
+        )
+    }
+}
+
+/// How a path that begins at home is written.
+const HOME: &str = "~/";
+
+/// The shell where neither the settings nor the environment name one.
+pub const FALLBACK_SHELL: &str = "/bin/zsh";
+
+/// Where the Mac keeps SF Mono, which it gives to its own terminal only.
+pub const TERMINAL_FONTS: &str =
+    "/System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts";
+
+/// The Mac's way to tell the date.
+pub const DATE: &str = "/bin/date";
+
+/// The Mac's way to tell how much of a disk is free.
+pub const FREE: &str = "/bin/df";
+
+/// The Mac's way to open a file in the operator's text editor.
+pub const OPEN: &str = "/usr/bin/open";
+
+/// The name of this program as it is seen: of its windows, its notices and what other programs are told. What is typed
+/// and what lies on the disk has it in small letters.
+pub const NAME: &str = "Draken";
+
+/// The font when no other is named: every Mac has it.
+pub const FALLBACK_FONT: &str = "Menlo";
+
+/// The name macOS knows Draken by; `macos/Info.plist` holds the same.
+pub const IDENTIFIER: &str = "local.draken";
+
+/// The settings file Draken makes when there is none.
+pub const EXAMPLE: &str = include_str!("../config.example.toml");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(text: &str) -> (Config, Vec<String>) {
+        let (config, refused) = Config::read(&text.parse().unwrap());
+        (
+            config,
+            refused.into_iter().map(|refusal| refusal.name).collect(),
+        )
+    }
+
+    #[test]
+    fn the_example_names_every_parameter_with_its_fallback() {
+        let table: toml::Table = EXAMPLE.parse().unwrap();
+        let (config, refused) = Config::read(&table);
+        assert_eq!(refused, []);
+        assert_eq!(config, Config::default());
+        let missing: Vec<_> = Config::NAMES
+            .iter()
+            .filter(|name| !table.contains_key(**name))
+            .collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn a_parameter_of_the_wrong_shape_runs_on_its_fallback_and_is_named() {
+        for name in Config::NAMES {
+            let (config, refused) = read(&format!("{name} = 1979-05-27"));
+            assert_eq!(refused, [*name]);
+            assert_eq!(config, Config::default(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_value_out_of_its_range_is_refused() {
+        for wrong in [
+            "rain = 1.5",
+            "letters = \"green\"",
+            "effects = \"loud\"",
+            "stack_visible = 0",
+            "glitch_ms = -1",
+            "letter_colours = []",
+            "font = \"\"",
+            "fire_width = 13",
+            "fire_width = -1",
+            "new_look = \"other\"",
+            "ask_save = \"yes\"",
+            "save_folder = \"texts\"",
+            "save_timeout_secs = 0",
+            "history_max_bytes = -1",
+            "history_max_bytes = \"much\"",
+            "disk_free_min_bytes = -1",
+            "mark_max_bytes = 1",
+            "windows_max = 0",
+            "windows_max = 65",
+            "stack_max = 65",
+        ] {
+            let (config, refused) = read(wrong);
+            assert_eq!(refused.len(), 1, "{wrong}");
+            assert_eq!(config, Config::default(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn every_folder_bears_the_name_in_small_letters() {
+        let places = Places::under(PathBuf::from("/home"));
+        let shown = [
+            &places.settings,
+            &places.look,
+            &places.zsh,
+            &places.log,
+            &places.old_lines,
+            &places.folder(&Config::default().save_folder),
+        ];
+        assert_eq!(
+            shown.map(|place| place.to_str().unwrap()),
+            [
+                "/home/.config/draken/config.toml",
+                "/home/.config/draken/look.toml",
+                "/home/Library/Application Support/draken/zsh",
+                "/home/Library/Logs/draken/draken.log",
+                "/home/Library/Caches/draken",
+                "/home/draken",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_unknown_name_is_named_and_the_rest_is_read() {
+        let (config, refused) = read("colour = \"red\"\nrain = 0.25");
+        assert_eq!(refused, ["colour"]);
+        assert!((config.rain - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn what_the_preview_page_copies_can_be_pasted() {
+        let (config, refused) = read(
+            "[look]\nletters = \"#4fd8ff\"\nfont_size = 18\nmonster_changes = \"every command\"",
+        );
+        assert_eq!(refused, Vec::<String>::new());
+        assert_eq!(config.letters.code(), "#4fd8ff");
+        assert!((config.font_size - 18.0).abs() < 1e-6);
+        assert_eq!(config.monster_changes, MonsterChanges::EveryCommand);
+    }
+
+    #[test]
+    fn only_live_parameters_change_while_running() {
+        let mut config = Config::default();
+        let (new, _) = read("rain = 0.0\nstack_max = 2\nscrollback_lines = 5");
+        assert_eq!(config.adopt(&new), ["stack_max"]);
+        assert!(config.rain.abs() < 1e-6);
+        assert_eq!((config.stack_max, config.scrollback_lines), (32, 5));
+        assert_eq!(config.adopt(&new), ["stack_max"]);
+    }
+
+    #[test]
+    fn sizes_that_contradict_each_other_are_brought_into_order() {
+        let (config, _) = read("size_min = 20\nsize_max = 10\nfont_size = 5");
+        assert_eq!(
+            (config.size_min, config.size_max, config.font_size),
+            (20.0, 20.0, 20.0)
+        );
+    }
+}

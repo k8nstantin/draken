@@ -1,0 +1,178 @@
+# Draken settings. A saved change shows within a second.
+# (new) counts for terminals opened from then on, (restart) after a restart.
+# A value of the wrong shape runs on its fallback and is named. `draken --settings` shows what is in force.
+# What you change with keys is kept apart, in look.toml, and wins until you press Cmd 0.
+
+
+# --- The look ---
+
+# The colour of the letters.
+letters = "#4fd8ff"
+# The colour of the background.
+background = "#000000"
+# How solid the letters are.
+letters_opacity = 1.0
+# How solid the background is.
+background_opacity = 0.38
+# Where the background goes the first time it is flipped to see-through.
+glass_opacity = 0.0
+# One step of the opacity keys.
+opacity_step = 0.1
+# Blur what is behind the window.
+glass_blur = false
+# The faintest the cursor gets.
+cursor_floor = 0.3
+# The faintest the letters are when Draken starts. (restart)
+letters_start_floor = 0.3
+# What Cmd L goes through.
+letter_colours = ["#4fd8ff", "#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#ffffff"]
+# What Cmd Shift L goes through.
+background_colours = ["#000000", "#001a08", "#0a0d1f", "#1c0010", "#1a1200", "#101010"]
+# The 16 basic colours programs get.
+palette = "matrix"
+# The letters of the second, third and further windows, with new_look on next. (new)
+stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
+# Whether a new window has the theme Draken starts with, or the next one. (new)
+new_look = "start"
+# How wide the fire around the selected split is, in points; 0 makes it a plain line.
+fire_width = 6.0
+
+# --- Letters ---
+
+# The font, one with letters of equal width.
+font = "Menlo"
+# The size of the letters in points.
+font_size = 15.0
+# The smallest size the keys reach.
+size_min = 6.0
+# The largest size the keys reach.
+size_max = 72.0
+# The height of a row, as a multiple of the size of the letters.
+line_height = 1.2
+
+# --- Rain, monsters and effects ---
+
+# How much the picture is dressed up.
+effects = "glow"
+# How strong the glow is; 1 is the usual, 0 is none.
+glow = 1.0
+# One step of the glow keys.
+glow_step = 0.25
+# How much rain falls; 0 is none.
+rain = 0.45
+# The monster Draken starts with.
+monster = "squid"
+# The monsters of the second, third and further windows, with new_look on next. (new)
+stack_monsters = ["slime", "shades", "dragon", "skull", "fang", "squid"]
+# When the monster turns into another one.
+monster_changes = "never"
+# Whether the monster moves; its moods show either way.
+monster_moves = true
+# Whose prompt is shown. (restart)
+prompt = "monster"
+# What stands after the monster.
+sign = "code"
+
+# --- Times ---
+
+# How long the background and the letters take to fade.
+glass_fade_ms = 250
+# How long a dissolve that was let go takes to settle.
+dissolve_settle_ms = 300
+# How long new letters flicker.
+decode_ms = 120
+# Above this many new letters at once none flickers.
+decode_max_cells = 400
+# How long after a key new letters do not flicker.
+typing_quiet_ms = 150
+# How long a bell jolts the picture.
+glitch_ms = 180
+# How long the streak behind the cursor stays.
+streak_ms = 160
+# Without a key for this long the rain takes over; 0 is never.
+idle_rain_secs = 300
+# Without a key for this long the monster sleeps.
+asleep_secs = 60
+# How long after a key the monster watches the operator type.
+typing_ms = 700
+# How long the monster is glad of a command that ended well.
+done_ms = 1500
+
+# --- What it does ---
+
+# Whether an agent that needs the operator raises a Mac notification.
+notify = true
+# How long a line on the screen stays.
+notice_secs = 3
+# The program to run; empty is the operator's own shell. (new)
+shell = ""
+# The locale, where none is set. (new)
+lang = "en_US.UTF-8"
+# Which Option keys act as Alt.
+option_as_alt = "left"
+# What Shift Return sends.
+shift_return = "\u001B\r"
+# How wide the window opens, in letters. (restart)
+start_columns = 110
+# How high the window opens, in rows. (restart)
+start_rows = 32
+# How soon a second click makes a double click.
+double_click_ms = 400
+# How far to scroll, in points, for a whole dissolve.
+dissolve_points = 400.0
+
+# --- Saving, and old text on the disk ---
+
+# Whether closing a terminal asks to save its text.
+ask_save = true
+# Where the folders of the days are made, for saved text.
+save_folder = "~/draken"
+# How long saving the text of one terminal may take. (restart)
+save_timeout_secs = 120
+# How much old text of each terminal is kept on the disk; 0 is none. "unlimited" keeps all there is room for.
+history_max_bytes = 2147483648
+# What always stays free on the disk; before that the oldest text goes.
+disk_free_min_bytes = 10737418240
+
+# --- Tuning ---
+
+# The most frames in a second.
+fps_max = 60
+# The frames in a second while only rain and monsters move.
+effects_fps = 30
+# The most frames in a second while another app is in front.
+unfocused_fps = 10
+# The wait after the first frame that failed.
+frame_retry_secs = 1
+# The longest wait after frames that failed.
+frame_retry_max_secs = 30
+# The most windows.
+windows_max = 16
+# The most terminals of one window. (restart)
+stack_max = 32
+# How many terminals of the stack are drawn.
+stack_visible = 3
+# How many of the newest lines of each terminal stay in memory. (new)
+scrollback_lines = 10000
+# How many drawn letters are kept. (restart)
+letter_store_max = 4096
+# The largest paste, and the most that may wait for a program that does not read.
+paste_max_bytes = 16777216
+# The longest mark a shell or an agent may send. (restart)
+mark_max_bytes = 1100
+# The largest settings file. (restart)
+config_max_bytes = 65536
+# How often the settings file is looked at while Draken is in front. (restart)
+config_check_secs = 1
+# How long after the last key a changed look is written. (restart)
+look_save_ms = 500
+# How many jobs may wait for a helper. (restart)
+helper_queue = 8
+# How long a helper may take. (restart)
+helper_timeout_secs = 3
+# How many events of one terminal may wait for the window. (restart)
+events_max = 256
+# How long a stop may take. (restart)
+stop_secs = 2
+# The size at which the log starts a new file. (restart)
+log_max_bytes = 5242880

@@ -1,0 +1,308 @@
+//! A world a test controls: every call can fail or hang, and every shell is a puppet.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, SystemTime};
+
+use draken::error::Error;
+use draken::outside::{
+    Keeps, Outside, SaveOrder, Scroll, Select, Shell, ShellEvent, ShellOrder, Size, ToldColours,
+    Wake, WholeText,
+};
+use draken::screen::Screen;
+
+/// How a call goes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Goes {
+    #[default]
+    Well,
+    Wrong,
+    /// It does not come back before the test says so.
+    Nowhere,
+}
+
+/// A shell as the test sees it.
+#[derive(Default)]
+pub struct Puppet {
+    pub order: Option<ShellOrder>,
+    pub sent: Vec<u8>,
+    pub screen: Screen,
+    pub output: bool,
+    pub events: VecDeque<ShellEvent>,
+    pub size: Option<Size>,
+    pub copies: usize,
+    pub scrolled: Vec<Scroll>,
+    pub keeps: Option<Keeps>,
+    pub selected: Option<String>,
+    pub selects: Vec<Select>,
+    pub told: Option<ToldColours>,
+    pub hung_up: bool,
+    pub ignores_hang_up: bool,
+    /// Everything it holds, when it is saved.
+    pub text: String,
+}
+
+pub type Strings = Arc<Mutex<Puppet>>;
+
+struct PuppetShell(Strings);
+
+struct PuppetText(Strings);
+
+impl WholeText for PuppetText {
+    fn write(&self, into: &mut dyn io::Write) -> io::Result<()> {
+        into.write_all(self.0.lock().unwrap().text.as_bytes())
+    }
+}
+
+/// A text as it was saved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Saved {
+    pub folder: String,
+    pub stands_in: Option<String>,
+    pub text: String,
+}
+
+impl Shell for PuppetShell {
+    fn send(&mut self, bytes: Vec<u8>) -> bool {
+        self.0.lock().unwrap().sent.extend(bytes);
+        true
+    }
+
+    fn resize(&mut self, size: Size) {
+        self.0.lock().unwrap().size = Some(size);
+    }
+
+    fn copy(&self, into: &mut Screen) {
+        let mut puppet = self.0.lock().unwrap();
+        puppet.copies += 1;
+        into.clone_from(&puppet.screen);
+    }
+
+    fn take_output(&mut self) -> bool {
+        std::mem::take(&mut self.0.lock().unwrap().output)
+    }
+
+    fn next_event(&mut self) -> Option<ShellEvent> {
+        self.0.lock().unwrap().events.pop_front()
+    }
+
+    fn scroll(&mut self, by: Scroll) {
+        self.0.lock().unwrap().scrolled.push(by);
+    }
+
+    fn keep(&mut self, keeps: Keeps) {
+        self.0.lock().unwrap().keeps = Some(keeps);
+    }
+
+    fn select(&mut self, change: Select) {
+        self.0.lock().unwrap().selects.push(change);
+    }
+
+    fn selected(&self) -> Option<String> {
+        self.0.lock().unwrap().selected.clone()
+    }
+
+    fn text(&self) -> Box<dyn WholeText> {
+        Box::new(PuppetText(Arc::clone(&self.0)))
+    }
+
+    fn clear_scrollback(&mut self) {}
+
+    fn told_colours(&mut self, told: ToldColours) {
+        self.0.lock().unwrap().told = Some(told);
+    }
+
+    fn stop(&mut self) {
+        self.0.lock().unwrap().hung_up = true;
+    }
+
+    fn stopped(&self) -> bool {
+        let puppet = self.0.lock().unwrap();
+        puppet.hung_up && !puppet.ignores_hang_up
+    }
+}
+
+#[derive(Default)]
+pub struct State {
+    pub goes: BTreeMap<&'static str, Goes>,
+    pub calls: BTreeMap<&'static str, usize>,
+    pub settings: Option<String>,
+    /// Counts the changes of the settings file; its date is made of it.
+    pub edits: u64,
+    pub look: Option<String>,
+    pub clipboard: Option<String>,
+    pub notices: Vec<String>,
+    pub shells: Vec<Strings>,
+    pub saved: Vec<Saved>,
+}
+
+/// The world.
+#[derive(Default)]
+pub struct World {
+    pub state: Mutex<State>,
+    freed: Condvar,
+}
+
+impl World {
+    pub fn goes(&self, call: &'static str, how: Goes) {
+        self.state.lock().unwrap().goes.insert(call, how);
+        self.freed.notify_all();
+    }
+
+    pub fn calls(&self, call: &'static str) -> usize {
+        self.state
+            .lock()
+            .unwrap()
+            .calls
+            .get(call)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// All calls made so far, but those that look at the settings file.
+    pub fn all_calls(&self) -> usize {
+        let state = self.state.lock().unwrap();
+        state
+            .calls
+            .iter()
+            .filter(|(name, _)| **name != "settings_stamp")
+            .map(|(_, count)| count)
+            .sum()
+    }
+
+    pub fn edit(&self, settings: &str) {
+        let mut state = self.state.lock().unwrap();
+        state.settings = Some(settings.to_owned());
+        state.edits += 1;
+    }
+
+    pub fn shell(&self, index: usize) -> Strings {
+        Arc::clone(&self.state.lock().unwrap().shells[index])
+    }
+
+    fn call(&self, name: &'static str) -> Result<(), io::Error> {
+        let mut state = self.state.lock().unwrap();
+        *state.calls.entry(name).or_default() += 1;
+        // Only a test that forgets to free its call ever waits this long.
+        let limit = Duration::from_secs(30); // constant: far above any test
+        let hangs = |state: &mut State| state.goes.get(name) == Some(&Goes::Nowhere);
+        let (state, _) = self.freed.wait_timeout_while(state, limit, hangs).unwrap();
+        match state.goes.get(name) {
+            Some(Goes::Wrong) => Err(io::Error::other("the test says no")),
+            _ => Ok(()),
+        }
+    }
+
+    fn file(&self, name: &'static str) -> Result<(), Error> {
+        self.call(name).map_err(|cause| Error::File {
+            doing: "using",
+            path: PathBuf::from("the file"),
+            cause,
+        })
+    }
+}
+
+impl Outside for World {
+    fn settings_stamp(&self) -> Result<Option<SystemTime>, Error> {
+        self.file("settings_stamp")?;
+        let state = self.state.lock().unwrap();
+        Ok(state
+            .settings
+            .as_ref()
+            .map(|_| SystemTime::UNIX_EPOCH + Duration::from_secs(state.edits)))
+    }
+
+    fn read_settings(&self, most_bytes: usize) -> Result<Option<String>, Error> {
+        self.file("read_settings")?;
+        let settings = self.state.lock().unwrap().settings.clone();
+        match settings {
+            Some(text) if text.len() > most_bytes => Err(Error::TooLarge {
+                path: PathBuf::from("the file"),
+                limit_bytes: most_bytes,
+            }),
+            other => Ok(other),
+        }
+    }
+
+    fn open_settings(&self) -> Result<(), Error> {
+        self.file("open_settings")
+    }
+
+    fn read_look(&self, _: usize) -> Result<Option<String>, Error> {
+        self.file("read_look")?;
+        Ok(self.state.lock().unwrap().look.clone())
+    }
+
+    fn write_look(&self, text: &str) -> Result<(), Error> {
+        self.file("write_look")?;
+        self.state.lock().unwrap().look = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn write_zsh_part(&self) -> Result<(), Error> {
+        self.file("write_zsh_part")
+    }
+
+    fn save(&self, order: &SaveOrder) -> Result<String, Error> {
+        self.file("save")?;
+        let mut text = Vec::new();
+        order.text.write(&mut text).unwrap();
+        let saved = &mut self.state.lock().unwrap().saved;
+        saved.push(Saved {
+            folder: order.folder.clone(),
+            stands_in: order.stands_in.clone(),
+            text: String::from_utf8(text).unwrap(),
+        });
+        Ok(format!("the file {}", saved.len()))
+    }
+
+    fn start_shell(&self, order: &ShellOrder, _: Wake) -> Result<Box<dyn Shell>, Error> {
+        self.call("start_shell").map_err(|cause| Error::Program {
+            program: "shell".to_owned(),
+            cause,
+        })?;
+        let puppet = Puppet {
+            order: Some(order.clone()),
+            told: Some(order.told),
+            size: Some(order.size),
+            screen: super::text::screen(order.size.columns, order.size.rows, &[">"]),
+            ..Puppet::default()
+        };
+        let strings = Arc::new(Mutex::new(puppet));
+        self.state.lock().unwrap().shells.push(Arc::clone(&strings));
+        Ok(Box::new(PuppetShell(strings)))
+    }
+
+    fn read_clipboard(&self) -> Result<Option<String>, Error> {
+        let failed = |cause: io::Error| Error::Clipboard {
+            doing: "reading",
+            cause: cause.into(),
+        };
+        self.call("read_clipboard").map_err(failed)?;
+        Ok(self.state.lock().unwrap().clipboard.clone())
+    }
+
+    fn write_clipboard(&self, text: String) -> Result<(), Error> {
+        let failed = |cause: io::Error| Error::Clipboard {
+            doing: "writing",
+            cause: cause.into(),
+        };
+        self.call("write_clipboard").map_err(failed)?;
+        self.state.lock().unwrap().clipboard = Some(text);
+        Ok(())
+    }
+
+    fn show_notice(&self, title: &str, text: &str) -> Result<(), Error> {
+        self.call("show_notice").map_err(|cause| Error::Notice {
+            cause: cause.into(),
+        })?;
+        self.state
+            .lock()
+            .unwrap()
+            .notices
+            .push(format!("{title}: {text}"));
+        Ok(())
+    }
+}

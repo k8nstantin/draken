@@ -1,0 +1,183 @@
+//! What one frame shows, in words the graphics chip understands, and what a canvas must be able to do.
+
+use bytemuck::{Pod, Zeroable};
+
+use crate::error::Error;
+use crate::store::Upload;
+use crate::theme::Colour;
+
+/// What a quad is painted with, and which of the terminal's levels it follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Paint {
+    /// A background a program asked for: it stays when the terminal's own goes.
+    Paper = 0,
+    /// A letter from the sheet of plain letters.
+    Letter = 1,
+    /// A picture from the sheet of coloured pictures.
+    Picture = 2,
+    /// All halos of a terminal at once: the picture of them, stronger the clearer the background is.
+    Shade = 3,
+    /// Solid, and as faint as the letters.
+    Solid = 4,
+    /// The cursor: never fainter than its floor.
+    Cursor = 5,
+    /// Solid, whatever the levels are: the small monsters.
+    Always = 6,
+    /// A letter that shows whatever the levels are: a line of Draken itself.
+    Notice = 7,
+    /// A letter of the rain, mirrored.
+    Rain = 8,
+    /// The terminal's own background.
+    Background = 9,
+    /// The halo of one letter, on its way into the picture of all of them.
+    Halo = 10,
+}
+
+/// What the graphics chip needs for a quad. Changing it takes time, so neighbours of the same kind go together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    /// A colour alone.
+    Plain,
+    /// The sheet of plain letters.
+    Letter,
+    /// The sheet of coloured pictures.
+    Picture,
+    /// The picture of all halos.
+    Shade,
+}
+
+/// One rectangle of a terminal, in pixels from the left top of its window.
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+#[repr(C)]
+pub struct Quad {
+    /// Left, top, width and height.
+    pub place: [f32; 4],
+    /// Its piece of the sheet: left, top, width and height in pixels.
+    pub piece: [u16; 4],
+    /// Red, green, blue and how solid.
+    pub ink: [u8; 4],
+    /// A `Paint` as its number.
+    pub paint: u32,
+}
+
+impl Quad {
+    /// What the graphics chip needs for it.
+    #[must_use]
+    pub const fn tool(&self) -> Tool {
+        const LETTER: u32 = Paint::Letter as u32;
+        const NOTICE: u32 = Paint::Notice as u32;
+        const RAIN: u32 = Paint::Rain as u32;
+        const PICTURE: u32 = Paint::Picture as u32;
+        const SHADE: u32 = Paint::Shade as u32;
+        match self.paint {
+            LETTER | NOTICE | RAIN => Tool::Letter,
+            PICTURE => Tool::Picture,
+            SHADE => Tool::Shade,
+            _ => Tool::Plain,
+        }
+    }
+
+    /// A rectangle of one colour.
+    #[must_use]
+    pub const fn plain(place: [f32; 4], colour: Colour, alpha: u8, paint: Paint) -> Self {
+        let ink = [colour.red, colour.green, colour.blue, alpha];
+        Self {
+            place,
+            piece: [0; 4],
+            ink,
+            paint: paint as u32,
+        }
+    }
+}
+
+/// One terminal, or what lies above all of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layer {
+    /// Its quads among those of the frame.
+    pub quads: std::ops::Range<u32>,
+    /// Its halos among those of the frame.
+    pub halos: std::ops::Range<u32>,
+    /// Its left top in the window, in pixels.
+    pub at: [f32; 2],
+    /// Its size over the size it would have in front.
+    pub scale: f32,
+    /// How solid its background is.
+    pub background: f32,
+    /// How solid its letters are.
+    pub letters: f32,
+    /// How solid everything else of it is.
+    pub presence: f32,
+    /// The faintest its cursor gets; 0 for a terminal that is not in front.
+    pub cursor_floor: f32,
+    /// How far it is dissolved.
+    pub melt: f32,
+    /// The size of a cell in pixels, for the dissolve and the halo.
+    pub cell: [f32; 2],
+}
+
+/// What is done to the picture as a whole.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Finish {
+    /// How much bright parts glow.
+    pub glow: f32,
+    /// How strong the scanlines and dark edges are.
+    pub tube: f32,
+    /// How much the glass bulges.
+    pub bulge: f32,
+    /// How strong the jolt of a bell is.
+    pub glitch: f32,
+    /// What makes one jolt differ from the next.
+    pub glitch_seed: f32,
+    /// How many pixels a point has, for the scanlines.
+    pub scale: f32,
+}
+
+/// One frame.
+#[derive(Debug, Clone, Default)]
+pub struct Frame {
+    /// Every quad of every layer.
+    pub quads: Vec<Quad>,
+    /// The halo of every letter. They are soft, so they are drawn small and laid under the letters together.
+    pub halos: Vec<Quad>,
+    /// The layers from the back to the front.
+    pub layers: Vec<Layer>,
+    /// What is done to the whole.
+    pub finish: Finish,
+}
+
+impl Frame {
+    /// The quads of a layer in the order they are drawn, neighbours that need the same together.
+    pub fn batches(&self, layer: &Layer) -> impl Iterator<Item = (Tool, std::ops::Range<u32>)> {
+        let quads = self
+            .quads
+            .get(layer.quads.start as usize..layer.quads.end as usize);
+        let mut from = layer.quads.start;
+        quads
+            .unwrap_or(&[])
+            .chunk_by(|one, next| one.tool() == next.tool())
+            .filter_map(move |batch| {
+                let start = from;
+                from = start.saturating_add(u32::try_from(batch.len()).unwrap_or(u32::MAX));
+                batch.first().map(|quad| (quad.tool(), start..from))
+            })
+    }
+}
+
+/// Something that shows frames: the graphics chip, or a stand-in.
+pub trait Canvas {
+    /// Takes the size of the window in pixels.
+    fn resize(&mut self, width: u32, height: u32);
+    /// Makes ready for a frame, setting up again what was lost.
+    ///
+    /// # Errors
+    /// When the graphics chip or the window cannot be used now.
+    fn begin(&mut self) -> Result<(), Error>;
+    /// Takes letters that were drawn since the last frame.
+    fn keep(&mut self, uploads: &[Upload]);
+    /// Shows a frame. After `Error::Picture` every letter it was given is lost.
+    ///
+    /// # Errors
+    /// When the window has no picture to draw on, or the graphics chip refused.
+    fn show(&mut self, frame: &Frame) -> Result<(), Error>;
+}

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>kterm split screen</title>
+<meta name="claude:search" content="A clickable mock-up of a black and green terminal with pixel monsters. Click a monster to split the screen as often as you like or open a new window, click a pane to select it, pull the lines, and look through the glass at the window behind. Each window has one theme: letters, rain, monster and the slim flames around the selected split share its colour. Every split has its own text size. A settings panel with tabs holds every option. Also: terminal split panes, burning divider design.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#d9ffe4;--soft:#8fc7a3;--hot:#00ff41;--line:#17452a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+header{padding:16px max(2vw,16px) 12px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;background:#06170d}
+h1{font:700 32px/1.05 "Pixelify Sans",ui-monospace,monospace;margin:0;font-variant-ligatures:none}
+#tip{margin:0;min-height:2.9em;display:flex;align-items:center;color:var(--soft);flex:1 1 340px;max-width:70ch}
+#bar{display:flex;flex-wrap:wrap;gap:10px 24px;padding:0 max(2vw,16px) 14px;background:#06170d;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;color:inherit;min-height:44px;background:#0b2a17;border:1px solid var(--line);border-radius:8px;padding:0 14px;cursor:pointer}
+button:hover{background:#114023}button[aria-pressed=true]{background:var(--hot);color:#001a07;font-weight:600}
+input{accent-color:var(--hot);width:150px;height:44px}label{color:var(--soft)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#stage{flex:1 1 auto;min-height:max(460px,62vh);position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline-offset:-3px}
+#panel{position:absolute;top:10px;right:10px;bottom:10px;width:min(560px,calc(100% - 20px));background:#02090ff2;border:1px solid var(--p);border-radius:10px;box-shadow:0 0 24px color-mix(in srgb,var(--p) 45%,transparent);color:var(--p);display:flex;flex-direction:column;font:14px/1.4 Menlo,ui-monospace,monospace}
+#panel[hidden]{display:none}#panel button{min-height:34px;padding:0 10px;background:transparent;border:1px solid color-mix(in srgb,var(--p) 35%,transparent);border-radius:6px}#panel button:hover{background:color-mix(in srgb,var(--p) 18%,transparent)}#panel button[aria-pressed=true],#panel button[aria-selected=true]{background:var(--p);color:#001018}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 12px 10px;border-bottom:1px solid color-mix(in srgb,var(--p) 30%,transparent)}#tabs :last-child{margin-left:auto}
+#list{overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 14px;flex:1}
+.set{padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--p) 14%,transparent);display:grid;gap:6px}.set b{font-weight:600}.set p{margin:0;color:color-mix(in srgb,var(--p) 62%,#9ab);font:14px/1.4 Inter,system-ui,sans-serif}
+.does{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.does input[type=range]{accent-color:var(--p);height:34px;flex:1 1 160px}.does input[type=text]{background:#000;color:var(--p);border:1px solid color-mix(in srgb,var(--p) 35%,transparent);border-radius:6px;height:34px;padding:0 10px;font:inherit;width:100%}
+.does i{width:22px;height:22px;border-radius:50%;display:inline-block}#panel .dot{width:40px;padding:0;display:grid;place-items:center}#panel .dot[aria-pressed=true]{background:transparent;border:2px solid #fff}#panel .mon{width:58px;height:46px;padding:0}#panel .mon[aria-pressed=true]{background:color-mix(in srgb,var(--p) 25%,transparent);border-color:var(--p)}.does output{min-width:9ch}
+</style></head><body>
+<header><h1>Split screen, on fire</h1><p id="tip">Click a split to work in it: the fire goes around it. A − and A + change the letters of that split only. Click a monster for the menu.</p></header>
+<div id="bar"><div class="row"><button id="right" type="button">Split screen</button><button id="window" type="button">New window</button><button id="less" type="button" aria-label="Smaller letters in this split">A −</button><button id="more" type="button" aria-label="Larger letters in this split">A +</button><button id="set" type="button">Settings</button></div></div>
+<div id="stage"><canvas id="c" tabindex="0" aria-label="A mock-up of kterm with split panes. The buttons above do the same as its menus."></canvas><section id="panel" role="dialog" aria-label="Settings" hidden></section></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const KANA='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
+const kana=n=>KANA[Math.floor(hash(n)*KANA.length)];
+const mix=(a,b,t)=>a+(b-a)*t,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lighter=(h,t)=>`rgb(${rgb(h).map(v=>Math.round(mix(v,255,t)))})`;
+// Each body is the left half of 18 x 14 pixels, mirrored. x hole, + light, - dark. eyes: column, row, width, height. mouth: column, row, width
+const HOLE='#02140a',tone=(h,t)=>{const c=h[0]==='#'?rgb(h):h.match(/\d+/g).map(Number);return`rgb(${c.map(v=>Math.round(mix(v,t>0?255:0,Math.abs(t))))})`};
+const cfg=name=>SET[name][2];
+const MONS=[
+{name:'Dragon',fire:1,look:'slit',eyes:[[3,5,4,2],[11,5,4,2]],mouth:[5,10,8],half:['#........','##.....#.','.##...###','..#######','..#######','.########','#########','.########','..#######','...####x#','...######','....#####','.....####','......###']},
+{name:'Skull',look:'hollow',eyes:[[2,4,5,4],[11,4,5,4]],half:['...######','..#######','.########','#########','#########','#########','#########','#########','.#######x','..######x','...######','...#x#x#x','...#x#x#x','....#x#x#'],move:(a,b,q,busy)=>[0,b>10&&busy?Math.abs(Math.sin(q/110))*2:0]},
+{name:'Shades',look:'shades',eyes:[[3,5,5,2],[10,5,5,2]],mouth:[7,9,4],half:['....-----','...------','..-------','..--+++++','..-++++++','..xxxxxxx','..+xxxxxx','..+++++++','...++++++','...++++++','....+++++','..###--xx','.####--#x','#####--#x']},
+{name:'Squid',look:'glow',eyes:[[3,4,2,2],[6,2,2,2],[6,5,2,2],[10,2,2,2],[10,5,2,2],[13,4,2,2]],half:['.....####','...######','..#######','.########','.########','.########','..#######','...######','.#.#.##.#','#..#.#..#','#.#..#.#.','.#.#..#.#','.#..#.#..','..#..#..#'],move:(a,b,q,busy)=>[b>7?Math.round(Math.sin(q/(busy?80:320)+b*.8+a)):0,0]},
+{name:'Fang',look:'ball',eyes:[[6,5,2,2],[10,5,2,2]],mouth:[6,8,6],half:['.........','#.....#..','##....##.','###...###','####.####','#########','#########','#########','.########','..#.#####','.....####','......###','.......##','.........'],move:(a,b,q,busy)=>{const d=a<5?5-a:a>12?a-12:0;return[0,Math.round(Math.sin(q/(busy?65:260))*d*.55)]}},
+{name:'Slime',look:'ball',eyes:[[4,4,4,4],[11,5,3,3]],mouth:[5,9,8],half:['.........','.....####','...######','..#######','.########','.########','#########','#########','#########','#########','#########','#########','##.###.##','#...#...#'],move:(a,b,q,busy)=>[Math.sin(q/(busy?90:420)+b*.45)*.45,Math.sin(q/(busy?90:420))*.6*(14-b)/14]}];
+for(const M of MONS){const r=M.half.map(h=>h+[...h].reverse().join('')),at=(a,b)=>r[b]?.[a]??'.';M.dots=[];r.forEach((s,b)=>[...s].forEach((k,a)=>{if(k!=='.')M.dots.push([a,b,k,at(a,b-1)==='.',at(a,b+1)==='.'||(b>1&&at(a+1,b)==='.'&&a>9)])}))}
+function monster(c,k,x,y,p,mood,t,ink,key){
+ const M=MONS[k],q=calm.matches?0:t,busy=mood==='working',sad=mood==='failed',alpha=c.globalAlpha;let ox=0,oy=0;
+ if(mood==='done')oy=-Math.abs(Math.sin(q/120))*2.6;if(mood==='needs you')oy=-Math.max(0,Math.sin(q/170))*1.8;if(mood==='asleep')oy=Math.sin(q/700)*.4;if(sad){ox=Math.sin(q/26)*.6;ink='#ff4a3d'}
+ const hi=tone(ink,.5),lo=tone(ink,-.42),dot=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+(a+ox)*p,y+(b+oy)*p,w*p+.35,h*p+.35)};
+ for(const[a,b,s,top,low]of M.dots){const[u,v]=M.move?M.move(a,b,q,busy):[0,0];dot(a+u,b+v,1,1,s==='x'?HOLE:s==='+'?hi:s==='-'?lo:top?hi:low?lo:ink)}
+ const shut=mood==='asleep'||(mood==='ready'&&q%3600<130),side=mood==='typing'||busy?1:(Math.sin(q/900)+1)/2;
+ M.eyes.forEach(([a,b,w,h],n)=>{
+  if(M.look==='shades'){if(sad)dot(a+1.5,b+.4,2,1.2,'#ff2a1a');else if(mood==='needs you')dot(a+1,b+.3,3,1.3,'#fff');else if(!shut){const g=q/(busy?260:1100)%2.4;if(g<1)dot(a+g*(w-1),b+.2,.9,1.6,hi)}return}
+  if(M.look==='glow'){dot(a-.3,b-.3,w+.6,h+.6,HOLE);c.globalAlpha=alpha*(shut?.2:.65+.35*Math.sin(q/(busy?70:260)+n*1.3));dot(a,b,w,h,sad?'#fff':'#ff5146');c.globalAlpha=alpha;return}
+  if(shut)return dot(a,b+Math.floor(h/2),w,.9,HOLE);
+  if(mood==='done'){dot(a,b+1,.9,1,HOLE);dot(a+.8,b+.3,w-1.6,.9,HOLE);return dot(a+w-.9,b+1,.9,1,HOLE)}
+  if(M.look==='slit'){dot(a,b,w,h,'#ffe45c');dot(a+.6+side*(w-2.2),b,1,h,HOLE)}
+  else if(M.look==='hollow'){dot(a,b,w,h,HOLE);const z=mood==='needs you'?2.6:1.7;dot(a+.5+side*(w-1-z),b+(h-z)/2,z,z,sad?'#fff':hi)}
+  else{dot(a,b,w,h,'#fff');const z=w>2?1.7:1.1;dot(a+side*(w-z),b+h-z-(mood==='ready'?.2:0),z,z,HOLE)}
+  if(sad)dot(n?a:a-.3,b-.2,w+.3,.9,lo)});
+ if(M.mouth){const[a,b,w]=M.mouth,teeth=(d)=>{for(let i=0;i<w;i+=2)dot(a+i+.2,b,1,d,'#fff')};
+  if(busy){const o=.7+Math.abs(Math.sin(q/110))*2.4;dot(a,b,w,o,HOLE);if(M.look!=='shades')teeth(Math.min(1,o*.5))}
+  else if(mood==='needs you')dot(a+w/2-1.2,b-.2,2.4,2.2,HOLE);
+  else if(mood==='typing')dot(a,b,w,t-key<110?1.7:.7,HOLE);
+  else if(mood==='done'){dot(a,b,w,1.3,HOLE);dot(a-.8,b-.7,1,1,HOLE);dot(a+w-.2,b-.7,1,1,HOLE);if(M.look!=='shades')teeth(.6)}
+  else if(sad)for(let i=0;i<w;i++)dot(a+i,b+(i%2?.7:0),1,.8,HOLE);
+  else if(mood==='asleep')dot(a+w/2-.7,b,1.4,.9,HOLE);
+  else{dot(a,b,w,.8,HOLE);if(M.look!=='shades'){dot(a+.4,b,1,1.7,'#fff');dot(a+w-1.4,b,1,1.7,'#fff')}}}
+ if(mood==='needs you'){dot(19,-3.5-oy,1.9,5.2,hi);dot(19,2.7-oy,1.9,1.9,hi)}
+ if(mood==='asleep'){c.fillStyle=ink;c.font=`${p*4.5}px ui-monospace,monospace`;const f=q/900%1;c.globalAlpha=alpha*(1-f);c.fillText('z',x+18*p+f*p*3,y-f*p*5);c.globalAlpha=alpha}
+}
+
+const INKS=['#4fd8ff','#00ff41','#ffb000','#ff4fa3','#b9ff00','#ffffff'];
+const GAP=18,PAD=16,TOP=32;let S=14,ROW=19,MONO='14px Menlo,monospace';
+const cv=$('c'),c=cv.getContext('2d');let W=0,H=0,thick=11,glass=.62,menu=null,drag=null,mouse=[-1,-1],made=0,key=0,CW=8.4;
+const box=(r,x,y)=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;
+
+// A pane is one terminal. A split holds two of them, or two more splits.
+const pane=(more={})=>{const n=made++;return{id:n*13,k:n%MONS.length,ink:INKS[n%INKS.length],mood:'ready',folder:'~/shop',items:[],input:'',scroll:0,...more}};
+const AGENT=['','> the login test fails, can you fix it?','','● I read the test and the code it calls.','  Read  tests/login.rs','  Read  src/login.rs','','● The name is compared before the spaces','  around it are cut off.','  Edit  src/login.rs   +2 -1','','● Now I run the tests again.','  Bash  cargo test login','  12 passed'];
+const agent=()=>pane({agent:true,mood:'working',items:[{p:'claude'},...AGENT.map(s=>({s}))]});
+const shell=()=>pane({items:[{p:'git status'},{s:'On branch main'},{s:'  modified:   src/login.rs',c:'#ffb000'},{p:'cargo test'},{s:'running 48 tests'},{s:'test result: ok. 48 passed'}]});
+const split=(a,b,share=.5)=>({dir:'row',a,b,share});
+// Everyone the same width, however many there are.
+const even=n=>{if(!n.dir)return 1;const a=even(n.a),b=even(n.b);n.share=a/(a+b);return a+b};
+const wins=[];
+const open=(root,x,y,w,h)=>{const o={root,x,y,w,h};o.active=leaves(root).at(-1);wins.push(o);return o};
+function leaves(n){return n.dir?[...leaves(n.a),...leaves(n.b)]:[n]}
+function lay(n,r,lines){if(!n.dir){n.r=r;return}const all=r.w-GAP,one=Math.round(all*n.share),a={...r,w:one},b={...r,x:r.x+one+GAP,w:all-one};
+ lines.push({n,left:leaves(n.a).at(-1),right:leaves(n.b)[0],r:{x:r.x+one,y:r.y,w:GAP,h:r.h},whole:r});lay(n.a,a,lines);lay(n.b,b,lines)}
+const swap=(n,old,now)=>n===old?now:n.dir?{...n,a:swap(n.a,old,now),b:swap(n.b,old,now)}:n;
+const drop=(n,gone)=>n===gone?null:!n.dir?n:(a=>b=>!a?b:!b?a:{...n,a,b})(drop(n.a,gone))(drop(n.b,gone));
+const front=()=>wins.at(-1);
+const raise=w=>{wins.splice(wins.indexOf(w),1);wins.push(w)};
+
+function cut(){const w=front(),old=w.active,n=leaves(w.root).length+1,b=pane({folder:old.folder,k:old.k,ink:old.ink,size:old.size});
+ if((w.w-16-(n-1)*GAP)/n<92)return say('No room for one more here: make the window larger.');
+ w.root=swap(w.root,old,split(old,b));even(w.root);w.active=b;say('A new terminal in the same folder. Yours until you close it.')}
+function another(){const f=front(),w=Math.min(620,W-40),h=Math.min(380,H-60);const x=f?(f.x+44)%Math.max(60,W-w):20,y=f?(f.y+44)%Math.max(50,H-h):20;open(pane({items:[],...(cfg('new_look')==='next'?{k:[3,5,2,0,1,4][wins.length%6],ink:INKS[wins.length%5]}:{k:3,ink:INKS[0]})}),x,y,w,h);say('A new window. Look through the glass and click the one behind.')}
+function gone(p){const w=front();const left=drop(w.root,p);if(!left){wins.pop();if(!wins.length)another();return}w.root=left;w.active=leaves(left)[0]}
+const DO=[['Split screen','⌘D',()=>cut()],['New window','⌘N',another],['Save the text','⌘S',()=>say(saved())],['Settings','⌘,',()=>panel(true)],['Close','⌘W',()=>ask()]];
+// Closing asks first: what a split has printed is gone with it.
+const saved=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');return`Saved in ~/kterm/${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}/${two(d.getHours())}.${two(d.getMinutes())} shop.txt (in the real kterm).`};
+const all=go=>{leaves(front().root).forEach(go);panel()},paint=ink=>all(p=>p.ink=ink),shape=k=>all(p=>p.k=k);
+const ASK=[['Yes, save it','Y',()=>{gone(front().active);say(saved()+' Closed.')}],['No, throw it away','N',()=>{gone(front().active);say('Closed. Its history is gone.')}],['Keep it open','Esc',()=>say('Still open.')]];
+function ask(){const p=front().active;menu={x:p.r.x+p.r.w/2-150,y:p.r.y+p.r.h/2-80,ink:p.ink,list:ASK,head:'Save the text before it closes?'}}
+const say=t=>{$('tip').textContent=t};
+
+// The fire around the split that has the keys, in small pixels. Only the front window burns; behind the glass it would lie under the letters.
+const PX=2,RAMPS={},ramp=ink=>RAMPS[ink]??=[tone(ink,-.84),tone(ink,-.62),tone(ink,-.3),ink,tone(ink,.55),'#ffffff'];
+const flick=(s,t)=>{const a=Math.sin(s*.33+t*.0052)+Math.sin(s*.127-t*.0031+1.7)+Math.sin(s*.71+t*.0093);return Math.max(0,.5+a*.2+(hash(Math.round(s),Math.floor(t/60))-.5)*.45)};
+function hair({r,left},lit){c.fillStyle=tone(left.ink,lit?-.45:-.75);c.fillRect(r.x+GAP/2-.5,r.y-GAP/2,1,r.h+GAP)}
+function fire(w,p,t){const q=calm.matches?900:t,ink=p.ink,o=GAP/2,x0=p.r.x-o,x1=p.r.x+p.r.w+o,y0=p.r.y-o,y1=p.r.y+p.r.h+o,put=(x,y,heat)=>{c.fillStyle=ramp(ink)[Math.max(0,Math.min(5,Math.floor(heat*6)))];c.fillRect(x-PX/2,y-PX/2,PX+.4,PX+.4)};
+ c.save();c.beginPath();c.roundRect(w.x,w.y,w.w,w.h,11);c.clip();c.shadowColor=ink;c.shadowBlur=16;c.strokeStyle=thick<1?ink:tone(ink,-.2);c.lineWidth=thick<1?1:2;c.strokeRect(x0,y0,x1-x0,y1-y0);c.shadowBlur=0;
+ if(thick>=1){const side=(up,at,from,to,seed)=>{for(let i=0;i*PX<to-from;i++){const s=from+i*PX,a=thick/PX*(.2+flick(i+seed+q/30,q)*(up?.55:.8)),b=thick/PX*(.2+flick(i+seed+91+q/26,q)*(up?.55:.3));for(let k=0;k<a;k++)up?put(at-k*PX,s,1-k/a):put(s,at-k*PX,1-k/a);for(let k=1;k<b;k++)up?put(at+k*PX,s,1-k/b):put(s,at+k*PX,1-k/b)}};
+  side(1,x0,y0,y1,0);side(1,x1,y0,y1,300);side(0,y0,x0,x1,600);side(0,y1,x0,x1,900);
+  for(let i=0;i<(y1-y0)/18;i++){const life=(q/(900+hash(i)*900)+hash(i,2))%1;c.globalAlpha=1-life;put((i%2?x1:x0)+(hash(i,3)-.5)*thick*1.1+Math.sin(q/160+i)*3,y0+hash(i,Math.floor(q/(900+hash(i)*900)+hash(i,2)))*(y1-y0)-life*46,.75)}}
+ c.restore()}
+
+// The rain falls behind the letters in the pane's own colour, however clear the glass is.
+const wides={};let usual=15;
+function letters(at=usual){S=at;ROW=Math.round(S*1.36);MONO=`${S}px Menlo,ui-monospace,monospace`;c.font=MONO;CW=wides[S]??=c.measureText('M').width}
+const sized=by=>{const p=front().active;p.size=Math.max(6,Math.min(40,(p.size||usual)+by));SET.font_size[2]=p.size;say(`Letters ${p.size} pt, only in this split. A new split from here starts with them.`);panel()};
+function rain(p,t){const{x,y,w,h}=p.r,q=calm.matches?4000:t,wide=CW*1.5;c.font=MONO;c.textBaseline='top';
+ for(let i=0;i*wide<w;i++){const pick=hash(i,p.id);if(pick>cfg('rain')*1.4)continue;const long=6+Math.floor(hash(i,p.id+7)*12),way=h+long*ROW,head=(q*(.025+hash(i,p.id+3)*.05)+hash(i,p.id+5)*way)%way,top=Math.floor(head/ROW);
+  for(let k=0;k<long;k++){const row=top-k,at=row*ROW;if(row<0||at>h)continue;c.globalAlpha=k?.42*(1-k/long):.8;c.fillStyle=k?p.ink:tone(p.ink,.6);c.fillText(kana(i*17+row*5+Math.floor(q/900+hash(i,row)*9)),x+i*wide,y+at)}}
+ c.globalAlpha=1}
+function terminal(w,p,t,on){const{x,y,w:wide,h}=p.r,hits=w.hits,columns=Math.floor((wide-2*PAD)/CW),rows=Math.floor((h-2*PAD)/ROW);
+ c.save();c.beginPath();c.rect(x,y,wide,h);c.clip();rain(p,t);c.shadowColor='#000';c.shadowBlur=3+8*glass;
+ const live=!p.agent,items=live?[...p.items,{p:p.input,live:1}]:[...p.items,{s:''},{s:'> '+p.input,cursor:1}],high=i=>i.p===undefined?1:2,all=items.reduce((n,i)=>n+high(i),0);
+ p.scroll=Math.max(0,Math.min(p.scroll,Math.max(0,all-rows)));let row=Math.min(0,rows-all)+p.scroll;c.font=MONO;c.textBaseline='top';const X=x+PAD;
+ const text=(s,cx,cy,col,a=1)=>{if(!s)return;const room=Math.floor((x+wide-PAD-cx)/CW);if(room<1)return;s=s.length>room?s.slice(0,room-1)+'…':s;c.globalAlpha=a;c.fillStyle=col;c.fillText(s,cx,cy);c.globalAlpha=1;if(s.trim())hits.push({x:cx,y:cy-2,w:s.length*CW,h:ROW,p})};
+ const cursor=(cx,cy)=>{c.globalAlpha=1;if(on){if(calm.matches||t%1100<700||t-key<500){c.fillStyle=p.ink;c.fillRect(cx,cy-1,CW,ROW-2)}}else{c.strokeStyle=p.ink;c.strokeRect(cx+.5,cy-.5,CW-1,ROW-3)}};
+ if(p.scroll>0){const high=h-2*PAD,size=Math.max(24,high*rows/all),at=(high-size)*(1-p.scroll/(all-rows));c.globalAlpha=.8;c.fillStyle=p.ink;c.beginPath();c.roundRect(x+wide-7,y+PAD+at,4,size,2);c.fill();c.globalAlpha=1}
+ p.face=null;for(const i of items){const cy=y+PAD+row*ROW;row+=high(i);if(cy<y+2||cy>y+h-ROW)continue;
+  if(i.p===undefined){text(i.s,X,cy,i.c||p.ink,i.s.startsWith('  ')&&!i.c?.72:1);if(i.cursor)cursor(X+Math.min(i.s.length,columns-1)*CW,cy);continue}
+  const working=p.agent&&i.p==='claude',lives=i.live||working,base=cy+ROW;text('~',X,base,p.ink);c.globalAlpha=lives?1:.35;const mx=X+2*CW,my=cy-1,px=2*ROW/14.2;
+  monster(c,p.k,mx,my,px,!lives?'asleep':working?'working':t-key<900&&on?'typing':'ready',t,p.ink,key);c.globalAlpha=1;hits.push({x:mx,y:my,w:18*px,h:14*px,p});if(lives)p.face={x:mx-4,y:my-4,w:18*px+8,h:14*px+8};
+  const sx=mx+18*px+CW*.6;if(working)for(let n=0;n<3;n++){const at=((n*CW+30-(calm.matches?0:t*.03))%26+26)%26;text('>',sx+at,base,p.ink,Math.min(1,at/8))}
+  else for(let n=0;n<3;n++){c.save();c.translate(sx+(n+1)*CW,base);c.scale(-1,1);c.globalAlpha=lives?1:.3;c.fillStyle=lives&&hash(n,Math.floor(t/500))>.8?'#fff':p.ink;c.fillText(kana(n*31+(lives&&!calm.matches?Math.floor(t/(700+n*260)):n)),0,0);c.restore()}
+  const at=sx+4*CW;text(i.p,at,base,p.ink);if(i.live)cursor(Math.min(at+i.p.length*CW,x+wide-PAD-CW),base)}
+ c.restore()}
+function winDraw(w,t){const first=w===front(),panes=leaves(w.root);w.hits=[];w.lines=[];lay(w.root,{x:w.x+15,y:w.y+TOP+12,w:w.w-30,h:w.h-TOP-27},w.lines);
+ c.save();c.shadowColor='#000';c.shadowBlur=first?34*(1-glass):0;c.fillStyle=`rgba(0,0,0,${1-glass})`;c.beginPath();c.roundRect(w.x,w.y,w.w,w.h,11);c.fill();c.restore();
+ c.strokeStyle=first?'#1c5a35':'#123a23';c.lineWidth=1;c.beginPath();c.roundRect(w.x+.5,w.y+.5,w.w-1,w.h-1,11);c.stroke();
+ ['#ff5f57','#febc2e','#28c840'].forEach((col,i)=>{c.fillStyle=first?col:'#33443a';c.beginPath();c.arc(w.x+18+i*20,w.y+16,6,0,7);c.fill()});
+ for(const l of w.lines)hair(l,first);
+ for(const p of panes){letters(p.size);terminal(w,p,t,first&&p===w.active)}letters();
+ if(first&&panes.length>1)fire(w,w.active,t);
+ c.font='13px Menlo,monospace';c.textBaseline='top';c.fillStyle=w.active.ink;const room=Math.floor((w.w-96-panes.length*34)/7.9),name=`${panes.indexOf(w.active)+1}  ${w.active.agent?'claude':w.active.folder}`;if(room>3)c.fillText(name.slice(0,room),w.x+84,w.y+10);
+ w.small=panes.map((p,i)=>{const r={x:w.x+w.w-8-(panes.length-i)*34,y:w.y+2,w:34,h:28};if(r.x<w.x+72)return null;c.globalAlpha=p===w.active?1:.6;monster(c,p.k,r.x+5,r.y+6,1.35,p.agent?'working':'ready',t+i*400,p.ink,0);c.globalAlpha=1;if(p===w.active&&panes.length>1){c.fillStyle=p.ink;c.fillRect(r.x+5,r.y+26,24,2)}return{r,p}}).filter(Boolean)}
+function menuDraw(){if(!menu)return;const list=menu.list||DO,top=menu.head?40:88,w=Math.min(W-12,menu.head?menu.head.length*CW+34:CW*24+40),h=list.length*34+6+top;menu.top=top;menu.r={x:Math.max(6,Math.min(menu.x,W-w-6)),y:Math.max(6,Math.min(menu.y,H-h-6)),w,h};const{x,y}=menu.r,ink=menu.ink;
+ c.save();c.shadowColor=ink;c.shadowBlur=18;c.fillStyle='#03110a';c.beginPath();c.roundRect(x,y,w,h,8);c.fill();c.restore();c.strokeStyle=ink;c.stroke();c.font=MONO;c.textBaseline='middle';if(menu.head){c.fillStyle='#fff';c.fillText(menu.head,x+16,y+24)}else{const one=(w-20)/6,p=front().active;menu.one=one;INKS.forEach((col,i)=>{const X=x+10+one*(i+.5);c.fillStyle=col;c.beginPath();c.arc(X,y+23,9,0,7);c.fill();if(col===p.ink){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(X,y+23,13,0,7);c.stroke();c.lineWidth=1}});MONS.forEach((m,i)=>{const X=x+10+one*(i+.5);if(i===p.k){c.strokeStyle='#fff';c.strokeRect(X-one/2+2,y+44,one-4,36)}monster(c,i,X-15,y+50,1.65,'ready',performance.now(),ink,0)})}
+ list.forEach(([name,keys],i)=>{const r={x:x+6,y:y+top+i*34,w:w-12,h:34},on=menu.at===i||box(r,...mouse);if(on){c.fillStyle=ink;c.beginPath();c.roundRect(r.x,r.y,r.w,r.h,5);c.fill()}c.fillStyle=on?'#001a07':ink;c.fillText(name,r.x+10,r.y+18);c.textAlign='right';c.fillText(keys,r.x+r.w-10,r.y+18);c.textAlign='left'});c.textBaseline='top'}
+function desktop(){const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#12324a');g.addColorStop(.5,'#2a5670');g.addColorStop(1,'#0d2233');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='#0b1c2a';c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=W/24)c.lineTo(x,H*.72-Math.abs(Math.sin(x/W*7+1))*H*.22);c.lineTo(W,H);c.fill()}
+let seen=true;const eye=new IntersectionObserver(e=>{seen=e[0].isIntersecting});eye.observe(cv);
+function frame(t){requestAnimationFrame(frame);if(!seen||!W)return;desktop();for(const w of wins)winDraw(w,t);menuDraw()}
+
+function down(x,y){
+ if(menu&&!menu.head&&box(menu.r,x,y)&&y<menu.r.y+88){const at=Math.max(0,Math.min(5,Math.floor((x-menu.r.x-10)/menu.one)));if(y<menu.r.y+42){paint(INKS[at]);menu.ink=INKS[at]}else shape(at);return}
+ if(menu){const i=Math.floor((y-menu.r.y-menu.top)/34),hit=box(menu.r,x,y)?(menu.list||DO)[i]:null;if(!hit&&menu.head)return;menu=null;if(hit)hit[2]();return}
+ const w=wins.findLast(o=>box(o,x,y));if(!w)return;if(w!==front()){raise(w)}
+ if(Math.hypot(x-w.x-18,y-w.y-16)<9){ask();return}
+ const small=w.small?.find(s=>box(s.r,x,y));if(small){if(small.p===w.active)menu={x:small.r.x-200,y:small.r.y+34,ink:small.p.ink};else w.active=small.p;return}
+ if(x>w.x+w.w-16&&y>w.y+w.h-16){drag={w,size:[w.w-x,w.h-y]};return}
+ if(y<w.y+TOP-4){drag={w,move:[w.x-x,w.y-y]};return}
+ const line=w.lines.find(l=>box(l.r,x,y));if(line){drag={w,line};return}
+ const p=leaves(w.root).find(q=>box(q.r,x,y));if(!p)return;
+ if(p.face&&box(p.face,x,y)){w.active=p;menu={x:p.face.x,y:p.face.y+p.face.h+4,ink:p.ink};return}
+ const near=h=>x>h.x-6&&x<h.x+h.w+6&&y>h.y-3&&y<h.y+h.h+3;
+ if(glass>0&&!w.hits.some(near)){const other=wins.slice(0,-1).findLast(o=>box(o,x,y)&&o.hits.some(near));if(other){other.active=other.hits.find(near).p;raise(other);say('Found it: that one was behind the glass.');return}}
+ w.active=p}
+const place=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});mouse=place(e);down(...mouse);if(drag)cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{const[x,y]=mouse=place(e);if(!drag){const w=front(),l=w?.lines?.find(o=>box(o.r,x,y));cv.style.cursor=menu?'default':l?'col-resize':leaves(w.root).some(p=>p.face&&box(p.face,x,y))||w.small?.some(s=>box(s.r,x,y))?'pointer':'default';return}
+ const{w}=drag;if(drag.move){w.x=Math.max(60-w.w,Math.min(W-60,x+drag.move[0]));w.y=Math.max(0,Math.min(H-TOP,y+drag.move[1]))}else if(drag.size){w.w=Math.max(220,x+drag.size[0]);w.h=Math.max(150,y+drag.size[1])}
+ else{const{n,whole}=drag.line;n.share=Math.max(.08,Math.min(.92,(x-whole.x-GAP/2)/(whole.w-GAP)))}});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{drag=null});
+cv.addEventListener('wheel',e=>{const at=place(e),w=wins.findLast(o=>box(o,...at)),p=w&&leaves(w.root).find(q=>box(q.r,...at));if(!p)return;e.preventDefault();p.roll=(p.roll||0)-e.deltaY/ROW;const n=Math.trunc(p.roll);p.roll-=n;p.scroll+=n},{passive:false});
+cv.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&['+','=','-'].includes(e.key)){e.preventDefault();sized(e.key==='-'?-1:1);return}if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;if(menu){const list=menu.list||DO,n=list.length,at=menu.at??-1;if(menu.head){const hit=list.find(l=>l[1].toLowerCase()===e.key.toLowerCase()||(l[1]==='Esc'&&e.key==='Escape'));if(hit){menu=null;hit[2]();return}}if(e.key==='Escape'){menu=null;return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){menu.at=e.key==='ArrowDown'?(at+1)%n:(at+n-(at<0?0:1))%n;e.preventDefault();return}if(e.key==='Enter'&&at>=0){menu=null;list[at][2]();return}if(menu.head)return;menu=null}
+ const p=front().active;key=performance.now();if(e.key==='Backspace')p.input=p.input.slice(0,-1);else if(e.key==='Enter'){const s=p.input;p.input='';p.scroll=0;if(p.agent)p.items.push({s:''},{s:'> '+s},{s:''},{s:'● This is only a preview, nobody answers here.'});else{p.items.push({p:s});if(s.trim()==='ls')p.items.push({s:'Cargo.toml  README.md  src  tests'});else if(s.trim())p.items.push({s:'only a preview: nothing runs here'})}if(p.items.length>400)p.items.splice(0,200)}else if(e.key.length===1)p.input+=e.key;else return;e.preventDefault()});
+
+// Every setting of kterm, taken from its own table: explanation, kind, value, limits or choices, unit, when it takes hold.
+const SET={"letters":["The theme: the colour of the letters, the rain, the monster and the fire of this window.","c",["#4fd8ff"],0,0,"",0],"background":["The colour of the background.","c",["#000000"],0,0,"",0],"letters_opacity":["How solid the letters are.","n",1.0,0.0,1.0,"",0],"background_opacity":["How solid the background is.","n",0.38,0.0,1.0,"",0],"glass_opacity":["Where the background goes the first time it is flipped to see-through.","n",0.0,0.0,1.0,"",0],"opacity_step":["One step of the opacity keys.","n",0.1,0.01,0.5,"",0],"glass_blur":["Blur what is behind the window.","f",false,0,0,"",0],"cursor_floor":["The faintest the cursor gets.","n",0.3,0.0,1.0,"",0],"letters_start_floor":["The faintest the letters are when kterm starts.","n",0.3,0.0,1.0,"",2],"letter_colours":["What Cmd L goes through.","l",["#4fd8ff","#00ff41","#ffb000","#ff4fa3","#b9ff00","#ffffff"],0,0,"",0],"background_colours":["What Cmd Shift L goes through.","l",["#000000","#001a08","#0a0d1f","#1c0010","#1a1200","#101010"],0,0,"",0],"palette":["The 16 basic colours programs get.","o","matrix",["matrix","classic"],0,"",0],"stack_colours":["The colours of the second, third and further windows, with new look on next.","l",["#00ff41","#ffb000","#ff4fa3","#b9ff00","#4fd8ff"],0,0,"",1],"font":["The font, one with letters of equal width.","t","Menlo",0,0,"",0],"font_size":["The size of the letters in points, for the split that is selected.","n",15.0,4.0,200.0,"",0],"size_min":["The smallest size the keys reach.","n",6.0,4.0,200.0,"",0],"size_max":["The largest size the keys reach.","n",72.0,4.0,200.0,"",0],"line_height":["The height of a row, as a multiple of the size of the letters.","n",1.2,1.0,2.0,"",0],"effects":["How much the picture is dressed up.","o","glow",["clean","glow","full"],0,"",0],"glow":["How strong the glow is; 1 is the usual, 0 is none.","n",1.0,0.0,3.0,"",0],"glow_step":["One step of the glow keys.","n",0.25,0.05,1.0,"",0],"rain":["How much rain falls; 0 is none.","n",0.45,0.0,1.0,"",0],"monster":["The monster of this window.","o","squid",["dragon","skull","shades","squid","fang","slime"],0,"",0],"stack_monsters":["The monsters of those windows.","m",["slime","shades","dragon","skull","fang","squid"],0,0,"",1],"monster_changes":["When the monster turns into another one.","o","never",["never","every command"],0,"",0],"monster_moves":["Whether the monster moves; its moods show either way.","f",true,0,0,"",0],"prompt":["Whose prompt is shown.","o","monster",["monster","mine"],0,"",2],"sign":["What stands after the monster.","o","code",["code","arrows"],0,"",0],"glass_fade_ms":["How long the background and the letters take to fade.","n",250.0,0.0,5000.0," ms",0],"dissolve_settle_ms":["How long a dissolve that was let go takes to settle.","n",300.0,0.0,5000.0," ms",0],"decode_ms":["How long new letters flicker.","n",120.0,0.0,2000.0," ms",0],"decode_max_cells":["Above this many new letters at once none flickers.","n",400.0,0.0,100000.0,"",0],"typing_quiet_ms":["How long after a key new letters do not flicker.","n",150.0,0.0,5000.0," ms",0],"glitch_ms":["How long a bell jolts the picture.","n",180.0,0.0,2000.0," ms",0],"streak_ms":["How long the streak behind the cursor stays.","n",160.0,0.0,2000.0," ms",0],"idle_rain_secs":["Without a key for this long the rain takes over; 0 is never.","n",300.0,0.0,86400.0," s",0],"asleep_secs":["Without a key for this long the monster sleeps.","n",60.0,1.0,86400.0," s",0],"typing_ms":["How long after a key the monster watches the operator type.","n",700.0,0.0,10000.0," ms",0],"done_ms":["How long the monster is glad of a command that ended well.","n",1500.0,0.0,60000.0," ms",0],"notify":["Whether an agent that needs the operator raises a Mac notification.","f",true,0,0,"",0],"notice_secs":["How long a line on the screen stays.","n",3.0,1.0,60.0," s",0],"shell":["The program to run; empty is the operator's own shell.","t","",0,0,"",1],"lang":["The locale, where none is set.","t","en_US.UTF-8",0,0,"",1],"option_as_alt":["Which Option keys act as Alt.","o","left",["none","left","right","both"],0,"",0],"shift_return":["What Shift Return sends.","t","Escape, Return",0,0,"",0],"start_columns":["How wide the window opens, in letters.","n",110.0,20.0,500.0,"",2],"start_rows":["How high the window opens, in rows.","n",32.0,5.0,200.0,"",2],"double_click_ms":["How soon a second click makes a double click.","n",400.0,50.0,2000.0," ms",0],"dissolve_points":["How far to scroll, in points, for a whole dissolve.","n",400.0,50.0,5000.0,"",0],"fps_max":["The most frames in a second.","n",60.0,1.0,240.0,"",0],"effects_fps":["The frames in a second while only rain and monsters move.","n",30.0,1.0,240.0,"",0],"unfocused_fps":["The most frames in a second while another app is in front.","n",10.0,1.0,240.0,"",0],"frame_retry_secs":["The wait after the first frame that failed.","n",1.0,1.0,60.0," s",0],"frame_retry_max_secs":["The longest wait after frames that failed.","n",30.0,1.0,3600.0," s",0],"stack_max":["The most terminals in the stack.","n",32,1,64,"",2],"stack_visible":["How many terminals of the stack are drawn.","n",3.0,1.0,8.0,"",0],"scrollback_lines":["How many lines each terminal keeps.","n",10000.0,0.0,1000000.0,"",1],"letter_store_max":["How many drawn letters are kept.","n",4096.0,256.0,65536.0,"",2],"paste_max_bytes":["The largest paste, and the most that may wait for a program that does not read.","n",16777216.0,1024.0,268435456.0,"",0],"mark_max_bytes":["The longest mark a shell or an agent may send.","n",1100,64.0,4096.0,"",2],"config_max_bytes":["The largest settings file.","n",65536.0,1024.0,1048576.0,"",2],"config_check_secs":["How often the settings file is looked at while kterm is in front.","n",1.0,1.0,3600.0," s",2],"look_save_ms":["How long after the last key a changed look is written.","n",500.0,0.0,60000.0," ms",2],"helper_queue":["How many jobs may wait for a helper.","n",8.0,1.0,1000.0,"",2],"helper_timeout_secs":["How long a helper may take.","n",3.0,1.0,60.0," s",2],"events_max":["How many events of one terminal may wait for the window.","n",256.0,16.0,65536.0,"",2],"stop_secs":["How long a stop may take.","n",2.0,1.0,60.0," s",2],"log_max_bytes":["The size at which the log starts a new file.","n",5242880.0,65536.0,1073741824.0,"",2],"fire_width":["How wide the fire around the selected split is; 0 is a plain thin line.","n",6,0,12," pt",0],"new_look":["What a new window looks like: the start theme, or the next colour and monster.","o","start",["start","next"],0,"",0],"ask_save":["Whether closing asks to save the text.","f",true,0,0,"",0],"save_folder":["Where the folders of the days are made.","t","~/kterm",0,0,"",0],"save_timeout_secs":["How long one save may take.","n",120,5,3600," s",2],"history_max_bytes":["How much of its old text each terminal keeps on the disk, up to unlimited.","h",5,0,0,"",0],"disk_free_min_bytes":["How much of the disk always stays free, whatever is kept.","n",10,1,100," GB",0],"windows_max":["The most windows.","n",16,1,64,"",0]};
+const TABS={"Look":["letters","background_opacity","rain","glow","effects","fire_width","background","palette","letter_colours","background_colours","new_look","stack_colours","glow_step"],"Glass":["letters_opacity","glass_opacity","glass_blur","opacity_step","cursor_floor","letters_start_floor","glass_fade_ms"],"Text":["font","font_size","line_height","size_min","size_max","start_columns","start_rows"],"Monster":["monster","stack_monsters","monster_changes","monster_moves","prompt","sign","asleep_secs","typing_ms","done_ms"],"Motion":["idle_rain_secs","streak_ms","glitch_ms","decode_ms","decode_max_cells","typing_quiet_ms","dissolve_settle_ms","dissolve_points","effects_fps","fps_max","unfocused_fps"],"Saving":["history_max_bytes","ask_save","save_folder","scrollback_lines","disk_free_min_bytes","save_timeout_secs"],"Shell":["shell","lang","option_as_alt","shift_return","double_click_ms","paste_max_bytes","notify","notice_secs"],"Limits":["windows_max","stack_max","stack_visible","letter_store_max","mark_max_bytes","events_max","helper_queue","helper_timeout_secs","stop_secs","frame_retry_secs","frame_retry_max_secs","config_max_bytes","config_check_secs","look_save_ms","log_max_bytes"]};
+const KEEPS=['nothing','50 MB, 600,000 lines','100 MB, 1 million lines','500 MB, 6 million lines','1 GB, 12 million lines','2 GB, 25 million lines','10 GB, 120 million lines','50 GB, 600 million lines','unlimited'];
+let tab='Look';const LIVE=['','for new ones','after a restart'],OURS=new Set(['letters','monster','background_opacity','rain','fire_width','font_size','new_look']);
+const WORKS={background_opacity:v=>glass=1-v,fire_width:v=>thick=v*11/6,font_size:v=>{front().active.size=v},letters:v=>paint(v),monster:v=>shape(MONS.findIndex(m=>m.name.toLowerCase()===v))};
+const put=(name,v)=>{SET[name][2]=v;WORKS[name]?.(v)};
+const el=(tag,more={},...kids)=>{const n=Object.assign(document.createElement(tag),more);n.append(...kids);return n};
+const pic=(k,ink)=>{const d=2,n=el('canvas',{width:44*d,height:34*d});n.style.cssText='position:static;width:44px;height:34px;display:block;margin:auto';const g=n.getContext('2d');g.scale(d,d);monster(g,k,3,2,2.1,'ready',400,ink,0);return n};
+const pressed=(n,on)=>{n.setAttribute('aria-pressed',on);return n};
+const round=(v,up)=>{if(up?v<=0:v<=1)return up?1:0;const p=10**Math.floor(Math.log10(up?v:v-.001)),s=[1,2,5,10].map(n=>n*p);return up?s.find(n=>n>v):s.findLast(n=>n<v)};
+function control(name){const[doc,kind,v,a,b,unit]=SET[name],p=front().active,again=x=>{put(name,x);panel()},btn=(text,on,go,more={})=>pressed(el('button',{type:'button',onclick:go,...more},text),on);
+ if(kind==='f')return[btn(v?'on':'off',v,()=>again(!v))];
+ if(name==='monster')return MONS.map((m,k)=>btn(pic(k,p.ink),p.k===k,()=>shape(k),{className:'mon',ariaLabel:m.name}));
+ if(kind==='o')return a.map(x=>btn(x,x===v,()=>again(x)));
+ if(kind==='c'){const list=name==='letters'?INKS:SET.background_colours[2],now=name==='letters'?p.ink:v[0];return list.map(col=>{const n=btn(el('i'),col===now,()=>name==='letters'?paint(col):again([col]),{className:'dot',ariaLabel:col});n.firstChild.style.cssText=`background:${col};border:1px solid #567`;return n})}
+ if(kind==='l')return v.map(col=>{const n=el('i',{title:col});n.style.cssText=`background:${col};border:1px solid #567`;return n});
+ if(kind==='m')return v.map(x=>{const n=pic(MONS.findIndex(m=>m.name.toLowerCase()===x),p.ink);n.style.margin='0';return n});
+ if(kind==='t')return[el('input',{type:'text',value:v,ariaLabel:doc,onchange:e=>put(name,e.target.value)})];
+ if(kind==='h'){const out=el('output',{},KEEPS[v]);out.style.minWidth='24ch';return[el('input',{type:'range',min:0,max:KEEPS.length-1,step:1,value:v,ariaLabel:doc,oninput:e=>{put(name,+e.target.value);out.textContent=KEEPS[e.target.value]}}),out]}
+ const say=x=>(b<=3?(+x).toFixed(2):(+x).toLocaleString('en-US'))+unit,out=el('output',{},say(v));
+ if(b<=200&&!unit.includes('s'))return[el('input',{type:'range',min:a,max:name==='font_size'?32:b,step:b<=3?.05:1,value:v,ariaLabel:doc,oninput:e=>{put(name,+e.target.value);out.textContent=say(e.target.value)}}),out];
+ return[btn('−',false,()=>again(Math.max(a,round(v,false))),{ariaLabel:'less'}),out,btn('+',false,()=>again(Math.min(b,round(v,true))),{ariaLabel:'more'})]}
+function panel(open){const box=$('panel');if(open!==undefined)box.hidden=!open;if(box.hidden)return;const at=$('list')?.scrollTop||0,had=document.activeElement?.closest?.('#panel');box.style.setProperty('--p',front().active.ink);
+ const tabs=el('div',{id:'tabs',role:'tablist'},...Object.keys(TABS).map(n=>{const b=el('button',{type:'button',role:'tab',onclick:()=>{tab=n;$('list').scrollTop=0;panel()}},n);b.setAttribute('aria-selected',n===tab);return b}),el('button',{type:'button',ariaLabel:'Close the settings',onclick:()=>{panel(false);cv.focus()}},'Esc'));
+ const list=el('div',{id:'list'},...TABS[tab].map(n=>el('div',{className:'set'},el('b',{},n.replaceAll('_',' ')+(SET[n][6]?'  ('+LIVE[SET[n][6]]+')':'')),el('p',{},SET[n][0]),el('div',{className:'does'},...control(n)))));
+ box.replaceChildren(tabs,list);list.scrollTop=at;if(open||had)tabs.querySelector('[aria-selected=true]').focus({preventScroll:true});if(open)say('In this demo the theme, monster, rain, fire, glass and text size really work. The others only show.')}
+$('panel').addEventListener('keydown',e=>{if(e.key==='Escape'){panel(false);cv.focus()}});
+$('right').addEventListener('click',()=>{cut();cv.focus()});$('window').addEventListener('click',()=>{another();cv.focus()});$('less').addEventListener('click',()=>sized(-1));$('more').addEventListener('click',()=>sized(1));$('set').addEventListener('click',()=>panel($('panel').hidden));
+function size(){const r=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);c.setTransform(d,0,0,d,0,0);usual=W>1500?18:W>1000?15:14;letters();
+ if(!wins.length){const wide=W>760;const back=pane({k:0,ink:'#00ff41',folder:'~/api',items:[{p:'docker ps'},{s:'shop-db      postgres   Up 2 weeks'},{s:'shop-cache   redis      Up 2 weeks'},{p:'tail -f api.log'},{s:'GET /login 200  12 ms'},{s:'GET /cart  200   8 ms'},{s:'GET /login 200  11 ms'}]});
+  open(back,W*.42,H*.3,Math.min(W*.55,680),H*.64);const a=agent(),b=shell();a.k=3;a.ink=INKS[0];b.k=3;b.ink=INKS[0];open(split(a,b),wide?W*.04:8,wide?H*.05:8,wide?W*.8:W-16,wide?H*.8:H*.86)}
+ for(const w of wins){w.w=Math.min(w.w,Math.max(220,W-12));w.h=Math.min(w.h,Math.max(150,H-12));w.x=Math.min(w.x,Math.max(4,W-90));w.y=Math.min(w.y,Math.max(0,H-60))}}
+const ro=new ResizeObserver(size);ro.observe($('stage'));document.fonts?.ready.then(size);requestAnimationFrame(frame);
+}
+</script></body></html>

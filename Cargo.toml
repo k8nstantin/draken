@@ -1,0 +1,72 @@
+[package]
+name = "draken"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A see-through Mac terminal in black and fluorescent green, with a monster at the prompt"
+license = "Apache-2.0"
+repository = "https://github.com/k8nstantin/draken"
+publish = false
+
+[dependencies]
+alacritty_terminal = { version = "0.26", default-features = false }
+arboard = { version = "3.7", default-features = false }
+bytemuck = { version = "1", features = ["derive"] }
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+notify-rust = { version = "4", default-features = false }
+pollster = "0.4"
+toml = "1"
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+wgpu = { version = "31", default-features = false, features = ["std", "metal", "wgsl"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+# Set from release-lto, release-codegen-units, release-panic and release-overflow-checks of rules/code.xml.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true
+
+# The libraries are built fast for the tests too: finding the fonts takes seconds otherwise.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Written from the checks of kind lint of rules/code.xml. The gate turns every warning into an error.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+dead_code = "warn"
+
+[lints.clippy]
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+cognitive_complexity = "warn"
+dbg_macro = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+indexing_slicing = "warn"
+infinite_loop = "warn"
+let_underscore_future = "warn"
+let_underscore_must_use = "warn"
+mem_forget = "warn"
+missing_errors_doc = "warn"
+needless_collect = "warn"
+needless_pass_by_value = "warn"
+panic = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+redundant_clone = "warn"
+string_slice = "warn"
+struct_excessive_bools = "warn"
+todo = "warn"
+too_many_arguments = "warn"
+too_many_lines = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+wildcard_enum_match_arm = "warn"

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>kterm prompt signs</title>
+<meta name="claude:search" content="Six animated pixel signs that could stand after the monster at a terminal prompt, in place of three arrows: baby monsters, lightning, falling code, a heartbeat, claw marks and running lights. Black and fluorescent green, all shown moving at once. Pick a mood and a colour and see how each one reacts. Also: shell prompt designs, terminal cursor art.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--line:#17452a;--ink:#d9ffe4;--soft:#8fc7a3;--hot:#00ff41}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans",ui-monospace,monospace;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4vw,46px);font-weight:700}h2{font-size:26px;font-weight:500;color:var(--hot)}
+header,#bar{padding-inline:max(4vw,16px)}
+header{padding-block:22px 16px}header p{margin:6px 0 0;color:var(--soft);max-width:66ch}
+#bar{display:flex;flex-wrap:wrap;gap:10px 28px;padding-block:12px;background:#06170d;position:sticky;top:0;z-index:1}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;min-height:44px;background:#0b2a17;border:1px solid var(--line);border-radius:8px;padding:0 16px;cursor:pointer}
+button:hover{background:#114023}button[aria-pressed=true]{background:var(--hot);color:#001a07;font-weight:600}
+.ink{width:44px;padding:0}.ink[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#signs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:max(4vw,16px);gap:0 48px}
+section{padding-block:18px 22px;border-top:1px solid #0b2a17}section:nth-child(-n+3){border-top:0}
+section p{margin:4px 0 0;max-width:58ch}canvas{display:block;width:100%;aspect-ratio:4.4}
+@media(max-width:1100px){#signs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#signs{grid-template-columns:minmax(0,1fr)}#bar{position:static}}
+</style></head><body>
+<header><h1>What comes after the monster</h1><p>Six signs in place of the three arrows. They live, they react, and in kterm one key would switch between them.</p></header>
+<div id="bar"><div class="row" id="moods"></div><div class="row" id="inks"></div><div class="row"><button id="real" type="button" aria-pressed="false">Real size</button></div></div>
+<div id="signs"></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const KANA='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
+const kana=n=>KANA[Math.floor(hash(n)*KANA.length)];
+const mix=(a,b,t)=>a+(b-a)*t,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lighter=(h,t)=>`rgb(${rgb(h).map(v=>Math.round(mix(v,255,t)))})`;
+// Each body is the left half of 18 x 14 pixels, mirrored. x hole, + light, - dark. eyes: column, row, width, height. mouth: column, row, width
+const HOLE='#02140a',tone=(h,t)=>{const c=h[0]==='#'?rgb(h):h.match(/\d+/g).map(Number);return`rgb(${c.map(v=>Math.round(mix(v,t>0?255:0,Math.abs(t))))})`};
+const MONS=[
+{name:'Dragon',fire:1,look:'slit',eyes:[[3,5,4,2],[11,5,4,2]],mouth:[5,10,8],half:['#........','##.....#.','.##...###','..#######','..#######','.########','#########','.########','..#######','...####x#','...######','....#####','.....####','......###']},
+{name:'Skull',look:'hollow',eyes:[[2,4,5,4],[11,4,5,4]],half:['...######','..#######','.########','#########','#########','#########','#########','#########','.#######x','..######x','...######','...#x#x#x','...#x#x#x','....#x#x#'],move:(a,b,q,busy)=>[0,b>10&&busy?Math.abs(Math.sin(q/110))*2:0]},
+{name:'Shades',look:'shades',eyes:[[3,5,5,2],[10,5,5,2]],mouth:[7,9,4],half:['....-----','...------','..-------','..--+++++','..-++++++','..xxxxxxx','..+xxxxxx','..+++++++','...++++++','...++++++','....+++++','..###--xx','.####--#x','#####--#x']},
+{name:'Squid',look:'glow',eyes:[[3,4,2,2],[6,2,2,2],[6,5,2,2],[10,2,2,2],[10,5,2,2],[13,4,2,2]],half:['.....####','...######','..#######','.########','.########','.########','..#######','...######','.#.#.##.#','#..#.#..#','#.#..#.#.','.#.#..#.#','.#..#.#..','..#..#..#'],move:(a,b,q,busy)=>[b>7?Math.round(Math.sin(q/(busy?80:320)+b*.8+a)):0,0]},
+{name:'Fang',look:'ball',eyes:[[6,5,2,2],[10,5,2,2]],mouth:[6,8,6],half:['.........','#.....#..','##....##.','###...###','####.####','#########','#########','#########','.########','..#.#####','.....####','......###','.......##','.........'],move:(a,b,q,busy)=>{const d=a<5?5-a:a>12?a-12:0;return[0,Math.round(Math.sin(q/(busy?65:260))*d*.55)]}},
+{name:'Slime',look:'ball',eyes:[[4,4,4,4],[11,5,3,3]],mouth:[5,9,8],half:['.........','.....####','...######','..#######','.########','.########','#########','#########','#########','#########','#########','#########','##.###.##','#...#...#'],move:(a,b,q,busy)=>[Math.sin(q/(busy?90:420)+b*.45)*.45,Math.sin(q/(busy?90:420))*.6*(14-b)/14]}];
+for(const M of MONS){const r=M.half.map(h=>h+[...h].reverse().join('')),at=(a,b)=>r[b]?.[a]??'.';M.dots=[];r.forEach((s,b)=>[...s].forEach((k,a)=>{if(k!=='.')M.dots.push([a,b,k,at(a,b-1)==='.',at(a,b+1)==='.'||(b>1&&at(a+1,b)==='.'&&a>9)])}))}
+function monster(c,k,x,y,p,mood,t,ink,key){
+ const M=MONS[k],q=calm.matches?0:t,busy=mood==='working',sad=mood==='failed',alpha=c.globalAlpha;let ox=0,oy=0;
+ if(mood==='done')oy=-Math.abs(Math.sin(q/120))*2.6;if(mood==='needs you')oy=-Math.max(0,Math.sin(q/170))*1.8;if(mood==='asleep')oy=Math.sin(q/700)*.4;if(sad){ox=Math.sin(q/26)*.6;ink='#ff4a3d'}
+ const hi=tone(ink,.5),lo=tone(ink,-.42),dot=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+(a+ox)*p,y+(b+oy)*p,w*p+.35,h*p+.35)};
+ for(const[a,b,s,top,low]of M.dots){const[u,v]=M.move?M.move(a,b,q,busy):[0,0];dot(a+u,b+v,1,1,s==='x'?HOLE:s==='+'?hi:s==='-'?lo:top?hi:low?lo:ink)}
+ const shut=mood==='asleep'||(mood==='ready'&&q%3600<130),side=mood==='typing'||busy?1:(Math.sin(q/900)+1)/2;
+ M.eyes.forEach(([a,b,w,h],n)=>{
+  if(M.look==='shades'){if(sad)dot(a+1.5,b+.4,2,1.2,'#ff2a1a');else if(mood==='needs you')dot(a+1,b+.3,3,1.3,'#fff');else if(!shut){const g=q/(busy?260:1100)%2.4;if(g<1)dot(a+g*(w-1),b+.2,.9,1.6,hi)}return}
+  if(M.look==='glow'){dot(a-.3,b-.3,w+.6,h+.6,HOLE);c.globalAlpha=alpha*(shut?.2:.65+.35*Math.sin(q/(busy?70:260)+n*1.3));dot(a,b,w,h,sad?'#fff':'#ff5146');c.globalAlpha=alpha;return}
+  if(shut)return dot(a,b+Math.floor(h/2),w,.9,HOLE);
+  if(mood==='done'){dot(a,b+1,.9,1,HOLE);dot(a+.8,b+.3,w-1.6,.9,HOLE);return dot(a+w-.9,b+1,.9,1,HOLE)}
+  if(M.look==='slit'){dot(a,b,w,h,'#ffe45c');dot(a+.6+side*(w-2.2),b,1,h,HOLE)}
+  else if(M.look==='hollow'){dot(a,b,w,h,HOLE);const z=mood==='needs you'?2.6:1.7;dot(a+.5+side*(w-1-z),b+(h-z)/2,z,z,sad?'#fff':hi)}
+  else{dot(a,b,w,h,'#fff');const z=w>2?1.7:1.1;dot(a+side*(w-z),b+h-z-(mood==='ready'?.2:0),z,z,HOLE)}
+  if(sad)dot(n?a:a-.3,b-.2,w+.3,.9,lo)});
+ if(M.mouth){const[a,b,w]=M.mouth,teeth=(d)=>{for(let i=0;i<w;i+=2)dot(a+i+.2,b,1,d,'#fff')};
+  if(busy){const o=.7+Math.abs(Math.sin(q/110))*2.4;dot(a,b,w,o,HOLE);if(M.look!=='shades')teeth(Math.min(1,o*.5))}
+  else if(mood==='needs you')dot(a+w/2-1.2,b-.2,2.4,2.2,HOLE);
+  else if(mood==='typing')dot(a,b,w,t-key<110?1.7:.7,HOLE);
+  else if(mood==='done'){dot(a,b,w,1.3,HOLE);dot(a-.8,b-.7,1,1,HOLE);dot(a+w-.2,b-.7,1,1,HOLE);if(M.look!=='shades')teeth(.6)}
+  else if(sad)for(let i=0;i<w;i++)dot(a+i,b+(i%2?.7:0),1,.8,HOLE);
+  else if(mood==='asleep')dot(a+w/2-.7,b,1.4,.9,HOLE);
+  else{dot(a,b,w,.8,HOLE);if(M.look!=='shades'){dot(a+.4,b,1,1.7,'#fff');dot(a+w-1.4,b,1,1.7,'#fff')}}}
+ if(mood==='needs you'){dot(19,-3.5-oy,1.9,5.2,hi);dot(19,2.7-oy,1.9,1.9,hi)}
+ if(mood==='asleep'){c.fillStyle=ink;c.font=`${p*4.5}px ui-monospace,monospace`;const f=q/900%1;c.globalAlpha=alpha*(1-f);c.fillText('z',x+18*p+f*p*3,y-f*p*5);c.globalAlpha=alpha}
+}
+
+const INKS=['#00ff41','#4fd8ff','#ffb000','#ff4fa3','#b9ff00','#ffffff'],MOODS=['ready','typing','failed','needs you'],TEXT='git status';
+const RED='#ff4a3d',BABY=['#.......#','##.###.##','#########','#oo###oo#','#oo###oo#','#########','##x---x##','.#######.','.##...##.'];
+// Each sign is drawn in the room of three letters: 19 x 14 small pixels. d draws one, t is the time, m the mood, k the time since a key.
+const SIGNS=[
+['Litter','Two baby monsters that hop after the big one. They run when you type, and drop flat when a command fails.',(d,t,m,ink,k)=>{
+ const fast=m==='typing',all=m==='needs you',dead=m==='failed';
+ for(let n=0;n<2;n++){const hop=dead?0:Math.max(0,Math.sin(t/(fast?70:200)-(all?0:n*1.9)))*(all?6:fast?4:3),wink=(t+n*1100)%2900<130,look=Math.sin(t/800+n)>0?1:0;
+  BABY.forEach((r,b)=>[...r].forEach((s,a)=>{if(s==='.'||dead&&b<4)return;const u=n*10+a,v=5-hop+b;
+   d(u,v,1,1,s==='o'?(wink||dead?tone(ink,-.6):(a%5===(n?0:0)+1+look?HOLE:'#ffe45c')):s==='x'?'#fff':s==='-'?HOLE:b<2?tone(ink,.5):b>6?tone(ink,-.35):ink)}));}}],
+['Bolt','Lightning that jumps from the monster to your cursor. Every key makes it flash. After a failure it sputters and breaks.',(d,t,m,ink,k)=>{
+ const dead=m==='failed',step=Math.floor(t/(m==='ready'?85:50)),hot=k<130||m==='needs you'&&t%500<250;
+ for(const[pass,wide,col]of[[2,.8,ink],[1,dead?1:2.2,ink],[0,hot?2.2:1,'#fff']]){let was=6;
+  if(pass===2&&hash(step,9)<.45||pass!==1&&dead)continue;
+  for(let i=1;i<=10;i++){let now=i===10?6:6+(hash(i,step+(pass===2?50:0))-.5)*(pass===2?18:13);const x0=(i-1)*1.9,n=6;
+   if(dead&&(hash(i,Math.floor(t/140))<.55)){was=now;continue}
+   for(let j=0;j<n;j++)d(x0+j*1.9/n,was+(now-was)*j/n-wide/2,1.9/n+.35,wide+Math.abs(now-was)/n,col);was=now}}}],
+['Code','Three letters of the rain that never stand still. When a command fails they spell “dame”, Japanese for no good.',(d,t,m,ink,k,c,q)=>{
+ c.font=`${q*11}px "Hiragino Sans","Hiragino Kaku Gothic ProN",monospace`;c.textAlign='center';
+ for(let n=0;n<3;n++){const dead=m==='failed',quick=m==='typing'?90:m==='needs you'?160:900+n*330,s=dead?'ﾀﾞﾒ'[n]:kana(n*17+Math.floor((t+n*410)/quick)),new_=((t+n*410)%quick)/quick;
+  c.save();c.translate((3.2+n*6.35)*q,1.4*q);if(!dead)c.scale(-1,1);c.fillStyle=new_<.25&&!dead?'#fff':tone(ink,.25);c.fillText(s,0,0);c.restore()}c.textAlign='left'}],
+['Heartbeat','A pulse that runs to your cursor. It races while you type and goes flat when a command fails.',(d,t,m,ink,k)=>{
+ const v=m==='typing'?26:m==='needs you'?34:58,wave=u=>u<0?0:u<1?-1.4*Math.sin(u*3.14):u<2?0:u<2.8?1.6:u<4.2?-6.6*(1-Math.abs(u-3.5)/.7):u<5.4?4.2*(1-Math.abs(u-4.8)/.6):u<7.5?0:u<10?-1.8*Math.sin((u-7.5)/2.5*3.14):0;
+ const head=(t/v)%26,at=a=>m==='failed'?0:wave((((head-a)%26)+26)%26);
+ for(let a=0;a<19;a+=.5){const y=8+at(a),z=8+at(a+.5),near=((head-a)%26+26)%26;d(a,Math.min(y,z)-.6,.75,Math.abs(z-y)+1.3,near<5&&m!=='failed'?tone(ink,.75):near<12||m==='failed'?ink:tone(ink,-.45))}
+ if(m!=='failed')d(Math.min(18,head)-.6,7.2,1.8,1.8,'#fff')}],
+['Claws','Three claw marks torn into the glass. They are ripped open again with every new prompt, and a glint runs along the edge.',(d,t,m,ink,k)=>{
+ const q=t%4200;for(let n=0;n<3;n++){const tall=n===1?20:17,top=14-tall+(n===1?0:-1),rip=m==='typing'?tall:Math.min(tall,Math.max(0,(q-n*120)/11)),shake=m==='failed'?Math.sin(t/28+n)*.5:0;
+  for(let b=0;b<rip;b++){const f=(b+.5)/tall,w=.4+2.3*Math.sin(Math.PI*f**.75),a=n*5.6+7.2-f*6-Math.sin(f*3.14)*1.1-w/2+shake,g=Math.abs(b-((t/34)%70-n*6))<2||m==='needs you'&&t%500<250;
+   d(a-.5,top+b,w+1,1,tone(ink,-.5));d(a,top+b,w,1,g?'#fff':ink);if(w>1.6)d(a+w*.35,top+b,w*.3,1,g?'#fff':tone(ink,.75))}}}],
+['Runway','Heavy arrows that light up one after another towards your cursor, like landing lights. The closest to what you have now.',(d,t,m,ink,k)=>{
+ const pace=m==='typing'?70:150,f=t/pace%5;for(let n=0;n<3;n++){const age=(f-n+5)%5,lit=m==='failed'?.15+.5*(t%700<350):m==='needs you'?(t%500<250?1:.2):Math.max(.4,1-age/2.4);
+  for(let b=-6;b<=6;b++)d(n*6.2+(6-Math.abs(b))*.62,6.5+b,2.8,1,tone(ink,lit>.85?.7:lit-1<-.05?-(1-lit)*.8:0))}}]];
+let mood='ready',ink=INKS[0],real=false,key=0;
+$('signs').innerHTML=SIGNS.map(([n,w],i)=>`<section><canvas id="c${i}" role="img" aria-label="${n}: the sign at the prompt"></canvas><div><h2>${i+1}. ${n}</h2><p>${w}</p></div></section>`).join('');
+const press=(box,list,make,pick)=>{$(box).innerHTML=list.map(make).join('');[...$(box).children].forEach((b,i)=>b.onclick=()=>{pick(list[i]);[...$(box).children].forEach((o,j)=>o.setAttribute('aria-pressed',i===j))})};
+press('moods',MOODS,(m,i)=>`<button type="button" aria-pressed="${!i}">${m[0].toUpperCase()+m.slice(1)}</button>`,m=>mood=m);
+press('inks',INKS,(k,i)=>`<button type="button" class="ink" style="background:${k}" aria-label="Colour ${k}" aria-pressed="${!i}"></button>`,k=>ink=k);
+$('real').onclick=()=>{real=!real;$('real').setAttribute('aria-pressed',real)};
+function frame(now){const t=calm.matches?5400:now+4000;if(mood==='typing'&&t-key>170&&hash(Math.floor(t/90),3)<.6)key=t;
+ SIGNS.forEach((s,i)=>{const cv=$('c'+i),r=cv.getBoundingClientRect(),z=Math.min(devicePixelRatio||1,2);if(r.bottom<0||r.top>innerHeight)return;
+  if(cv.width!==Math.round(r.width*z)||cv.height!==Math.round(r.height*z)){cv.width=Math.round(r.width*z);cv.height=Math.round(r.height*z)}
+  const c=cv.getContext('2d');c.setTransform(z,0,0,z,0,0);c.clearRect(0,0,r.width,r.height);
+  const S=real?17:r.width/14.6,ch=S*1.32,q=ch/14,p=ch*2/14;c.font=`${S}px Menlo,monospace`;c.textBaseline='top';const cw=c.measureText('M').width,y=(r.height+ch*2)/2-ch,x=4;
+  c.shadowColor=ink;c.shadowBlur=S*.28;c.fillStyle=ink;c.globalAlpha=.8;c.fillText('~',x,y);c.globalAlpha=1;
+  c.shadowColor=mood==='failed'?RED:ink;monster(c,0,x+2*cw,y-ch*.95,p,mood,t,ink,key);
+  const sx=x+8*cw,col=mood==='failed'?RED:ink;c.save();c.translate(sx,y);c.shadowColor=col;
+  s[2]((a,b,w,h,k)=>{c.fillStyle=k;c.fillRect(a*q,b*q,w*q+.25,h*q+.25)},t,mood,col,t-key,c,q);c.restore();
+  const n=mood==='typing'?Math.floor(t/170)%(TEXT.length+6):0,tx=TEXT.slice(0,n);c.font=`${S}px Menlo,monospace`;c.textBaseline='top';c.shadowColor=ink;c.fillStyle=ink;c.fillText(tx,sx+4*cw,y);c.fillRect(sx+(4+tx.length)*cw,y-1,cw,ch*.9);c.shadowBlur=0});
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script></body></html>
