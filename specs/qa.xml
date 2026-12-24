@@ -33,13 +33,16 @@
     <part id="resize">A press on the edge takes the window at once. Window 1 and window 3 are resized from all eight sides and corners, larger and smaller, every other window from one of them. The opposite edge stays. The shells know their new size.</part>
     <part id="smallest">A window pulled far too small stops at 240 x 120 points with its other corner in place, and comes back.</part>
     <part id="pointer">Under the real mouse, if that rests: the hand, the arrows of the edges and corners, which stay while the mouse is on the edge, and the plain arrow away from it.</part>
+    <part id="edge">While the mouse is on the edge the Mac may drag no window by its title bar, and beside the edge and on its buttons it may. Held just inside of the edge a window moves and keeps its size. The line between two splits is taken beside it too, and the window stays.</part>
+    <part id="edge-setting">The width of the edge is changed in the settings file: every open window follows. At 0 a press at the border takes nothing and there is more room for text, a wider edge is taken further in, and with the old width all is as before.</part>
+    <part id="mac-buttons">The three buttons of the Mac lie where Draken leaves them free. A click on the red one asks, and Esc keeps the window; a click on the yellow one sends it to the Dock, and it comes back as it was.</part>
     <part id="mouse-program">A program that asked for the mouse hears a click and a drag. Held still, the window moves and the program hears nothing.</part>
     <part id="menu">A right click opens the menu, and a hold beside it moves no window.</part>
     <part id="much-output">A window is resized while 400,000 lines come out, and all of them arrive.</part>
     <part id="stack">Cmd-T stacks two more terminals in window 1, Cmd-1 to Cmd-3 select them, Cmd-W asks and closes one alone.</part>
     <part id="save">Cmd-S saves the text; a second time it makes a second file; a folder with a space in its name gives an underscore; the 400,000 lines are all in the file.</part>
     <part id="other-screen">When a second screen is connected, a window is carried there and back.</part>
-    <part id="full-screen">Only when asked for: a window that fills the screen cannot be grabbed, takes typing, and is where it was afterwards. The Mac gives Draken the keyboard for that time; it is given back right after.</part>
+    <part id="full-screen">Only when asked for: a window that fills the screen has no edge and cannot be grabbed, takes typing, and is where it was afterwards. The green button of the Mac does the same. The Mac gives Draken the keyboard for that time; it is given back right after.</part>
     <part id="end">Every terminal still works. Cmd-Q asks; y saves the text of every terminal and ends Draken with 0. No shell is left over.</part>
     <part id="files">After the end: each terminal has its own file with its own text and with no other's. No name has a space, only the operator may read the files, and the log has one line for each saved text, no warning, no error and nothing of what was typed.</part>
   </tried>

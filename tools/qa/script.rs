@@ -16,7 +16,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSApplication, NSCursor, NSEvent, NSEventModifierFlags as Held, NSEventType as Kind, NSScreen,
-    NSView, NSWindow,
+    NSView, NSWindow, NSWindowButton,
 };
 use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
 use winit::dpi::{LogicalPosition, LogicalSize};
@@ -122,6 +122,9 @@ fn all_parts(qa: &mut Qa) {
     resize_all(qa);
     smallest(qa);
     pointer(qa);
+    edge(qa);
+    edge_setting(qa);
+    mac_buttons(qa);
     mouse_program(qa);
     menu(qa);
     much_output(qa);
@@ -521,6 +524,184 @@ fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 5])> {
     all
 }
 
+/// What the edge takes from the Mac and what it leaves to it, and the line between two splits.
+fn edge(qa: &mut Qa) {
+    let w = 3;
+    qa.bring(w);
+    let before = qa.outline(w);
+    let size = before.1;
+    for (name, at, may) in [
+        ("the middle", [size[0] * 0.45, size[1] * 0.5], true),
+        ("the top edge", [size[0] * 0.5, ON_EDGE], false),
+        ("the strip", [size[0] * 0.5, 30.0], true),
+        ("the left edge", [ON_EDGE, size[1] * 0.5], false),
+        ("the red button", [14.0, 13.0], true),
+        ("the bottom edge", [size[0] * 0.5, size[1] - ON_EDGE], false),
+        ("the middle again", [size[0] * 0.45, size[1] * 0.5], true),
+    ] {
+        qa.go(w, at);
+        qa.mouse(w, Kind::LeftMouseDragged, NONE);
+        nap(60);
+        let seen = qa.ask(|app, _| {
+            let all = app.shown.values();
+            all.map(|one| of_mac(&one.window).isMovable())
+                .collect::<Vec<_>>()
+        });
+        qa.check(
+            format!("with the mouse on {name} the Mac may drag windows: {may}"),
+            seen.iter().all(|one| *one == may),
+            seen,
+        );
+    }
+    // Between the edge of 16 points and the letters.
+    let held = qa.hold(w, [23.0, size[1] * 0.5]);
+    qa.drag(w, [30.0, 20.0], NONE);
+    qa.up(w, NONE);
+    let (now, want) = (
+        qa.outline(w),
+        ([before.0[0] + 30.0, before.0[1] + 20.0], size),
+    );
+    qa.check(
+        "held just inside of the edge the window moves",
+        held && near(now, want),
+        (held, now, want),
+    );
+    let share = move |app: &App| f64::from(app.windows.desk(w).unwrap().parts().row()[0].share);
+    let line = qa.ask(move |app, _| share(app)) * size[0];
+    for (from, by) in [(6.0, 60.0), (-6.0, -60.0)] {
+        let line = qa.ask(move |app, _| share(app)) * size[0];
+        qa.down(w, [line + from, size[1] * 0.5], NONE);
+        qa.drag(w, [by, 0.0], NONE);
+        qa.up(w, NONE);
+        let after = qa.ask(move |app, _| share(app)) * size[0];
+        qa.check(
+            format!(
+                "taken {from} points beside it, the line between two splits goes along by {by}"
+            ),
+            (after - line - from - by).abs() < 2.0,
+            (line, after),
+        );
+    }
+    let (after, stays) = (qa.ask(move |app, _| share(app)) * size[0], qa.outline(w));
+    qa.check(
+        "and the window stays, with the line where it was",
+        near(stays, now) && (after - line).abs() < 2.0,
+        (stays, line, after),
+    );
+}
+
+/// Changes the width of the edge in the settings file of the run.
+fn edge_setting(qa: &mut Qa) {
+    let home = std::env::var("HOME").unwrap();
+    let path = std::path::Path::new(&home).join(".config/draken/config.toml");
+    let (w, before) = (1, std::fs::read_to_string(&path).unwrap());
+    qa.bring(w);
+    let (size, columns) = (qa.outline(w).1, qa.columns(w));
+    for (points, at, takes) in [
+        (0.0, ON_EDGE, false),
+        (24.0, 20.0, true),
+        (16.0, 20.0, false),
+    ] {
+        let text = if points == 16.0 {
+            before.clone()
+        } else {
+            format!("{before}\nedge_points = {points:.1}\n")
+        };
+        std::fs::write(&path, text).unwrap();
+        let follow = qa.until(COMES, move |app| {
+            let all = app.windows.order().into_iter();
+            all.map(|w| app.windows.desk(w).unwrap().layout())
+                .all(|one| one.edge == (points as f32 * one.scale).round())
+        });
+        let edges = qa.ask(|app, _| {
+            let all = app.windows.order().into_iter();
+            all.map(|w| app.windows.desk(w).unwrap().layout().edge)
+                .collect::<Vec<_>>()
+        });
+        qa.check(
+            format!("set to {points} points, the edge of every open window follows"),
+            follow,
+            edges,
+        );
+        let held = qa.takes(w, [at, size[1] * 0.5]);
+        qa.up(w, NONE);
+        qa.check(
+            format!("then a press {at} points from the side takes the window at once: {takes}"),
+            held == takes,
+            held,
+        );
+        let now = qa.columns(w);
+        let right = match points {
+            0.0 => now[0] > columns[0],
+            24.0 => now[0] < columns[0],
+            _ => now == columns,
+        };
+        qa.check(
+            "and the text has the room that is left",
+            right,
+            (now, &columns),
+        );
+        qa.knows_size("and the shell knows it", w);
+    }
+}
+
+/// The red and the yellow button of the Mac. The green one fills the screen: that is tried with the full screen.
+fn mac_buttons(qa: &mut Qa) {
+    let w = 2;
+    qa.bring(w);
+    let before = qa.outline(w);
+    let lights = qa.ask(move |app, _| {
+        let window = of_mac(&app.shown[&w].window);
+        [0, 1, 2].map(|which| {
+            let button = window.standardWindowButton(NSWindowButton(which)).unwrap();
+            let place = button.convertRect_toView(button.bounds(), None);
+            let top = window.frame().size.height - place.origin.y - place.size.height;
+            [place.origin.x, top, place.size.width, place.size.height]
+        })
+    });
+    // LIGHTS in src/layout.rs.
+    let free = lights
+        .iter()
+        .all(|[x, y, wide, high]| *x >= 6.0 && *y >= 5.0 && x + wide <= 62.0 && y + high <= 23.0);
+    qa.check(
+        "the buttons of the Mac lie where Draken leaves them free",
+        free,
+        lights,
+    );
+    qa.click_light(w, 0);
+    let asks = qa.until(COMES, move |app| {
+        let desk = app.windows.desk(w);
+        desk.is_some_and(|desk| desk.question().is_some())
+    });
+    qa.check("a click on the red button asks", asks, ());
+    qa.keys(&[('\u{1b}', "\u{1b}")], NONE);
+    let stays = qa.until(COMES, move |app| {
+        let desk = app.windows.desk(w);
+        desk.is_some_and(|desk| desk.question().is_none())
+    });
+    qa.check("and Esc keeps the window", stays, ());
+    let lies = move |app: &mut App| of_mac(&app.shown[&w].window).isMiniaturized();
+    qa.click_light(w, 1);
+    let goes = qa.until(COMES, lies);
+    qa.check(
+        "a click on the yellow button sends the window to the Dock",
+        goes,
+        (),
+    );
+    nap(700); // the Mac slides it in
+    qa.ask(move |app, _| of_mac(&app.shown[&w].window).deminiaturize(None));
+    let back = qa.until(COMES, move |app| !lies(app));
+    nap(700);
+    qa.bring(w);
+    let (now, top) = (qa.outline(w), qa.top(w));
+    qa.check(
+        "and it comes back as it was",
+        back && near(now, before),
+        now,
+    );
+    qa.types("its shell lives on", w, top, "dock");
+}
+
 fn mouse_program(qa: &mut Qa) {
     let (w, t) = (1, 1);
     qa.bring(w);
@@ -791,6 +972,10 @@ fn full_screen(qa: &mut Qa) {
         !held,
         held,
     );
+    let held = qa.takes(w, [ON_EDGE, 400.0]);
+    qa.up(w, NONE);
+    let edge = qa.ask(move |app, _| app.windows.desk(w).unwrap().layout().edge);
+    qa.check("and it has no edge", !held && edge == 0.0, (held, edge));
     let top = qa.top(w);
     qa.types("it takes typing", w, top, "full");
     qa.command('\r');
@@ -802,6 +987,15 @@ fn full_screen(qa: &mut Qa) {
         back && near(now, before),
         now,
     );
+    qa.click_light(w, 2);
+    let goes = qa.until(COMES, fills);
+    nap(1500);
+    qa.check("a click on the green button fills the screen too", goes, ());
+    qa.command('\r');
+    let back = qa.until(COMES, move |app| !fills(app));
+    nap(1500);
+    let now = qa.outline(w);
+    qa.check("and it goes back", back && near(now, before), now);
     qa.ask(|_, _| this_app().deactivate());
     nap(500);
     TOOK_KEYBOARD.store(false, Ordering::SeqCst);
@@ -1157,6 +1351,26 @@ impl Qa {
         self.held(w)
     }
 
+    /// Clicks a button of the Mac at the left top of a window: 0 is the red one, 1 the yellow, 2 the green.
+    fn click_light(&self, w: usize, which: usize) {
+        self.ask(move |app, _| {
+            let window = of_mac(&app.shown[&w].window);
+            let button = window.standardWindowButton(NSWindowButton(which)).unwrap();
+            let place = button.convertRect_toView(button.bounds(), None);
+            let middle = NSPoint::new(
+                place.origin.x + place.size.width / 2.0,
+                place.origin.y + place.size.height / 2.0,
+            );
+            // The Mac waits in the button until the mouse comes up, so both are there at once.
+            for kind in [Kind::LeftMouseDown, Kind::LeftMouseUp] {
+                let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                    kind, middle, NONE, NSProcessInfo::processInfo().systemUptime(), window.windowNumber(), None, BEARS, 1, 1.0,
+                );
+                this_app().postEvent_atStart(&event.unwrap(), false);
+            }
+        });
+    }
+
     // The keys.
 
     /// Types keys into the front window: each key, and the text it makes.
@@ -1358,6 +1572,9 @@ fn key_code(char: char) -> (u16, bool) {
             &[18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24, 49, 36],
         ),
     ];
+    if char == '\u{1b}' {
+        return (53, false);
+    }
     for (plain, shifted, codes) in ROWS {
         for (row, shift) in [(plain, false), (shifted, true)] {
             if let Some(i) = row.chars().position(|one| one == char) {

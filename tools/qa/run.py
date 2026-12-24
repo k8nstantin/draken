@@ -44,7 +44,7 @@ BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
 CHANGES = [
     (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow"] }',
      'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow", '
-     '"NSGraphicsContext", "NSRunningApplication", "NSView", "NSScreen"] }'),
+     '"NSGraphicsContext", "NSRunningApplication", "NSView", "NSScreen", "NSButton", "NSControl"] }'),
     (COPY / "Cargo.toml", 'features = ["std", "NSData", "NSGeometry"] }',
      'features = ["std", "NSData", "NSGeometry", "NSString", "NSDate", "NSProcessInfo", "NSArray"] }'),
     (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
