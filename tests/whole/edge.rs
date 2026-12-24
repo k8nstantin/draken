@@ -13,6 +13,7 @@ use draken::outside::Select;
 
 use draken::theme::Colour;
 
+use super::support::several::Several;
 use super::support::table::Table;
 
 /// The colour of the letters at the start.
@@ -348,4 +349,26 @@ fn an_old_name_in_the_settings_file_is_said_and_the_rest_is_read() {
     table.turn();
     let said = table.notice().unwrap_or_default();
     assert!(said.contains("grab_edge_points"), "{said}");
+}
+
+#[test]
+fn a_move_in_one_window_puts_out_the_light_of_the_others() {
+    let mut several = Several::new("edge_points = 16.0");
+    several.cmd('n');
+    let now = several.now;
+    several.desk(1).mouse_moved([5.0, 300.0], Mods::NONE, now);
+    several.turn();
+    let lit = |several: &mut Several| {
+        let orders = std::mem::take(&mut several.orders).into_iter();
+        let points = orders.filter(|(_, order)| matches!(order, Order::Point(_)));
+        points.collect::<Vec<_>>()
+    };
+    assert_eq!(lit(&mut several), [(1, arrows(Way::Across))]);
+    // The Mac did not say that the mouse left the first one.
+    several.windows.mouse_in(2);
+    several.turn();
+    assert_eq!(lit(&mut several), [(1, Order::Point(None))]);
+    several.windows.mouse_in(2);
+    several.turn();
+    assert_eq!(lit(&mut several), [], "it is said once");
 }

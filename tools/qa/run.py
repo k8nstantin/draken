@@ -42,11 +42,11 @@ BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
 
 # What is changed in the copies: the file, the words that stand there once, and the words that take their place.
 CHANGES = [
-    (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSWindow"] }',
-     'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSResponder", "NSWindow", "NSGraphicsContext", '
-     '"NSRunningApplication", "NSView", "NSScreen", "NSImage"] }\n'
-     'objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", '
-     '"NSDate", "NSProcessInfo", "NSArray"] }'),
+    (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow"] }',
+     'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow", '
+     '"NSGraphicsContext", "NSRunningApplication", "NSView", "NSScreen"] }'),
+    (COPY / "Cargo.toml", 'features = ["std", "NSData", "NSGeometry"] }',
+     'features = ["std", "NSData", "NSGeometry", "NSString", "NSDate", "NSProcessInfo", "NSArray"] }'),
     (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",

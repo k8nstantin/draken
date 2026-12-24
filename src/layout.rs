@@ -19,7 +19,7 @@ const BUTTONS: f32 = 82.0;
 const GRIP: f32 = 5.0;
 
 /// Where the three buttons of the Mac lie: left, top, right and bottom, in points. constant: the Mac puts them there.
-const LIGHTS: [f32; 4] = [6.0, 5.0, 63.0, 21.0];
+const LIGHTS: [f32; 4] = [6.0, 5.0, 62.0, 23.0];
 
 /// The most of the shorter side of a window that its edge takes. constant: a small window keeps room for text.
 const EDGE_SHARE: f32 = 0.125;

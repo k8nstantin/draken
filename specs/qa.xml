@@ -32,7 +32,7 @@
     <part id="move">Each window is held in the middle and moved: it follows while the button is down, keeps its size, and stays when the button is up.</part>
     <part id="resize">A press on the edge takes the window at once. Window 1 and window 3 are resized from all eight sides and corners, larger and smaller, every other window from one of them. The opposite edge stays. The shells know their new size.</part>
     <part id="smallest">A window pulled far too small stops at 240 x 120 points with its other corner in place, and comes back.</part>
-    <part id="pointer">Under the real mouse, if that rests: the hand, the arrows of the edges and corners, and the plain arrow after it.</part>
+    <part id="pointer">Under the real mouse, if that rests: the hand, the arrows of the edges and corners, which stay while the mouse is on the edge, and the plain arrow away from it.</part>
     <part id="mouse-program">A program that asked for the mouse hears a click and a drag. Held still, the window moves and the program hears nothing.</part>
     <part id="menu">A right click opens the menu, and a hold beside it moves no window.</part>
     <part id="much-output">A window is resized while 400,000 lines come out, and all of them arrive.</part>

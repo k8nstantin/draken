@@ -47,6 +47,7 @@ pub mod panel;
 pub mod parts;
 pub mod past;
 pub mod paste;
+pub mod pointer;
 pub mod prompt;
 pub mod rain;
 pub mod rows;

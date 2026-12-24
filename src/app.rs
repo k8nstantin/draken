@@ -16,18 +16,19 @@ use winit::keyboard::ModifiersKeyState;
 use winit::platform::macos::{
     ActiveEventLoopExtMacOS, EventLoopBuilderExtMacOS, WindowAttributesExtMacOS, WindowExtMacOS,
 };
-use winit::window::{Cursor, Fullscreen, UserAttentionType, Window, WindowId};
+use winit::window::{Fullscreen, UserAttentionType, Window, WindowId};
 
 use crate::config::OptionAsAlt;
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gpu::window::WindowCanvas;
 use crate::grab::LEAST;
-use crate::hand::{Hand, give_title_bar, pointer};
+use crate::hand::Hand;
 use crate::input::{button, press};
 use crate::keys::Mods;
 use crate::log::Log;
 use crate::outside::{Outside, Wake};
 use crate::pace::Seen;
+use crate::pointer::{Pointer, give_title_bar};
 use crate::store::Fonts;
 use crate::windows::{WindowNumber, Windows, title};
 
@@ -49,7 +50,7 @@ struct Shown {
     /// What the mouse holds of it.
     hand: Option<Hand>,
     /// What the pointer looks like in it while nothing is held.
-    pointer: Cursor,
+    pointer: Pointer,
 }
 
 /// Draken as an app of the Mac.
@@ -201,15 +202,15 @@ impl Shown {
                     info!(%error, "window not dragged");
                 }
             }
-            Order::Grab(pull) => self.hand = Hand::take(window, pull),
+            Order::Grab(pull) => self.hand = Hand::take(window, pull, &self.pointer),
             Order::LetGo => {
-                if let Some(hand) = self.hand.take() {
-                    hand.let_go(window, self.pointer.clone());
+                if self.hand.take().is_some() {
+                    self.pointer.give(window);
                 }
             }
             Order::Point(shown) => {
-                self.pointer = pointer(shown, events);
-                window.set_cursor(self.pointer.clone());
+                self.pointer = Pointer::of(shown, events);
+                self.pointer.give(window);
             }
             Order::Attention => {
                 window.request_user_attention(Some(UserAttentionType::Informational))
@@ -275,7 +276,7 @@ impl App {
             covered: false,
             option_as_alt: None,
             hand: None,
-            pointer: Cursor::default(),
+            pointer: Pointer::usual(),
         };
         if let Some(place) = shown.place() {
             self.windows.moved(number, place);
@@ -425,6 +426,9 @@ impl ApplicationHandler<News> for App {
             {
                 self.windows.moved(*number, place);
             }
+            if matches!(event, WindowEvent::CursorMoved { .. }) {
+                self.windows.mouse_in(*number);
+            }
             if let Some(desk) = self.windows.desk_mut(*number) {
                 happened(shown, desk, event, now);
             }
@@ -460,7 +464,7 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
         WindowEvent::Ime(Ime::Commit(text)) => desk.text(&text, now),
         WindowEvent::CursorMoved { position, .. } => {
             if let Some(hand) = &shown.hand {
-                hand.follow(&shown.window);
+                hand.follow(&shown.window, &shown.pointer);
             }
             let at = [position.x, position.y].map(crate::units::narrow);
             desk.mouse_moved(at, shown.mods, now);

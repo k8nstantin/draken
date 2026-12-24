@@ -97,6 +97,43 @@ pub fn picture(way: Way, ink: Colour) -> Vec<u8> {
     bytes
 }
 
+/// A picture of `SIDE` times `SIDE` points as a TIFF, the plainest there is: one strip, nothing packed.
+#[must_use]
+pub fn tiff(picture: &[u8]) -> Vec<u8> {
+    const SHORT: u16 = 3;
+    const LONG: u16 = 4;
+    // The header has 8 bytes, the list 2 + 10 x 12 + 4, and the four depths, which stand after it, 8. constant: the
+    // format says so.
+    const DEPTHS_AT: u32 = 134;
+    const PICTURE_AT: u32 = 142;
+    let side = u32::from(SIDE);
+    let entries: [(u16, u16, u32, u32); 10] = [
+        (256, SHORT, 1, side),
+        (257, SHORT, 1, side),
+        (258, SHORT, 4, DEPTHS_AT),
+        // Not packed, and its colours are red, green and blue.
+        (259, SHORT, 1, 1),
+        (262, SHORT, 1, 2),
+        (273, LONG, 1, PICTURE_AT),
+        (277, SHORT, 1, 4),
+        (278, SHORT, 1, side),
+        (279, LONG, 1, side * side * 4),
+        // The fourth value of a point says how solid it is, and the others are not multiplied by it.
+        (338, SHORT, 1, 2),
+    ];
+    let mut bytes = vec![b'I', b'I', 42, 0, 8, 0, 0, 0, 10, 0];
+    for (what, kind, count, value) in entries {
+        bytes.extend(what.to_le_bytes());
+        bytes.extend(kind.to_le_bytes());
+        bytes.extend(count.to_le_bytes());
+        bytes.extend(value.to_le_bytes());
+    }
+    // No other list follows. Then the depths: 8 bits for each of the four values.
+    bytes.extend([0, 0, 0, 0, 8, 0, 8, 0, 8, 0, 8, 0]);
+    bytes.extend(picture);
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +178,18 @@ mod tests {
         assert_eq!(at(&across, 0, 0)[3], 0);
         assert_eq!(at(&across, 16, 2)[3], 0, "nothing above the shaft");
         assert_eq!(at(&across, 5, 16), [0x4f, 0xd8, 0xff, 255], "a tip");
+    }
+
+    #[test]
+    fn the_tiff_has_its_picture_where_its_list_says() {
+        let picture = picture(Way::Rising, INK);
+        let tiff = tiff(&picture);
+        assert_eq!(tiff.len(), 142 + 4_096);
+        assert_eq!(tiff[134..142], [8, 0, 8, 0, 8, 0, 8, 0], "the depths");
+        assert_eq!(tiff[142..], picture);
+        // The sixth entry says where the picture begins, the ninth how long it is.
+        assert_eq!(tiff[70..82], [17, 1, 4, 0, 1, 0, 0, 0, 142, 0, 0, 0]);
+        assert_eq!(tiff[106..118], [23, 1, 4, 0, 1, 0, 0, 0, 0, 16, 0, 0]);
     }
 
     #[test]

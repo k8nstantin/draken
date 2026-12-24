@@ -51,6 +51,9 @@ const NONE: Held = Held(0);
 const CMD: Held = Held::Command;
 /// So far from a side, in points, the mouse is on the edge that resizes.
 const ON_EDGE: f64 = 7.0;
+/// So far from the top or the bottom, on the edge at a side, Draken has the corner. Nearer the Mac takes it, or its red
+/// button is there.
+const IN_CORNER: f64 = 26.0;
 /// The eight places that resize: how far across and down, in halves.
 const EDGES: [(&str, usize, usize); 8] = [
     ("left top corner", 0, 0),
@@ -387,9 +390,10 @@ fn resize_all(qa: &mut Qa) {
 /// Presses on the edge of a window or in a corner and pulls, without a rest. The opposite side has to stay.
 fn resize(qa: &mut Qa, w: usize, (name, across, down): (&str, usize, usize), by: Point) {
     let (place, size) = qa.outline(w);
+    let from_end = if across == 1 { ON_EDGE } else { IN_CORNER };
     let at = [
         [ON_EDGE, size[0] * 0.47, size[0] - ON_EDGE][across],
-        [ON_EDGE, size[1] * 0.6, size[1] - ON_EDGE][down],
+        [from_end, size[1] * 0.6, size[1] - from_end][down],
     ];
     let held = qa.takes(w, at);
     qa.drag(w, by, NONE);
@@ -409,7 +413,7 @@ fn smallest(qa: &mut Qa) {
     let w = 2;
     qa.bring(w);
     let (place, size) = qa.outline(w);
-    let held = qa.takes(w, [size[0] - ON_EDGE, size[1] - ON_EDGE]);
+    let held = qa.takes(w, [size[0] - ON_EDGE, size[1] - IN_CORNER]);
     qa.drag(w, [-2000.0, -1200.0], NONE);
     let now = qa.outline(w);
     let stops = held && near(now, (place, [240.0, 120.0]));
@@ -448,7 +452,7 @@ fn pointer(qa: &mut Qa) {
     println!("skip  the pointer: the real mouse did not rest");
 }
 
-fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 4])> {
+fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 5])> {
     qa.bring(w);
     let home = qa.outline(w);
     let (size, real) = (home.1, qa.ask(|_, _| mouse_from_top()));
@@ -463,7 +467,7 @@ fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 4])> {
     ] {
         let at = [
             (size[0] * x).clamp(ON_EDGE, size[0] - ON_EDGE),
-            (size[1] * y).min(size[1] - ON_EDGE),
+            (size[1] * y).min(size[1] - if x == 0.5 { ON_EDGE } else { IN_CORNER }),
         ];
         qa.place(w, ([real[0] - at[0], real[1] - at[1]], size));
         qa.hold(w, at);
@@ -474,12 +478,20 @@ fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 4])> {
         let moved = qa.shows();
         qa.up(w, NONE);
         nap(60);
+        let on_it = qa.shows();
+        qa.go(w, [size[0] * 0.5, size[1] * 0.5]);
+        qa.mouse(w, Kind::LeftMouseDragged, NONE);
+        nap(60);
         let after = qa.shows();
-        let want = if name == "middle" { "hand" } else { "resize" };
-        let seen = [held, later, moved, after];
+        // Let go at the edge the mouse is still on it.
+        let (want, still) = match name {
+            "middle" => ("hand", "arrow"),
+            _ => ("resize", "resize"),
+        };
+        let seen = [held, later, moved, on_it, after];
         all.push((
-            format!("the pointer held at the {name}: {want}, and the arrow after it"),
-            seen == [want, want, want, "arrow"],
+            format!("the pointer held at the {name}: {want}, let go: {still}, away from it: arrow"),
+            seen == [want, want, want, still, "arrow"],
             seen,
         ));
     }

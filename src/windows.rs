@@ -91,6 +91,13 @@ impl Windows {
         }
     }
 
+    /// The mouse moves in a window: it is in no other, also when the Mac did not say that it left one.
+    pub fn mouse_in(&mut self, number: WindowNumber) {
+        for other in self.order.iter_mut().filter(|one| one.number != number) {
+            other.desk.mouse_left();
+        }
+    }
+
     /// A window is at another place: its left top in points.
     pub fn moved(&mut self, number: WindowNumber, place: [f32; 2]) {
         let mut all = self.order.iter_mut();
