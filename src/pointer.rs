@@ -6,7 +6,7 @@ use objc2_app_kit::{NSApplication, NSCursor, NSImage};
 use objc2_foundation::{NSData, NSPoint};
 use tracing::info;
 use winit::event_loop::ActiveEventLoop;
-use winit::window::{Cursor, CustomCursor, Window};
+use winit::window::{Cursor, CursorIcon, CustomCursor, Window};
 
 use crate::arrows::{SIDE, Way, picture, tiff};
 use crate::theme::Colour;
@@ -15,8 +15,8 @@ use crate::theme::Colour;
 pub struct Pointer {
     /// For the window: the Mac takes it from there when the pointer comes to it.
     of_window: Cursor,
-    /// The same, to be shown without waiting for that.
-    at_once: Retained<NSCursor>,
+    /// The same, to be shown without waiting for that; none where the Mac made nothing of the picture.
+    at_once: Option<Retained<NSCursor>>,
 }
 
 impl Pointer {
@@ -24,28 +24,35 @@ impl Pointer {
     pub fn usual() -> Self {
         Self {
             of_window: Cursor::default(),
-            at_once: NSCursor::arrowCursor(),
+            at_once: Some(NSCursor::arrowCursor()),
         }
     }
 
-    /// Arrows along a way in a colour, or with none the usual one. Where the Mac makes no pointer of the picture it is
-    /// the usual one too.
+    /// Arrows along a way in a colour, or with none the usual one. Where the Mac makes no pointer of the picture they are
+    /// its own arrows.
     pub fn of(shown: Option<(Way, Colour)>, events: &ActiveEventLoop) -> Self {
         let Some((way, ink)) = shown else {
             return Self::usual();
         };
         let (picture, middle) = (picture(way, ink), SIDE / 2);
         let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&tiff(&picture)));
-        let source = CustomCursor::from_rgba(picture, SIDE, SIDE, middle, middle);
-        let (Some(image), Ok(source)) = (image, source) else {
-            info!(next = "the arrow of the Mac", "no pointer from the picture");
-            return Self::usual();
+        if image.is_none() {
+            info!(
+                next = "the pointer of the window is shown when the Mac looks at it",
+                "no picture from the bytes of the arrows"
+            );
+        }
+        let of_window = match CustomCursor::from_rgba(picture, SIDE, SIDE, middle, middle) {
+            Ok(source) => events.create_custom_cursor(source).into(),
+            Err(error) => {
+                info!(%error, next = "the arrows of the Mac", "no pointer from the picture");
+                icon(way).into()
+            }
         };
         let middle = NSPoint::new(middle.into(), middle.into());
-        Self {
-            of_window: events.create_custom_cursor(source).into(),
-            at_once: NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, middle),
-        }
+        let at_once =
+            image.map(|image| NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, middle));
+        Self { of_window, at_once }
     }
 
     /// Gives it to a window, and shows it at once.
@@ -56,7 +63,9 @@ impl Pointer {
 
     /// Shows it at once.
     pub fn show(&self) {
-        self.at_once.set();
+        if let Some(at_once) = &self.at_once {
+            at_once.set();
+        }
     }
 
     fn is_usual(&self) -> bool {
@@ -64,9 +73,24 @@ impl Pointer {
     }
 }
 
-/// Says whether the Mac may drag the windows of Draken by the title bar, which lies over their top: not while one of
-/// these pointers, one for each window, shows arrows. Then the mouse is on an edge, where a press resizes.
-pub fn give_title_bar<'a>(pointers: impl IntoIterator<Item = &'a Pointer>) {
+/// The Mac's own arrows for a way.
+const fn icon(way: Way) -> CursorIcon {
+    match way {
+        Way::Across => CursorIcon::EwResize,
+        Way::UpDown => CursorIcon::NsResize,
+        Way::Falling => CursorIcon::NwseResize,
+        Way::Rising => CursorIcon::NeswResize,
+    }
+}
+
+/// Settles what the pointers of all windows come to, one for each. Where one shows arrows the mouse is on an edge: they
+/// are shown whichever window was told last, and the Mac may not drag a window by the title bar, which lies over its top,
+/// because a press there resizes.
+pub fn settle<'a>(pointers: impl IntoIterator<Item = &'a Pointer>) {
+    let arrows = pointers.into_iter().find(|one| !one.is_usual());
+    if let Some(arrows) = arrows {
+        arrows.show();
+    }
     let Some(main) = MainThreadMarker::new() else {
         info!(
             next = "the Mac drags them as before",
@@ -74,8 +98,7 @@ pub fn give_title_bar<'a>(pointers: impl IntoIterator<Item = &'a Pointer>) {
         );
         return;
     };
-    let is_free = pointers.into_iter().all(Pointer::is_usual);
     for window in NSApplication::sharedApplication(main).windows() {
-        window.setMovable(is_free);
+        window.setMovable(arrows.is_none());
     }
 }

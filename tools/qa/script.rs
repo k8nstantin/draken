@@ -495,6 +495,28 @@ fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 5])> {
             seen,
         ));
     }
+    // From the edge of a window behind straight to that of the one in front: both are told in one turn.
+    let (at, middle) = ([ON_EDGE, size[1] * 0.6], [size[0] * 0.5, size[1] * 0.5]);
+    qa.place(w, ([real[0] - at[0], real[1] - at[1]], size));
+    let beside = [at[0], at[1] + 9.0];
+    let seen = [
+        (1, [ON_EDGE, 90.0]),
+        (w, at),
+        (w, beside),
+        (w, middle),
+        (w, at),
+    ]
+    .map(|(w, at)| {
+        qa.go(w, at);
+        qa.mouse(w, Kind::LeftMouseDragged, NONE);
+        nap(60);
+        qa.shows()
+    });
+    all.push((
+        "from the edge of one window straight to that of another the arrows stay".to_owned(),
+        seen == ["resize", "resize", "resize", "arrow", "resize"],
+        seen,
+    ));
     qa.place(w, home);
     all
 }

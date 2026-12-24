@@ -28,7 +28,7 @@ use crate::keys::Mods;
 use crate::log::Log;
 use crate::outside::{Outside, Wake};
 use crate::pace::Seen;
-use crate::pointer::{Pointer, give_title_bar};
+use crate::pointer::{Pointer, settle};
 use crate::store::Fonts;
 use crate::windows::{WindowNumber, Windows, title};
 
@@ -319,7 +319,7 @@ impl App {
         }
         // A window that closed may have had the mouse on its edge.
         if matches!(order, Order::Point(_) | Order::Exit) {
-            give_title_bar(self.shown.values().map(|one| &one.pointer));
+            settle(self.shown.values().map(|one| &one.pointer));
         }
     }
 
