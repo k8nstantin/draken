@@ -14,18 +14,23 @@
     <item id="7">In full screen there is no edge and no room for it.</item>
     <item id="8">Holding the mouse in a window moves it wherever it is held. grab_edge_points is gone; a settings file that has it is read as before, and it is named among what was refused, as every unknown name.</item>
     <item id="9">The buttons of the Mac at the left top stay where they are and work. Over them nothing is lit and the pointer is the usual one.</item>
+    <item id="10">No output is lost when a split gets wider or narrower while its shell waits at the prompt. Ordered by the operator on 2026-12-24, after the QA had found it: a prompt that is wider than its split wraps, a new width gives it another number of rows, and zsh, which goes up by the old number to draw it again, wiped the line above. It was so before the edge too.</item>
   </wanted>
 
   <left-out>
     <item>A key for resizing, resizing with the wheel, windows that snap.</item>
     <item>The few pixels at the very border where the Mac itself resizes stay the Mac's: it resizes there too, with its own arrows.</item>
     <item>The new bar of issue 23.</item>
+    <item>A prompt of several lines whose upper ones are wider than the split: only the line with the cursor is looked after.</item>
   </left-out>
 
   <files>
     <file>Cargo.toml</file>
     <file>Cargo.lock</file>
     <file>src/lib.rs</file>
+    <file>src/redraw.rs</file>
+    <file>src/keeper.rs</file>
+    <file>src/engine.rs</file>
     <file>src/layout.rs</file>
     <file>src/grab.rs</file>
     <file>src/arrows.rs</file>
@@ -45,6 +50,7 @@
     <file>tests/whole/*.rs</file>
     <file>tests/whole/support/*.rs</file>
     <file>tests/budgets/*.rs</file>
+    <file>tests/shells/*.rs</file>
     <file>tools/qa/script.rs</file>
     <file>tools/qa/run.py</file>
     <file>specs/qa.xml</file>
@@ -63,6 +69,7 @@
     <step id="6">The sheets are placed in the window without its edge: Ground gives that place instead of the size of the window. The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
     <step id="7">The tests that count pixels are given edge_points = 0 by their support, and so show that nothing moved there. The new tests set the edge themselves.</step>
     <step id="8">tools/qa/script.rs presses on the edge instead of holding near it. It is built, and run when the operator orders it. Before that run it gets a part for each new thing: the edge beside the title bar of the Mac, the line between two splits, the width as a setting, and the buttons of the Mac. When a check of the saved files fails, they are kept in target/qa/failed until the next run, so that the cause can be found.</step>
+    <step id="9">src/engine.rs knows from the marks of Draken's part for zsh whether the shell waits at its prompt. src/redraw.rs, new: before the engine lays the rows out in another width then, the rows of the line with the cursor are emptied and the cursor goes to its first column. Empty rows do not wrap, so their number stays the one zsh counts with, and zsh draws the prompt and what was typed again, as after each change of the size. While a program runs, on its full screen, and in a shell without the marks nothing is emptied.</step>
   </how>
 
   <volume>At most two sides are lit, with four quads. A move of the mouse compares a few numbers and draws nothing unless what is near changed. One picture of 32 by 32 pixels for each change of the pointer.</volume>
@@ -76,6 +83,7 @@
     <check id="6" of="8">Held near a border below the edge the window moves.</check>
     <check id="7" of="3 4 5 9">In a copy of the app with a home folder of its own: every side is pulled, and the buttons of the Mac are clicked.</check>
     <check id="8" of="1">The speed tests.</check>
+    <check id="9" of="10">With real shells: over a table of widths, for Draken's prompt and the shell's own, the last line of output is there after each change and the prompt stands there once; half a command that was typed is still there; what a running program wrote is not emptied.</check>
   </checked>
 
   <walked>
