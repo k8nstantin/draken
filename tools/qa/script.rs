@@ -125,6 +125,7 @@ fn all_parts(qa: &mut Qa) {
     edge(qa);
     edge_setting(qa);
     mac_buttons(qa);
+    narrow_prompt(qa);
     mouse_program(qa);
     menu(qa);
     much_output(qa);
@@ -702,6 +703,41 @@ fn mac_buttons(qa: &mut Qa) {
     qa.types("its shell lives on", w, top, "dock");
 }
 
+/// Splits narrower than their prompt get narrower and wider: zsh draws the prompt again and wipes no output.
+fn narrow_prompt(qa: &mut Qa) {
+    let w = 11;
+    qa.bring(w);
+    let (place, size) = qa.outline(w);
+    let all = qa.row(w);
+    for (i, t) in all.iter().enumerate() {
+        qa.click_split(w, i);
+        qa.types(
+            &format!("window {w}, split {}: a line above the prompt", i + 1),
+            w,
+            *t,
+            &format!("n{i}"),
+        );
+    }
+    nap(500);
+    for by in [-300.0, 0.0, 200.0, 0.0] {
+        qa.place(w, (place, [size[0] + by, size[1]]));
+        nap(500);
+        let lost = qa.ask(move |app, _| {
+            let row = row(app, w).into_iter().enumerate();
+            row.filter(|(i, t)| {
+                let want = format!("q42n{i}");
+                !text(app, w, *t).iter().any(|line| *line == want)
+            })
+            .collect::<Vec<_>>()
+        });
+        qa.check(
+            format!("window {w} wider by {by}: no split loses the line above its prompt"),
+            lost.is_empty(),
+            lost,
+        );
+    }
+}
+
 fn mouse_program(qa: &mut Qa) {
     let (w, t) = (1, 1);
     qa.bring(w);
@@ -789,11 +825,11 @@ fn much_output(qa: &mut Qa) {
     let top = qa.top(w);
     println!("expect flood w{w}t{top}");
     qa.line("seq 1 400000; echo q$((40+2))flood");
-    let (mut slowest, mut right, mut seen) = (Duration::ZERO, true, Vec::new());
+    let (mut presses, mut right, mut seen) = (Vec::new(), true, Vec::new());
     for by in [[60.0, 40.0], [-60.0, -40.0], [60.0, 40.0], [-60.0, -40.0]] {
         let (place, size) = qa.outline(w);
         qa.go(w, [size[0] - ON_EDGE, size[1] - IN_CORNER]);
-        slowest = slowest.max(qa.button(w, Kind::LeftMouseDown, NONE));
+        presses.push(qa.button(w, Kind::LeftMouseDown, NONE));
         let held = qa.held(w);
         qa.drag(w, by, NONE);
         qa.up(w, NONE);
@@ -806,8 +842,9 @@ fn much_output(qa: &mut Qa) {
         right,
         seen,
     );
+    let slowest = presses.iter().max().copied().unwrap();
     println!(
-        "note  the slowest press of the mouse meanwhile was heard after {} ms",
+        "note  the slowest press of the mouse meanwhile was heard after {} ms, of {presses:.0?}",
         slowest.as_millis()
     );
     qa.check(

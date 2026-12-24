@@ -61,5 +61,6 @@
     <part id="mac-buttons">The three buttons of the Mac lie where Draken leaves them free. A click on the red one asks, and Esc keeps the window; a click on the yellow one sends it to the Dock, and it comes back as it was.</part>
     <part id="full-screen-edge">Only with --full-screen: a window that fills the screen has no edge, and the green button of the Mac fills the screen and Cmd-Return puts it back.</part>
     <part id="failed-files">When a check of the saved files fails, they are kept in target/qa/failed until the next run.</part>
+    <part id="narrow-prompt">The splits of window 11 are narrower than their prompt. The window gets narrower and wider, and no split loses the line above its prompt.</part>
   </added>
 </qa>
