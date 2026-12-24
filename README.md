@@ -98,6 +98,8 @@ The octopus at the prompt shows up in zsh when your prompt is the one macOS ship
 cargo test --locked --workspace --all-features
 ```
 
+`tools/qa/run.py` tries Draken as you would: 12 real windows with 78 terminals, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
+
 The code follows the rules in [`rules/code.xml`](rules/code.xml), and `tools/rules.py check` finds what breaks them (it needs Python 3.10 or later). Every feature began as a spec in [`specs`](specs) and was checked against the rules in [`reviews`](reviews). If you open the folder in Claude Code, a hook holds the agent to the same rules.
 
 Issues and pull requests are welcome.
