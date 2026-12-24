@@ -17,6 +17,7 @@ use crate::copying::Dims;
 use crate::error::Error;
 use crate::free::free_bytes;
 use crate::keeper::{Hears, Held, MOST, Past};
+use crate::mood::{Mark, Title, read_title};
 use crate::outside::{
     Gone, Keeps, Scroll, Select, Shell, ShellEvent, ShellOrder, Size, Surroundings, ToldColours,
     Wake, WholeText,
@@ -37,6 +38,10 @@ struct Heard {
     ended: OnceLock<Option<i32>>,
     to_program: OnceLock<EventLoopSender>,
     told: Mutex<(ToldColours, Size)>,
+    /// The token in the marks of this terminal's own shell.
+    token: String,
+    /// Whether the shell waits at its prompt, as its marks say. Without marks it never does.
+    at_prompt: AtomicBool,
     wake: Wake,
     /// Wakes the keeper of the old lines.
     keeper: SyncSender<()>,
@@ -58,6 +63,16 @@ impl Listener {
         }
     }
 
+    /// The mark of an ended command comes just before the prompt, and that of a new one when the prompt is left.
+    fn hear_mark(&self, title: &str) {
+        let is_there = match read_title(title, &self.0.token, title.len()) {
+            Title::Mark(Mark::End(_)) => true,
+            Title::Mark(Mark::Run) => false,
+            Title::Mark(_) | Title::At(_) | Title::Broken | Title::Text => return,
+        };
+        self.0.at_prompt.store(is_there, Ordering::Release);
+    }
+
     fn told(&self) -> (ToldColours, Size) {
         *self.0.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -74,7 +89,10 @@ impl EventListener for Listener {
                     return;
                 }
             }
-            Event::Title(title) => self.report(ShellEvent::Title(title)),
+            Event::Title(title) => {
+                self.hear_mark(&title);
+                self.report(ShellEvent::Title(title));
+            }
             Event::ResetTitle => self.report(ShellEvent::TitleGone),
             Event::ClipboardStore(_, text) => self.report(ShellEvent::Copied(text)),
             Event::Bell => self.report(ShellEvent::Bell),
@@ -190,6 +208,8 @@ pub fn start(
         ended: OnceLock::new(),
         to_program: OnceLock::new(),
         told: Mutex::new((order.told, order.size)),
+        token: order.token.clone(),
+        at_prompt: AtomicBool::new(false),
         wake,
         keeper: wakes.clone(),
     }));
@@ -240,7 +260,7 @@ impl Shell for Running {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .1 = size;
-        self.past.resize(size);
+        self.past.resize(size, &self.listener.0.at_prompt);
         if self.program.send(Msg::Resize(window_size(size))).is_err() {
             tracing::debug!("size not told: the program has ended");
         }

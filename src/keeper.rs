@@ -22,6 +22,7 @@ use crate::outside::{Gone, Keeps, Scroll, Select, Size, WholeText};
 use crate::page::{Lines, Page, Seam};
 use crate::past::Store;
 use crate::prompt::without_monster;
+use crate::redraw::empty_prompt;
 use crate::rows::{CUT, goes_on, write_row};
 use crate::screen::Screen;
 use crate::selecting::{select, selected};
@@ -110,10 +111,13 @@ impl<L: EventListener + Send + 'static> Past<L> {
         lock(&self.view).copy(&self.term.lock(), into);
     }
 
-    /// Takes a size.
-    pub fn resize(&self, size: Size) {
+    /// Takes a size. Whether the shell waits at its prompt is looked at while nothing more can be written.
+    pub fn resize(&self, size: Size, at_prompt: &AtomicBool) {
         let mut view = lock(&self.view);
         let mut term = self.term.lock();
+        if term.columns() != size.columns && at_prompt.load(Ordering::Acquire) {
+            empty_prompt(&mut term);
+        }
         term.resize(Dims::from(size));
         view.resizes += 1;
         view.resize(size.into());

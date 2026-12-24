@@ -8,3 +8,5 @@ mod old_lines;
 mod running;
 #[cfg(test)]
 mod stage;
+#[cfg(test)]
+mod widths;
