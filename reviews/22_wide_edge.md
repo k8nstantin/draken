@@ -84,7 +84,7 @@ file: tests/whole/trouble.rs 9c3d0c44c48e4660c2b84994201f1833c267fdf26ede63313f8
 file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff33372104883664e2b240cb
 file: tests/whole/windows.rs c0b901be4e21bb766591afb0243f9d7d17d890076588f1befc0a1da149b5a4c2
 file: tools/qa/run.py 827e56d53d2a1486c15cd9433f851a711de497d8ea5081f5f7544238f89c2eef
-file: tools/qa/script.rs dedc4de88c65972a1d6d6985516363f2a009f77f674200f53ac16ea3dd1edc2b
+file: tools/qa/script.rs 3d7fc4dda9fc17cd32d0416b6b64831fefb23926b401fc917e79257b6a0e9f52
 
 - [ok] one-job-per-file: src/desk/edging.rs:1 the edge that takes the window, src/arrows.rs:70 the picture of the arrows, src/pointer.rs:1 what the pointer looks like, src/desk/wheel.rs what the wheel does; the last was moved unchanged out of pointer.rs. src/redraw.rs:1 redraw.rs only empties the prompt before a new width.
 - [ok] decisions-are-pure: src/grab.rs:94 which side a press takes is a function of plain numbers; src/layout.rs:115 so is how wide the edge is. src/redraw.rs:16 empty_prompt works on the rows alone.
@@ -109,16 +109,16 @@ file: tools/qa/script.rs dedc4de88c65972a1d6d6985516363f2a009f77f674200f53ac16ea
 - [not here] a-log-answers-what-happened: the change has no pass of work; what the mouse does is not logged, as before.
 - [ok] a-failure-log-says-what-next: src/pointer.rs:48 the change adds no warn and no error; its info lines each say what happens next.
 - [ok] logs-hold-no-content: src/pointer.rs:48 the only field beside next is the error of winit about the size of the picture.
-- [breach] a-test-for-every-behaviour: tests/whole/edge.rs:78 items 1 to 8 have tests in edge.rs, grabbing.rs, layout.rs and arrows.rs, item 10 in tests/shells/widths.rs with real shells. What the Mac does with the pointer, a pull at the top and the red and the yellow button is tested by tools/qa/script.rs, which runs only when ordered, and passed. The green button is clicked only with --full-screen, and that was not run.
+- [ok] a-test-for-every-behaviour: tests/whole/edge.rs:78 items 1 to 8 have tests in edge.rs, grabbing.rs, layout.rs and arrows.rs, item 10 in tests/shells/widths.rs with real shells. What the Mac does with the pointer, a pull at the top, its three buttons and the full screen is tested by tools/qa/script.rs, which runs only when ordered, and passed.
 - [ok] a-test-can-fail: tests/whole/edge.rs:355 without mouse_in the first window stays lit and this fails; tests/whole/edge.rs:232 this one failed before the small monsters were moved inside; tests/shells/widths.rs:51 this one and the next failed before the prompt was emptied.
 - [not here] the-failures-are-tested: the change has no database call and no read.
 - [ok] tests-touch-nothing-real: tests/whole/edge.rs:27 the new tests work on a desk without a window, a path, a port or a host; tests/shells/widths.rs:34 those with real shells have a home folder of their own.
 - [ok] tests-clean-up-after-themselves: tests/whole/edge.rs:27 the new tests on the desk make no folder and no process; tests/shells/widths.rs:34 the shells and home folders of the others go with Actor and Home, as in the older tests there.
 - [ok] no-test-is-weakened: tests/whole/grabbing.rs:94 no test was loosened to pass. The rows for resizing by holding near a border went with that behaviour, as item 8 orders, and edge.rs checks the sides and corners; in tests/budgets/speed.rs the largest frame is measured without an edge, because that is the most a window can show, and the row of letters moved down by the edge.
-- [ok] say-what-was-tested-and-what-was-not: specs/22_wide_edge.xml:77 pull request 24 has a part Checked and a part Not checked.
-- [ok] done-is-proved: tests/budgets/speed.rs:164 format, lints, patterns, rules tests, 461 tests and audit ran on the final code and each ended with 0. The QA ran twice with the last fix in it: 531 passed and 0 failed both times. The speed suite passed 8 of 8 on the final code. Twice before it failed at the time of the 100 MiB, while another program kept the Mac busy; in turn with main on a quiet Mac both passed 3 of 3. The memory of a further terminal can go over its 75 MiB in some runs, on main as well.
+- [ok] say-what-was-tested-and-what-was-not: specs/22_wide_edge.xml:78 pull request 24 has a part Checked and a part Not checked.
+- [ok] done-is-proved: tests/budgets/speed.rs:164 format, lints, patterns, rules tests, 461 tests and audit ran on the final code and each ended with 0. After that only the QA script changed. The last QA, with the full screen, passed 539 checks and failed 0. The speed suite passed 8 of 8 on the final code. Twice before it failed at the time of the 100 MiB, while another program kept the Mac busy; in turn with main on a quiet Mac both passed 3 of 3. The memory of a further terminal can go over its 75 MiB in some runs, on main as well.
 - [ok] nothing-left-behind-in-the-code: src/lib.rs:50 the diff holds only files the spec names, the spec itself and its line in history.xml.
 - [ok] nothing-left-behind-on-the-machine: .gitignore:1 outside the diff there are scratch folders of the session and target/qa, which git ignores; the copy in it is laid out anew by the next QA. No program was left running.
 - [ok] the-diff-is-only-the-task: specs/22_wide_edge.xml:27 every changed path is named there.
-- [ok] no-code-before-an-approved-spec: specs/22_wide_edge.xml:27 every changed file is named and what the spec asks for is there. The issue was approved; the spec was amended eight times while building, each time committed before the code of it, and the operator has not read the amendments.
-- [ok] a-spec-leaves-no-choice-open: specs/22_wide_edge.xml:113 what was decided while building stands here and in pull request 24.
+- [ok] no-code-before-an-approved-spec: specs/22_wide_edge.xml:27 every changed file is named and what the spec asks for is there. The issue was approved; the spec was amended nine times while building, each time committed before the code of it, and the operator has not read the amendments.
+- [ok] a-spec-leaves-no-choice-open: specs/22_wide_edge.xml:114 what was decided while building stands here and in pull request 24.
