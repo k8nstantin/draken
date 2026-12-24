@@ -1,30 +1,21 @@
 # Draken
 
-A see-through terminal for the Mac, with rain, fire and a monster at the prompt. Written in Rust, drawn by the graphics chip.
+**The Mac terminal for working with a team of AI agents.** Run them side by side in one window, see at once which one needs you, and keep a record of every session.
 
-![Three splits, each with its own colour and monster; the selected one is ringed by fire](docs/pictures/splits.png)
+![Three splits in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
 
-## What it does
+*Agent 1 builds. Agent 2 reviews and has a question: see the `!` at the top right. The tests run beside them.*
 
-- **Splits, as many as fit.** Each one has its own colour, monster and letter size. The selected one is ringed by fire.
-- **Glass you control.** Fade the background from solid black to nothing. The letters keep glowing.
-- **Click through the glass.** Click a letter of a Draken terminal behind the front one, and that terminal comes to the front.
-- **A monster at the prompt.** There are six. It runs while a command runs, falls when one fails, and sleeps when you are away.
-- **Made for coding agents.** An agent can tell its monster that it is working, done or stuck. When it needs you, you get a Mac notification.
-- **Your text stays.** Every terminal keeps up to 2 GB of old lines, or all of them if you want. Closing it asks whether to save them in a folder for the day.
-- **Settings you can click.** Every setting is in one panel. Most changes show at once; the rest say when they do.
+## Why use it
 
-![A clear green window in front of a pink one, whose text shows through](docs/pictures/see-through.png)
+- **The whole team in one window.** Split the screen as often as you need: one agent writes, one reviews, one runs the tests. No more hunting through tabs.
+- **You see who needs you.** Every agent you [connect](#connect-your-agents) has a small face at the top that shows when it is working and when it is waiting for you. If you are in another app, the Dock icon bounces and you get a Mac notification.
+- **Every session is recorded.** Each split keeps its text from the first line on, up to 2 GB, or with no limit if you like. When you close it, Draken asks whether to save it, as plain text in a folder for the day: `~/draken/2026-12-24/08.31.24 shop.txt`. `⌘ S` saves it at any time.
+- **You always know where you are typing.** A glowing border runs around the split you are in.
+- **Each split is its own.** Give the agent you talk to large letters and the logs small ones, or give each agent its own color.
+- **Watch one agent while you work with another.** Make the window see-through and follow what happens behind it. Click the text behind, and that terminal comes to the front.
 
-Right-click anywhere for the menu:
-
-![The menu of the right click: colours, monsters, split screen, save, settings](docs/pictures/menu.png)
-
-`⌘ ,` opens the settings:
-
-![The settings panel with its eight tabs](docs/pictures/settings.png)
-
-*Draken drew these pictures itself, from a made-up session. The desktop behind them is made up too.*
+Draken runs the agents you already have: anything that works in a terminal. It does not come with one of its own.
 
 ## Install
 
@@ -38,7 +29,35 @@ macos/bundle.sh
 
 This builds `Draken.app` and puts it into the `Applications` folder of your home. Drag it to the Dock if you like.
 
-The monster shows up in zsh when your prompt is the one macOS ships with. If you made your own prompt, Draken leaves it alone.
+## Connect your agents
+
+**Claude Code:** this prints the hooks to put into its settings. From then on it tells Draken by itself when it is working, done or waiting for you.
+
+```sh
+~/Applications/Draken.app/Contents/MacOS/draken agent-hooks
+```
+
+**Any other agent or script** can say the same with one command, inside Draken. The word is `working`, `done`, `needs-you`, `failed` or `ready`.
+
+```sh
+~/Applications/Draken.app/Contents/MacOS/draken tell needs-you
+```
+
+## A closer look
+
+Look through one window at the next:
+
+![A see-through window in front of another one, whose text shows through](docs/pictures/see-through.png)
+
+Right-click for everything you need: split, save, a new window, colors.
+
+![The menu of the right click](docs/pictures/menu.png)
+
+`⌘ ,` opens every setting in one panel:
+
+![The settings panel with its eight tabs](docs/pictures/settings.png)
+
+*Draken drew these pictures itself, from a made-up session.*
 
 ## Keys
 
@@ -54,7 +73,7 @@ The monster shows up in zsh when your prompt is the one macOS ships with. If you
 | `⌘ {` `⌘ }` | less glow, more glow |
 | `⌘ ⌥ [` `⌘ ⌥ ]` | letters fainter, stronger |
 | `⌘ G` | background solid, or see-through again |
-| `⌘ L` `⌘ ⇧ L` | next colour of the letters, of the background |
+| `⌘ L` `⌘ ⇧ L` | next color of the letters, of the background |
 | `⌘ M` | next monster |
 | `⌘ R` | rain on or off |
 | `⌘ E` | next level of effects |
@@ -68,17 +87,9 @@ The monster shows up in zsh when your prompt is the one macOS ships with. If you
 
 ## Settings
 
-The panel is enough for most. If you would rather write them down, copy [`config.example.toml`](config.example.toml) to `~/.config/draken/config.toml`. A saved change shows within a second.
+The panel is enough for most. If you would rather write them down, copy [`config.example.toml`](config.example.toml) to `~/.config/draken/config.toml`. Most changes show within a second; the file says which ones need a new terminal or a restart.
 
-## Coding agents
-
-Inside Draken, a program can tell the monster how it feels:
-
-```sh
-~/Applications/Draken.app/Contents/MacOS/draken tell needs-you   # or working, done, failed, ready
-```
-
-For Claude Code, `draken agent-hooks` prints the hooks to put into its settings.
+The octopus at the prompt shows up in zsh when your prompt is the one macOS ships with. If you made your own prompt, Draken leaves it alone. The rain, the glow and the octopus can all be turned down or changed in the settings.
 
 ## Working on it
 
