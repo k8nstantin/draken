@@ -13,7 +13,7 @@
     <item id="6">edge_points: 16, from 0 to 60, live, with a slider in the panel. Open windows follow it. At 0 everything lies as before this change. In a small window the edge takes at most an eighth of the shorter side.</item>
     <item id="7">In full screen there is no edge and no room for it.</item>
     <item id="8">Holding the mouse in a window moves it wherever it is held. grab_edge_points is gone; a settings file that has it is read as before, and it is named among what was refused, as every unknown name.</item>
-    <item id="9">The buttons of the Mac at the left top stay where they are and work.</item>
+    <item id="9">The buttons of the Mac at the left top stay where they are and work. Over them nothing is lit and the pointer is the usual one.</item>
   </wanted>
 
   <left-out>
@@ -23,6 +23,8 @@
   </left-out>
 
   <files>
+    <file>Cargo.toml</file>
+    <file>Cargo.lock</file>
     <file>src/lib.rs</file>
     <file>src/layout.rs</file>
     <file>src/grab.rs</file>
@@ -49,13 +51,13 @@
     <file>reviews/*.md</file>
   </files>
 
-  <when>always speed spec</when>
+  <when>always speed libraries spec</when>
 
   <how>
     <step id="1">src/layout.rs: Layout gets edge, in pixels, 0 for none. Every place it answers lies inside of the edge. The share of a split still goes to the middle of the line; the room it loses is the whole edge at the border of the window and half of it at a line. Under gets Edge, asked first.</step>
     <step id="2">src/grab.rs: edge_at answers which side or corner a place on the edge belongs to, or none. pull_at goes, with grab_edge_points.</step>
     <step id="3">src/desk/edging.rs, new: what of the edge or the lines the mouse is near, kept in the pointer; a change draws one frame and orders Point. src/desk/pointer.rs asks it for each move without a button, and at a press of the left one before any sheet. pointer.rs is at its 500 lines: what the wheel does moves unchanged into src/desk/wheel.rs first.</step>
-    <step id="4">Order Point, with the side and the colour, or none. src/arrows.rs, core: the picture of the arrows as plain bytes. src/app.rs makes a pointer of it with winit; src/hand.rs keeps showing it while the window changes under the mouse.</step>
+    <step id="4">Order Point, with the side and the colour, or none. src/arrows.rs, core: the picture of the arrows as plain bytes. src/app.rs makes a pointer of it with winit; src/hand.rs lets the Mac drag no window of Draken while the mouse is on the edge: the Mac takes a press at the very top for its title bar, and would move the window while Draken resizes it. That needs objc2, which is in Cargo.lock already, for the proof that this is the main thread, and more parts of objc2-app-kit.</step>
     <step id="5">src/compose/borders.rs lights the side: a quad over the width of the edge and a brighter one along its middle.</step>
     <step id="6">The sheets are placed in the window without its edge: Ground gives that place instead of the size of the window. The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
     <step id="7">The tests that count pixels are given edge_points = 0 by their support, and so show that nothing moved there. The new tests set the edge themselves.</step>
@@ -78,6 +80,7 @@
   <walked>
     <case>The window gets smaller than two edges and a strip: the edge takes an eighth of the shorter side at most, and the rows and columns have their least counts as today.</case>
     <case>The button comes up without a word: the next press lets go first, as today.</case>
+    <case>The window closes while the mouse is on its edge, as with its red button: the Mac may drag the others again.</case>
     <case>The splits change while a line is lit: it is looked up by its place in each frame, and one that is gone is not drawn.</case>
     <case>The mouse is in no window yet: nothing is near until it moves in one.</case>
     <case>The Mac makes no pointer of the picture: the log says so, and the arrows of the Mac are shown.</case>
