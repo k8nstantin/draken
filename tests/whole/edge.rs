@@ -372,3 +372,46 @@ fn a_move_in_one_window_puts_out_the_light_of_the_others() {
     several.turn();
     assert_eq!(lit(&mut several), [], "it is said once");
 }
+
+#[test]
+fn a_split_needs_only_the_part_of_the_edge_that_it_has() {
+    // Letters of 8 points: ten of them, 24 points of room, and of the edge 24 points at the border and 16 inside. That
+    // is 128 for the first and the last of twelve in 1550 points, and 129 are there.
+    for (edge, most) in [("0.0", 14), ("16.0", 12)] {
+        let mut table = Table::new(&format!("edge_points = {edge}\nfont_size = 12.0"));
+        table.desk.resized([3_100.0, 1_240.0], 2.0, table.now);
+        for _ in 0..19 {
+            table.cmd('d');
+            table.settle();
+        }
+        assert_eq!(table.desk.order().len(), most, "{edge}");
+        for index in 0..most {
+            let columns = table.shell(index).lock().unwrap().size.unwrap().columns;
+            assert!(columns >= 10, "split {index} has {columns}");
+        }
+    }
+}
+
+#[test]
+fn a_button_that_comes_up_on_the_edge_lights_it_at_once() {
+    let mut table = table();
+    press(&mut table, MIDDLE, Mods::NONE);
+    table.point([5.0, 300.0]);
+    assert_eq!(told(&mut table), [], "it marks text");
+    release(&mut table);
+    assert_eq!(told(&mut table), [arrows(Way::Across)]);
+    assert_eq!(lit(&table.frame()).len(), 1);
+}
+
+#[test]
+fn the_arrows_take_a_new_colour_while_the_mouse_rests() {
+    let mut table = table();
+    table.point([5.0, 300.0]);
+    assert_eq!(told(&mut table), [arrows(Way::Across)]);
+    table
+        .world
+        .edit("edge_points = 16.0\nletters = \"#ff0000\"");
+    table.pass(Duration::from_secs(3)); // constant: past config_check_secs
+    let red = Order::Point(Some((Way::Across, Colour::hex(0xff_00_00))));
+    assert_eq!(told(&mut table), [red]);
+}

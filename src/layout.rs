@@ -227,10 +227,11 @@ impl Layout {
         (left + width - self.margin()..left + width).contains(&x)
     }
 
-    /// The width a split needs for so many columns, in pixels, wherever in the window it stands.
+    /// The width a split needs for so many columns, in pixels, where it stands from one pixel to another.
     #[must_use]
-    pub fn width_for(&self, columns: usize, cell: [f32; 2]) -> f32 {
-        measure(columns) * cell[0] + 2.0 * (ROOM * self.scale + self.edge)
+    pub fn width_for(&self, columns: usize, cell: [f32; 2], span: [f32; 2]) -> f32 {
+        let [left, right] = self.taken(span);
+        measure(columns) * cell[0] + 2.0 * ROOM * self.scale + left + right
     }
 
     /// The room of a small monster: left, top, width and height. Many of them stand closer together.
@@ -473,7 +474,10 @@ mod tests {
         assert_eq!(room.spot([524.0, 80.0]).column, 0);
         assert_eq!(room.spot([100.0, 80.0]).column, 0, "left of it: its first");
         assert_eq!(LAYOUT.hearth(&room), [500.0, 56.0, 500.0, 544.0]);
-        assert_eq!(LAYOUT.width_for(25, CELL), 498.0);
+        assert_eq!(LAYOUT.width_for(25, CELL, [0.0, 500.0]), 498.0);
+        // All of the edge at the border of the window, and half of it at a line.
+        assert_eq!(EDGED.width_for(25, CELL, [0.0, 500.0]), 546.0);
+        assert_eq!(EDGED.width_for(25, CELL, [300.0, 800.0]), 530.0);
         let spans = [[0.0, 500.0], [500.0, 1_000.0]];
         assert_eq!(LAYOUT.line_at(508.0, spans), Some(0));
         assert_eq!(LAYOUT.line_at(480.0, spans), None);

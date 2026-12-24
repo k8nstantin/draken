@@ -792,9 +792,8 @@ fn much_output(qa: &mut Qa) {
     let (mut slowest, mut right, mut seen) = (Duration::ZERO, true, Vec::new());
     for by in [[60.0, 40.0], [-60.0, -40.0], [60.0, 40.0], [-60.0, -40.0]] {
         let (place, size) = qa.outline(w);
-        qa.go(w, [size[0] - 20.0, size[1] - 20.0]);
+        qa.go(w, [size[0] - ON_EDGE, size[1] - IN_CORNER]);
         slowest = slowest.max(qa.button(w, Kind::LeftMouseDown, NONE));
-        sleep(HOLD);
         let held = qa.held(w);
         qa.drag(w, by, NONE);
         qa.up(w, NONE);

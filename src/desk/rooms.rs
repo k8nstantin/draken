@@ -120,18 +120,15 @@ impl Desk {
         let look = theme.map_or(old.look, |theme| old.look.with(theme));
         let (print, folder) = (old.print, old.folder.clone());
         let parts = self.parts.with(front, number);
-        let needs = |number: &Number| {
+        let is_too_narrow = |(number, span): (Number, [f32; 2])| {
             let cell = self
                 .terminals
-                .get(number)
+                .get(&number)
                 .map_or(print.cell, |one| one.print.cell);
-            self.layout.width_for(FEWEST, cell)
+            span[1] - span[0] < self.layout.width_for(FEWEST, cell, span)
         };
         let spans = parts.spans(self.layout.window[0]);
-        if spans
-            .iter()
-            .any(|(number, [from, to])| to - from < needs(number))
-        {
+        if spans.into_iter().any(is_too_narrow) {
             self.say(
                 "No room for another split: a wider window or smaller letters make some",
                 now,
@@ -148,7 +145,11 @@ impl Desk {
             .terminals
             .get(&number)
             .map_or([0.0, 0.0], |one| one.print.cell);
-        self.layout.width_for(FEWEST, cell) / self.layout.window[0]
+        let width = self.layout.window[0];
+        let spans = self.parts.spans(width).into_iter();
+        let mut own = spans.filter_map(|(one, span)| (one == number).then_some(span));
+        let span = own.next().unwrap_or([0.0, width]);
+        self.layout.width_for(FEWEST, cell, span) / width
     }
 
     /// Pulls the line behind the split with this place to a place in the window.

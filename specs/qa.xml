@@ -13,7 +13,7 @@
     <command with="full screen, which takes the whole screen for some seconds">tools/qa/run.py --full-screen</command>
     <when>Before a change of the windows, the mouse, the keys, the splits or the saving is called done, and whenever the operator asks for a QA.</when>
     <needs>A Mac with a screen, and the libraries of Cargo.lock already fetched. No permission of the Mac is asked for.</needs>
-    <answer>One line for each check, then how many passed and the names of those that failed. It exits with 0 only when all passed. What failed is reported to the operator as it stands: first it is found out whether Draken or the script is at fault.</answer>
+    <answer>One line for each check, then how many passed and the names of those that failed. It exits with 0 only when all passed. What failed is reported to the operator as it stands: first it is found out whether Draken or the script is at fault. When a check of the saved files fails, they are kept in target/qa/failed until the next run.</answer>
   </run>
 
   <setting>

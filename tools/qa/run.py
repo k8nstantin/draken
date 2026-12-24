@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
-COPY, WINIT, BUILD, REPORT = (PLACE / name for name in ("copy", "winit", "build", "last.log"))
+COPY, WINIT, BUILD, REPORT, FAILED = (PLACE / name for name in ("copy", "winit", "build", "last.log", "failed"))
 SCRIPT = Path(__file__).with_name("script.rs")
 
 LONGEST_SECS = 600
@@ -315,7 +315,12 @@ def main():
         report = Report()
         drive(program, str(home), options.full_screen, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
+        before = len(report.failed)
         read_files(home, report)
+        shutil.rmtree(FAILED, ignore_errors=True)
+        if len(report.failed) > before:
+            shutil.copytree(home / "draken", FAILED)
+            report.line(f"note  the saved files are kept in {FAILED}")
     except (CannotRun, OSError) as cause:
         print(f"qa: {cause}", file=sys.stderr)
         return 2

@@ -332,6 +332,7 @@ impl Desk {
         self.take_answers(now);
         self.hear_shells(now);
         self.do_what_is_due(now);
+        self.keep_light();
         if self.frame_at(now).is_some_and(|at| at <= now) {
             self.paint(now);
         }

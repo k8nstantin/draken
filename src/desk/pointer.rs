@@ -353,9 +353,7 @@ impl Desk {
             return;
         }
         let holding = std::mem::take(&mut self.pointer.holding);
-        if matches!(holding, Holding::Line(_)) {
-            self.look_at_edge();
-        }
+        self.look_at_edge();
         if holding == Holding::Selecting && !self.covered() {
             self.clicked(self.pointer.pressed, mods, now);
         }

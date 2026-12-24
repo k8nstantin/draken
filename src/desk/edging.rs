@@ -60,6 +60,11 @@ impl Desk {
         self.light(self.near());
     }
 
+    /// Keeps the arrows in the colour of the letters, which may be another one while the mouse rests.
+    pub(super) fn keep_light(&mut self) {
+        self.light(self.pointer.near);
+    }
+
     fn light(&mut self, near: Option<Near>) {
         let front = self
             .stack
