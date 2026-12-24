@@ -4,4 +4,5 @@
   <spec issue="5" name="5_click_through" day="2026-12-24">Feature: Cmd-click a Draken window in the background to bring it to the front</spec>
   <spec issue="7" name="7_written_once" day="2026-12-24">Fix: two pieces of code written twice, and one missing test, left over from the Cmd-click</spec>
   <spec issue="8" name="8_session_uuid7" day="2026-12-24">Feature: every session has a uuid7, and its saved file is named by it</spec>
+  <spec issue="12" name="12_no_spaces" day="2026-12-24">Fix: the name of a saved file has spaces in it</spec>
 </history>

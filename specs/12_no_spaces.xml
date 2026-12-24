@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="12" name="12_no_spaces" branch="12_no_spaces">
+  <title>Fix: the name of a saved file has spaces in it</title>
+
+  <source>GitHub issue 12 of k8nstantin/draken, ordered by the operator on 2026-12-24. Where this file and the issue differ, the issue holds. It takes the place of what items 2 and 3 of 8_session_uuid7 say about spaces.</source>
+
+  <wanted>
+    <item id="1">The name of a saved file is the uuid of the session, an underscore, the name of the folder the terminal stands in, and .txt. Where that folder is not known or is the top of the disk, it is the uuid and .txt.</item>
+    <item id="2">A session that is saved again gets a file more, with _2, _3 and so on before .txt. No file is written over and none is deleted.</item>
+    <item id="3">Each white space in the name of the folder, as Unicode has it (a space, a tab, a line break, a space that does not break), is an underscore in the name of the file.</item>
+    <item id="4">The README shows such a file.</item>
+  </wanted>
+
+  <left-out>
+    <item>Renaming files that were saved before.</item>
+    <item>Other letters of a folder's name, such as an umlaut or a quote: they stay.</item>
+    <item>The path of save_folder, which the operator chooses.</item>
+  </left-out>
+
+  <files>
+    <file>src/saving.rs</file>
+    <file>README.md</file>
+    <file>reviews/12_no_spaces.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/saving.rs: one constant, the underscore. title puts it between the uuid and the folder, and in the place of each white space of the folder's name before that is cut. claim puts it before the number.</step>
+    <step id="2">README.md: the example of a saved file.</step>
+  </how>
+
+  <checked>
+    <check id="1" of="1">The files on the disk have the names of item 1, for a folder, for none and for the top of the disk.</check>
+    <check id="2" of="2">The same session saved twice from the same folder: two files, the second with _2, each with its own text.</check>
+    <check id="3" of="3">A folder with a space, a tab, a line break and a space that does not break in its name: the name of the file has an underscore for each.</check>
+    <check id="4" of="2">A folder named "a 2" and a second save from a folder named "a" ask for the same name: two files, each with its own text.</check>
+    <check id="5" of="1">A name of a folder of 254 bytes is cut at 200, not in the middle of a letter, and the longest name with number and .part is really written, as before.</check>
+  </checked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">No module is added and none uses another it did not use before. The change is inside saving.</answer>
+    <answer rule="policy-is-a-parameter">No parameter is added. The form of the name is identity, as in issue 8.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The five numbered checks, each with the item it proves.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the operator ordered the fix.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">Two folders whose names differ only in their white space, or a folder that ends in _2, can ask for one name in one session: the search for a free name gives the later one the next number, so nothing is written over. The folder of the day cannot be made, or the disk is full: as before.</answer>
+    <answer rule="a-spec-states-volume">One name for each save by hand, of at most 255 bytes. White space is at least one byte and the underscore is one, so no name gets longer.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Two spaces in a row are two underscores.</answer>
+  </answers>
+</spec>

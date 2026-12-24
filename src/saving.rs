@@ -13,6 +13,9 @@ use crate::outside::SaveOrder;
 /// The most bytes of a folder's name in the name of a file. constant: with the uuid, a number and the
 /// ending it fits the 255 bytes of any Mac disk.
 const NAME: usize = 200;
+/// What stands between the parts of a file's name, and for each white space of a folder's name. constant: a name with a
+/// space in it is several words to a shell.
+const GAP: char = '_';
 /// How many files of one session and one folder are told apart by a number. constant: no hand saves as often in a day.
 const SAME: usize = 1_000;
 
@@ -69,6 +72,7 @@ pub fn save(order: &SaveOrder, folder: &Path, day: &str) -> Result<PathBuf, Erro
 }
 
 /// The name of the file without its ending: the uuid of the session, and the name of the folder the terminal stands in.
+/// It has no white space.
 fn title(order: &SaveOrder) -> String {
     let stands_in = order.stands_in.as_deref().map(Path::new);
     let name = stands_in.and_then(Path::file_name);
@@ -77,12 +81,13 @@ fn title(order: &SaveOrder) -> String {
     };
     let mut short = String::new();
     for char in name.chars() {
+        let char = if char.is_whitespace() { GAP } else { char };
         if short.len() + char.len_utf8() > NAME {
             break;
         }
         short.push(char);
     }
-    format!("{} {short}", order.session)
+    format!("{}{GAP}{short}", order.session)
 }
 
 /// Makes the empty file, so that no other text can take its name. A name that is taken gets a number.
@@ -91,7 +96,7 @@ fn claim(day: &Path, title: &str) -> io::Result<PathBuf> {
         let name = if number == 1 {
             format!("{title}.txt")
         } else {
-            format!("{title} {number}.txt")
+            format!("{title}{GAP}{number}.txt")
         };
         let place = day.join(name);
         match new_file(&place) {
@@ -187,18 +192,50 @@ mod tests {
         saved(order(SECOND, None, "three\n"));
         saved(order(SECOND, Some("/"), "four\n"));
         let wanted = [
-            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77 my shöp 2.txt",
-            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77 my shöp.txt",
-            "019b5164-e0b8-7f06-8c19-a4d27e905b3c 2.txt",
+            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_my_shöp.txt",
+            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_my_shöp_2.txt",
             "019b5164-e0b8-7f06-8c19-a4d27e905b3c.txt",
+            "019b5164-e0b8-7f06-8c19-a4d27e905b3c_2.txt",
         ];
         assert_eq!(folder.files(), wanted);
-        assert!(second.ends_with(wanted[0]) && first.ends_with(wanted[1]));
+        assert!(first.ends_with(wanted[0]) && second.ends_with(wanted[1]));
         assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
         assert_eq!(fs::read_to_string(second).unwrap(), "two\n");
         let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&first), 0o600);
         assert_eq!(mode(first.parent().unwrap()), 0o700);
+    }
+
+    #[test]
+    fn no_white_space_of_a_folder_gets_into_the_name_of_a_file() {
+        let folder = Folder::new("white");
+        let here = "/Users/me/a b\tc\nd\u{a0}e  f";
+        save(&order(FIRST, Some(here), "one\n"), &folder.0, DAY).unwrap();
+        assert_eq!(
+            folder.files(),
+            ["019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_a_b_c_d_e__f.txt"]
+        );
+    }
+
+    #[test]
+    fn two_folders_that_ask_for_one_name_get_two_files() {
+        let folder = Folder::new("alike");
+        let saved = |here, text| save(&order(FIRST, Some(here), text), &folder.0, DAY).unwrap();
+        let all = [
+            saved("/a 2", "one\n"),
+            saved("/a", "two\n"),
+            saved("/a", "three\n"),
+        ];
+        assert_eq!(
+            folder.files(),
+            [
+                "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_a.txt",
+                "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_a_2.txt",
+                "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_a_3.txt",
+            ]
+        );
+        let texts = all.map(|one| fs::read_to_string(one).unwrap());
+        assert_eq!(texts, ["one\n", "two\n", "three\n"]);
     }
 
     #[test]
@@ -220,13 +257,13 @@ mod tests {
         for _ in 0..2 {
             save(&order(FIRST, Some(&long), "long\n"), &folder.0, DAY).unwrap();
         }
-        let cut = format!("{FIRST} {}", "ü".repeat(100));
+        let cut = format!("{FIRST}_{}", "ü".repeat(100));
         assert_eq!(
             folder.files(),
-            [format!("{cut} 2.txt"), format!("{cut}.txt")]
+            [format!("{cut}.txt"), format!("{cut}_2.txt")]
         );
         // The disk took the names with their longest number and ending too.
-        let longest = folder.0.join(DAY).join(format!("{cut} {SAME}.part"));
+        let longest = folder.0.join(DAY).join(format!("{cut}_{SAME}.part"));
         new_file(&longest).unwrap();
     }
 

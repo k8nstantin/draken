@@ -9,7 +9,7 @@ file: src/desk/shells.rs bf18b9a02891c584d84b0f2c5056d79038f0c61cbbd4bf817d29c0a
 file: src/mac.rs 9dd13ebda11b9e2d5748e29c4c78985387f633de43f04c5a386f929d3e9b0294
 file: src/main.rs d6515dd5e0b0d983a678f0b058d632afe339a4d64a733276c419b5ace1a02eb0
 file: src/outside.rs 7145910174c2b47ba6c578e8589096554d21a78534b7485d53fd46538d68b433
-file: src/saving.rs d939a34b59aefe7e57498723179b87061aa11c9a6c10551f23963e1ff2faa0c6
+file: src/saving.rs 984ecba74a98a84f4670f7dbc53d3667afd2c968f4f8fe07a69add68d8c36836
 file: src/terminal.rs 4be4c26e2b61673f7e76eea0dc6453b143e78513486b25cba0564d48ede8a5ce
 file: tests/budgets/live.rs fe722661ee784663483396fb4a5abccafe87745016abceaa77d58b55c8aa7545
 file: tests/whole/agents.rs 82ac55023a74e7c8e6f44ad2d6806d37f0a6e254f0c3b809e76b8fe4c278ca91
@@ -43,16 +43,16 @@ file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff3337210488
 file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c551454901060ba0a7
 
 - [ok] one-job-per-file: src/saving.rs:1 every file keeps the job its first line names; saving still writes a text into a file, and asks the Mac for the day alone now
-- [ok] decisions-are-pure: src/saving.rs:72 the name of a file follows from the session and the folder, and a test gives both; the desk takes the uuid from src/desk.rs:65 and reads no clock and no chance itself
+- [ok] decisions-are-pure: src/saving.rs:76 the name of a file follows from the session and the folder, and a test gives both; the desk takes the uuid from src/desk.rs:65 and reads no clock and no chance itself
 - [ok] every-effect-behind-a-seam: src/desk.rs:65 the uuid comes in beside chance, and the tests put a count in its place; saving goes through Outside as before
 - [ok] dependencies-point-one-way: src/mac.rs:24 what makes a uuid is in mac, the edge, and src/main.rs:137 hands it in; the core uses only the type of the library
 - [ok] names-say-what-it-is: src/terminal.rs:62 session is the word of the issue; new_session makes one, and today answers the day
 - [ok] types-say-what-it-is: src/terminal.rs:62 a session is a Uuid and not a string; Terminal::new takes it in one pair with the ticket, two different types
 - [ok] no-second-copy: src/desk/shells.rs:72 the uuid is asked for in one place, where a terminal opens, and taken over in one, where its shell starts again
-- [ok] written-once: src/saving.rs:72 the shape of the name stands here alone; the README shows an example of it
+- [ok] written-once: src/saving.rs:76 the shape of the name stands here alone; the README shows an example of it
 - [not here] units-in-the-name: no integer is added in src
-- [ok] errors-are-typed: src/saving.rs:23 today gives the same typed errors as before, one when the program cannot run and one when it says nothing
-- [ok] nothing-is-dropped-in-silence: src/saving.rs:15 the name of a folder is cut at 200 bytes, as before; the text is written whole or not at all
+- [ok] errors-are-typed: src/saving.rs:26 today gives the same typed errors as before, one when the program cannot run and one when it says nothing
+- [ok] nothing-is-dropped-in-silence: src/saving.rs:15 the name of a folder is cut at 200 bytes, as before, and since issue 12 each white space in it is an underscore; the text is written whole or not at all
 - [not here] secrets-stay-out-of-the-code: a uuid is a name and no secret; it is in the name of the file and in no log line
 - [ok] use-what-the-workspace-holds: src/mac.rs:24 the uuid is made by the library that is in Cargo.lock already, not by hand
 - [ok] a-new-dependency-is-the-operators: Cargo.toml:21 uuid was in Cargo.lock by notify-rust; the operator approved issue 8, which names it. Cargo.lock gains no package, only the line that draken uses it
@@ -63,15 +63,15 @@ file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c5514
 - [not here] a-log-answers-what-happened: no unit of work is added; a saved text is logged as before
 - [not here] a-failure-log-says-what-next: no warn and no error is added
 - [not here] logs-hold-no-content: no log field is added
-- [ok] a-test-for-every-behaviour: tests/whole/closing.rs:68 the spec's check 1; :81 check 2; src/saving.rs:181 checks 3 and 4; :217 check 5; src/mac.rs:265 check 6; src/saving.rs:205 check 7; check 8 is said below
+- [ok] a-test-for-every-behaviour: tests/whole/closing.rs:68 the spec's check 1; :81 check 2; src/saving.rs:186 checks 3 and 4, with an underscore for the space since issue 12; :254 check 5; src/mac.rs:265 check 6; src/saving.rs:242 check 7; check 8 is said below
 - [ok] a-test-can-fail: tests/whole/closing.rs:81 four things of this issue were broken on purpose in a copy, one at a time, and the tests caught each: a new uuid for a new shell, one uuid for all, not of version 7, no uuid in the name
-- [ok] the-failures-are-tested: src/saving.rs:205 a text that cannot be written whole leaves no file; tests/whole/closing.rs:244 saving fails and hangs as before
-- [ok] tests-touch-nothing-real: src/saving.rs:181 the files lie in a folder made for the test under the Mac's folder for passing things
-- [ok] tests-clean-up-after-themselves: src/saving.rs:217 the folder of each test goes with its Drop, also when the test fails
-- [ok] no-test-is-weakened: src/saving.rs:234 the test of the day and the time asks for the day alone, as the time is not used any more; the names of files expected in :181, :205 and :217 are the new ones; no other assertion is changed and none is taken away
+- [ok] the-failures-are-tested: src/saving.rs:242 a text that cannot be written whole leaves no file; tests/whole/closing.rs:244 saving fails and hangs as before
+- [ok] tests-touch-nothing-real: src/saving.rs:186 the files lie in a folder made for the test under the Mac's folder for passing things
+- [ok] tests-clean-up-after-themselves: src/saving.rs:180 the folder of each test goes with its Drop, also when the test fails
+- [ok] no-test-is-weakened: src/saving.rs:271 the test of the day and the time asks for the day alone, as the time is not used any more; the names of files expected in :186, :242 and :254 are the new ones, with underscores since issue 12; no other assertion is changed and none is taken away
 - [ok] say-what-was-tested-and-what-was-not: tests/whole/closing.rs:68 the pull request names each gate with its exit code. Check 8 was done with the real core, real zsh, real files and the real clock but without a window, as the Mac let no program press the keys of the app; the app itself was only started. Cmd-S in the window is for the operator to try
-- [ok] done-is-proved: src/saving.rs:72 after the last change to the code: patterns 0, format 0, lints 0, tests 0 with 410 passed, advisories 0, and the 8 speed tests of the release build 0
-- [ok] nothing-left-behind-in-the-code: src/saving.rs:23 the time of day and its struct are gone, as nothing uses them; the code is formatted by cargo fmt, with no TODO and no debug print
+- [ok] done-is-proved: src/saving.rs:76 after the last change to the code: patterns 0, format 0, lints 0, tests 0 with 412 passed, advisories 0, and the 8 speed tests of the release build 0
+- [ok] nothing-left-behind-in-the-code: src/saving.rs:26 the time of day and its struct are gone, as nothing uses them; the code is formatted by cargo fmt, with no TODO and no debug print
 - [ok] nothing-left-behind-on-the-machine: src/mac.rs:24 made outside the diff: the branches 7_written_once and 8_session_uuid7, kept for the pull requests, and target/bundle/Draken.app, built anew and not installed; the scratch folder with a copy of the code and a home folder of its own is removed before the hand-over. No process is left running
 - [ok] the-diff-is-only-the-task: src/desk.rs:65 every changed path is named by the spec, or is an older review whose answers were read again
 - [ok] no-code-before-an-approved-spec: src/desk.rs:65 the operator approved issue 8, and specs/8_session_uuid7.xml was committed first on the branch; its five wanted points are there
