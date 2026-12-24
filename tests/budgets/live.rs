@@ -16,7 +16,7 @@ use draken::engine;
 use draken::error::Error;
 use draken::frame::{Canvas, Frame};
 use draken::letters::MacFonts;
-use draken::mac::Mac;
+use draken::mac::{Mac, new_session};
 use draken::store::{Fonts, Upload};
 
 use super::chip::Chip;
@@ -118,6 +118,7 @@ impl Live {
             outside: Arc::new(Mac::new(places, engine::start)),
             wake,
             chance,
+            new_session: Rc::new(new_session),
         };
         let mut desk = Desk::new(ways, Instant::now());
         // The window is ordered when the settings are known. Until then the shell would be the operator's own.

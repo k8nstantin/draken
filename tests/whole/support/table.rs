@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use draken::desk::{Chance, Desk, Order, Ways};
+use draken::desk::{Chance, Desk, NewSession, Order, Ways};
 use draken::error::Error;
 use draken::frame::{Canvas, Frame, Paint, Quad};
 use draken::keys::{Key, Mods, Press};
@@ -15,6 +15,7 @@ use draken::mouse::Button;
 use draken::outside::{Outside, ShellEvent};
 use draken::sheet::{Act, Sheet};
 use draken::store::{CellSize, Cut, Face, Fonts, Image, LetterKey, Pen, Upload};
+use uuid::Uuid;
 
 use super::text::screen;
 use super::world::{Strings, World};
@@ -108,6 +109,15 @@ pub fn chance() -> Chance {
     })
 }
 
+/// The uuids of the sessions, in every run the same: the first one that opens has 1, the next one 2.
+pub fn sessions() -> NewSession {
+    let count = Cell::new(0_u128);
+    Rc::new(move || {
+        count.set(count.get() + 1);
+        Uuid::from_u128(count.get())
+    })
+}
+
 /// Where a click does this: in the middle of its piece, or left of what else stands there.
 pub fn place_of(sheet: &Sheet, act: &Act) -> [f32; 2] {
     let mut pieces = sheet.pieces.iter();
@@ -148,6 +158,7 @@ impl Table {
                 assert!(wake.try_send(()) != Err(TrySendError::Disconnected(())))
             }),
             chance: chance(),
+            new_session: sessions(),
         };
         let desk = Desk::new(ways, now);
         Self {

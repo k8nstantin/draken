@@ -12,6 +12,7 @@ use draken::outside::{
     Wake, WholeText,
 };
 use draken::screen::Screen;
+use uuid::Uuid;
 
 /// How a call goes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -59,6 +60,7 @@ impl WholeText for PuppetText {
 /// A text as it was saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Saved {
+    pub session: Uuid,
     pub folder: String,
     pub stands_in: Option<String>,
     pub text: String,
@@ -251,6 +253,7 @@ impl Outside for World {
         order.text.write(&mut text).unwrap();
         let saved = &mut self.state.lock().unwrap().saved;
         saved.push(Saved {
+            session: order.session,
             folder: order.folder.clone(),
             stands_in: order.stands_in.clone(),
             text: String::from_utf8(text).unwrap(),

@@ -185,9 +185,11 @@ impl Desk {
         let folder = self.config.save_folder.clone();
         let mut all = self.terminals.values_mut();
         let terminal = all.find(|one| one.ticket == ticket)?;
+        let session = terminal.session;
         let stands_in = terminal.folder.clone();
         let text = terminal.shell()?.text();
         let order = SaveOrder {
+            session,
             folder,
             stands_in,
             text,

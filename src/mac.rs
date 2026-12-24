@@ -8,6 +8,8 @@ use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
+use uuid::Uuid;
+
 use crate::config::{EXAMPLE, FALLBACK_SHELL, IDENTIFIER, NAME, OPEN, Places};
 use crate::error::Error;
 use crate::mood::MARK_VARIABLE;
@@ -15,6 +17,13 @@ use crate::outside::{Outside, SaveOrder, Shell, ShellOrder, StartShell, Surround
 use crate::prompt::ZSH_PART;
 use crate::saving;
 use crate::shape::OneOf;
+
+/// The uuid of a new session, of version 7: it begins with the time, and in one run of Draken each is greater than the
+/// one before.
+#[must_use]
+pub fn new_session() -> Uuid {
+    Uuid::now_v7()
+}
 
 /// This Mac.
 pub struct Mac {
@@ -221,7 +230,7 @@ impl Outside for Mac {
     }
 
     fn save(&self, order: &SaveOrder) -> Result<String, Error> {
-        let place = saving::save(order, &self.places.folder(&order.folder), &saving::now()?)?;
+        let place = saving::save(order, &self.places.folder(&order.folder), &saving::today()?)?;
         Ok(self.places.said(&place))
     }
 
@@ -245,5 +254,20 @@ impl Outside for Mac {
         shown.map(drop).map_err(|cause| Error::Notice {
             cause: cause.into(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_session_has_a_uuid_of_version_seven_that_comes_after_the_one_before() {
+        let sessions: Vec<Uuid> = (0..1_000).map(|_| new_session()).collect();
+        assert!(sessions.iter().all(|one| one.get_version_num() == 7));
+        assert!(sessions.windows(2).all(|two| two[0] < two[1]));
+        let names: Vec<String> = sessions.iter().map(Uuid::to_string).collect();
+        assert!(names.iter().all(|name| name.len() == 36));
+        assert!(names.windows(2).all(|two| two[0] < two[1]));
     }
 }

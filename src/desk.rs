@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tracing::warn;
+use uuid::Uuid;
 
 use crate::config::{Config, FALLBACK_FONT};
 use crate::frame::{Canvas, Frame};
@@ -48,6 +49,9 @@ pub use through::Showing;
 /// Where random numbers come from; a test gives its own.
 pub type Chance = Rc<dyn Fn() -> u64>;
 
+/// Where the uuid of a new session comes from, never the same twice; a test gives its own.
+pub type NewSession = Rc<dyn Fn() -> Uuid>;
+
 /// What a desk reaches everything else through.
 #[derive(Clone)]
 pub struct Ways {
@@ -57,6 +61,8 @@ pub struct Ways {
     pub wake: Wake,
     /// Random numbers.
     pub chance: Chance,
+    /// The uuid of each new session.
+    pub new_session: NewSession,
 }
 
 /// A program that was hung up on, and until when it is waited for.
