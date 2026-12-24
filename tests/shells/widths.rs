@@ -61,23 +61,25 @@ fn no_output_is_lost_when_the_width_changes_at_the_prompt() {
     std::thread::scope(|all| {
         for prompt in [Prompt::Monster, Prompt::Mine] {
             for ways in ways {
-                all.spawn(move || {
-                    let name = format!("widths-{prompt:?}-{ways:?}").replace([' ', ','], "");
-                    let (_home, mut actor) = said(&name, prompt, ways[0]);
-                    for way in &ways[1..] {
-                        actor.shell.resize(size(*way));
-                        look_for(&mut actor, DRAWN);
-                        assert_eq!(count(&actor, "a-42-b"), 1, "{name}\n{}", actor.saved());
-                    }
-                    let saved = actor.saved();
-                    let after = saved.split("a-42-b\n").nth(1).unwrap();
-                    assert_eq!(after.matches(FOLDER).count(), 1, "{name}\n{saved}");
-                    actor.run("echo c-$((40+2))-d", 0);
-                    assert_eq!(count(&actor, "c-42-d"), 1);
-                });
+                all.spawn(move || keeps_its_output(prompt, ways));
             }
         }
     });
+}
+
+fn keeps_its_output(prompt: Prompt, ways: &[usize]) {
+    let name = format!("widths-{prompt:?}-{ways:?}").replace([' ', ','], "");
+    let (_home, mut actor) = said(&name, prompt, ways[0]);
+    for way in &ways[1..] {
+        actor.shell.resize(size(*way));
+        look_for(&mut actor, DRAWN);
+        assert_eq!(count(&actor, "a-42-b"), 1, "{name}\n{}", actor.saved());
+    }
+    let saved = actor.saved();
+    let after = saved.split("a-42-b\n").nth(1).unwrap();
+    assert_eq!(after.matches(FOLDER).count(), 1, "{name}\n{saved}");
+    actor.run("echo c-$((40+2))-d", 0);
+    assert_eq!(count(&actor, "c-42-d"), 1);
 }
 
 #[test]
