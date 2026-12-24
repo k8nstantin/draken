@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="8" name="8_session_uuid7" branch="8_session_uuid7">
+  <title>Feature: every session has a uuid7, and its saved file is named by it</title>
+
+  <source>GitHub issue 8 of k8nstantin/draken, approved by the operator on 2026-12-24. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A session is one terminal of a window, a split or one of the stack, from when it opens to when it closes. It gets a uuid of version 7 when it opens and keeps it, also when its program has ended and Return starts another shell in it. No two sessions have the same.</item>
+    <item id="2">A saved text lies in save_folder, in the folder of the day of saving, in a file named by the uuid in small letters with its four hyphens, a space, the name of the folder the terminal stands in, and .txt. Where that folder is not known or is the top of the disk, the name is the uuid and .txt.</item>
+    <item id="3">A session that is saved again gets a file more with the same uuid, and " 2", " 3" and so on before .txt. No file is written over and none is deleted.</item>
+    <item id="4">The files of a day sorted by name stand in the order in which their sessions opened.</item>
+    <item id="5">The README shows such a file.</item>
+  </wanted>
+
+  <left-out>
+    <item>Saving without being asked; another start value of save_folder; renaming files of before; a list, a search, or the uuid shown in the window or in the log.</item>
+    <item>The day: it is the day of saving, as today, not the day the session opened.</item>
+    <item>The message "Saved in ...": one line, cut at the width of the window, as today. With the uuid it is 74 letters long for a folder of four letters, so a window of 80 columns shows it whole and a narrow one cuts its end.</item>
+  </left-out>
+
+  <files>
+    <file>Cargo.toml</file>
+    <file>Cargo.lock</file>
+    <file>src/mac.rs</file>
+    <file>src/main.rs</file>
+    <file>src/app.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/shells.rs</file>
+    <file>src/desk/asking.rs</file>
+    <file>src/terminal.rs</file>
+    <file>src/outside.rs</file>
+    <file>src/saving.rs</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>tests/budgets/live.rs</file>
+    <file>README.md</file>
+    <file>reviews/8_session_uuid7.md</file>
+  </files>
+
+  <when>always libraries spec</when>
+
+  <how>
+    <step id="1">Cargo.toml: uuid 1 without its default features, with std and v7. It is in Cargo.lock already, version 1.30.0, by notify-rust and mac-notification-sys, and so is getrandom, which v7 needs. No package is added to Cargo.lock; draken gets one more line under its dependencies.</step>
+    <step id="2">src/mac.rs: new_session answers Uuid::now_v7. src/desk.rs: Ways gets new_session beside chance, so that the desk reads no clock and no chance of its own and a test names the sessions. src/main.rs and src/app.rs hand it in.</step>
+    <step id="3">src/terminal.rs: a Terminal has its session. src/desk/shells.rs: open asks for a new one; start_shell, which puts another Terminal in the place of the old one, takes over the old one's.</step>
+    <step id="4">src/outside.rs: SaveOrder has the session. src/desk/asking.rs fills it in.</step>
+    <step id="5">src/saving.rs: the title is made of the session and the folder. The time is not used any more: Moment goes, and today answers the day alone. The search for a free name, the rights of the file, the .part file and the renaming stay as they are.</step>
+  </how>
+
+  <checked>
+    <check id="1" of="1">Three terminals, one of them split off and one stacked: three different sessions in what is saved.</check>
+    <check id="2" of="1">Saved, ended, started again with Return, saved: twice the same session. Closed and opened anew: another one, though the number of the terminal is the same.</check>
+    <check id="3" of="2">The files on the disk have the names of item 2, for a folder with an umlaut and a space, for none and for the top of the disk, in the folder of the day; only the operator can read them, as before.</check>
+    <check id="4" of="3">The same session saved twice from the same folder: two files, the second with " 2", each with its own text.</check>
+    <check id="5" of="2">A name of a folder of 254 bytes is cut at 200, not in the middle of a letter, and the whole name with uuid, number and .part is no longer than the 255 bytes a Mac disk takes: such a file is really written.</check>
+    <check id="6" of="4">Of new_session: version 7, 36 letters, and of a thousand made in a row each is greater than the one before, as a number and as a name.</check>
+    <check id="7" of="2">A text that cannot be written whole leaves no file, as before.</check>
+    <check id="8" of="1">In the real app, a copy with a home folder of its own: two splits are saved, one of them twice, and the three files are looked at.</check>
+  </checked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">No new module. outside, desk and terminal use the type Uuid of a library; what makes one is in mac, the edge, and comes in through Ways.</answer>
+    <answer rule="policy-is-a-parameter">No parameter is added. save_folder stays the folder. That the name begins with a uuid is identity, not policy.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The eight numbered checks, each with the item it proves.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the issue is approved.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The clock of the Mac is set back while Draken runs: the library still gives greater ones within this run; sessions of the next run sort before. Chance fails: uuid panics then, src/rng.rs of version 1.30.0; the Mac's getentropy, which it asks for 8 or 16 bytes, fails only for more than 256 or a bad address. The folder of the day cannot be made, or the disk is full: as before, the text is not saved, the operator is told and no file is left. A thousand files of one session from one folder on one day: the next is refused, as before, and said. The .part file has the same long name and is counted in check 5.</answer>
+    <answer rule="a-spec-states-volume">One uuid for each terminal that opens: at most stack_max in a window and windows_max windows. One file for each save by hand. The three files of 2026-12-24 have 16 KiB together; a text has at most what history_max_bytes and the memory hold, 2 GiB at the start value.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: the uuid comes in through Ways and not through the trait Outside, as the issue has it, because the desk calls that trait only on helper threads; so src/main.rs, src/app.rs and src/desk.rs are changed and the change has more files than the issue counts. A shell started again in the same split is the same session.</answer>
+  </answers>
+</spec>
