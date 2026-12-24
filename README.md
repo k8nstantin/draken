@@ -8,14 +8,53 @@
 
 ## Why use it
 
-- **The whole team in one window.** Split the screen as often as you need: one agent writes, one reviews, one runs the tests. No more hunting through tabs.
-- **You see who needs you.** Every agent you [connect](#connect-your-agents) has a small face at the top that shows when it is working and when it is waiting for you. If you are in another app, the Dock icon bounces and you get a Mac notification.
-- **Every session is recorded.** Each split keeps its text from the first line on, up to 2 GB, or with no limit if you like. When you close it, Draken asks whether to save it, as plain text in a folder for the day: `~/draken/2026-12-24/019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_shop.txt`. The file is named by the session's own uuid7, so the files of a day stand in the order in which their sessions opened, and Draken never deletes one. `⌘ S` saves it at any time.
-- **You always know where you are typing.** A glowing border runs around the split you are in.
-- **Each split is its own.** Give the agent you talk to large letters and the logs small ones, or give each agent its own color.
-- **Watch one agent while you work with another.** Make the window see-through and follow what happens behind it. Hold `⌘` and click anywhere on a Draken window behind, and it comes to the front. "Click through" in the menu of the right click turns that off.
+- **The whole team in one window.** One agent writes, one reviews, one runs the tests, side by side. No more hunting through tabs.
+- **You see who needs you.** Every agent has a small face at the top, and it calls when it waits for you.
+- **Every session can be kept**, from the first line on, as plain text you can read and search later. Draken asks before one closes.
+- **It stays out of the way.** The glass is see-through, and you move a window by holding it anywhere.
 
 Draken runs the agents you already have: anything that works in a terminal. It does not come with one of its own.
+
+[What it can do](#what-it-can-do) · [Install](#install) · [Connect your agents](#connect-your-agents) · [Keys](#keys) · [Settings](#settings) · [Releases](https://github.com/k8nstantin/draken/releases)
+
+## What it can do
+
+### Agents
+
+- **Faces that tell how it goes.** Every agent you [connect](#connect-your-agents) shows when it is working, when it is done and when it is waiting for you.
+- **It calls you.** When an agent in another split needs you, a `!` stands at its face. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
+- **`⇧ ↩` starts a new line** in the prompt of an agent instead of sending it.
+
+### Sessions
+
+- **Nothing scrolls away.** Each terminal keeps its text from the first line on, up to 2 GB, or with no limit if you like.
+- **Nothing is lost by closing.** Draken asks whether to save the text, for one terminal or for all of them at once. `⌘ S` saves it at any time.
+- **One plain file for each session**, in a folder for the day: `~/draken/2026-12-24/01a2a83e-87c0-7a41-9d52-3f8e6b1c0a77_shop.txt`. The name begins with the session's own id, so the files of a day stand in the order in which the sessions opened, and it never has a space in it. Draken never deletes one. What you do not save is gone when the terminal closes.
+
+![The question on quitting: save the text of all terminals before they close, throw it away, or keep it open](docs/pictures/save.png)
+
+### Windows and splits
+
+- **Split as often as there is room.** Pull the line between two splits to give one more. A split starts in the folder of the one beside it.
+- **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
+- **Stack terminals** behind each other in one window with `⌘ T`, and open as many windows as you need with `⌘ N`.
+- **Move and resize from anywhere.** Hold the mouse still on a window for half a second. In the middle the pointer turns into a hand and the window moves; near an edge or a corner it turns into arrows and the window resizes.
+- **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
+
+### See-through glass
+
+- **Watch one agent while you work with another.** Make the window as clear as you like and follow what happens behind it.
+- **Click through it.** Click a letter that shows through, or hold `⌘` and click anywhere on a Draken window behind, and it comes to the front. "Click through" in the menu of the right click turns that off.
+
+![A see-through window in front of another one, whose text shows through](docs/pictures/see-through.png)
+
+### The look
+
+- **Each split is its own.** Large letters for the agent you talk to, small ones for the logs, and a color and a monster for each.
+- **Everything is a right click away:** colors, monsters, split, save, a new window.
+- **As calm or as wild as you like.** The rain, the glow and the fire can be turned down or off.
+
+![The menu of the right click](docs/pictures/menu.png)
 
 ## Install
 
@@ -43,53 +82,59 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 ~/Applications/Draken.app/Contents/MacOS/draken tell needs-you
 ```
 
-## A closer look
-
-Look through one window at the next:
-
-![A see-through window in front of another one, whose text shows through](docs/pictures/see-through.png)
-
-Right-click for everything you need: split, save, a new window, colors.
-
-![The menu of the right click](docs/pictures/menu.png)
-
-`⌘ ,` opens every setting in one panel:
-
-![The settings panel with its eight tabs](docs/pictures/settings.png)
-
-*Draken drew these pictures itself, from a made-up session.*
-
 ## Keys
 
-| Key | What it does |
+| Windows and splits | |
 |---|---|
 | `⌘ D` | split the screen |
 | `⌘ ⌥ ←` `⌘ ⌥ →` | select the split beside it; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |
-| `⌘ N` | new window |
 | `⌘ 1` to `⌘ 9` | bring that terminal to the front |
-| `⌘ [` `⌘ ]` | background darker, clearer |
-| `⌘ {` `⌘ }` | less glow, more glow |
-| `⌘ ⌥ [` `⌘ ⌥ ]` | letters fainter, stronger |
-| `⌘ G` | background solid, or see-through again |
+| `⌘ ⌥ ↓` | dissolve to the next terminal of the stack |
+| `⌘ N` | new window |
+| `` ⌘ ` `` | next window |
+| `⌘ ↩` | full screen, and back |
+| `⌘ W` | close this terminal |
+| `⌘ H` `⌘ Q` | hide Draken, quit it |
+
+| Mouse | |
+|---|---|
+| hold still, then drag | move the window from anywhere; near an edge or a corner, resize it |
+| drag right away | mark text; hold `⇧` if you want to rest first |
 | `⌘` click | bring the Draken window behind the mouse to the front |
-| hold the mouse still, then drag | move the window from anywhere; near an edge or a corner, resize it |
+| right click | the menu |
+| `⌘ ⌥` wheel | dissolve the terminal in front, as far as you turn |
+
+| Text | |
+|---|---|
+| `⌘ C` `⌘ V` | copy, paste |
+| `⌘ S` | save the text of this terminal |
+| `⌘ K` | forget the old lines |
+| `⌘ +` `⌘ -` | larger, smaller letters in this split |
+| `⌘ ⇧ F` | next font |
+
+| Look | |
+|---|---|
+| `⌘ [` `⌘ ]` | background darker, clearer |
+| `⌘ G` | background solid, or see-through again |
+| `⌘ ⌥ [` `⌘ ⌥ ]` | letters fainter, stronger |
+| `⌘ ⇧ G` | letters full, or faint again |
+| `⌘ {` `⌘ }` | less glow, more glow |
 | `⌘ L` `⌘ ⇧ L` | next color of the letters, of the background |
 | `⌘ M` | next monster |
 | `⌘ R` | rain on or off |
 | `⌘ E` | next level of effects |
-| `⌘ +` `⌘ -` | larger, smaller letters in this split |
-| `⌘ ⇧ F` | next font |
 | `⌘ 0` | back to the look of the settings file |
-| `⌘ S` | save the text of this terminal |
-| `⌘ K` | forget the old lines |
-| `⌘ W` | close this terminal |
 | `⌘ ,` | settings |
 
 ## Settings
 
-The panel is enough for most. If you would rather write them down, copy [`config.example.toml`](config.example.toml) to `~/.config/draken/config.toml`. Most changes show within a second; the file says which ones need a new terminal or a restart.
+`⌘ ,` opens every setting in one panel:
+
+![The settings panel with its eight tabs](docs/pictures/settings.png)
+
+That is enough for most. If you would rather write them down, copy [`config.example.toml`](config.example.toml) to `~/.config/draken/config.toml`. Most changes show within a second; the file says which ones need a new terminal or a restart.
 
 The octopus at the prompt shows up in zsh when your prompt is the one macOS ships with. If you made your own prompt, Draken leaves it alone. The rain, the glow and the octopus can all be turned down or changed in the settings.
 
@@ -100,6 +145,8 @@ cargo test --locked --workspace --all-features
 ```
 
 `tools/qa/run.py` tries Draken as you would: 12 real windows with 78 terminals, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
+
+`tools/pictures/draw.py` draws the pictures of this page again. Draken draws them itself, from a made-up session.
 
 The code follows the rules in [`rules/code.xml`](rules/code.xml), and `tools/rules.py check` finds what breaks them (it needs Python 3.10 or later). Every feature began as a spec in [`specs`](specs) and was checked against the rules in [`reviews`](reviews). If you open the folder in Claude Code, a hook holds the agent to the same rules.
 

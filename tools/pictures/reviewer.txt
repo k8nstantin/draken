@@ -1,0 +1,19 @@
+
+§wagent 2: review§0
+§B› review what agent 1 changed§0
+
+§wI read the change and ran it on
+three old order files.§0
+
+  ✓ empty lines are skipped
+  ✓ the order stays the same
+  ✓ a bad line is still named
+
+§wOne question: a line with only
+spaces is still an error.
+Should it count as empty?§0
+
+  §B❯ yes, skip it too§0
+    no, keep the error
+    let me see the line
+
