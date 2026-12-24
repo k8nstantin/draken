@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="20" name="20_readme_and_pictures" branch="20_readme_and_pictures">
+  <title>The README shows everything Draken can do today, with new pictures</title>
+
+  <source>GitHub issue 20 of k8nstantin/draken, ordered by the operator on 2026-12-24. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">The README names what Draken can do today and nothing that is only planned, and every key of src/commands.rs.</item>
+    <item id="2">Five pictures in docs/pictures, drawn from the program as it is: splits, see-through, menu, save, settings. In the default blue, 1600 pixels wide.</item>
+    <item id="3">tools/pictures/draw.py draws all of them again with one command.</item>
+    <item id="4">No branch is left whose pull request is merged. The branches of issues 1, 2 and 4 stay on the operator's Mac.</item>
+  </wanted>
+
+  <left-out>
+    <item>Any change of the program, a film, a web site.</item>
+    <item>The sketches docs/look.html, docs/prompt.html and docs/split.html stay: specs name them.</item>
+  </left-out>
+
+  <files>
+    <file>README.md</file>
+    <file>docs/pictures/*.png</file>
+    <file>tools/pictures/*</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">tools/pictures/draw.py lays a small program out in target/pictures that uses Draken as a library and tests/whole/support, builds it, runs it, and turns what it writes into PNG with sips, a program of the Mac.</step>
+    <step id="2">tools/pictures/main.rs opens a desk of the tests with the real fonts and the real graphics chip at two pixels for a point, fills its terminals with the made-up session of tools/pictures/*.txt, and lays the picture on a plain dark ground with the window buttons of the Mac drawn on.</step>
+    <step id="3">The README is written anew where it is behind, and read once more against the code.</step>
+  </how>
+
+  <volume>Five pictures, about 4 MB. target/pictures takes about 1 GiB, which git ignores.</volume>
+
+  <checked>
+    <check id="1" of="1">Each key of src/commands.rs is in the table of the README, and each key of the table is in src/commands.rs.</check>
+    <check id="2" of="2 3">draw.py ends with 0, and each picture is looked at.</check>
+    <check id="3" of="2">The pictures show in the README on GitHub, on the branch.</check>
+    <check id="4" of="4">git branch lists what is left. The commits of each branch that goes are in another one.</check>
+  </checked>
+
+  <walked>
+    <case>No graphics chip or no Menlo: the program stops with its words, and the old pictures stay, because they are replaced only when all five are there.</case>
+    <case>The tests change what they offer: the program does not build, and draw.py shows why.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">Nothing in src changes; the program of the pictures uses Draken from outside.</answer>
+    <answer rule="policy-is-a-parameter">None is added to the program.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The program does nothing new; the four numbered checks stand for the page, the pictures and the branches.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the operator ordered it.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: five pictures, and the question on quitting is the new one, because recorded sessions are what the page speaks of first.</answer>
+  </answers>
+</spec>
