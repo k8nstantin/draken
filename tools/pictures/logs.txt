@@ -1,0 +1,14 @@
+
+shop ^>>> docker compose logs
+
+§wweb§0  | listening on :8080
+§wdb§0   | ready for connections
+§wweb§0  | GET /        §w200§0  4 ms
+§wweb§0  | GET /orders  §w200§0 11 ms
+§wweb§0  | GET /orders  §w200§0  9 ms
+§wweb§0  | POST /orders §w201§0 23 ms
+§wdb§0   | checkpoint complete
+§wweb§0  | GET /nothing §w404§0  1 ms
+§wweb§0  | GET /orders  §w200§0  8 ms
+
+shop ^>>> 

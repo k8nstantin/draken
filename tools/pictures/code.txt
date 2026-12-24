@@ -1,0 +1,16 @@
+
+shop ^>>> cat src/parse.rs
+
+§w/// Reads the orders, one from each line.§0
+§wpub fn§0 parse(text: &str) -> Result<Vec<Order>> {
+    text.lines()
+        .filter(|line| !line.is_empty())
+        .map(Order::read)
+        .collect()
+}
+
+shop ^>>> git status -s
+ §wM§0 src/parse.rs
+ §wM§0 tests/parse.rs
+
+shop ^>>> 

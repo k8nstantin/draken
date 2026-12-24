@@ -1,0 +1,20 @@
+
+§wagent§0
+§B› make the parser accept empty lines§0
+
+§wI read§0 src/parse.rs §wand its tests.
+The loop stops at the first
+empty line; I will skip it.§0
+
+  edit src/parse.rs     §w+6 -2§0
+  edit tests/parse.rs   §w+18§0
+
+§wRunning the tests ...§0
+  ✓ parses_a_line
+  ✓ skips_an_empty_line
+  ✓ names_a_bad_line
+
+§wDone. May I commit it?§0
+  §B❯ yes§0
+    no, show me the change
+

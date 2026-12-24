@@ -1,0 +1,18 @@
+
+shop ^>>> cargo test
+
+   §w§BCompiling§0 shop v0.3.0
+    §w§BFinished§0 in 2.41s
+     §w§BRunning§0 tests/parse.rs
+
+running 6 tests
+test parses_a_line ........ §wok§0
+test skips_an_empty_line .. §wok§0
+test names_a_bad_line ..... §wok§0
+test keeps_the_order ...... §wok§0
+test reads_a_large_file ... §wok§0
+test stops_when_told ...... §wok§0
+
+test result: §wok§0. 6 passed
+
+shop ^>>> 
