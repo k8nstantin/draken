@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="5" name="5_click_through" branch="5_click_through">
+  <title>Feature: Cmd-click a Draken window in the background to bring it to the front</title>
+
+  <source>GitHub issue 5 of k8nstantin/draken, approved by the operator on 2026-12-24. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A click of the left button with Cmd held, anywhere on a Draken window that lies behind the one in front, brings that window to the front: on its letters, its empty rows, its margins and its strip. What the front terminal shows at that place does not matter, and neither does how see-through it is.</item>
+    <item id="2">Where several Draken windows lie behind at that place, the nearest one comes.</item>
+    <item id="3">A split window comes whole. The split at the place becomes the selected one. In a window that is not split, in the strip and on a line between two splits it is the terminal that was selected there.</item>
+    <item id="4">A program in front that asked for the mouse hears nothing of a click with Cmd.</item>
+    <item id="5">A parameter click_through, a bool, true at the start. False: no click goes through the glass, with Cmd or without.</item>
+    <item id="6">A ninth line in the menu of the right click and of the monster, "Click through", after "Save the text" and before "Settings". Where the other lines show their key it shows "on" or "off". A click on it or Return on it flips the parameter and closes the menu.</item>
+    <item id="7">The flip holds in every window and is remembered for the next start, from whichever window it was made.</item>
+    <item id="8">The parameter stands in the settings panel in the tab Glass, in config.example.toml and in the README.</item>
+  </wanted>
+
+  <left-out>
+    <item>Windows of other apps.</item>
+    <item>The plain click: a program that asked for the mouse keeps it; in a plain shell a plain click on a letter behind brings its terminal as today, while the parameter is true.</item>
+    <item>Terminals stacked in the same window (Cmd T): a click with Cmd on a letter of one that shows brings it, as today.</item>
+    <item>A hint under the mouse, a key for the menu line, a rule about clearness.</item>
+    <item>src/desk/pointer.rs and src/app.rs are not changed. A press with Cmd on the front window's own strip or on a line between splits stays a drag of the window or of the line.</item>
+  </left-out>
+
+  <files>
+    <file>src/config.rs</file>
+    <file>config.example.toml</file>
+    <file>src/commands.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>src/windows.rs</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>README.md</file>
+    <file>reviews/5_click_through.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/config.rs: click_through in the table of the parameters, a Flag, live, in the tab Glass. config.example.toml: its line.</step>
+    <step id="2">src/desk/orders.rs: the order Through carries a Click, the place in the window in pixels and whether Cmd was held.</step>
+    <step id="3">src/desk/through.rs: lies(at) answers which terminal lies at a place of the window (item 3). clicked gives no order while click_through is false. With Cmd: a letter of another terminal of the same window selects it; anything else gives the order Through. Without Cmd: as today.</step>
+    <step id="4">src/windows.rs: behind, for a click with Cmd, returns the first window behind that is seen and holds the place, with the terminal lies gives. For a plain click it looks for a letter, as today.</step>
+    <step id="5">src/commands.rs: the command FlipClickThrough. src/menu.rs: the line, its state from the Offer, "on" or "off" in the place of the key. src/desk/sheets.rs gives the Offer the state. src/desk/commands.rs flips it with remember, the way the panel uses, so that item 7 holds from every window.</step>
+    <step id="6">src/menu.rs: the height of the menu is the lesser of its lines and the window, said so, so that no rounding makes it higher than a window of 120 points with nine lines.</step>
+  </how>
+
+  <checked>
+    <check id="1" of="1">Two windows: a click with Cmd on an empty row, a letter, the right, lower and left margin and the strip of the one behind brings it; also where the front has a letter of its own, and through a solid front.</check>
+    <check id="2" of="2">Three windows: where two lie behind the nearer comes, where only the farther lies that one comes, where none lies nothing comes; a window that is not seen is passed over.</check>
+    <check id="3" of="3">A window with three splits behind: it comes, and the split at the place is selected, for each of the three.</check>
+    <check id="4" of="4">With a program that asked for the mouse in front, a plain click is the program's, press and release, and nothing comes; a click with Cmd brings the window and no program gets a byte.</check>
+    <check id="5" of="1">A drag with Cmd brings nothing and marks text. A plain click beside the letters of a window behind brings nothing; on a letter it brings the terminal, as before.</check>
+    <check id="6" of="5">click_through = false: no click with Cmd and no plain click on a letter brings anything, between windows and inside one. click_through = "yes" is refused and the start value holds.</check>
+    <check id="7" of="6">The menu has nine lines in this order, shows "on", after a click on the line "off", and is closed; Return on it flips it back; the arrows reach it; the menu lies whole inside a window of 240 by 120 points.</check>
+    <check id="8" of="7">Flipped in the second window, it is off in the first, written to look.toml, and a desk started from that file has it off.</check>
+    <check id="9" of="8">The parameter is in the table once, in the tab Glass, true at the start.</check>
+    <check id="10" of="1">The tests of tests/whole/through.rs that exist pass unchanged.</check>
+  </checked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">No new module. desk/through decides and uses config, curve, keys, layout, mouse, screen and stack. windows uses desk. menu uses commands only. app, the edge, is not changed.</answer>
+    <answer rule="policy-is-a-parameter">One new parameter: click_through, fallback true, a bool, whether a click with Cmd on a Draken window behind brings it to the front. In the table of src/config.rs and nowhere else.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">Read from the desk's own copy of the settings at each release of the left button: a field read. A change holds at the next click.</answer>
+    <answer rule="performance-settings-are-parameters">None is added. The search is bounded by windows_max, which exists.</answer>
+    <answer rule="a-test-for-every-behaviour">The ten numbered checks, each with the item it proves.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the issue is approved.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">A window behind closes between press and release: the search does not find it. The menu, a question or the panel is open: the click is theirs. The idle rain is on: the first click only wakes. look.toml cannot be written: the flip holds for this run and the failure is logged as for every remembered setting.</answer>
+    <answer rule="a-spec-states-volume">windows_max is 16, at most 64: a click with Cmd compares its place with at most 63 rectangles. Nothing is stored and no frame is drawn for it.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here, from the build of the morning: the flip is remembered the panel's way and not the rain's, which would stay in a further window; the click carries with_cmd as a bool because src/desk.rs is not a file of this spec.</answer>
+  </answers>
+</spec>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every spec of Draken, the oldest first. A line is added with each new spec and none is taken away. -->
+<history>
+  <spec issue="5" name="5_click_through" day="2026-12-24">Feature: Cmd-click a Draken window in the background to bring it to the front</spec>
+</history>
