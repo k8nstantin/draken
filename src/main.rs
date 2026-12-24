@@ -12,7 +12,7 @@ use std::{env, panic};
 use draken::config::{Config, Places};
 use draken::lanes::Files;
 use draken::log::Log;
-use draken::mac::Mac;
+use draken::mac::{Mac, new_session};
 use draken::outside::Outside;
 use draken::settings::Settings;
 use draken::shape::Live;
@@ -134,6 +134,7 @@ fn open() -> ExitCode {
         outside,
         || Box::new(letters::MacFonts::find()),
         chance,
+        Rc::new(new_session),
         log.clone(),
     );
     if let Err(error) = &ran {

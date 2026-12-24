@@ -10,7 +10,7 @@
 
 - **The whole team in one window.** Split the screen as often as you need: one agent writes, one reviews, one runs the tests. No more hunting through tabs.
 - **You see who needs you.** Every agent you [connect](#connect-your-agents) has a small face at the top that shows when it is working and when it is waiting for you. If you are in another app, the Dock icon bounces and you get a Mac notification.
-- **Every session is recorded.** Each split keeps its text from the first line on, up to 2 GB, or with no limit if you like. When you close it, Draken asks whether to save it, as plain text in a folder for the day: `~/draken/2026-12-24/08.31.24 shop.txt`. `⌘ S` saves it at any time.
+- **Every session is recorded.** Each split keeps its text from the first line on, up to 2 GB, or with no limit if you like. When you close it, Draken asks whether to save it, as plain text in a folder for the day: `~/draken/2026-12-24/019b5120-7c3e-7a41-9d52-3f8e6b1c0a77 shop.txt`. The file is named by the session's own uuid7, so the files of a day stand in the order in which their sessions opened, and Draken never deletes one. `⌘ S` saves it at any time.
 - **You always know where you are typing.** A glowing border runs around the split you are in.
 - **Each split is its own.** Give the agent you talk to large letters and the logs small ones, or give each agent its own color.
 - **Watch one agent while you work with another.** Make the window see-through and follow what happens behind it. Hold `⌘` and click anywhere on a Draken window behind, and it comes to the front. "Click through" in the menu of the right click turns that off.

@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use uuid::Uuid;
+
 use crate::config::Prompt;
 use crate::error::Error;
 use crate::screen::Screen;
@@ -158,6 +160,8 @@ pub trait WholeText: Send {
 
 /// The text of a terminal that is to be saved.
 pub struct SaveOrder {
+    /// The session, which names the file.
+    pub session: Uuid,
     /// The folder in which the folders of the days are made, as the settings name it.
     pub folder: String,
     /// The folder the terminal stands in, if it is known.

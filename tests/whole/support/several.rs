@@ -13,7 +13,7 @@ use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
-use super::table::{Blocks, Paper, Shown, chance, place_of};
+use super::table::{Blocks, Paper, Shown, chance, place_of, sessions};
 use super::text::screen;
 use super::world::{Strings, World};
 
@@ -42,6 +42,7 @@ impl Several {
                 assert!(wake.try_send(()) != Err(TrySendError::Disconnected(())));
             }),
             chance: chance(),
+            new_session: sessions(),
         };
         let now = Instant::now();
         let mut several = Self {

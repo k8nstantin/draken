@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use tracing::warn;
+use uuid::Uuid;
 
 use crate::config::{Config, Kind};
 use crate::decode::{Decode, Rules};
@@ -57,6 +58,8 @@ pub enum Call {
 pub struct Terminal {
     /// Tells its shell from one that had its number before.
     pub ticket: Ticket,
+    /// Names it for good, from when it opens to when it closes, whichever shell runs in it.
+    pub session: Uuid,
     /// Tells its marks from other titles.
     pub token: String,
     /// Its program.
@@ -101,7 +104,7 @@ impl Terminal {
     /// A terminal whose program was just ordered.
     #[must_use]
     pub fn new(
-        ticket: Ticket,
+        (session, ticket): (Uuid, Ticket),
         token: String,
         (look, print): (Look, Print),
         size: Size,
@@ -109,6 +112,7 @@ impl Terminal {
     ) -> Self {
         Self {
             ticket,
+            session,
             token,
             life: Life::Starting,
             look,

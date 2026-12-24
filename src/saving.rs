@@ -10,40 +10,30 @@ use crate::config::DATE;
 use crate::error::Error;
 use crate::outside::SaveOrder;
 
-/// The most bytes of a folder's name in the name of a file. constant: with the time and a number it fits any Mac disk.
+/// The most bytes of a folder's name in the name of a file. constant: with the uuid, a number and the
+/// ending it fits the 255 bytes of any Mac disk.
 const NAME: usize = 200;
-/// How many files of one second and one folder are told apart by a number. constant: no hand saves as fast.
+/// How many files of one session and one folder are told apart by a number. constant: no hand saves as often in a day.
 const SAME: usize = 1_000;
 
-/// The day and the time, each as it names a folder or a file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Moment {
-    /// Such as `2026-12-23`.
-    pub day: String,
-    /// Such as `08.31.24`.
-    pub time: String,
-}
-
-/// The day and the time on this Mac, where the operator is.
+/// The day on this Mac, where the operator is, as it names a folder: such as `2026-12-23`.
 ///
 /// # Errors
 /// When the Mac's own program for it does not say.
-pub fn now() -> Result<Moment, Error> {
+pub fn today() -> Result<String, Error> {
     let failed = |cause| Error::Program {
         program: DATE.to_owned(),
         cause,
     };
     let said = Command::new(DATE)
-        .arg("+%Y-%m-%d %H.%M.%S")
+        .arg("+%Y-%m-%d")
         .output()
         .map_err(failed)?;
-    let text = String::from_utf8_lossy(&said.stdout).trim().to_owned();
-    match text.split_once(' ') {
-        Some((day, time)) if said.status.success() => Ok(Moment {
-            day: day.to_owned(),
-            time: time.to_owned(),
-        }),
-        _ => Err(failed(io::Error::other(said.status.to_string()))),
+    let day = String::from_utf8_lossy(&said.stdout).trim().to_owned();
+    if said.status.success() && !day.is_empty() {
+        Ok(day)
+    } else {
+        Err(failed(io::Error::other(said.status.to_string())))
     }
 }
 
@@ -52,8 +42,8 @@ pub fn now() -> Result<Moment, Error> {
 ///
 /// # Errors
 /// When it cannot be written whole; then no file is left.
-pub fn save(order: &SaveOrder, folder: &Path, moment: &Moment) -> Result<PathBuf, Error> {
-    let day = folder.join(&moment.day);
+pub fn save(order: &SaveOrder, folder: &Path, day: &str) -> Result<PathBuf, Error> {
+    let day = folder.join(day);
     let failed = |doing: &'static str, path: &Path| {
         let path = path.to_owned();
         move |cause| Error::File { doing, path, cause }
@@ -63,7 +53,7 @@ pub fn save(order: &SaveOrder, folder: &Path, moment: &Moment) -> Result<PathBuf
         .mode(0o700)
         .create(&day)
         .map_err(failed("making", &day))?;
-    let place = claim(&day, &title(order, moment)).map_err(failed("making a file in", &day))?;
+    let place = claim(&day, &title(order)).map_err(failed("making a file in", &day))?;
     let part = place.with_extension("part");
     let written = write(order, &part).and_then(|()| fs::rename(&part, &place));
     written.map(|()| place.clone()).map_err(|cause| {
@@ -78,12 +68,12 @@ pub fn save(order: &SaveOrder, folder: &Path, moment: &Moment) -> Result<PathBuf
     })
 }
 
-/// The name of the file without its ending: the time, and the name of the folder the terminal stands in.
-fn title(order: &SaveOrder, moment: &Moment) -> String {
+/// The name of the file without its ending: the uuid of the session, and the name of the folder the terminal stands in.
+fn title(order: &SaveOrder) -> String {
     let stands_in = order.stands_in.as_deref().map(Path::new);
     let name = stands_in.and_then(Path::file_name);
     let Some(name) = name.map(|name| name.to_string_lossy().into_owned()) else {
-        return moment.time.clone();
+        return order.session.to_string();
     };
     let mut short = String::new();
     for char in name.chars() {
@@ -92,7 +82,7 @@ fn title(order: &SaveOrder, moment: &Moment) -> String {
         }
         short.push(char);
     }
-    format!("{} {short}", moment.time)
+    format!("{} {short}", order.session)
 }
 
 /// Makes the empty file, so that no other text can take its name. A name that is taken gets a number.
@@ -133,6 +123,7 @@ mod tests {
     use super::*;
     use crate::outside::WholeText;
     use std::os::unix::fs::PermissionsExt;
+    use uuid::{Uuid, uuid};
 
     struct Said(&'static str, bool);
 
@@ -148,18 +139,17 @@ mod tests {
         }
     }
 
-    fn order(stands_in: Option<&str>, text: &'static str, well: bool) -> SaveOrder {
+    /// The first and the second session of these tests.
+    const FIRST: Uuid = uuid!("019b5120-7c3e-7a41-9d52-3f8e6b1c0a77");
+    const SECOND: Uuid = uuid!("019b5164-e0b8-7f06-8c19-a4d27e905b3c");
+    const DAY: &str = "2026-12-23";
+
+    fn order(session: Uuid, stands_in: Option<&str>, text: &'static str) -> SaveOrder {
         SaveOrder {
+            session,
             folder: String::new(),
             stands_in: stands_in.map(str::to_owned),
-            text: Box::new(Said(text, well)),
-        }
-    }
-
-    fn moment() -> Moment {
-        Moment {
-            day: "2026-12-23".to_owned(),
-            time: "08.31.24".to_owned(),
+            text: Box::new(Said(text, true)),
         }
     }
 
@@ -191,17 +181,19 @@ mod tests {
     fn a_text_gets_a_file_of_its_own_that_only_the_operator_reads() {
         let folder = Folder::new("own");
         let here = Some("/Users/me/my shöp");
-        let first = save(&order(here, "one\n", true), &folder.0, &moment()).unwrap();
-        let second = save(&order(here, "two\n", true), &folder.0, &moment()).unwrap();
-        save(&order(None, "three\n", true), &folder.0, &moment()).unwrap();
-        save(&order(Some("/"), "four\n", true), &folder.0, &moment()).unwrap();
+        let saved = |order| save(&order, &folder.0, DAY).unwrap();
+        let first = saved(order(FIRST, here, "one\n"));
+        let second = saved(order(FIRST, here, "two\n"));
+        saved(order(SECOND, None, "three\n"));
+        saved(order(SECOND, Some("/"), "four\n"));
         let wanted = [
-            "08.31.24 2.txt",
-            "08.31.24 my shöp 2.txt",
-            "08.31.24 my shöp.txt",
-            "08.31.24.txt",
+            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77 my shöp 2.txt",
+            "019b5120-7c3e-7a41-9d52-3f8e6b1c0a77 my shöp.txt",
+            "019b5164-e0b8-7f06-8c19-a4d27e905b3c 2.txt",
+            "019b5164-e0b8-7f06-8c19-a4d27e905b3c.txt",
         ];
         assert_eq!(folder.files(), wanted);
+        assert!(second.ends_with(wanted[0]) && first.ends_with(wanted[1]));
         assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
         assert_eq!(fs::read_to_string(second).unwrap(), "two\n");
         let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
@@ -212,22 +204,35 @@ mod tests {
     #[test]
     fn a_text_that_cannot_be_written_whole_leaves_no_file() {
         let folder = Folder::new("half");
-        let failed = save(&order(None, "half", false), &folder.0, &moment());
-        assert!(failed.unwrap_err().to_string().contains("08.31.24.txt"));
+        let half = SaveOrder {
+            text: Box::new(Said("half", false)),
+            ..order(FIRST, None, "")
+        };
+        let failed = save(&half, &folder.0, DAY).unwrap_err().to_string();
+        assert!(failed.contains("019b5120-7c3e-7a41-9d52-3f8e6b1c0a77.txt"));
         assert_eq!(folder.files(), Vec::<String>::new());
     }
 
     #[test]
     fn a_folder_with_a_very_long_name_is_cut_and_not_in_the_middle_of_a_letter() {
+        let folder = Folder::new("long");
         let long = format!("/tmp/{}", "ü".repeat(127));
-        let title = title(&order(Some(&long), "", true), &moment());
-        assert_eq!(title, format!("08.31.24 {}", "ü".repeat(100)));
+        for _ in 0..2 {
+            save(&order(FIRST, Some(&long), "long\n"), &folder.0, DAY).unwrap();
+        }
+        let cut = format!("{FIRST} {}", "ü".repeat(100));
+        assert_eq!(
+            folder.files(),
+            [format!("{cut} 2.txt"), format!("{cut}.txt")]
+        );
+        // The disk took the names with their longest number and ending too.
+        let longest = folder.0.join(DAY).join(format!("{cut} {SAME}.part"));
+        new_file(&longest).unwrap();
     }
 
     #[test]
-    fn the_mac_tells_the_day_and_the_time() {
-        let Moment { day, time } = now().unwrap();
+    fn the_mac_tells_the_day() {
+        let day = today().unwrap();
         assert_eq!(day.split('-').map(str::len).collect::<Vec<_>>(), [4, 2, 2]);
-        assert_eq!(time.split('.').map(str::len).collect::<Vec<_>>(), [2, 2, 2]);
     }
 }

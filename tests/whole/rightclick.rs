@@ -12,6 +12,7 @@ use draken::outside::Select;
 use draken::pace::Seen;
 use draken::sheet::{Act, Piece, Reply, Sheet, Shows};
 use draken::theme::Colour;
+use uuid::Uuid;
 
 use super::support::several::Several;
 use super::support::table::Table;
@@ -288,6 +289,7 @@ fn closing_a_part_saves_its_text_or_drops_it_or_leaves_it() {
         answer(&mut table);
         table.settle();
         let wanted = Saved {
+            session: Uuid::from_u128(2),
             folder: "~/texts".to_owned(),
             stands_in: None,
             text: "text 1\n".to_owned(),

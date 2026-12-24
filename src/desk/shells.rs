@@ -69,7 +69,8 @@ impl Desk {
             rows: 0,
             cell: [0, 0],
         };
-        let terminal = Terminal::new(0, String::new(), like, size, now);
+        let session = (self.ways.new_session)();
+        let terminal = Terminal::new((session, 0), String::new(), like, size, now);
         self.terminals.insert(number, terminal);
         self.stack.bring(number);
         self.parts.filled = false;
@@ -88,7 +89,8 @@ impl Desk {
             return;
         };
         let (like, size) = ((terminal.look, terminal.print), terminal.size());
-        *terminal = Terminal::new(ticket, token.clone(), like, size, now);
+        let names = (terminal.session, ticket);
+        *terminal = Terminal::new(names, token.clone(), like, size, now);
         let order = ShellOrder {
             token,
             program: self.config.shell.clone(),

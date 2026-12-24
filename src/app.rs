@@ -19,7 +19,7 @@ use winit::platform::macos::{
 use winit::window::{Fullscreen, UserAttentionType, Window, WindowId};
 
 use crate::config::OptionAsAlt;
-use crate::desk::{Chance, Desk, Order, Ways};
+use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gpu::window::WindowCanvas;
 use crate::input::{button, press};
 use crate::keys::Mods;
@@ -70,6 +70,7 @@ pub fn run(
     outside: Arc<dyn Outside>,
     find_fonts: impl FnOnce() -> Box<dyn Fonts + Send> + Send + 'static,
     chance: Chance,
+    new_session: NewSession,
     log: Log,
 ) -> Result<(), Failure> {
     // Without a menu of the system's own, Cmd Q and Cmd H come here as keys.
@@ -87,6 +88,7 @@ pub fn run(
         outside,
         wake,
         chance,
+        new_session,
     };
     let mut app = App {
         windows: Windows::new(ways, Instant::now()),

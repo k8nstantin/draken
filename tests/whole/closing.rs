@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use draken::desk::Order;
 use draken::keys::{Key, Mods};
+use uuid::Uuid;
 
 use super::support::table::Table;
 use super::support::world::{Goes, Saved};
@@ -41,6 +42,7 @@ fn a_key_saves_the_text_with_the_folder_it_stands_in() {
     table.cmd('s');
     table.settle();
     let wanted = Saved {
+        session: Uuid::from_u128(2),
         folder: "~/texts".to_owned(),
         stands_in: Some("/home/shop".to_owned()),
         text: "second\n".to_owned(),
@@ -48,6 +50,50 @@ fn a_key_saves_the_text_with_the_folder_it_stands_in() {
     assert_eq!(saved(&table), [wanted]);
     assert_eq!(table.notice().as_deref(), Some("Saved in the file 1"));
     assert_eq!(table.desk.order(), [2, 1], "it stays open");
+}
+
+/// The sessions of the texts that were saved, in the order of saving, as the world counts them.
+fn sessions(table: &Table) -> Vec<u128> {
+    let all = saved(table).into_iter();
+    all.map(|one| one.session.as_u128()).collect()
+}
+
+/// The text of the terminal in front is saved.
+fn save(table: &mut Table) {
+    table.cmd('s');
+    table.settle();
+}
+
+#[test]
+fn every_terminal_is_a_session_of_its_own_and_stays_it_however_often_it_is_saved() {
+    let mut table = two("");
+    save(&mut table);
+    table.cmd('d');
+    table.settle();
+    save(&mut table);
+    save(&mut table);
+    table.cmd('1');
+    save(&mut table);
+    assert_eq!(sessions(&table), [2, 3, 3, 1]);
+}
+
+#[test]
+fn another_shell_in_the_same_terminal_is_the_same_session_and_another_terminal_is_not() {
+    let mut table = two("");
+    save(&mut table);
+    table.ends(1, Some(3));
+    table.press(Key::Return, "\r", Mods::NONE);
+    table.settle();
+    assert_eq!(table.world.state.lock().unwrap().shells.len(), 3);
+    save(&mut table);
+    table.cmd('w');
+    table.settle();
+    assert_eq!(table.desk.order(), [1]);
+    table.cmd('t');
+    table.settle();
+    assert_eq!(table.desk.order(), [2, 1], "it has the same number");
+    save(&mut table);
+    assert_eq!(sessions(&table), [2, 2, 3]);
 }
 
 #[test]
