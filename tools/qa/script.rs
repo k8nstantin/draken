@@ -443,8 +443,14 @@ fn smallest(qa: &mut Qa) {
 fn pointer(qa: &mut Qa) {
     let w = 3;
     for tried in 1..=3 {
+        // The Mac puts no window above its menu bar, so a mouse near the top cannot lie on the bottom of one.
+        let high = qa.ask(|_, _| mouse_from_top())[1] - 40.0;
+        if high < 160.0 {
+            println!("skip  the pointer: the real mouse rests too near the top of the screen");
+            return;
+        }
         let before = real_mouse();
-        let seen = pointers(qa, w);
+        let seen = pointers(qa, w, high);
         if real_mouse() == before {
             for (name, right, seen) in seen {
                 qa.check(name, right, seen);
@@ -456,10 +462,11 @@ fn pointer(qa: &mut Qa) {
     println!("skip  the pointer: the real mouse did not rest");
 }
 
-fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 5])> {
+fn pointers(qa: &mut Qa, w: usize, high: f64) -> Vec<(String, bool, [&'static str; 5])> {
     qa.bring(w);
     let home = qa.outline(w);
-    let (size, real) = (home.1, qa.ask(|_, _| mouse_from_top()));
+    let size = [home.1[0], home.1[1].min(high)];
+    let real = qa.ask(|_, _| mouse_from_top());
     let mut all = Vec::new();
     for (name, x, y) in [
         ("middle", 0.5, 0.6),
@@ -1043,7 +1050,22 @@ fn full_screen(qa: &mut Qa) {
     qa.click_light(w, 2);
     let goes = qa.until(COMES, fills);
     nap(1500);
-    qa.check("a click on the green button fills the screen too", goes, ());
+    let seen = qa.ask(move |app, _| {
+        let window = of_mac(&app.shown[&w].window);
+        let button = window.standardWindowButton(NSWindowButton(2)).unwrap();
+        (
+            button.isEnabled(),
+            window.isKeyWindow(),
+            this_app().isActive(),
+            app.shown[&w].window.fullscreen().is_some(),
+            outline(app, w),
+        )
+    });
+    qa.check(
+        "a click on the green button fills the screen too",
+        goes,
+        seen,
+    );
     qa.command('\r');
     let back = qa.until(COMES, move |app| !fills(app));
     nap(1500);
@@ -1260,10 +1282,13 @@ impl Qa {
             let _later = window.request_inner_size(LogicalSize::new(size[0], size[1]));
             window.set_outer_position(LogicalPosition::new(place[0], place[1]));
         });
-        assert!(
-            self.until(COMES, move |app| near(outline(app, w), (place, size))),
-            "window {w} cannot be placed at {place:?} with {size:?}"
-        );
+        if !self.until(COMES, move |app| near(outline(app, w), (place, size))) {
+            println!(
+                "note  window {w} was to lie at {place:?} with {size:?} and is {:?}",
+                self.outline(w)
+            );
+            panic!("window {w} cannot be placed");
+        }
         nap(60);
     }
 
