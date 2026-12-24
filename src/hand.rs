@@ -51,6 +51,8 @@ impl Hand {
             let _later = window.request_inner_size(LogicalSize::new(size[0], size[1]));
         }
         window.set_outer_position(LogicalPosition::new(place[0], place[1]));
+        // An edge that moves under the mouse can make the Mac show the arrow again.
+        point(self.pull);
     }
 
     /// Lets go of the window.
