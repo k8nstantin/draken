@@ -5,6 +5,7 @@ mod answers;
 mod asking;
 mod bar_pull;
 mod commands;
+mod dropping;
 mod edging;
 mod ending;
 mod grabbing;

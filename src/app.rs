@@ -462,6 +462,7 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
             }
         }
         WindowEvent::Ime(Ime::Commit(text)) => desk.text(&text, now),
+        WindowEvent::DroppedFile(path) => desk.dropped(&path, now),
         WindowEvent::CursorMoved { position, .. } => {
             if let Some(hand) = &shown.hand {
                 hand.follow(&shown.window, &shown.pointer);
@@ -478,7 +479,6 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
         | WindowEvent::ActivationTokenDone { .. }
         | WindowEvent::Moved(_)
         | WindowEvent::Destroyed
-        | WindowEvent::DroppedFile(_)
         | WindowEvent::HoveredFile(_)
         | WindowEvent::HoveredFileCancelled
         | WindowEvent::KeyboardInput { .. }
