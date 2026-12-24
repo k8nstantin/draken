@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="22" name="22_wide_edge" branch="22_wide_edge">
+  <title>A wide edge around every window and split, to resize it without aiming</title>
+
+  <source>GitHub issue 22 of k8nstantin/draken, approved by the operator on 2026-12-24. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A window has an edge of edge_points on all four sides, the top too. The text, the strip at the top, the fire, the bar of old text, the sheets and the line of Draken itself lie inside of it. The background and the rain go on under it.</item>
+    <item id="2">Between two splits the same width is free, half of it on each side of their line, and the line is taken anywhere in it.</item>
+    <item id="3">The left button on the edge takes the window at once: the side under the mouse follows it, the opposite one stays. Within twice the width of a corner both sides are taken. No text is marked and no program hears of it.</item>
+    <item id="4">While the mouse is on the edge that side is lit in the colour of the letters, at a corner both, between two splits the line. It goes dark when the mouse leaves it or the window.</item>
+    <item id="5">There the pointer is a pair of large arrows drawn by Draken in the colour of the letters, along the way the side goes. It stays that while the side is pulled.</item>
+    <item id="6">edge_points: 16, from 0 to 60, live, with a slider in the panel. Open windows follow it. At 0 everything lies as before this change. In a small window the edge takes at most an eighth of the shorter side.</item>
+    <item id="7">In full screen there is no edge and no room for it.</item>
+    <item id="8">Holding the mouse in a window moves it wherever it is held. grab_edge_points is gone; a settings file that has it is read as before, and it is named among what was refused, as every unknown name.</item>
+    <item id="9">The buttons of the Mac at the left top stay where they are and work.</item>
+  </wanted>
+
+  <left-out>
+    <item>A key for resizing, resizing with the wheel, windows that snap.</item>
+    <item>The few pixels at the very border where the Mac itself resizes stay the Mac's: it resizes there too, with its own arrows.</item>
+    <item>The new bar of issue 23.</item>
+  </left-out>
+
+  <files>
+    <file>src/lib.rs</file>
+    <file>src/layout.rs</file>
+    <file>src/grab.rs</file>
+    <file>src/arrows.rs</file>
+    <file>src/hand.rs</file>
+    <file>src/app.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/parts.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/config.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>src/compose.rs</file>
+    <file>src/compose/*.rs</file>
+    <file>config.example.toml</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>tests/budgets/*.rs</file>
+    <file>tools/qa/script.rs</file>
+    <file>specs/qa.xml</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always speed spec</when>
+
+  <how>
+    <step id="1">src/layout.rs: Layout gets edge, in pixels, 0 for none. Every place it answers lies inside of the edge. The share of a split still goes to the middle of the line; the room it loses is the whole edge at the border of the window and half of it at a line. Under gets Edge, asked first.</step>
+    <step id="2">src/grab.rs: edge_at answers which side or corner a place on the edge belongs to, or none. pull_at goes, with grab_edge_points.</step>
+    <step id="3">src/desk/edging.rs, new: what of the edge or the lines the mouse is near, kept in the pointer; a change draws one frame and orders Point. src/desk/pointer.rs asks it for each move without a button, and at a press of the left one before any sheet.</step>
+    <step id="4">Order Point, with the side and the colour, or none. src/arrows.rs, core: the picture of the arrows as plain bytes. src/app.rs makes a pointer of it with winit; src/hand.rs keeps showing it while the window changes under the mouse.</step>
+    <step id="5">src/compose/borders.rs lights the side: a quad over the width of the edge and a brighter one along its middle.</step>
+    <step id="6">The desk works the edge out anew when the window has another size, when a setting changed and when the app says that the window fills the screen or no longer does. The app says so in each turn.</step>
+    <step id="7">The tests that count pixels are given edge_points = 0 by their support, and so show that nothing moved there. The new tests set the edge themselves.</step>
+    <step id="8">tools/qa/script.rs presses on the edge instead of holding near it. It is built, and run when the operator orders it.</step>
+  </how>
+
+  <volume>At most two sides are lit, with four quads. A move of the mouse compares a few numbers and draws nothing unless what is near changed. One picture of 32 by 32 pixels for each change of the pointer.</volume>
+
+  <checked>
+    <check id="1" of="1 2 6">Layouts with an edge: letters, fire, bar and small monsters lie inside of it, a window made for so many letters still holds them; at 0 the tests of today pass unchanged.</check>
+    <check id="2" of="3">A table of places, all sides and corners, at one and two pixels a point, and with glass that bulges: each press gives the order with that side; no text is marked, no program hears of it, an open panel stays.</check>
+    <check id="3" of="4 5">The mouse comes near, goes along and leaves: one frame and one order for each change, none in between; the lit quads lie on the edge.</check>
+    <check id="4" of="5">The arrows: the picture has the colour, is the same turned by half, and differs for the four directions.</check>
+    <check id="5" of="6 7">The setting changes the room of an open terminal; a window that fills the screen has all of it.</check>
+    <check id="6" of="8">Held near a border below the edge the window moves.</check>
+    <check id="7" of="3 4 5 9">In a copy of the app with a home folder of its own: every side is pulled, and the buttons of the Mac are clicked.</check>
+    <check id="8" of="1">The speed tests.</check>
+  </checked>
+
+  <walked>
+    <case>The window gets smaller than two edges and a strip: the edge takes an eighth of the shorter side at most, and the rows and columns have their least counts as today.</case>
+    <case>The button comes up without a word: the next press lets go first, as today.</case>
+    <case>The splits change while a line is lit: it is looked up by its place in each frame, and one that is gone is not drawn.</case>
+    <case>The mouse is in no window yet: nothing is near until it moves in one.</case>
+    <case>The Mac makes no pointer of the picture: the log says so, and the arrows of the Mac are shown.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">layout, grab and arrows are core and know nothing of the window. The app and the hand use them.</answer>
+    <answer rule="policy-is-a-parameter">edge_points. The reach of a corner, twice the width, and the eighth are the shape of the thing and stay constants with their reason.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">Read from the settings in memory; it is live.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The numbered checks; 7 is done by hand in a copy of the app.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator approved the issue; this file is committed before the code.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: Cmd on the edge keeps going through the glass; the title stays in line with the buttons of the Mac until issue 23; the edge is asked before the sheets, so that a window with an open panel can be resized.</answer>
+    <answer rule="speed-has-a-budget">The budgets of today hold; a terminal at rest still does no work.</answer>
+  </answers>
+</spec>
