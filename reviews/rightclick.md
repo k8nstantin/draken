@@ -13,7 +13,7 @@ file: src/compose/monsters.rs e9258cbf2c6c207248899a23bc8306b98ff872cc03403e95e7
 file: src/compose/sheets.rs dedd440a78aaedabd21fb7ab3178f963f5253c8b14b0488d3865bfc460eb7f90
 file: src/compose/terminal.rs 929ce8f6f99e004eb5196b88148c7b0e87d490905f70dc15c66e5e52736ede8b
 file: src/config.rs 007fba8ca02fc6a831d49756c4f93900a61fc2fbffe26c99accef3ed2b956359
-file: src/control.rs 1cfe2b2e6d0d1e3037c0d12b765311a83009dff91bec84849a46e0f0a5acf147
+file: src/control.rs c565d1d21c8f0706277804c816792befddca1e3bf09863ec95fa3b8daade4af9
 file: src/copying.rs 82eaa95910f50b6d88b03a38095b542ba4fdef8d8f56ce8d2b6136400fcb81d8
 file: src/curve.rs b19d17f4061a818ab0d461af6d4e3073c95b8bf52fc7903b0468f636e3ad792f
 file: src/decode.rs 680bb5a9ba7290e112b0742c5550ba617b5528a91478733d44b4ad6ea0837fc5
@@ -25,12 +25,12 @@ file: src/desk/ending.rs 9b1186350d4bfbf3f5d1f400f8c4720277b026a714486bd90ff496a
 file: src/desk/keyboard.rs c6a414bc9f08524afa32ca0ec51b1a72089f2c749f3a6555c5ac53ac41e13c28
 file: src/desk/orders.rs 34ff08ae92a37d127e254b8ab3715e65e143329d1b11d6f7c4e8ad0d3fed2815
 file: src/desk/painting.rs 55811e46a83460dfad3d2556ca8fbf717e224f4972aa86040b8224fa7d29bb4f
-file: src/desk/pointer.rs d52c85f8bf685d9c2b815b27acea69eab4807762d83a6b0d189f178689772f0a
+file: src/desk/pointer.rs 62537c628c854619dcde35a0560e9db3be06627835fd4cfc0fc5c65ef82a88ee
 file: src/desk/remembering.rs 4604e9a7b7c5ea0c471c23d5441831f5011e23dcf68ac54e5aaf589a4974729b
 file: src/desk/rooms.rs 0cae8cac09f3dbc0da96b021e0829bc7544e626e808964617f46c91acd8b2c03
 file: src/desk/sheets.rs bbd91653626a5832d7a06857d37140911bb66f2296574dfce7060cdb23712fdc
 file: src/desk/shells.rs 4e752e5271e0cc14f763537cc13b985c94c764c2dc8427c778d82e9fcd11b7e5
-file: src/desk/through.rs d86c36dcd3e4647a5a1533d43c8c7904279549f5e6f5a7b2c134780147fa509d
+file: src/desk/through.rs 4fe9c9a439fb10e980c8dbd05d3e01a3396ed439cb85eb11f2f390e7e2953aad
 file: src/desk/timing.rs d2143e23b21d739b7ff6af5b647870850df3bb7d635ea4f362ed16f82ece80eb
 file: src/engine.rs 24682e7b084847711545dcccc9616c45d2e03b4296640e2630caa1e5d110c94f
 file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe791bb
@@ -50,7 +50,7 @@ file: src/log.rs 9f09861e898b6c46e471171fa5767a575e5290442878ce8e6f1a4212589deb0
 file: src/look.rs 8a4b9ca2550fee18a3b023305924ff5540d49e40538d6b83254a3127529e83f5
 file: src/mac.rs 688b0c0d53630fad55a59de1a4b45e2e08cf9dd1cb8929cb0a6c14d006b45c1d
 file: src/main.rs 87da0e80a09b936aa89be9e3820d219bd2c1529b26b2bb580f66cca43527c0fb
-file: src/menu.rs e502749727bcaa9a4b107f88faac71545e1214bad838c5235eba7a1ef350e068
+file: src/menu.rs eb34253c27076e11f48600941d7ae00c6606ce581377315b9bfd922617f53756
 file: src/monster.rs 2d50e895e55694aefaef69a8d14a03d7d7352d7eb727ea100bca3c971f689056
 file: src/mood.rs 8ccafeba3246e1ed812a73a9f9799312e06f4d0439a39451dfde28b2416cc2c7
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
@@ -58,7 +58,7 @@ file: src/outside.rs f999dd9a66317350a0a4304ef52051ecb20f2d7c0a45d52fbb39e8d9c74
 file: src/pace.rs 3aac608f6331a09c8c4fdfaeefe6dcc07e0b41bf8695e01e76413daf2b6cd13d
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
 file: src/panel.rs 43c41a2464a9b64b1e3b14257187477a0cd73424c14a4ef8a3292b3d6cc26293
-file: src/parts.rs 2b1610426d81bfb12a4e39609eeacd120bfc03e0bf783abd5f3a45413b2188cc
+file: src/parts.rs 929e4c46a7bda213f27abdfa786fb170fae4c01c2868a2f9d9b18fd877ba861f
 file: src/past.rs 617883db896a25bccf9880eaa345d29b3c2b97037e351560122ee09a0824d02c
 file: src/paste.rs b83fbf8d234f55ff5715e783a9f3a3755b3fcacbf2b3e650531c1a27b6a86ad6
 file: src/prompt.rs db54505b981257d78e4034584bdc47a400ae46796d80d0149833ed18461c6916
@@ -82,7 +82,7 @@ file: src/terminal.rs 1d5d3f314d2f8af96c44c102014fb973d7af72c6d88414c6579335ea89
 file: src/theme.rs 12906848fad64d7e3192011c9654f328e62431b1fb990a0fec4bf0ba2ea1df4b
 file: src/units.rs 9afa46bf3d0fcacca9608a2e03cb762fb09de55e07f592d6c8872fef6d2860ab
 file: src/view.rs 2a02210919e392c7dd0f6bba06b4fbd439b5e523455abd233df5667d91c2d32f
-file: src/windows.rs f55d52af81c4a1d850dbf4c6fa1f4a84361d5d0a4fbc562f06fed78b10edfa9c
+file: src/windows.rs a9435da2c50312335ce43d74b0901c96d765a14b9b7c8052d364b80ed5bdb574
 file: tests/budgets/live.rs 574b5db68189f7dec294848008a6f6bc39c6f7075a46643e7186d760c79a3230
 file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf47201b4a587435f3
 file: tests/budgets/speed.rs 48c38ede3d72b15d6fb0a55d205e305d86509820e50dea711622d467ec45d987
@@ -117,20 +117,20 @@ file: tests/whole/support/several.rs 38baefea3be2b9402fa8e578612e88beaa80bb45c88
 file: tests/whole/support/table.rs 3daf35dabeda5510a2cf9eb5e50aa20dc613aedcf47ee77f36e93813551cba89
 file: tests/whole/support/text.rs a24318761f4df19e863a59c2ecaa1cb30705189232cc4b77bd53d34a35938bba
 file: tests/whole/support/world.rs 9aa8cff5aed364aa5773b52d6b8b2c70fc5c6acf6aa49a26c0ccc2bcfd229d6a
-file: tests/whole/through.rs 44db6e7c0902468503b10038033f7dc470d337f837083e2e0a6dcc0a9ce246a5
+file: tests/whole/through.rs 28e905d7ac7128f867cb5526251fc52082b7d48017c5c2685d2e247efd045e14
 file: tests/whole/trouble.rs 9c3d0c44c48e4660c2b84994201f1833c267fdf26ede63313f8983929e51d291
 file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff33372104883664e2b240cb
 file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c551454901060ba0a7
 
 - [ok] one-job-per-file: tests/whole/rightclick.rs:1 the one new file holds the tests of the right click; menu.rs still draws the menu, sheets.rs opens and closes it, pointer.rs says what the mouse is on, look.rs says what a theme is
-- [ok] decisions-are-pure: src/menu.rs:140 what the menu holds, where it lies, where an arrow leads and which six themes there are follow from plain values and are tested so; there is no new wait, retry or limit
+- [ok] decisions-are-pure: src/menu.rs:137 what the menu holds, where it lies, where an arrow leads and which six themes there are follow from plain values and are tested so; there is no new wait, retry or limit
 - [ok] every-effect-behind-a-seam: src/desk/sheets.rs:138 the one new question to a shell, whether text is selected, goes through the Shell trait, once as the menu opens; saving, pasting and closing go the way their keys go, which tests/whole counts, fails and holds
-- [ok] dependencies-point-one-way: src/menu.rs:5 menu now also uses look, both of the core; look uses menu nowhere, and no edge module changed
-- [ok] names-say-what-it-is: src/menu.rs:116 Way is Up or Down, Offer is what the menu offers, Menu::Under and Menu::Mouse are where it opens, Theme is a colour with a monster
-- [ok] types-say-what-it-is: src/menu.rs:140 the arrow was a bare true or false until this review and is an enum now; no new function takes a bare one or two plain values of one type side by side
-- [ok] no-second-copy: src/menu.rs:239 the monsters on top of the menu and the six themes beside a line are drawn by one function; the place of a menu under a monster and at the mouse by one too
+- [ok] dependencies-point-one-way: src/menu.rs:6 menu now also uses look, both of the core; look uses menu nowhere, and no edge module changed
+- [ok] names-say-what-it-is: src/menu.rs:113 Way is Up or Down, Offer is what the menu offers, Menu::Under and Menu::Mouse are where it opens, Theme is a colour with a monster
+- [ok] types-say-what-it-is: src/menu.rs:137 the arrow was a bare true or false until this review and is an enum now; no new function takes a bare one or two plain values of one type side by side
+- [ok] no-second-copy: src/menu.rs:236 the monsters on top of the menu and the six themes beside a line are drawn by one function; the place of a menu under a monster and at the mouse by one too
 - [ok] written-once: src/desk/commands.rs:21 the number of the terminal whose look is kept stood bare in two places and has a name now; the six themes are made of letter_colours and stack_monsters and written nowhere
-- [ok] units-in-the-name: src/menu.rs:20 the one new measure is in points, as its sentence says; no new number holds a time or a size of data
+- [ok] units-in-the-name: src/menu.rs:21 the one new measure is in points, as its sentence says; no new number holds a time or a size of data
 - [not here] errors-are-typed: the change makes, returns and compares no error
 - [ok] nothing-is-dropped-in-silence: src/desk/remembering.rs:49 a key changes and keeps the look of the first terminal and only changes that of any other, as the spec says; where there is no room for a split kterm says so, by test
 - [not here] secrets-stay-out-of-the-code: the change reads, holds and logs no secret
