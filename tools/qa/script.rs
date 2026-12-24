@@ -1,0 +1,1327 @@
+//! What the QA does in the windows of Draken and what it looks at: the parts of specs/qa.xml, in their order.
+//!
+//! tools/qa/run.py puts this file into a copy of Draken. It is no part of Draken itself. It runs on a thread of its
+//! own, gives the windows events of the Mac, and prints one line for each check: `ok`, `FAIL`, `skip` or `note`. A line
+//! that begins with `expect` tells run.py what it has to find in the saved files.
+
+use std::fmt::Debug;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::sync_channel;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2_app_kit::{
+    NSApplication, NSCursor, NSEvent, NSEventModifierFlags as Held, NSEventType as Kind, NSScreen,
+    NSView, NSWindow,
+};
+use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
+use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use winit::window::Window;
+
+use super::{App, News};
+use crate::desk::Showing;
+use crate::mouse::Asked;
+use crate::pace::Seen;
+
+/// Something done on the thread of the windows.
+pub type Work = Box<dyn FnOnce(&mut App, &ActiveEventLoop) + Send>;
+
+type Point = [f64; 2];
+/// The left top and the size, in points.
+type Outline = (Point, Point);
+
+const WINDOWS: usize = 12;
+/// The number that the mouse events of the script bear, here and in run.py.
+const BEARS: isize = 777;
+/// Longer than `grab_hold_ms`.
+const HOLD: Duration = Duration::from_millis(570);
+/// Longer than `double_click_ms`.
+const NO_DOUBLE: Duration = Duration::from_millis(450);
+/// The longest wait for something that has to come.
+const COMES: f64 = 10.0;
+/// The slowest a press of the mouse may be heard while much output comes.
+const HEARD_WITHIN: Duration = Duration::from_millis(100);
+const NONE: Held = Held(0);
+const CMD: Held = Held::Command;
+/// The eight places that resize: how far across and down, in halves.
+const EDGES: [(&str, usize, usize); 8] = [
+    ("left top corner", 0, 0),
+    ("top", 1, 0),
+    ("right top corner", 2, 0),
+    ("left edge", 0, 1),
+    ("right edge", 2, 1),
+    ("left bottom corner", 0, 2),
+    ("bottom", 1, 2),
+    ("right bottom corner", 2, 2),
+];
+
+static MOUSE: Mutex<Option<Point>> = Mutex::new(None);
+static HEARD: AtomicUsize = AtomicUsize::new(0);
+static TOOK_KEYBOARD: AtomicBool = AtomicBool::new(false);
+
+/// Where the script holds the mouse on the screen.
+pub fn mouse() -> Option<Point> {
+    *MOUSE.lock().unwrap()
+}
+
+/// A button of the mouse arrived.
+pub fn heard() {
+    HEARD.fetch_add(1, Ordering::SeqCst);
+}
+
+/// Puts a window above the others, without giving it the keyboard.
+pub fn raise(window: &Window) {
+    of_mac(window).orderFrontRegardless();
+}
+
+fn of_mac(window: &Window) -> Retained<NSWindow> {
+    let handle = window.window_handle().unwrap();
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        panic!("no window of the Mac")
+    };
+    let view: &NSView = unsafe { handle.ns_view.cast().as_ref() };
+    view.window().unwrap()
+}
+
+/// Starts the script beside the app.
+pub fn start(proxy: EventLoopProxy<News>) {
+    std::thread::spawn(move || {
+        let mut qa = Qa {
+            proxy,
+            at: [0.0; 2],
+        };
+        if catch_unwind(AssertUnwindSafe(|| all_parts(&mut qa))).is_err() {
+            println!(
+                "FAIL  the script came to its end | it stopped early; the log says where, see the check of the log below"
+            );
+            std::process::exit(3);
+        }
+    });
+}
+
+fn all_parts(qa: &mut Qa) {
+    let real = real_mouse();
+    qa.wait("the first window", |app| app.shown.contains_key(&1));
+    open_all(qa);
+    click_splits(qa);
+    click_through(qa);
+    click_letter(qa);
+    mark(qa);
+    move_all(qa);
+    resize_all(qa);
+    smallest(qa);
+    pointer(qa);
+    mouse_program(qa);
+    menu(qa);
+    much_output(qa);
+    stack(qa);
+    save(qa);
+    other_screen(qa);
+    if std::env::var_os("QA_FULL_SCREEN").is_some() {
+        full_screen(qa);
+    } else {
+        println!("skip  full screen: only with --full-screen");
+    }
+    still_work(qa);
+    println!(
+        "note  the real mouse was moved meanwhile: {}",
+        real != real_mouse()
+    );
+    end(qa);
+}
+
+// ---- the parts
+
+fn open_all(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        if w > 1 {
+            qa.command('n');
+            let opens = qa.until(COMES, move |app| app.shown.contains_key(&w)) && qa.ready(w, 1);
+            qa.check(
+                format!("Cmd-N opens window {w} in front"),
+                opens && qa.front() == w,
+                qa.front(),
+            );
+        } else {
+            let opens = qa.ready(1, 1);
+            qa.check("window 1 opens with a shell", opens, ());
+        }
+        let screen = qa.ask(|_, _| main_screen());
+        // Each window lies a little higher and further right than the one before, so that below each a strip of the
+        // one before it can be clicked.
+        let size = [
+            (screen[0] - 300.0).min(1500.0),
+            (screen[1] - 464.0).min(620.0),
+        ];
+        let up = 24.0 * (WINDOWS - w) as f64;
+        qa.place(w, ([40.0 + 20.0 * w as f64, 60.0 + up], size));
+        for split in 1..=w {
+            if split > 1 {
+                qa.command('d');
+                let opens = qa.ready(w, split) && usize::from(qa.top(w)) == split;
+                qa.check(
+                    format!("window {w}: Cmd-D opens split {split}"),
+                    opens,
+                    qa.top(w),
+                );
+            }
+            let t = qa.top(w);
+            // run.py looks for this one in the saved files.
+            qa.types(
+                &format!("window {w}, terminal {t}: a typed command runs"),
+                w,
+                t,
+                &format!("w{w}t{t}e"),
+            );
+        }
+    }
+    let count = qa.terminals();
+    qa.check("78 terminals are open", count == 78, count);
+}
+
+fn click_splits(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+        let row = qa.row(w);
+        let mut some = vec![0, row.len() / 2, row.len() - 1];
+        some.dedup();
+        // The one that is selected comes last, so that each click has something to do.
+        for i in some {
+            qa.click_split(w, i);
+            let (front, top) = (qa.front(), qa.top(w));
+            qa.check(
+                format!("window {w}: a click selects split {}", i + 1),
+                (front, top) == (w, row[i]),
+                (front, top),
+            );
+            qa.types(
+                &format!("window {w}: typing goes to split {}", i + 1),
+                w,
+                row[i],
+                &format!("s{w}x{i}"),
+            );
+        }
+    }
+}
+
+fn click_through(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+    }
+    for w in (2..=WINDOWS).rev() {
+        let below = w - 1;
+        let row = qa.row(below);
+        let split = w % row.len();
+        // In the strip at the bottom of this window, which those above it leave free, over a split of the one below.
+        let ((place, size), (under, wide)) = (qa.outline(w), qa.outline(below));
+        let across = under[0] + wide[0] * (split as f64 + 0.5) / row.len() as f64 - place[0];
+        qa.click(w, [across, size[1] - 12.0], CMD);
+        let (front, top) = (qa.front(), qa.top(below));
+        qa.check(
+            format!(
+                "Cmd-click through window {w} brings window {below}, with the split under the mouse"
+            ),
+            (front, top) == (below, row[split]),
+            (front, top, row[split]),
+        );
+        qa.types(
+            &format!("typing goes to that split of window {below}"),
+            below,
+            row[split],
+            &format!("c{below}"),
+        );
+    }
+}
+
+fn click_letter(qa: &mut Qa) {
+    qa.bring(1);
+    qa.bring(2);
+    let spot = qa.ask(|app, _| {
+        let (desk, now) = (app.windows.desk(2).unwrap(), Instant::now());
+        let scale = desk.layout().scale;
+        let places = (60..580)
+            .step_by(4)
+            .flat_map(|y| (60..1040).step_by(4).map(move |x| (x, y)));
+        places.into_iter().find_map(|(x, y)| {
+            let pixel = [x as f32 * scale, y as f32 * scale];
+            let (window, terminal) = app.windows.behind(2, pixel, false, now)?;
+            matches!(desk.shows(pixel, now), Showing::Behind).then_some((
+                [x as f64, y as f64],
+                window,
+                terminal,
+            ))
+        })
+    });
+    let name = "a plain click on a letter that shows through brings its window";
+    let Some((at, window, terminal)) = spot else {
+        return qa.check(name, false, "no letter shows through window 2");
+    };
+    qa.click(2, at, NONE);
+    let front = qa.front();
+    qa.check(
+        name,
+        front == window && qa.top(window) == terminal,
+        (front, window, terminal),
+    );
+}
+
+fn mark(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    qa.types("a word to mark", w, 1, "word");
+    let word = "q42word";
+    let row = qa.text(w, 1).iter().rposition(|line| line == word).unwrap();
+    let (from, to) = (
+        qa.cell(w, 1, 0.1, row),
+        qa.cell(w, 1, word.len() as f64 - 0.1, row),
+    );
+    let (before, wide) = (qa.outline(w), [to[0] - from[0], 0.0]);
+    sleep(NO_DOUBLE);
+    qa.down(w, from, NONE);
+    qa.drag(w, wide, NONE);
+    sleep(HOLD);
+    qa.up(w, NONE);
+    let marked = qa.marked(w);
+    qa.check(
+        "a drag marks text, also when it rests later",
+        marked.as_deref() == Some(word),
+        marked,
+    );
+    sleep(NO_DOUBLE);
+    qa.down(w, from, Held::Shift);
+    sleep(HOLD);
+    qa.drag(w, wide, Held::Shift);
+    qa.up(w, Held::Shift);
+    let marked = qa.marked(w);
+    qa.check(
+        "with Shift it may rest first",
+        marked.as_deref() == Some(word),
+        marked,
+    );
+    sleep(NO_DOUBLE);
+    let middle = qa.cell(w, 1, 2.3, row);
+    qa.click(w, middle, NONE);
+    let held = qa.hold(w, middle);
+    qa.up(w, NONE);
+    let marked = qa.marked(w);
+    qa.check(
+        "a double click marks a word and takes no hold",
+        marked.as_deref() == Some(word) && !held,
+        (marked, held),
+    );
+    let after = qa.outline(w);
+    qa.check(
+        "the window stays where it is while text is marked",
+        near(after, before),
+        after,
+    );
+}
+
+fn move_all(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+        let (place, size) = qa.outline(w);
+        let columns = qa.columns(w);
+        let by = if w % 2 == 0 {
+            [60.0, 40.0]
+        } else {
+            [-30.0, 25.0]
+        };
+        let middle = qa.middle_of(w, w / 2);
+        let held = qa.hold(w, middle);
+        qa.drag(w, by, NONE);
+        let now = qa.outline(w);
+        let follows = held && near(now, ([place[0] + by[0], place[1] + by[1]], size));
+        qa.check(
+            format!("window {w}: held in the middle, it follows the mouse"),
+            follows,
+            (held, now, place, size),
+        );
+        qa.up(w, NONE);
+        qa.drag(w, [80.0, 0.0], NONE);
+        let after = qa.outline(w);
+        qa.check(
+            format!("window {w}: let go, it stays"),
+            near(after, now) && !qa.held(w),
+            after,
+        );
+        let kept = qa.columns(w);
+        qa.check(
+            format!("window {w}: moved, its terminals keep their size"),
+            kept == columns,
+            (kept, columns),
+        );
+        let top = qa.top(w);
+        qa.types(
+            &format!("window {w}: typing works after the move"),
+            w,
+            top,
+            &format!("m{w}"),
+        );
+    }
+}
+
+fn resize_all(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+        if w == 1 || w == 3 {
+            for edge in EDGES {
+                resize(qa, w, edge, [48.0, 36.0]);
+                resize(qa, w, edge, [-48.0, -36.0]);
+            }
+        } else {
+            resize(qa, w, EDGES[w % EDGES.len()], [40.0, 30.0]);
+        }
+        qa.knows_size(&format!("window {w}: the shell knows its new size"), w);
+    }
+}
+
+/// Holds a window at an edge or a corner and pulls. The opposite edge has to stay.
+fn resize(qa: &mut Qa, w: usize, (name, across, down): (&str, usize, usize), by: Point) {
+    let (place, size) = qa.outline(w);
+    let at = [
+        [20.0, size[0] * 0.47, size[0] - 20.0][across],
+        [38.0, size[1] * 0.6, size[1] - 20.0][down],
+    ];
+    let held = qa.hold(w, at);
+    qa.drag(w, by, NONE);
+    qa.up(w, NONE);
+    let side = |half: usize, by: f64| [(by, -by), (0.0, 0.0), (0.0, by)][half];
+    let ((left, wide), (top, high)) = (side(across, by[0]), side(down, by[1]));
+    let want = (
+        [place[0] + left, place[1] + top],
+        [size[0] + wide, size[1] + high],
+    );
+    let now = qa.outline(w);
+    let name = format!("window {w}: resized at the {name} by {} {}", by[0], by[1]);
+    qa.check(name, held && near(now, want), (held, now, want));
+}
+
+fn smallest(qa: &mut Qa) {
+    let w = 2;
+    qa.bring(w);
+    let (place, size) = qa.outline(w);
+    let held = qa.hold(w, [size[0] - 20.0, size[1] - 20.0]);
+    qa.drag(w, [-2000.0, -1200.0], NONE);
+    let now = qa.outline(w);
+    let stops = held && near(now, (place, [240.0, 120.0]));
+    qa.check(
+        "pulled far too small, a window stops at 240 x 120 and its left top stays",
+        stops,
+        (held, now),
+    );
+    qa.drag(w, [2000.0, 1200.0], NONE);
+    qa.up(w, NONE);
+    let now = qa.outline(w);
+    qa.check(
+        "pulled back, it has its size again",
+        near(now, (place, size)),
+        now,
+    );
+    let top = qa.top(w);
+    qa.types("its shell lives on", w, top, "small");
+    qa.knows_size("and knows its size", w);
+}
+
+/// The Mac shows the pointer of a window only where the real mouse is, so the window is put under it.
+fn pointer(qa: &mut Qa) {
+    let w = 3;
+    for tried in 1..=3 {
+        let before = real_mouse();
+        let seen = pointers(qa, w);
+        if real_mouse() == before {
+            for (name, right, seen) in seen {
+                qa.check(name, right, seen);
+            }
+            return;
+        }
+        println!("note  the real mouse moved while the pointer was looked at, try {tried} of 3");
+    }
+    println!("skip  the pointer: the real mouse did not rest");
+}
+
+fn pointers(qa: &mut Qa, w: usize) -> Vec<(String, bool, [&'static str; 4])> {
+    qa.bring(w);
+    let home = qa.outline(w);
+    let (size, real) = (home.1, qa.ask(|_, _| mouse_from_top()));
+    let mut all = Vec::new();
+    for (name, x, y) in [
+        ("middle", 0.5, 0.6),
+        ("left edge", 0.0, 0.6),
+        ("right edge", 1.0, 0.6),
+        ("bottom", 0.5, 1.0),
+        ("left bottom corner", 0.0, 1.0),
+        ("right bottom corner", 1.0, 1.0),
+    ] {
+        let at = [
+            (size[0] * x).clamp(20.0, size[0] - 20.0),
+            (size[1] * y).min(size[1] - 20.0),
+        ];
+        qa.place(w, ([real[0] - at[0], real[1] - at[1]], size));
+        qa.hold(w, at);
+        let held = qa.shows();
+        nap(120);
+        let later = qa.shows();
+        qa.drag(w, [8.0, 6.0], NONE);
+        let moved = qa.shows();
+        qa.up(w, NONE);
+        nap(60);
+        let after = qa.shows();
+        let want = if name == "middle" { "hand" } else { "resize" };
+        let seen = [held, later, moved, after];
+        all.push((
+            format!("the pointer held at the {name}: {want}, and the arrow after it"),
+            seen == [want, want, want, "arrow"],
+            seen,
+        ));
+    }
+    qa.place(w, home);
+    all
+}
+
+fn mouse_program(qa: &mut Qa) {
+    let (w, t) = (1, 1);
+    qa.bring(w);
+    qa.line("printf '\\e[?1002;1006h'; cat -v");
+    let asks = move |app: &mut App| {
+        app.windows
+            .desk(w)
+            .unwrap()
+            .terminal(t)
+            .unwrap()
+            .modes()
+            .mouse
+            != Asked::Nothing
+    };
+    let asked = qa.until(COMES, asks);
+    qa.check("a program asks for the mouse", asked, ());
+    let size = qa.outline(w).1;
+    let at = [size[0] * 0.4, size[1] * 0.7];
+    sleep(NO_DOUBLE);
+    qa.click(w, at, NONE);
+    let clicked = qa.until(COMES, move |app| {
+        let all = text(app, w, t).concat();
+        all.matches("^[[<0;").count() == 2 && all.contains('m')
+    });
+    qa.check(
+        "it hears the press and the release of a click",
+        clicked,
+        qa.last_lines(w, t),
+    );
+    qa.down(w, at, NONE);
+    qa.drag(w, [40.0, 0.0], NONE);
+    qa.up(w, NONE);
+    let dragged = qa.until(COMES, move |app| {
+        text(app, w, t).concat().contains("^[[<32;")
+    });
+    qa.check("it hears a drag", dragged, qa.last_lines(w, t));
+    nap(200);
+    let (heard, (place, size)) = (qa.text(w, t), qa.outline(w));
+    let held = qa.hold(w, at);
+    qa.drag(w, [30.0, 20.0], NONE);
+    qa.up(w, NONE);
+    let now = qa.outline(w);
+    let moves = held && near(now, ([place[0] + 30.0, place[1] + 20.0], size));
+    qa.check("held over it, the window moves", moves, (held, now, place));
+    nap(200);
+    qa.check(
+        "and the program hears nothing of that",
+        qa.text(w, t) == heard,
+        qa.last_lines(w, t),
+    );
+    qa.keys(&[('c', "\u{3}")], Held::Control);
+    qa.line("printf '\\e[?1002;1006l'");
+    let over = qa.until(COMES, move |app| !asks(app));
+    qa.check("after it the mouse is Draken's again", over, ());
+    qa.types("and the shell is back", w, t, "after");
+}
+
+fn menu(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    let before = qa.outline(w);
+    let size = before.1;
+    qa.go(w, [size[0] * 0.4, size[1] * 0.4]);
+    qa.button(w, Kind::RightMouseDown, NONE);
+    qa.button(w, Kind::RightMouseUp, NONE);
+    let sheets = move |app: &mut App| app.windows.desk(w).unwrap().sheets().len();
+    let opens = qa.until(COMES, move |app| sheets(app) == 1);
+    qa.check("a right click opens the menu", opens, ());
+    let held = qa.hold(w, [size[0] * 0.15, size[1] - 60.0]);
+    qa.drag(w, [40.0, 40.0], NONE);
+    qa.up(w, NONE);
+    let now = qa.outline(w);
+    qa.check(
+        "a hold beside the menu moves no window",
+        !held && near(now, before),
+        (held, now),
+    );
+    let gone = qa.until(COMES, move |app| sheets(app) == 0);
+    qa.check("and the menu is gone after it", gone, ());
+}
+
+fn much_output(qa: &mut Qa) {
+    let w = 3;
+    qa.bring(w);
+    let top = qa.top(w);
+    println!("expect flood w{w}t{top}");
+    qa.line("seq 1 400000; echo q$((40+2))flood");
+    let (mut slowest, mut right, mut seen) = (Duration::ZERO, true, Vec::new());
+    for by in [[60.0, 40.0], [-60.0, -40.0], [60.0, 40.0], [-60.0, -40.0]] {
+        let (place, size) = qa.outline(w);
+        qa.go(w, [size[0] - 20.0, size[1] - 20.0]);
+        slowest = slowest.max(qa.button(w, Kind::LeftMouseDown, NONE));
+        sleep(HOLD);
+        let held = qa.held(w);
+        qa.drag(w, by, NONE);
+        qa.up(w, NONE);
+        let now = qa.outline(w);
+        right &= held && near(now, (place, [size[0] + by[0], size[1] + by[1]]));
+        seen.push((held, now));
+    }
+    qa.check(
+        "a window is resized while 400000 lines come out",
+        right,
+        seen,
+    );
+    println!(
+        "note  the slowest press of the mouse meanwhile was heard after {} ms",
+        slowest.as_millis()
+    );
+    qa.check(
+        "a press of the mouse is heard at once meanwhile",
+        slowest < HEARD_WITHIN,
+        slowest,
+    );
+    let all = qa.until(60.0, move |app| {
+        text(app, w, top).iter().any(|line| line == "q42flood")
+    });
+    qa.check("all of the output arrives", all, qa.last_lines(w, top));
+}
+
+fn stack(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    for t in 2..=3 {
+        qa.command('t');
+        let opens = qa.ready(w, t) && usize::from(qa.top(w)) == t;
+        qa.check(
+            format!("window {w}: Cmd-T stacks terminal {t}"),
+            opens,
+            qa.top(w),
+        );
+        qa.types(
+            &format!("window {w}, terminal {t}: a typed command runs"),
+            w,
+            t as u8,
+            &format!("w{w}t{t}e"),
+        );
+    }
+    for t in 1..=3u8 {
+        qa.command((b'0' + t) as char);
+        let comes = qa.until(COMES, move |app| {
+            app.windows.desk(w).unwrap().order()[0] == t
+        });
+        qa.check(format!("Cmd-{t} selects terminal {t}"), comes, qa.top(w));
+        qa.types(
+            &format!("typing goes to terminal {t}"),
+            w,
+            t,
+            &format!("k{t}"),
+        );
+    }
+    qa.command('w');
+    let asks = qa.until(COMES, move |app| {
+        app.windows.desk(w).unwrap().question().is_some()
+    });
+    qa.check("Cmd-W asks whether the text is saved", asks, ());
+    qa.keys(&[('n', "n")], NONE);
+    let closes = qa.until(COMES, move |app| {
+        app.windows.desk(w).unwrap().order().len() == 2
+    });
+    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+    qa.check(
+        "n closes that terminal alone",
+        closes && !left.contains(&3),
+        left,
+    );
+}
+
+fn save(qa: &mut Qa) {
+    let (w, flooded) = (2, 3);
+    qa.bring(w);
+    let t = qa.top(w);
+    qa.line("cd 'two words'");
+    let stands = qa.until(COMES, move |app| {
+        let folder = &app.windows.desk(w).unwrap().terminal(t).unwrap().folder;
+        folder
+            .as_ref()
+            .is_some_and(|folder| folder.ends_with("two words"))
+    });
+    qa.check("Draken knows the folder of the shell", stands, ());
+    let first = qa.save(w, None);
+    qa.check("Cmd-S saves the text", first.is_some(), qa.notice(w));
+    let second = qa.save(w, first);
+    qa.check(
+        "Cmd-S again saves it into a second file",
+        second.is_some(),
+        qa.notice(w),
+    );
+    qa.bring(flooded);
+    let saved = qa.save(flooded, None);
+    qa.check(
+        "Cmd-S saves the 400000 lines",
+        saved.is_some(),
+        qa.notice(flooded),
+    );
+}
+
+fn other_screen(qa: &mut Qa) {
+    let w = 4;
+    let screens = qa.ask(move |app, _| {
+        let all = app.shown[&w].window.available_monitors();
+        all.map(|one| {
+            let (scale, size) = (one.scale_factor(), one.size());
+            let place: LogicalPosition<f64> = one.position().to_logical(scale);
+            let size: LogicalSize<f64> = size.to_logical(scale);
+            ([place.x, place.y], [size.width, size.height])
+        })
+        .collect::<Vec<Outline>>()
+    });
+    qa.bring(w);
+    let home = qa.outline(w);
+    let (place, size) = home;
+    let lies = |(from, wide): &&Outline| {
+        (0..2).all(|i| place[i] >= from[i] && place[i] < from[i] + wide[i])
+    };
+    let here = screens.iter().find(lies).copied();
+    let Some((other, _)) = screens.iter().find(|one| Some(**one) != here) else {
+        return println!("skip  a window carried to a second screen: only one is connected");
+    };
+    let by = [other[0] + 60.0 - place[0], other[1] + 60.0 - place[1]];
+    let held = qa.hold(w, [size[0] * 0.55, size[1] * 0.6]);
+    qa.drag(w, by, NONE);
+    qa.up(w, NONE);
+    nap(400);
+    let now = qa.outline(w);
+    let there = held && near(now, ([place[0] + by[0], place[1] + by[1]], size));
+    qa.check(
+        "a window is carried to the second screen",
+        there,
+        (held, now, by),
+    );
+    let top = qa.top(w);
+    qa.types("and works there", w, top, "there");
+    qa.knows_size("and knows its size there", w);
+    let held = qa.hold(w, [size[0] * 0.55, size[1] * 0.6]);
+    qa.drag(w, [-by[0], -by[1]], NONE);
+    qa.up(w, NONE);
+    nap(400);
+    let now = qa.outline(w);
+    qa.check("and is carried back", held && near(now, home), (held, now));
+}
+
+fn keyboard_untouched(qa: &mut Qa, when: &str) {
+    let took = TOOK_KEYBOARD.load(Ordering::SeqCst);
+    let name = format!("Draken does not take the keyboard, {when}");
+    qa.check(
+        name,
+        !took,
+        "it became the active app: was a window clicked?",
+    );
+}
+
+/// The Mac gives the keyboard to an app that fills the screen. It is given back as soon as that is over.
+fn full_screen(qa: &mut Qa) {
+    let w = 5;
+    keyboard_untouched(qa, "until it fills the screen");
+    qa.bring(w);
+    let before = qa.outline(w);
+    let fills = move |app: &mut App| app.shown[&w].window.fullscreen().is_some();
+    qa.command('\r');
+    let goes = qa.until(COMES, fills);
+    nap(1500); // the Mac slides it in
+    qa.check("Cmd-Return fills the screen", goes, ());
+    let held = qa.hold(w, [400.0, 400.0]);
+    qa.up(w, NONE);
+    qa.check(
+        "a window that fills the screen cannot be grabbed",
+        !held,
+        held,
+    );
+    let top = qa.top(w);
+    qa.types("it takes typing", w, top, "full");
+    qa.command('\r');
+    let back = qa.until(COMES, move |app| !fills(app));
+    nap(1500);
+    let now = qa.outline(w);
+    qa.check(
+        "Cmd-Return again puts it back where it was",
+        back && near(now, before),
+        now,
+    );
+    qa.ask(|_, _| this_app().deactivate());
+    nap(500);
+    TOOK_KEYBOARD.store(false, Ordering::SeqCst);
+}
+
+fn still_work(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+        let split = qa.row(w).len() > 1;
+        let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+        for t in all {
+            qa.bring(w); // one click that went wrong stays one
+            if split {
+                let i = qa.row(w).iter().position(|one| *one == t).unwrap();
+                qa.click_split(w, i);
+            } else {
+                qa.command((b'0' + t) as char);
+                qa.until(COMES, move |app| {
+                    app.windows.desk(w).unwrap().order()[0] == t
+                });
+            }
+            qa.types(
+                &format!("window {w}, terminal {t}: it still works at the end"),
+                w,
+                t,
+                &format!("z{w}x{t}"),
+            );
+        }
+    }
+}
+
+fn end(qa: &mut Qa) {
+    println!("expect terminals {}", qa.terminals());
+    keyboard_untouched(qa, "until the end");
+    qa.command('q');
+    let asks = qa.until(COMES, |app| {
+        let mut all = app.windows.order().into_iter();
+        all.any(|w| {
+            app.windows
+                .desk(w)
+                .is_some_and(|desk| desk.question().is_some())
+        })
+    });
+    qa.check(
+        "Cmd-Q asks whether the text of all terminals is saved",
+        asks,
+        (),
+    );
+    qa.press_last('y');
+    sleep(Duration::from_secs(90));
+    println!("FAIL  Draken ends after Cmd-Q and y | it still runs after 90 s");
+    std::process::exit(3);
+}
+
+// ---- the hands and the eyes
+
+struct Qa {
+    proxy: EventLoopProxy<News>,
+    /// Where the mouse is on the screen.
+    at: Point,
+}
+
+impl Qa {
+    /// Does something on the thread of the windows and waits for what it answers.
+    fn ask<T: Send + 'static>(
+        &self,
+        what: impl FnOnce(&mut App, &ActiveEventLoop) -> T + Send + 'static,
+    ) -> T {
+        let (answer, answered) = sync_channel(1);
+        let work: Work = Box::new(move |app, events| {
+            if this_app().isActive() {
+                TOOK_KEYBOARD.store(true, Ordering::SeqCst);
+            }
+            answer.send(what(app, events)).unwrap();
+        });
+        assert!(
+            self.proxy.send_event(News::Script(work)).is_ok(),
+            "Draken is gone"
+        );
+        answered
+            .recv_timeout(Duration::from_secs(20))
+            .expect("Draken does not answer")
+    }
+
+    fn until(&self, secs: f64, is: impl Fn(&mut App) -> bool + Copy + Send + 'static) -> bool {
+        let end = Instant::now() + Duration::from_secs_f64(secs);
+        while !self.ask(move |app, _| is(app)) {
+            if Instant::now() > end {
+                return false;
+            }
+            nap(10);
+        }
+        true
+    }
+
+    /// Something without which nothing after it makes sense.
+    fn wait(&self, what: &str, is: impl Fn(&mut App) -> bool + Copy + Send + 'static) {
+        assert!(self.until(COMES, is), "{what} does not come");
+    }
+
+    fn check(&mut self, name: impl Into<String>, right: bool, seen: impl Debug) {
+        let name = name.into();
+        if right {
+            println!("ok    {name}");
+        } else {
+            println!("FAIL  {name} | {seen:?}");
+        }
+    }
+
+    fn front(&self) -> usize {
+        self.ask(|app, _| app.windows.order()[0])
+    }
+
+    fn top(&self, w: usize) -> u8 {
+        self.ask(move |app, _| app.windows.desk(w).unwrap().order()[0])
+    }
+
+    /// The terminals that stand side by side; without splits that is the selected one.
+    fn row(&self, w: usize) -> Vec<u8> {
+        self.ask(move |app, _| row(app, w))
+    }
+
+    fn terminals(&self) -> usize {
+        self.ask(|app, _| {
+            app.windows
+                .order()
+                .iter()
+                .map(|w| app.windows.desk(*w).unwrap().order().len())
+                .sum()
+        })
+    }
+
+    fn outline(&self, w: usize) -> Outline {
+        self.ask(move |app, _| outline(app, w))
+    }
+
+    fn held(&self, w: usize) -> bool {
+        self.ask(move |app, _| app.shown[&w].hand.is_some())
+    }
+
+    fn text(&self, w: usize, t: u8) -> Vec<String> {
+        self.ask(move |app, _| text(app, w, t))
+    }
+
+    fn last_lines(&self, w: usize, t: u8) -> Vec<String> {
+        let mut lines = self.text(w, t);
+        lines.retain(|line| !line.is_empty());
+        lines.split_off(lines.len().saturating_sub(6))
+    }
+
+    fn marked(&self, w: usize) -> Option<String> {
+        self.ask(move |app, _| app.windows.desk_mut(w).unwrap().marked())
+    }
+
+    fn notice(&self, w: usize) -> Option<String> {
+        self.ask(move |app, _| app.windows.desk(w).unwrap().notice().map(str::to_owned))
+    }
+
+    fn columns(&self, w: usize) -> Vec<usize> {
+        self.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            row(app, w)
+                .into_iter()
+                .map(|t| desk.room(t).unwrap().columns)
+                .collect()
+        })
+    }
+
+    /// Which pointer the Mac shows.
+    fn shows(&self) -> &'static str {
+        self.ask(|_, _| {
+            let now = NSCursor::currentCursor();
+            if now == NSCursor::closedHandCursor() {
+                "hand"
+            } else if now == NSCursor::arrowCursor() {
+                "arrow"
+            } else if now == NSCursor::IBeamCursor() {
+                "text"
+            } else {
+                "resize"
+            }
+        })
+    }
+
+    /// Whether a window stands with this many terminals, the shell of the selected one at its prompt.
+    fn ready(&self, w: usize, count: usize) -> bool {
+        self.until(COMES, move |app| {
+            let Some(desk) = app.windows.desk(w) else {
+                return false;
+            };
+            let Some(&top) = desk.order().first() else {
+                return false;
+            };
+            desk.settled()
+                && desk.order().len() == count
+                && desk
+                    .terminal(top)
+                    .is_some_and(|one| one.screen.cursor.is_some())
+                && text(app, w, top).iter().any(|line| !line.is_empty())
+        })
+    }
+
+    fn place(&self, w: usize, (place, size): Outline) {
+        self.ask(move |app, _| {
+            let window = &app.shown[&w].window;
+            let _later = window.request_inner_size(LogicalSize::new(size[0], size[1]));
+            window.set_outer_position(LogicalPosition::new(place[0], place[1]));
+        });
+        assert!(
+            self.until(COMES, move |app| near(outline(app, w), (place, size))),
+            "window {w} cannot be placed at {place:?} with {size:?}"
+        );
+        nap(60);
+    }
+
+    fn bring(&self, w: usize) {
+        if self.front() == w {
+            return;
+        }
+        self.ask(move |app, _| {
+            raise(&app.shown[&w].window);
+            app.windows.seen(w, Seen::InFront, Instant::now());
+        });
+        self.wait("a window that is brought to the front", move |app| {
+            app.windows.order()[0] == w
+        });
+        nap(40);
+    }
+
+    /// The middle of a split, in the points of its window.
+    fn middle_of(&self, w: usize, split: usize) -> Point {
+        let (size, splits) = (self.outline(w).1, self.row(w).len());
+        [
+            size[0] * (split as f64 + 0.5) / splits as f64,
+            size[1] * 0.75,
+        ]
+    }
+
+    /// Clicks a split where no letter of a window behind shows: a click on such a letter means that window.
+    fn click_split(&mut self, w: usize, split: usize) {
+        let (middle, splits) = (self.middle_of(w, split), self.row(w).len());
+        let (wide, high) = (self.outline(w).1[0] / splits as f64, self.outline(w).1[1]);
+        let at = self.ask(move |app, _| {
+            let (desk, now) = (app.windows.desk(w).unwrap(), Instant::now());
+            let near = [
+                0.0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2, 0.3, -0.3,
+            ];
+            let across = near.iter().map(|part| middle[0] + wide * part);
+            let places = across.flat_map(|x| {
+                near.iter()
+                    .map(move |part| [x, middle[1] + high * part.min(0.2)])
+            });
+            let mut free = places.into_iter().filter(|place| {
+                let pixel = place.map(|side| side as f32 * desk.layout().scale);
+                !matches!(desk.shows(pixel, now), Showing::Behind)
+                    || app.windows.behind(w, pixel, false, now).is_none()
+            });
+            free.next()
+        });
+        let Some(at) = at else {
+            return self.check(
+                format!("window {w}: split {} has a clear place", split + 1),
+                false,
+                "letters everywhere",
+            );
+        };
+        self.click(w, at, NONE);
+    }
+
+    /// The middle of a row, this many letters from the left.
+    fn cell(&self, w: usize, t: u8, column: f64, row: usize) -> Point {
+        self.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            let (grid, scale) = (desk.room(t).unwrap().grid, desk.layout().scale);
+            let across = grid.origin[0] + grid.cell[0] * column as f32;
+            let down = grid.origin[1] + grid.cell[1] * (row as f32 + 0.5);
+            [f64::from(across / scale), f64::from(down / scale)]
+        })
+    }
+
+    // The mouse.
+
+    fn go(&mut self, w: usize, at: Point) {
+        let place = self.outline(w).0;
+        self.at = [place[0] + at[0], place[1] + at[1]];
+    }
+
+    fn mouse(&self, w: usize, kind: Kind, held: Held) {
+        let at = self.at;
+        self.ask(move |app, _| {
+            *MOUSE.lock().unwrap() = Some(at);
+            let (window, (place, size)) = (of_mac(&app.shown[&w].window), outline(app, w));
+            // The Mac counts from the bottom.
+            let point = NSPoint::new(at[0] - place[0], size[1] - (at[1] - place[1]));
+            let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind, point, held, NSProcessInfo::processInfo().systemUptime(), window.windowNumber(), None, BEARS, 1, 1.0,
+            );
+            this_app().postEvent_atStart(&event.unwrap(), false);
+        });
+    }
+
+    /// Presses or lets go of a button, and answers how long it took until Draken heard it.
+    fn button(&self, w: usize, kind: Kind, held: Held) -> Duration {
+        let (before, began) = (HEARD.load(Ordering::SeqCst), Instant::now());
+        self.mouse(w, kind, held);
+        while HEARD.load(Ordering::SeqCst) == before {
+            assert!(
+                began.elapsed().as_secs() < 10,
+                "a button of the mouse is not heard"
+            );
+            nap(1);
+        }
+        let took = began.elapsed();
+        nap(10);
+        took
+    }
+
+    fn down(&mut self, w: usize, at: Point, held: Held) {
+        self.go(w, at);
+        self.button(w, Kind::LeftMouseDown, held);
+    }
+
+    fn drag(&mut self, w: usize, by: Point, held: Held) {
+        let (from, steps) = (self.at, 8);
+        for step in 1..=steps {
+            let part = f64::from(step) / f64::from(steps);
+            self.at = [from[0] + by[0] * part, from[1] + by[1] * part];
+            self.mouse(w, Kind::LeftMouseDragged, held);
+            nap(17); // one frame
+        }
+    }
+
+    fn up(&self, w: usize, held: Held) {
+        self.button(w, Kind::LeftMouseUp, held);
+        nap(50);
+    }
+
+    fn click(&mut self, w: usize, at: Point, held: Held) {
+        self.down(w, at, held);
+        self.up(w, held);
+    }
+
+    /// Presses and rests. Answers whether the window is held.
+    fn hold(&mut self, w: usize, at: Point) -> bool {
+        self.down(w, at, NONE);
+        sleep(HOLD);
+        self.held(w)
+    }
+
+    // The keys.
+
+    /// Types keys into the front window: each key, and the text it makes.
+    fn keys(&self, keys: &[(char, &str)], held: Held) {
+        let (w, keys) = (self.front(), owned(keys));
+        self.ask(move |app, _| press(app, w, &keys, held));
+    }
+
+    /// The key after which Draken ends and answers no more.
+    fn press_last(&self, key: char) {
+        let (w, keys) = (self.front(), owned(&[(key, &key.to_string())]));
+        let work: Work = Box::new(move |app, _| press(app, w, &keys, NONE));
+        assert!(
+            self.proxy.send_event(News::Script(work)).is_ok(),
+            "Draken is gone"
+        );
+    }
+
+    fn command(&self, key: char) {
+        self.keys(&[(key, &key.to_string())], CMD);
+        nap(20);
+    }
+
+    fn line(&self, line: &str) {
+        let letters: Vec<String> = line.chars().chain(['\r']).map(String::from).collect();
+        let keys: Vec<(char, &str)> = letters
+            .iter()
+            .map(|one| (one.chars().next().unwrap(), one.as_str()))
+            .collect();
+        self.keys(&keys, NONE);
+    }
+
+    /// Types a command whose output does not stand in the command, and looks where it comes out.
+    fn types(&mut self, name: &str, w: usize, t: u8, tag: &str) {
+        self.line(&format!("echo q$((40+2)){tag}"));
+        let want: &'static str = format!("q42{tag}").leak();
+        let there = self.until(COMES, move |app| {
+            text(app, w, t).iter().any(|line| line == want)
+        });
+        let elsewhere = self.ask(move |app, _| {
+            let all = app.windows.order().into_iter();
+            let all = all.flat_map(|n| {
+                app.windows
+                    .desk(n)
+                    .unwrap()
+                    .order()
+                    .iter()
+                    .map(move |u| (n, *u))
+            });
+            all.filter(|(n, u)| {
+                (*n, *u) != (w, t) && text(app, *n, *u).iter().any(|line| line == want)
+            })
+            .collect::<Vec<_>>()
+        });
+        let seen = (
+            there,
+            &elsewhere,
+            if there { vec![] } else { self.last_lines(w, t) },
+        );
+        self.check(name, there && elsewhere.is_empty(), seen);
+    }
+
+    /// Asks the shell for its size and compares it with the room Draken gives it.
+    fn knows_size(&mut self, name: &str, w: usize) {
+        let t = self.top(w);
+        self.line("echo size-$(stty size | tr ' ' x)-");
+        let want = self.ask(move |app, _| {
+            let room = app.windows.desk(w).unwrap().room(t).unwrap();
+            format!("size-{}x{}-", room.rows, room.columns)
+        });
+        let wanted: &'static str = want.leak();
+        let knows = self.until(COMES, move |app| text(app, w, t).concat().contains(wanted));
+        self.check(name, knows, (wanted, self.last_lines(w, t)));
+    }
+
+    /// Presses Cmd-S and answers what Draken says once it is another place than before.
+    fn save(&self, w: usize, before: Option<String>) -> Option<String> {
+        self.command('s');
+        let end = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < end {
+            let said = self.notice(w).filter(|said| said.starts_with("Saved in"));
+            if said.is_some() && said != before {
+                return said;
+            }
+            nap(20);
+        }
+        None
+    }
+}
+
+fn nap(ms: u64) {
+    sleep(Duration::from_millis(ms));
+}
+
+fn near(one: Outline, other: Outline) -> bool {
+    (0..2).all(|i| (one.0[i] - other.0[i]).abs() <= 1.0 && (one.1[i] - other.1[i]).abs() <= 1.0)
+}
+
+fn owned(keys: &[(char, &str)]) -> Vec<(char, String)> {
+    keys.iter()
+        .map(|(key, makes)| (*key, (*makes).to_owned()))
+        .collect()
+}
+
+fn this_app() -> Retained<NSApplication> {
+    NSApplication::sharedApplication(MainThreadMarker::new().unwrap())
+}
+
+fn main_screen() -> Point {
+    let screens = NSScreen::screens(MainThreadMarker::new().unwrap());
+    let size = screens.objectAtIndex(0).frame().size;
+    [size.width, size.height]
+}
+
+fn real_mouse() -> (i64, i64) {
+    let at = NSEvent::mouseLocation();
+    (at.x as i64, at.y as i64)
+}
+
+fn mouse_from_top() -> Point {
+    let at = NSEvent::mouseLocation();
+    [at.x, main_screen()[1] - at.y]
+}
+
+fn outline(app: &App, w: usize) -> Outline {
+    let shown = &app.shown[&w];
+    let size: LogicalSize<f64> = shown
+        .window
+        .inner_size()
+        .to_logical(shown.window.scale_factor());
+    (shown.corner().unwrap(), [size.width, size.height])
+}
+
+fn row(app: &App, w: usize) -> Vec<u8> {
+    let desk = app.windows.desk(w).unwrap();
+    if desk.parts().split() {
+        desk.parts().row().iter().map(|part| part.number).collect()
+    } else {
+        vec![desk.order()[0]]
+    }
+}
+
+fn text(app: &App, w: usize, t: u8) -> Vec<String> {
+    let Some(one) = app.windows.desk(w).and_then(|desk| desk.terminal(t)) else {
+        return Vec::new();
+    };
+    let lines = one.screen.lines();
+    lines
+        .map(|line| {
+            line.iter()
+                .map(|cell| cell.char)
+                .collect::<String>()
+                .trim_end()
+                .to_owned()
+        })
+        .collect()
+}
+
+/// Presses keys and lets go of them, as the Mac tells a window of it.
+fn press(app: &App, w: usize, keys: &[(char, String)], held: Held) {
+    let window = of_mac(&app.shown[&w].window);
+    for (key, makes) in keys {
+        let (code, shift) = key_code(*key);
+        let held = if shift { held | Held::Shift } else { held };
+        let (makes, bare) = (
+            NSString::from_str(makes),
+            NSString::from_str(&key.to_string()),
+        );
+        for kind in [Kind::KeyDown, Kind::KeyUp] {
+            let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+                kind, NSPoint::new(0.0, 0.0), held, NSProcessInfo::processInfo().systemUptime(), window.windowNumber(), None, &makes, &bare, false, code,
+            );
+            window.sendEvent(&event.unwrap());
+        }
+    }
+}
+
+/// The key of an American keyboard that makes this letter, and whether it needs Shift.
+fn key_code(char: char) -> (u16, bool) {
+    const ROWS: [(&str, &str, &[u16]); 4] = [
+        (
+            "qwertyuiop[]\\",
+            "QWERTYUIOP{}|",
+            &[12, 13, 14, 15, 17, 16, 32, 34, 31, 35, 33, 30, 42],
+        ),
+        (
+            "asdfghjkl;'",
+            "ASDFGHJKL:\"",
+            &[0, 1, 2, 3, 5, 4, 38, 40, 37, 41, 39],
+        ),
+        (
+            "zxcvbnm,./`",
+            "ZXCVBNM<>?~",
+            &[6, 7, 8, 9, 11, 45, 46, 43, 47, 44, 50],
+        ),
+        (
+            "1234567890-= \r",
+            "!@#$%^&*()_+\u{0}\u{0}",
+            &[18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24, 49, 36],
+        ),
+    ];
+    for (plain, shifted, codes) in ROWS {
+        for (row, shift) in [(plain, false), (shifted, true)] {
+            if let Some(i) = row.chars().position(|one| one == char) {
+                return (codes[i], shift);
+            }
+        }
+    }
+    panic!("no key makes {char:?}")
+}

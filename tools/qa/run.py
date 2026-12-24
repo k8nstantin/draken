@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Tries Draken in real windows, as specs/qa.xml says.
+
+  tools/qa/run.py                 everything but full screen
+  tools/qa/run.py --full-screen   that too; it takes the whole screen for some seconds
+
+It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
+with 1 when one failed, and with 2 when it could not be run.
+"""
+
+import argparse
+import getpass
+import json
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PLACE = ROOT / "target" / "qa"
+COPY, WINIT, BUILD, REPORT = (PLACE / name for name in ("copy", "winit", "build", "last.log"))
+SCRIPT = Path(__file__).with_name("script.rs")
+
+LONGEST_SECS = 600
+LOOK_SECS = 0.5
+LEAVE_SECS = 5
+FLOOD_LINES = 400_000
+# Smaller letters, so that 12 splits have room in one window.
+SETTINGS = "font_size = 12.0\n"
+# What a terminal prints when it is opened. The script writes the same.
+OWN_TAG = re.compile(r"^q42(w\d+t\d+)e$")
+SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+# The number that the mouse events of the script bear, here and in script.rs.
+BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
+
+# What is changed in the copies: the file, the words that stand there once, and the words that take their place.
+CHANGES = [
+    (COPY / "Cargo.toml", 'features = ["std", "NSCursor", "NSEvent"] }',
+     'features = ["std", "NSCursor", "NSEvent", "NSGraphicsContext", "NSApplication", "NSResponder", '
+     '"NSRunningApplication", "NSWindow", "NSView", "NSScreen", "NSImage"] }\nobjc2 = "0.6"\n'
+     'objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", '
+     '"NSDate", "NSProcessInfo", "NSArray"] }'),
+    (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
+    # The script reaches the windows through the events of the app.
+    (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
+     "#[path = \"script.rs\"]\npub mod script;\n\n/// What other threads tell the window's thread.\n"),
+    (COPY / "src/app.rs", "    Fonts(Box<dyn Fonts + Send>),\n",
+     "    Fonts(Box<dyn Fonts + Send>),\n    /// The script asks something.\n    Script(script::Work),\n"),
+    (COPY / "src/app.rs", "\nstruct App {", "\npub struct App {"),
+    (COPY / "src/app.rs", "    let ways = Ways {\n",
+     "    script::start(events.create_proxy());\n    let ways = Ways {\n"),
+    (COPY / "src/app.rs", "fn user_event(&mut self, _: &ActiveEventLoop, news: News) {\n        match news {\n",
+     "fn user_event(&mut self, events: &ActiveEventLoop, news: News) {\n        match news {\n"
+     "            News::Script(work) => work(self, events),\n"),
+    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => {\n",
+     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"),
+    # It opens on top, without the keyboard.
+    (COPY / "src/app.rs", "        .with_default_menu(false)\n",
+     "        .with_default_menu(false)\n"
+     "        .with_activation_policy(winit::platform::macos::ActivationPolicy::Accessory)\n"
+     "        .with_activate_ignoring_other_apps(false)\n"),
+    (COPY / "src/app.rs", "            .with_transparent(true)\n",
+     "            .with_active(false)\n            .with_transparent(true)\n"),
+    (COPY / "src/app.rs", "window.set_minimized(false);\n                window.focus_window();\n",
+     "script::raise(window);\n"),
+    (COPY / "src/app.rs", "        self.shown.insert(number, shown);",
+     "        script::raise(&shown.window);\n        self.shown.insert(number, shown);"),
+    # The mouse is where the script says.
+    (COPY / "src/hand.rs", "fn mouse_on_screen() -> [f64; 2] {\n",
+     "fn mouse_on_screen() -> [f64; 2] {\n    if let Some(at) = crate::app::script::mouse() {\n        return at;\n"
+     "    }\n"),
+    # What the script looks at.
+    (COPY / "src/desk/rooms.rs", "    pub(super) fn room(", "    pub fn room("),
+    (COPY / "src/windows.rs", "    fn behind(\n", "    pub fn behind(\n"),
+    (COPY / "src/desk.rs", "    /// Since Draken started.\n",
+     "    /// The text that is marked in the selected terminal.\n    pub fn marked(&mut self) -> Option<String> {\n"
+     "        self.front_mut()?.shell()?.selected()\n    }\n\n    /// Since Draken started.\n"),
+    # Only the mouse of the script is heard, and its button counts as held outside of the window too.
+    (WINIT / "src/platform_impl/macos/view.rs", "    fn mouse_motion(&self, event: &NSEvent) {\n",
+     f"    fn mouse_motion(&self, event: &NSEvent) {{\n        {BEARS}\n"),
+    (WINIT / "src/platform_impl/macos/view.rs",
+     "    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {\n",
+     f"    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {{\n        {BEARS}\n"),
+    (WINIT / "src/platform_impl/macos/view.rs",
+     "let mouse_buttons_down = unsafe { NSEvent::pressedMouseButtons() };", "let mouse_buttons_down = 1;"),
+    # An event made by a script has no button number, but its kind says it.
+    (WINIT / "src/platform_impl/macos/view.rs", "    match unsafe { event.buttonNumber() } {\n",
+     "    use objc2_app_kit::NSEventType as Kind;\n"
+     "    if matches!(unsafe { event.r#type() }, Kind::RightMouseDown | Kind::RightMouseUp) {\n"
+     "        return MouseButton::Right;\n    }\n    match unsafe { event.buttonNumber() } {\n"),
+]
+
+
+class CannotRun(Exception):
+    """Why the QA cannot be run."""
+
+
+def said(*command):
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        raise CannotRun(f"{' '.join(command[:3])} failed:\n{done.stderr.strip()}")
+    return done.stdout
+
+
+def sources():
+    """Every file of the two copies as it has to read, before the changes."""
+    files = {}
+    for name in said("git", "ls-files", "-co", "--exclude-standard", "--", "src", "config.example.toml", "Cargo.toml",
+                     "Cargo.lock", "tests", "macos").splitlines():
+        if (ROOT / name).is_file():
+            files[COPY / name] = (ROOT / name).read_bytes()
+    files[COPY / "src/script.rs"] = SCRIPT.read_bytes()
+    packages = json.loads(said("cargo", "metadata", "--locked", "--offline", "--format-version", "1"))["packages"]
+    [winit] = [Path(one["manifest_path"]).parent for one in packages if one["name"] == "winit"]
+    for path in winit.rglob("*"):
+        if path.is_file():
+            files[WINIT / path.relative_to(winit)] = path.read_bytes()
+    return files
+
+
+def changed(files):
+    """The files with the changes in them. Words that are not there exactly once stop the run."""
+    for path, old, new in CHANGES:
+        text = files.get(path, b"").decode("utf-8")
+        if text.count(old) != 1:
+            raise CannotRun(f"{path.relative_to(PLACE)} has these words {text.count(old)} times and not once. "
+                            f"Draken changed there: correct CHANGES in tools/qa/run.py.\n{old}")
+        files[path] = text.replace(old, new).encode("utf-8")
+    # Each copy stands alone and is no part of the workspace around it.
+    files[COPY / "Cargo.toml"] += f'\n[patch.crates-io]\nwinit = {{ path = "{WINIT}" }}\n\n[workspace]\n'.encode()
+    files[WINIT / "Cargo.toml"] += b"\n[workspace]\n"
+    return files
+
+
+def lay_out(files):
+    """Writes only what differs, so that the next build is short."""
+    for place in (COPY, WINIT):
+        for path in [p for p in place.rglob("*") if p.is_file() and p not in files]:
+            path.unlink()
+    for path, content in files.items():
+        if path.name == "Cargo.lock" and path.is_file():
+            continue  # cargo has added the two libraries of the script to it
+        if not path.is_file() or path.read_bytes() != content:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+
+def build():
+    lock = COPY / "Cargo.lock"
+    if lock.is_file() and lock.stat().st_mtime < (ROOT / "Cargo.lock").stat().st_mtime:
+        lock.unlink()
+    lay_out(changed(sources()))
+    done = subprocess.run(["cargo", "build", "--release", "--offline", "--bin", "draken", "--target-dir", str(BUILD),
+                           "--message-format", "short"], cwd=COPY, capture_output=True, text=True)
+    if done.returncode:
+        raise CannotRun("the copy does not build:\n" + "\n".join(
+            line for line in done.stderr.splitlines() if "error" in line))
+    return BUILD / "release" / "draken"
+
+
+class Report:
+    """Prints each line, keeps it in last.log, and counts."""
+
+    def __init__(self):
+        self.file = REPORT.open("w", encoding="utf-8")
+        self.passed, self.failed, self.expects = 0, [], {}
+
+    def line(self, line):
+        word, _, rest = line.partition(" ")
+        if word == "expect":
+            key, _, value = rest.partition(" ")
+            self.expects[key] = value
+            return
+        self.passed += word == "ok"
+        if word == "FAIL":
+            self.failed.append(rest.strip().split(" | ")[0])
+        print(line, flush=True)
+        self.file.write(line + "\n")
+
+    def check(self, name, wrong):
+        """Passes when nothing is wrong."""
+        self.line(f"FAIL  {name} | {wrong}" if wrong else f"ok    {name}")
+
+
+def processes():
+    """The parent, the memory in KiB and the start of every process."""
+    table = {}
+    for line in said("ps", "-axo", "pid=,ppid=,rss=,lstart=").splitlines():
+        pid, parent, memory, start = line.split(None, 3)
+        table[int(pid)] = (int(parent), int(memory), start)
+    return table
+
+
+def below(table, top):
+    """The processes that this one started, and those that they started."""
+    found, new = set(), {top}
+    while new:
+        new = {pid for pid, (parent, _, _) in table.items() if parent in new} - found
+        found |= new
+    return found
+
+
+def drive(program, home, full_screen, report, shells):
+    """Runs the copy to its end, and notes in `shells` each program it starts, with its start."""
+    user = getpass.getuser()
+    given = {"HOME": home, "USER": user, "LOGNAME": user, "SHELL": "/bin/zsh", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+             "TMPDIR": tempfile.gettempdir(), "LANG": "en_US.UTF-8"}
+    given |= {"QA_FULL_SCREEN": "1"} if full_screen else {}
+    began, most = time.monotonic(), 0
+    with (PLACE / "errors.log").open("w") as errors:
+        draken = subprocess.Popen([program], env=given, cwd=home, stdout=subprocess.PIPE, stderr=errors, text=True)
+    reader = threading.Thread(target=lambda: [report.line(line.rstrip("\n")) for line in draken.stdout], daemon=True)
+    reader.start()
+    try:
+        while draken.poll() is None and time.monotonic() - began < LONGEST_SECS:
+            table = processes()
+            shells.update({pid: table[pid][2] for pid in below(table, draken.pid)})
+            most = max(most, table.get(draken.pid, (0, 0, ""))[1])
+            time.sleep(LOOK_SECS)
+        late = draken.poll() is None
+    finally:
+        if draken.poll() is None:
+            draken.kill()
+        draken.wait()
+        reader.join(timeout=5)
+    report.line(f"note  {time.monotonic() - began:.0f} s in the windows, at most {most // 1024} MiB of memory")
+    report.check("Draken ends by itself, with 0",
+                 f"ended after {LONGEST_SECS} s" if late else draken.returncode and f"it ended with {draken.returncode}")
+
+
+def left_over(shells):
+    """The programs that still run some seconds after Draken. They are ended: they were started here."""
+    end = time.monotonic() + LEAVE_SECS
+    while True:
+        table = processes()
+        left = [pid for pid, start in shells.items() if pid in table and table[pid][2] == start]
+        if not left or time.monotonic() > end:
+            break
+        time.sleep(LOOK_SECS)
+    for pid in left:
+        subprocess.run(["kill", "-9", str(pid)], capture_output=True)
+    return left
+
+
+def remove(home):
+    """A shell that ends may still write its history, so it is tried again."""
+    end = time.monotonic() + LEAVE_SECS
+    while home.exists():
+        shutil.rmtree(home, ignore_errors=time.monotonic() < end)
+        time.sleep(0.1)
+
+
+def read_files(home, report):
+    """The saved texts and the log, after the end."""
+    folder, wants = home / "draken", report.expects
+    texts = sorted(path for path in folder.rglob("*") if path.is_file())
+    by_session, mixed, flooded, open_to_others = {}, [], False, []
+    for path in texts:
+        lines = [line.rstrip() for line in path.read_text(encoding="utf-8").splitlines()]
+        tags = {found[1] for found in map(OWN_TAG.match, lines) if found}
+        session = SESSION.match(path.name)
+        by_session.setdefault(session[0] if session else path.name, set()).update(tags)
+        if len(tags) != 1 or not session:
+            mixed.append((path.name, sorted(tags)))
+        if stat.S_IMODE(path.stat().st_mode) != 0o600:
+            open_to_others.append(path.name)
+        if tags == {wants.get("flood")}:
+            counted = [int(line) for line in lines if line.isdigit()]
+            flooded |= counted == list(range(1, FLOOD_LINES + 1))
+    count = int(wants.get("terminals", 0))
+    own = [min(tags) for tags in by_session.values() if len(tags) == 1]
+    report.check(f"the text of each of the {count} terminals is saved in a file of its own",
+                 not (count and len(set(own)) == len(own) == count) and f"{len(own)} sessions, {len(set(own))} texts")
+    report.check("no file holds the text of another terminal", mixed)
+    report.check("no name of a file or folder has a space in it",
+                 [p.name for p in folder.rglob("*") if re.search(r"\s", p.name)])
+    report.check("a folder with a space in its name gives an underscore",
+                 not any(path.stem.endswith("_two_words") for path in texts) and "no file ends in _two_words")
+    report.check("a second save of the same terminal is a second file",
+                 not any(path.stem.endswith("_two_words_2") for path in texts) and "there is none")
+    report.check(f"the {FLOOD_LINES} lines are all in the saved text, in order", not flooded and "they are not")
+    report.check("only the operator may read the saved files", open_to_others)
+    report.check("no half written file is left", [path.name for path in texts if path.suffix != ".txt"])
+    log = (home / "Library/Logs/draken/draken.log").read_text(encoding="utf-8").splitlines()
+    saved = sum("text saved" in line for line in log)
+    report.check("the log has one line for each saved text", saved != len(texts) and f"{saved} lines, {len(texts)} files")
+    report.check("the log has no warning and no error", [line for line in log if re.search(r"\b(WARN|ERROR)\b", line)])
+    report.check("the log holds nothing that was typed", [line for line in log if re.search(r"q42|q\$|echo|seq ", line)])
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    options.add_argument("--full-screen", action="store_true", help="try full screen too; it takes the whole screen")
+    options = options.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
+    PLACE.mkdir(parents=True, exist_ok=True)
+    home, shells = Path(tempfile.mkdtemp(prefix="draken_qa_")), {}
+    try:
+        print("The copy is built. The first time takes some minutes.", flush=True)
+        program = build()
+        (home / ".config/draken").mkdir(parents=True)
+        (home / ".config/draken/config.toml").write_text(SETTINGS)
+        (home / ".zshrc").touch()
+        (home / "two words").mkdir()
+        print("The windows open now. They lie on top, but your keys and your mouse stay yours: do not click on them.",
+              flush=True)
+        report = Report()
+        drive(program, str(home), options.full_screen, report, shells)
+        report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
+        read_files(home, report)
+    except (CannotRun, OSError) as cause:
+        print(f"qa: {cause}", file=sys.stderr)
+        return 2
+    finally:
+        left_over(shells)
+        remove(home)
+    report.line(f"\n{report.passed} passed, {len(report.failed)} failed" + "".join(f"\n  {n}" for n in report.failed))
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

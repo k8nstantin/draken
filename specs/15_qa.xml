@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="15" name="15_qa" branch="15_qa">
+  <title>A QA that opens real windows and tries everything, with one command</title>
+
+  <source>GitHub issue 15 of k8nstantin/draken, ordered by the operator on 2026-12-24. Where this file and the issue differ, the issue holds. What the QA tries is written in specs/qa.xml and not here again.</source>
+
+  <wanted>
+    <item id="1">tools/qa/run.py runs the QA of specs/qa.xml whole and says what passed and what failed; it exits with 0 only when all passed.</item>
+    <item id="2">The program itself is not changed and gets no way in for scripts.</item>
+    <item id="3">It takes no keyboard, hears no real mouse, and touches no settings, saved texts, clipboard or running Draken of the operator.</item>
+    <item id="4">Afterwards nothing is left but target/qa.</item>
+  </wanted>
+
+  <left-out>
+    <item>Running it with each change, pictures of the windows, and a judgement of how they look.</item>
+  </left-out>
+
+  <files>
+    <file>tools/qa/run.py</file>
+    <file>tools/qa/script.rs</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">run.py copies the code of the checkout to target/qa/copy and the window library winit to target/qa/winit, and changes both copies at places it names word for word. A place that is not found stops it, with the file and the words, before anything is built.</step>
+    <step id="2">The changes: script.rs becomes a part of the module app; the script reaches the windows through the events of the app; the place of the mouse on the screen comes from the script; the app opens without the keyboard; and winit takes only mouse events that bear the number of the script.</step>
+    <step id="3">script.rs runs on a thread of its own. It makes events of the Mac for keys and buttons, gives them to the windows, waits until what it expects is there, at most some seconds, and prints one line for each check.</step>
+    <step id="4">run.py starts the copy with a home folder made for it, notes its shells and its memory, ends it when it takes longer than 10 minutes, then reads the saved texts and the log, and removes the home.</step>
+  </how>
+
+  <volume>12 windows and 78 terminals, 80 with the stack, and 486 checks. The build in target/qa takes about 1 GiB of the disk.</volume>
+
+  <checked>
+    <check id="1" of="1">A whole run on the operator's Mac ends with its report.</check>
+    <check id="2" of="1">A run of a copy in which something is broken on purpose fails and names it.</check>
+    <check id="3" of="2">git diff shows no change in src, Cargo.toml and Cargo.lock.</check>
+    <check id="4" of="3 4">The script checks that Draken never became the active app. After the run there is no process and no home folder of it.</check>
+  </checked>
+
+  <walked>
+    <case>The copy hangs or crashes: run.py ends it by its process id, reports what was printed until then, and exits with an error.</case>
+    <case>The operator moves the mouse: it is not heard. Only the part pointer needs the mouse at rest; after three tries it is reported as not tried.</case>
+    <case>The operator clicks on one of the windows: the Mac gives that window the keyboard, which the script reports as failed.</case>
+    <case>The screen is small: the windows are made to fit it, and the letters are 12 points.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">Nothing in src changes. script.rs lives in the copy only, below app, the edge.</answer>
+    <answer rule="policy-is-a-parameter">None is added to the program.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The four numbered checks. The tool is itself a test.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the operator ordered the issue.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked, and four runs of a throwaway script of the same kind on 2026-12-24.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: the copy lies in target/qa, which git ignores; full screen is tried only when asked for; the letters are 12 points.</answer>
+  </answers>
+</spec>
