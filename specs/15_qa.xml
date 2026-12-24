@@ -31,7 +31,7 @@
     <step id="4">run.py starts the copy with a home folder made for it, notes its shells and its memory, ends it when it takes longer than 10 minutes, then reads the saved texts and the log, and removes the home.</step>
   </how>
 
-  <volume>12 windows and 78 terminals, 80 with the stack. The build in target/qa takes about 1 GiB of the disk.</volume>
+  <volume>12 windows and 78 terminals, 80 with the stack, and 486 checks. The build in target/qa takes about 1 GiB of the disk.</volume>
 
   <checked>
     <check id="1" of="1">A whole run on the operator's Mac ends with its report.</check>
