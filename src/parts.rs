@@ -1,5 +1,6 @@
 //! The splits of a window: which terminals stand side by side, and how the width is shared out among them.
 
+use crate::layout::Layout;
 use crate::stack::Number;
 use crate::units::measure;
 
@@ -19,6 +20,15 @@ pub enum Side {
     Left,
     /// The one to the right.
     Right,
+}
+
+/// What of the splits lies at a place across a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Across {
+    /// The line behind the split with this place.
+    Line(usize),
+    /// The split of this terminal.
+    Split(Number),
 }
 
 /// The splits from left to right; none while one terminal has the whole window.
@@ -129,6 +139,22 @@ impl Parts {
         self.row.iter().enumerate().map(span).collect()
     }
 
+    /// What of the splits lies at a place across the window, in pixels; none where one terminal fills it. The lines
+    /// between the splits lie over them.
+    #[must_use]
+    pub fn at(&self, x: f32, layout: &Layout) -> Option<Across> {
+        if self.filled {
+            return None;
+        }
+        let spans = self.spans(layout.window[0]);
+        if let Some(line) = layout.line_at(x, spans.iter().map(|(_, span)| *span)) {
+            return Some(Across::Line(line));
+        }
+        let mut all = spans.into_iter();
+        all.find(|(_, [from, to])| (*from..*to).contains(&x))
+            .map(|(number, _)| Across::Split(number))
+    }
+
     /// Pulls the line behind the split with this place to a share of the width. The two beside it keep at least these
     /// shares, the others all of theirs.
     pub fn pull(&mut self, line: usize, to: f32, least: [f32; 2]) {
@@ -215,6 +241,29 @@ mod tests {
         assert_eq!((numbers(&parts), parts.split()), (vec![2, 5], true));
         parts.remove(5);
         assert!(!parts.split(), "the last one has the window again");
+    }
+
+    #[test]
+    fn a_place_is_on_a_line_or_in_a_split_and_in_neither_where_one_fills_the_window() {
+        let layout = Layout {
+            window: [900.0, 520.0],
+            scale: 1.0,
+        };
+        let mut parts = Parts::default().with(1, 2).with(2, 3);
+        for (x, there) in [
+            (0.0, Across::Split(1)),
+            (150.0, Across::Split(1)),
+            (300.0, Across::Line(0)),
+            (450.0, Across::Split(2)),
+            (600.0, Across::Line(1)),
+            (899.0, Across::Split(3)),
+        ] {
+            assert_eq!(parts.at(x, &layout), Some(there), "{x}");
+        }
+        assert_eq!(parts.at(900.0, &layout), None, "right of the window");
+        parts.filled = true;
+        assert_eq!(parts.at(450.0, &layout), None);
+        assert_eq!(Parts::default().at(450.0, &layout), None);
     }
 
     #[test]

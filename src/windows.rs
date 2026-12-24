@@ -100,8 +100,8 @@ impl Windows {
     }
 
     /// What a click through a window brings, at a place of it in pixels: a window behind and a terminal of it. With
-    /// Cmd that is the nearest window that lies there, with the terminal there. Without, the nearest letter that
-    /// shows there.
+    /// Cmd that is the nearest window that lies there, with the terminal there; one that is closing is passed over.
+    /// Without, the nearest letter that shows there.
     fn behind(
         &self,
         number: WindowNumber,
@@ -126,7 +126,11 @@ impl Windows {
                 continue;
             }
             if with_cmd {
-                return one.desk.lies(inside).map(|terminal| (one.number, terminal));
+                match one.desk.lies(inside) {
+                    Some(terminal) => return Some((one.number, terminal)),
+                    // It is closing.
+                    None => continue,
+                }
             }
             match one.desk.shows(inside, now) {
                 Showing::Letter(terminal) => return Some((one.number, terminal)),

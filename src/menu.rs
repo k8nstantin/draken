@@ -2,6 +2,7 @@
 
 use crate::commands::Command;
 use crate::config::Kind;
+use crate::control::{OFF, ON};
 use crate::look::Theme;
 use crate::shape::OneOf;
 use crate::sheet::{
@@ -48,10 +49,6 @@ const LINES: [(&str, &str, Command); 9] = [
 const SPLIT: &str = "Split screen";
 /// What the last line says in a window that is not split.
 const ALONE: &str = "Close this terminal"; // constant: see `LINES`
-/// What stands in the place of a key in the line of a switch that is on.
-const ON: &str = "on"; // constant: see `LINES`
-/// The same for one that is off.
-const OFF: &str = "off"; // constant: see `LINES`
 
 /// The answers to the question.
 static ANSWERS: [Line; 3] = [

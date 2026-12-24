@@ -11,6 +11,11 @@ const SLIDER: f64 = 200.0;
 /// How many steps a slider has at least. constant: fine enough to see.
 const STEPS: f64 = 50.0;
 
+/// What a switch that is on says, in the panel and in the menu. constant: the words of the panel
+pub const ON: &str = "on";
+/// What one that is off says.
+pub const OFF: &str = "off"; // constant: see `ON`
+
 /// A slider the mouse has hold of.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Slide {
@@ -154,7 +159,7 @@ pub fn told(name: &str, control: &Control, value: &Value) -> String {
             bytes(u64::try_from(*count).unwrap_or(0))
         }
         (Control::Number { .. }, _) => format!("{}{}", field(control, value), unit(name)),
-        (Control::Switch, Value::Boolean(on)) => if *on { "on" } else { "off" }.to_owned(),
+        (Control::Switch, Value::Boolean(on)) => if *on { ON } else { OFF }.to_owned(),
         _ => field(control, value),
     }
 }
@@ -332,6 +337,10 @@ mod tests {
             "16 MiB"
         );
         assert_eq!(told("notify", &Control::Switch, Value::Boolean(true)), "on");
+        assert_eq!(
+            told("notify", &Control::Switch, Value::Boolean(false)),
+            "off"
+        );
         assert_eq!(bytes(1_100), "1 KiB");
         assert_eq!(bytes(1_600), "1.5 KiB");
         assert_eq!(bytes(12), "12 bytes");

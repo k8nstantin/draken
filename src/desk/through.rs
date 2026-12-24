@@ -10,6 +10,7 @@ use crate::keys::Mods;
 use crate::layout::Under;
 use crate::mouse::Asked;
 use crate::outside::Spot;
+use crate::parts::Across;
 use crate::screen::Style;
 use crate::stack::Number;
 
@@ -84,21 +85,18 @@ impl Desk {
     }
 
     /// The terminal that lies at a place of the window in pixels, with or without a letter there: the split at that
-    /// place, and the selected one in a window that is not split, in the strip and on a line between two splits.
+    /// place, and the selected one in a window that is not split, in the strip and on a line between two splits. None
+    /// in a window that is closing: its terminals are gone.
     #[must_use]
     pub fn lies(&self, at: [f32; 2]) -> Option<Number> {
         let front = self.stack.front();
         let Under::Below([x, _]) = self.layout.under(at, self.bulge(), self.terminals.len()) else {
             return front;
         };
-        if !self.parts.split() || self.parts.filled {
-            return front;
+        match self.parts.at(x, &self.layout) {
+            Some(Across::Split(number)) => Some(number),
+            Some(Across::Line(_)) | None => front,
         }
-        let spans = self.parts.spans(self.layout.window[0]);
-        let on_line = self.layout.line_at(x, spans.iter().map(|(_, span)| *span));
-        let inside = |(_, [from, to]): &&(Number, [f32; 2])| (*from..*to).contains(&x);
-        let part = spans.iter().find(inside).map(|(number, _)| *number);
-        part.filter(|_| on_line.is_none()).or(front)
     }
 
     /// The left button came up in the selected terminal where it went down. With Cmd the window that lies behind
@@ -109,8 +107,11 @@ impl Desk {
         let moved = [at[0] - from[0], at[1] - from[1]];
         let far = moved.iter().any(|by| by.abs() > STILL * self.layout.scale);
         let with_cmd = mods.has(Mods::CMD);
-        let front = self.front_mut();
-        let own = front.is_some_and(|front| front.modes().mouse != Asked::Nothing);
+        // A window that began to close while the button was down has no terminal, and nothing goes through it.
+        let Some(front) = self.front_mut() else {
+            return;
+        };
+        let own = front.modes().mouse != Asked::Nothing;
         if far || !self.config.click_through || (own && !with_cmd) {
             return;
         }
