@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- How Draken is tried in real windows. It is run whole with one command; tools/qa does what stands here. -->
+<qa name="qa">
+  <title>Draken tried as a person would, in real windows with real shells</title>
+
+  <run>
+    <command>tools/qa/run.py</command>
+    <command with="full screen, which takes the whole screen for some seconds">tools/qa/run.py --full-screen</command>
+    <when>Before a change of the windows, the mouse, the keys, the splits or the saving is called done, and whenever the operator asks for a QA.</when>
+    <needs>A Mac with a screen, and the libraries of Cargo.lock already fetched. No permission of the Mac is asked for.</needs>
+    <answer>One line for each check, then how many passed and the names of those that failed. It exits with 0 only when all passed. What failed is reported to the operator as it stands: first it is found out whether Draken or the script is at fault.</answer>
+  </run>
+
+  <setting>
+    <windows>12</windows>
+    <terminals>78: window 1 has one, window 2 is split in 2, window 3 in 3, and so on to window 12 with 12.</terminals>
+    <build>The code as it lies in the checkout, built as the app is built, in target/qa. A slower build answers late and fails for that alone.</build>
+    <home>A folder made for the run and removed after it. The operator's settings, saved texts, log and shell files are not read and not written. The clipboard is not used.</home>
+    <keyboard>The windows lie on top but never take the keyboard, and real clicks and moves of the mouse are not heard.</keyboard>
+  </setting>
+
+  <tried>
+    <part id="open">Each window opens in front, with its splits. A command typed in each terminal comes out there and in no other.</part>
+    <part id="click-splits">In each window a click selects the first, the middle and the last split, and typing goes there.</part>
+    <part id="click-through">Cmd-click through the glass from window 12 down to window 1: the window that lies there comes, with the split under the mouse, and typing goes to it. A plain click on a letter that shows through brings that window.</part>
+    <part id="mark">A drag marks the text, also when it rests later. With Shift it may rest first. A double click marks a word. The window stays where it is.</part>
+    <part id="move">Each window is held in the middle and moved: it follows while the button is down, keeps its size, and stays when the button is up.</part>
+    <part id="resize">Window 1 and window 3 are resized from all eight edges and corners, larger and smaller, every other window from one of them. The opposite edge stays. The shells know their new size.</part>
+    <part id="smallest">A window pulled far too small stops at 240 x 120 points with its other corner in place, and comes back.</part>
+    <part id="pointer">Under the real mouse, if that rests: the hand, the arrows of the edges and corners, and the plain arrow after it.</part>
+    <part id="mouse-program">A program that asked for the mouse hears a click and a drag. Held still, the window moves and the program hears nothing.</part>
+    <part id="menu">A right click opens the menu, and a hold beside it moves no window.</part>
+    <part id="much-output">A window is resized while 400,000 lines come out, and all of them arrive.</part>
+    <part id="stack">Cmd-T stacks two more terminals in window 1, Cmd-1 to Cmd-3 select them, Cmd-W asks and closes one alone.</part>
+    <part id="save">Cmd-S saves the text; a second time it makes a second file; a folder with a space in its name gives an underscore; the 400,000 lines are all in the file.</part>
+    <part id="other-screen">When a second screen is connected, a window is carried there and back.</part>
+    <part id="full-screen">Only when asked for: a window that fills the screen cannot be grabbed, takes typing, and is where it was afterwards.</part>
+    <part id="end">Every terminal still works. Cmd-Q asks; y saves the text of every terminal and ends Draken with 0. No shell is left over.</part>
+    <part id="files">After the end: each terminal has its own file with its own text and with no other's. No name has a space, only the operator may read the files, and the log has one line for each saved text, no warning, no error and nothing of what was typed.</part>
+  </tried>
+
+  <not-seen>
+    <item>Whether holding and dragging feels right, and how the pointer looks while a real button is down: only a hand can tell.</item>
+    <item>The strip at the top, which the Mac drags with the real mouse; copying and pasting, which would use the operator's clipboard; notifications; and changing between Draken and other apps.</item>
+    <item>How the picture looks. The tests of the repository check what is drawn.</item>
+  </not-seen>
+
+  <kept>When Draken gets something new that a person does in a window, a part is added here and in tools/qa/script.rs with the same change.</kept>
+</qa>
