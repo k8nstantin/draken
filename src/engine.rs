@@ -380,6 +380,8 @@ mod tests {
             ended: OnceLock::new(),
             to_program: OnceLock::new(),
             told: Mutex::new((told, SIZE)),
+            token: String::new(),
+            at_prompt: AtomicBool::new(false),
             wake: Arc::new(|| {}),
             keeper: sync_channel(1).0,
         }));
