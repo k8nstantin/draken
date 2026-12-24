@@ -126,6 +126,7 @@ impl Desk {
             themes: themes(colours, &self.config.stack_monsters),
             has_text: open.has_text,
             split: self.parts.split(),
+            click_through: self.config.click_through,
         }
     }
 

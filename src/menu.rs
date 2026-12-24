@@ -33,13 +33,14 @@ struct Line {
 }
 
 /// The lines of the menu.
-const LINES: [(&str, &str, Command); 8] = [
+const LINES: [(&str, &str, Command); 9] = [
     ("Copy", "⌘C", Command::Copy),
     ("Paste", "⌘V", Command::Paste),
     (SPLIT, "⌘D", Command::Split),
     ("New window", "⌘N", Command::NewWindow),
     ("New terminal", "⌘T", Command::NewTerminal),
     ("Save the text", "⌘S", Command::Save),
+    ("Click through", ON, Command::FlipClickThrough),
     ("Settings", "⌘,", Command::Settings),
     ("Close this split", "⌘W", Command::Close),
 ];
@@ -47,6 +48,10 @@ const LINES: [(&str, &str, Command); 8] = [
 const SPLIT: &str = "Split screen";
 /// What the last line says in a window that is not split.
 const ALONE: &str = "Close this terminal"; // constant: see `LINES`
+/// What stands in the place of a key in the line of a switch that is on.
+const ON: &str = "on"; // constant: see `LINES`
+/// The same for one that is off.
+const OFF: &str = "off"; // constant: see `LINES`
 
 /// The answers to the question.
 static ANSWERS: [Line; 3] = [
@@ -87,6 +92,8 @@ pub struct Offer<'a> {
     pub has_text: bool,
     /// Whether the window is split.
     pub split: bool,
+    /// Whether a click with Cmd goes through the glass.
+    pub click_through: bool,
 }
 
 /// What a sheet is drawn with, and what it stands in.
@@ -114,13 +121,14 @@ pub enum Way {
 }
 
 /// The lines as they are now.
-fn lines_of(offer: &Offer<'_>) -> [Line; 8] {
+fn lines_of(offer: &Offer<'_>) -> [Line; 9] {
     LINES.map(|(says, key, command)| {
         let is_faint = command == Command::Copy && !offer.has_text;
         let is_alone = command == Command::Close && !offer.split;
+        let is_off = command == Command::FlipClickThrough && !offer.click_through;
         Line {
             says: if is_alone { ALONE } else { says },
-            key,
+            key: if is_off { OFF } else { key },
             act: (!is_faint).then_some(Act::Command(command)),
         }
     })
@@ -172,7 +180,8 @@ pub fn menu(menu: Menu, ground: Ground, offer: &Offer<'_>, lit: Option<&Act>) ->
     let with_themes = width_of(SPLIT, cell[0]) + THEME * scale * measure(offer.themes.len());
     let widest = longest.fold(with_themes, f32::max) + 4.0 * cell[0];
     let wide = (widest + 2.0 * SIDE * scale).min(window[0]);
-    let mut sheet = Sheet::new(menu.place([wide, whole / scale * unit], ground), ink);
+    // As high as its lines, and in a lower window as high as that: said so, that no rounding makes it higher.
+    let mut sheet = Sheet::new(menu.place([wide, whole.min(window[1])], ground), ink);
     let [left, top, ..] = sheet.place;
     let (left, inner) = (left + SIDE * scale, wide - 2.0 * SIDE * scale);
     colours(&mut sheet, [left, top, inner], unit, (offer.colours, ink));
@@ -379,13 +388,14 @@ mod tests {
             themes: themes(&COLOURS, &[Kind::Slime, Kind::Squid]),
             has_text: true,
             split: true,
+            click_through: true,
         }
     }
 
-    /// The lines nine arrows lead to, one after the other.
+    /// The lines ten arrows lead to, one after the other.
     fn through(offer: &Offer<'_>, way: Way) -> Vec<Command> {
         let mut lit = None;
-        let all = (0..9).map(|_| {
+        let all = (0..10).map(|_| {
             lit = step(lit.as_ref(), way, offer);
             let Some(Act::Command(command)) = &lit else {
                 panic!("no line is lit");
@@ -428,13 +438,13 @@ mod tests {
         let ground = ground([2_000.0, 1_800.0]);
         let place = |opens| menu(opens, ground, &offer(), None).place;
         let [.., wide, high] = place(Menu::Mouse([100.0, 200.0]));
-        // 366 points of rows; the line with the themes is the widest: 16 letters, 6 monsters and the sides.
-        assert_eq!([wide, high], [632.0, 732.0]);
+        // 400 points of rows; the line with the themes is the widest: 16 letters, 6 monsters and the sides.
+        assert_eq!([wide, high], [632.0, 800.0]);
         for (at, left_top) in [
             ([100.0, 200.0], [100.0, 200.0]),
             ([1_900.0, 200.0], [1_268.0, 200.0]),
-            ([100.0, 1_700.0], [100.0, 968.0]),
-            ([1_900.0, 1_700.0], [1_268.0, 968.0]),
+            ([100.0, 1_700.0], [100.0, 900.0]),
+            ([1_900.0, 1_700.0], [1_268.0, 900.0]),
             ([100.0, 10.0], [100.0, 56.0]),
         ] {
             assert_eq!(place(Menu::Mouse(at))[..2], left_top, "{at:?}");
@@ -452,20 +462,21 @@ mod tests {
             Command::NewWindow,
             Command::NewTerminal,
             Command::Save,
+            Command::FlipClickThrough,
             Command::Settings,
             Command::Close,
             Command::Copy,
         ];
         assert_eq!(through(&offer(), Way::Down), wanted);
         wanted.reverse();
-        assert_eq!(through(&offer(), Way::Up)[..8], wanted[1..]);
+        assert_eq!(through(&offer(), Way::Up)[..9], wanted[1..]);
         let without = Offer {
             has_text: false,
             ..offer()
         };
         let without = through(&without, Way::Down);
         assert_eq!(without[..2], [Command::Paste, Command::Split]);
-        assert_eq!(without[7], Command::Paste, "around, past Copy");
+        assert_eq!(without[8], Command::Paste, "around, past Copy");
     }
 
     #[test]
@@ -475,5 +486,22 @@ mod tests {
         let to = |way| step(Some(&theme), way, &offer);
         assert_eq!(to(Way::Down), Some(Act::Command(Command::NewWindow)));
         assert_eq!(to(Way::Up), Some(Act::Command(Command::Paste)));
+    }
+
+    #[test]
+    fn the_line_of_the_switch_says_whether_it_is_on() {
+        let key = |offer: &Offer<'_>| {
+            let lines = lines_of(offer);
+            let says: Vec<_> = lines.iter().map(|line| line.says).collect();
+            assert_eq!(says[5..8], ["Save the text", "Click through", "Settings"]);
+            assert_eq!(lines.len(), 9);
+            lines[6].key
+        };
+        assert_eq!(key(&offer()), "on");
+        let off = Offer {
+            click_through: false,
+            ..offer()
+        };
+        assert_eq!(key(&off), "off");
     }
 }

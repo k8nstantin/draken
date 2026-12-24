@@ -1,8 +1,12 @@
 //! The click through the glass: what shows through and is clicked comes to the front.
 
+use draken::commands::Command;
+use draken::config::{Config, Tab};
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
 use draken::outside::Select;
+use draken::pace::Seen;
+use draken::sheet::{Act, Shows};
 
 use super::support::several::Several;
 use super::support::table::Table;
@@ -216,4 +220,251 @@ fn each_window_counts_its_own_pixels() {
     assert_eq!(several.front(), 2);
     several.click([x * 2.0, y * 2.0]);
     assert_eq!(several.front(), 1);
+}
+
+/// Two clear windows as in `two`, or with these settings. The second one is in front; a place of the first one is
+/// 100 pixels further left and 60 further up in it.
+fn clear(more: &str) -> Several {
+    two(&format!("background_opacity = 0.0\n{more}"))
+}
+
+/// A click with Cmd in the window with the keys.
+fn cmd_click(several: &mut Several, at: [f32; 2]) {
+    several.drag(at, at, Mods::CMD);
+}
+
+/// The program of a shell asks for the clicks of the mouse.
+fn takes_the_mouse(several: &mut Several, index: usize) {
+    let shell = several.shell(index);
+    let mut puppet = shell.lock().unwrap();
+    puppet.screen.modes.mouse = Asked::Clicks;
+    puppet.screen.modes.mouse_writing = Writing::Sgr;
+    puppet.output = true;
+    drop(puppet);
+    several.pass(std::time::Duration::from_secs(1));
+    several.sent();
+}
+
+#[test]
+fn a_click_with_cmd_anywhere_on_a_window_behind_brings_it() {
+    for (at, why) in [
+        (there(30.0, 12.0), "an empty row"),
+        (there(20.0, 6.0), "a letter of it"),
+        ([720.0, 240.0], "its right margin"),
+        ([300.0, 455.0], "its lower margin"),
+        (cell(1.0, 0.0), "where the front has a letter of its own"),
+    ] {
+        let mut several = clear("");
+        cmd_click(&mut several, at);
+        assert_eq!(several.front(), 1, "{why}");
+        assert_eq!(
+            several.orders.last(),
+            Some(&(1, draken::desk::Order::Front))
+        );
+    }
+    // The first window further right and lower than the second: its strip and its left margin lie under that one.
+    for (at, why) in [
+        ([150.0, 50.0], "its strip"),
+        ([54.0, 340.0], "its left margin"),
+    ] {
+        let mut several = clear("");
+        several.windows.moved(1, [450.0, 300.0]);
+        cmd_click(&mut several, at);
+        assert_eq!(several.front(), 1, "{why}");
+    }
+    let mut several = two("background_opacity = 1.0");
+    cmd_click(&mut several, there(30.0, 12.0));
+    assert_eq!(several.front(), 1, "through a solid front");
+}
+
+#[test]
+fn a_program_with_the_mouse_keeps_a_plain_click_and_hears_nothing_of_one_with_cmd() {
+    let mut several = clear("");
+    takes_the_mouse(&mut several, 1);
+    let at = there(30.0, 12.0);
+    several.click(at);
+    assert_eq!(several.front(), 2, "a plain click is the program's");
+    let sent = several.sent();
+    assert_eq!(sent[1].matches("\x1b[<0;").count(), 2, "press and release");
+    assert_eq!(sent[0], "");
+    cmd_click(&mut several, at);
+    assert_eq!(several.front(), 1);
+    assert_eq!(several.sent(), ["", ""], "no program hears of it");
+}
+
+#[test]
+fn a_plain_click_beside_the_letters_of_a_window_behind_brings_nothing() {
+    let mut several = clear("");
+    for at in [there(30.0, 12.0), [720.0, 240.0], cell(1.0, 0.0)] {
+        several.click(at);
+        assert_eq!(several.front(), 2, "{at:?}");
+    }
+    several.click(there(20.0, 6.0));
+    assert_eq!(several.front(), 1, "on a letter it does, as before");
+}
+
+/// Three windows of 824 x 520 points: the third in front at 200, 150; the second at 400, 260; the first at 300, 200.
+fn three_windows() -> Several {
+    let mut several = clear("");
+    several.cmd('n');
+    several.windows.moved(3, [200.0, 150.0]);
+    several.pass(std::time::Duration::from_secs(1));
+    assert_eq!(several.windows.order(), [3, 2, 1]);
+    several
+}
+
+#[test]
+fn of_several_windows_behind_the_nearest_one_at_the_place_comes() {
+    let both = [250.0, 150.0];
+    let only_the_first = [120.0, 150.0];
+    let none = [50.0, 250.0];
+    for (at, front, why) in [
+        (both, 2, "the second lies over the first there"),
+        (only_the_first, 1, "left of the second"),
+        (none, 3, "left of both"),
+    ] {
+        let mut several = three_windows();
+        cmd_click(&mut several, at);
+        assert_eq!(several.front(), front, "{why}");
+    }
+    let mut several = three_windows();
+    let now = several.now;
+    several.windows.seen(2, Seen::Not, now);
+    cmd_click(&mut several, both);
+    assert_eq!(several.front(), 1, "a covered window is passed over");
+    let mut several = three_windows();
+    several.windows.seen(1, Seen::Not, now);
+    cmd_click(&mut several, only_the_first);
+    assert_eq!(
+        several.front(),
+        3,
+        "and nothing comes where only that one lies"
+    );
+}
+
+#[test]
+fn a_split_window_comes_whole_with_the_split_that_was_clicked() {
+    for (x, part) in [(100.0, 1), (400.0, 2), (700.0, 3), (100.0, 1)] {
+        let mut several = clear("");
+        several.keys_go_to(1);
+        several.cmd('d');
+        several.cmd('d');
+        // Another one is selected than the one that will be clicked.
+        let other = if part == 1 {
+            [700.0, 300.0]
+        } else {
+            [100.0, 300.0]
+        };
+        several.click(other);
+        assert_ne!(several.desk(1).order()[0], part);
+        several.keys_go_to(2);
+        cmd_click(&mut several, [x - 100.0, 300.0 - 60.0]);
+        assert_eq!(several.front(), 1, "{x}");
+        assert_eq!(several.desk(1).order()[0], part, "{x}");
+        let mut all = several.desk(1).order().to_vec();
+        all.sort_unstable();
+        assert_eq!(all, [1, 2, 3], "all its splits are there");
+    }
+}
+
+#[test]
+fn a_drag_with_cmd_brings_nothing_and_marks_text() {
+    let mut several = clear("");
+    let at = there(30.0, 12.0);
+    several.drag(at, [at[0] + 60.0, at[1]], Mods::CMD);
+    assert_eq!(several.front(), 2);
+    let selects = std::mem::take(&mut several.shell(1).lock().unwrap().selects);
+    assert!(matches!(selects[..], [Select::From(..), Select::To(_)]));
+}
+
+#[test]
+fn switched_off_no_click_goes_through_the_glass() {
+    let mut several = clear("click_through = false");
+    for at in [there(30.0, 12.0), there(20.0, 6.0), cell(1.0, 0.0)] {
+        cmd_click(&mut several, at);
+        assert_eq!(several.front(), 2, "with Cmd {at:?}");
+    }
+    several.click(there(20.0, 6.0));
+    assert_eq!(several.front(), 2, "a plain click on a letter");
+    // In one window too: the letter of a terminal behind.
+    let mut table = Table::new("background_opacity = 0.5\nclick_through = false");
+    table.cmd('t');
+    table.settle();
+    table.show(0, &["one", "", "one"]);
+    table.show(1, &["two"]);
+    table.frame();
+    for mods in [Mods::NONE, Mods::CMD] {
+        table.click_with(Button::Left, behind(1.0, 1.0, 2.0), mods);
+        assert_eq!(table.desk.order(), [2, 1]);
+    }
+}
+
+/// The key that stands in the line of the switch in the open menu.
+fn switch_says(table: &Table) -> String {
+    let sheets = table.desk.sheets();
+    let texts = sheets[0].pieces.iter().filter_map(|one| match &one.shows {
+        Shows::Text(text, _) => Some(text.clone()),
+        Shows::Fill(..) | Shows::Patch(_) | Shows::Frame(_) | Shows::Face(..) => None,
+    });
+    let mut after = texts.skip_while(|text| text != "Click through");
+    after.nth(1).expect("the line of the switch")
+}
+
+#[test]
+fn the_line_of_the_menu_flips_the_switch_and_says_how_it_stands() {
+    let mut table = Table::new("");
+    let at = [100.0, 100.0];
+    table.right_click(at);
+    assert_eq!(switch_says(&table), "on");
+    table.choose(&Act::Command(Command::FlipClickThrough));
+    table.settle();
+    assert!(table.desk.sheets().is_empty(), "the menu is closed");
+    assert!(!table.desk.config().click_through);
+    table.right_click(at);
+    assert_eq!(switch_says(&table), "off");
+    // Without selected text the arrows reach it as the sixth line.
+    for _ in 0..6 {
+        table.press(Key::Down, "", Mods::NONE);
+    }
+    table.press(Key::Return, "\r", Mods::NONE);
+    table.settle();
+    assert!(table.desk.sheets().is_empty());
+    assert!(table.desk.config().click_through);
+    assert_eq!(table.sent(0), "", "the program hears nothing of it");
+}
+
+#[test]
+fn the_switch_is_remembered_and_the_other_windows_follow() {
+    let mut several = clear("");
+    let now = several.now;
+    several.desk(2).command(Command::FlipClickThrough, now);
+    several.pass(std::time::Duration::from_secs(1));
+    assert!(!several.desk(1).config().click_through, "the other window");
+    cmd_click(&mut several, there(30.0, 12.0));
+    assert_eq!(
+        several.front(),
+        2,
+        "it is off in the window that was not asked"
+    );
+    let kept = several.world.state.lock().unwrap().look.clone();
+    assert!(kept.unwrap().contains("click_through = false"));
+    // Draken started again in the same world.
+    let mut table = Table::in_world(std::sync::Arc::clone(&several.world));
+    table.open();
+    table.settle();
+    assert!(!table.desk.config().click_through);
+}
+
+#[test]
+fn the_switch_stands_once_in_the_tab_glass_and_a_wrong_value_is_not_taken() {
+    let about = Config::about();
+    let own: Vec<_> = about
+        .iter()
+        .filter(|one| one.name == "click_through")
+        .collect();
+    assert_eq!(own.len(), 1);
+    assert_eq!(own[0].tab, Tab::Glass);
+    assert!(Config::default().click_through, "on at the start");
+    let table = Table::new("click_through = \"yes\"");
+    assert!(table.desk.config().click_through, "the start value holds");
 }

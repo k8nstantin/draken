@@ -21,9 +21,8 @@ pub enum Order {
     NewWindow,
     /// The next window comes to the front.
     NextWindow,
-    /// The operator clicked on clear glass at this place of the window, in pixels: what shows there comes to the
-    /// front, if it is a terminal of another window.
-    Through([f32; 2]),
+    /// The operator clicked through the glass: what is behind the window there comes to the front.
+    Through(Click),
     /// End Draken, as the operator ordered; something may have to be asked first.
     Quit,
     /// Every terminal of Draken closes, as the operator answered; with true their text is saved first.
@@ -32,4 +31,13 @@ pub enum Order {
     Exit,
     /// Come to the front and take the keys.
     Front,
+}
+
+/// A click through the glass of a window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Click {
+    /// The place in the window, in pixels.
+    pub at: [f32; 2],
+    /// Whether Cmd was held: then the nearest window that lies there comes, else only a terminal whose letter shows.
+    pub with_cmd: bool,
 }

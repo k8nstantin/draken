@@ -1,19 +1,19 @@
 # Review of windows
 
-file: config.example.toml 04dc942bf8110d7868c0688dab17dcf00e9885cf00abde36e8199fb45d453bac
+file: config.example.toml 15c64b4b9171027d26e836eed25c71ec047b04e7592e44417fb39f134c78613e
 file: src/app.rs 132faf8676b9968339f11dfe41d2789759d449940eff633b1c7a349b3bc8ba11
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
 file: src/cells.rs a3e65f6fe8468f2216cd278ab10e53305e5ac58e11bb2e0ca25a3995859332da
 file: src/choices.rs 3b1d8a70eaa730b50e4007b52150f5baaa95805d6eb518b229a66f0dcea74b1d
-file: src/commands.rs d4849db71519d15b211f8aabb52a2b31c1b7bc92e842381efcbc851272accbbe
+file: src/commands.rs 9eb46c288c6a0153b1b4530bda057145175426e4dff2145cfb73f85127ac08e2
 file: src/compose.rs 5032f6b615540f6bc1ab366f8286b10253644e65c5b05a111dd5e0657972b43a
 file: src/compose/above.rs 4d7cd63d9f77130a73841e802328f7fd9b064abff483a8c06943a8b578905a9f
 file: src/compose/borders.rs 09ea23cc9f5d17c2d2889ed9d0757d2f4727a9cf0fbf01c7c7ad71b6c202404b
 file: src/compose/monsters.rs e9258cbf2c6c207248899a23bc8306b98ff872cc03403e95e7aac2b219dbafe9
 file: src/compose/sheets.rs dedd440a78aaedabd21fb7ab3178f963f5253c8b14b0488d3865bfc460eb7f90
 file: src/compose/terminal.rs 929ce8f6f99e004eb5196b88148c7b0e87d490905f70dc15c66e5e52736ede8b
-file: src/config.rs bd430e2e19e91cad6a3dd0ab1acce6af1a781271fe9ed66aad0facc003474faf
+file: src/config.rs 007fba8ca02fc6a831d49756c4f93900a61fc2fbffe26c99accef3ed2b956359
 file: src/control.rs 1cfe2b2e6d0d1e3037c0d12b765311a83009dff91bec84849a46e0f0a5acf147
 file: src/copying.rs 82eaa95910f50b6d88b03a38095b542ba4fdef8d8f56ce8d2b6136400fcb81d8
 file: src/curve.rs b19d17f4061a818ab0d461af6d4e3073c95b8bf52fc7903b0468f636e3ad792f
@@ -21,17 +21,17 @@ file: src/decode.rs 680bb5a9ba7290e112b0742c5550ba617b5528a91478733d44b4ad6ea083
 file: src/desk.rs b170eecf2a99c19959b138dc2d83238b98dce97e6182d200db6eac97748a63a4
 file: src/desk/answers.rs addae12103f774bad937085b11bed7570142def2c41ed471919d338bf577b92c
 file: src/desk/asking.rs b3ac50c69e163f2a6c942ede71136d47c1ce3011063dd23839ad73d8d245c4f3
-file: src/desk/commands.rs e4cc8fab3daa6f1e6bb3cccee40bd6c33ac5aec045bca0d9d7c023e08dd8ae59
+file: src/desk/commands.rs be0d7e0a03070eb0a675c63da1a95b8082a757248b0bf7c89e7cf0c6b830285d
 file: src/desk/ending.rs 9b1186350d4bfbf3f5d1f400f8c4720277b026a714486bd90ff496a6f49c536c
 file: src/desk/keyboard.rs c6a414bc9f08524afa32ca0ec51b1a72089f2c749f3a6555c5ac53ac41e13c28
-file: src/desk/orders.rs 86d3bf3e564801fa2161283d66aa5d6e36a722dd7e597b3d80b3df7d0f86c2b0
+file: src/desk/orders.rs 34ff08ae92a37d127e254b8ab3715e65e143329d1b11d6f7c4e8ad0d3fed2815
 file: src/desk/painting.rs 55811e46a83460dfad3d2556ca8fbf717e224f4972aa86040b8224fa7d29bb4f
 file: src/desk/pointer.rs d52c85f8bf685d9c2b815b27acea69eab4807762d83a6b0d189f178689772f0a
 file: src/desk/remembering.rs 4604e9a7b7c5ea0c471c23d5441831f5011e23dcf68ac54e5aaf589a4974729b
 file: src/desk/rooms.rs 0cae8cac09f3dbc0da96b021e0829bc7544e626e808964617f46c91acd8b2c03
-file: src/desk/sheets.rs 5d9763b8f02754cc25eaf14a7dbb49511085d7500462ad9884f77c0496baea54
+file: src/desk/sheets.rs bbd91653626a5832d7a06857d37140911bb66f2296574dfce7060cdb23712fdc
 file: src/desk/shells.rs 4e752e5271e0cc14f763537cc13b985c94c764c2dc8427c778d82e9fcd11b7e5
-file: src/desk/through.rs c73f9741d21a0346c9902af35bcf5590dbc712b4a7486df0711e0344fe5ee8bc
+file: src/desk/through.rs d86c36dcd3e4647a5a1533d43c8c7904279549f5e6f5a7b2c134780147fa509d
 file: src/desk/timing.rs d2143e23b21d739b7ff6af5b647870850df3bb7d635ea4f362ed16f82ece80eb
 file: src/engine.rs 24682e7b084847711545dcccc9616c45d2e03b4296640e2630caa1e5d110c94f
 file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe791bb
@@ -57,7 +57,7 @@ file: src/log.rs 9f09861e898b6c46e471171fa5767a575e5290442878ce8e6f1a4212589deb0
 file: src/look.rs 8a4b9ca2550fee18a3b023305924ff5540d49e40538d6b83254a3127529e83f5
 file: src/mac.rs 688b0c0d53630fad55a59de1a4b45e2e08cf9dd1cb8929cb0a6c14d006b45c1d
 file: src/main.rs 87da0e80a09b936aa89be9e3820d219bd2c1529b26b2bb580f66cca43527c0fb
-file: src/menu.rs f23ff8366e38207f958cd0bae05b57195276d28079daae200858fde451738f1d
+file: src/menu.rs e502749727bcaa9a4b107f88faac71545e1214bad838c5235eba7a1ef350e068
 file: src/monster.rs 2d50e895e55694aefaef69a8d14a03d7d7352d7eb727ea100bca3c971f689056
 file: src/mood.rs 8ccafeba3246e1ed812a73a9f9799312e06f4d0439a39451dfde28b2416cc2c7
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
@@ -89,7 +89,7 @@ file: src/terminal.rs 1d5d3f314d2f8af96c44c102014fb973d7af72c6d88414c6579335ea89
 file: src/theme.rs 12906848fad64d7e3192011c9654f328e62431b1fb990a0fec4bf0ba2ea1df4b
 file: src/units.rs 9afa46bf3d0fcacca9608a2e03cb762fb09de55e07f592d6c8872fef6d2860ab
 file: src/view.rs 2a02210919e392c7dd0f6bba06b4fbd439b5e523455abd233df5667d91c2d32f
-file: src/windows.rs 46033f99bc91771c37fc42b381d468f9fdaea93c4cceee3b50f7900fb19bc442
+file: src/windows.rs f55d52af81c4a1d850dbf4c6fa1f4a84361d5d0a4fbc562f06fed78b10edfa9c
 file: tests/budgets/live.rs 574b5db68189f7dec294848008a6f6bc39c6f7075a46643e7186d760c79a3230
 file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf47201b4a587435f3
 file: tests/budgets/speed.rs 48c38ede3d72b15d6fb0a55d205e305d86509820e50dea711622d467ec45d987
@@ -107,12 +107,12 @@ file: tests/whole/glass.rs ca7e8eac86e0ba58e4da53b1f26ce86428531c210c2cb039c3a29
 file: tests/whole/laying.rs 66bfba17fcc53f79eec54e605edf5d40d1cb58765c71012356a4ca55d3549fcb
 file: tests/whole/logging.rs 1c56d0f5c508c2e55023eb87c0f830150baa7da274d16a0ddd177cc9cc129a93
 file: tests/whole/main.rs 67eac69f77e8dd18bf847436f77414815bafda9b157702de589be9d4223c0b47
-file: tests/whole/menu.rs 1e72309d428bda92a3468423e37791e9a35e69ef18c60dc23fd9c7cc8cf555c3
+file: tests/whole/menu.rs 6bcbb835c2fce8b788673b52ed73f4da2dba7fda84228188c08b3fe80443d57f
 file: tests/whole/naming.rs 935bc164ee71caf8b82e6752619aeeabbca80c44dce516960a344fab8ccf78e5
 file: tests/whole/old_lines.rs f2d7b8f9c289127d407c22ac580eace6df0095f8facc635c688a6f9d5c738a70
 file: tests/whole/panel.rs 4177bb456370a8dad67c3cf3944e9437b30356326a704eb77366d768e0dc5a55
 file: tests/whole/picture.rs 06b511ac9a5d15db849fcb36a8741551d88eaaa5d8692610c4116808d0810e31
-file: tests/whole/rightclick.rs 4bc15adae99a671df3a3b2ff9df8750c689e8224ab07930ce945a6feccc0c41e
+file: tests/whole/rightclick.rs ed3712ab1d88ad582ff7dfef0e2ea23346086fe3a1506b6e834c69dfa4a9b6d8
 file: tests/whole/settings.rs a77d6b0fde49e09ea712c7f9ef34e3f621d1e83c375326ef023826939e0597ae
 file: tests/whole/signs.rs 4b251428aae9e434d4e9b603877bff9c2e4cd60dc19b1013d94db9540cfc175f
 file: tests/whole/splits.rs c86daa9d4a844cd879b3a0144ef4cf0ca5fe796873a6ef14c06dde84c4c7b084
@@ -124,7 +124,7 @@ file: tests/whole/support/several.rs 38baefea3be2b9402fa8e578612e88beaa80bb45c88
 file: tests/whole/support/table.rs 3daf35dabeda5510a2cf9eb5e50aa20dc613aedcf47ee77f36e93813551cba89
 file: tests/whole/support/text.rs a24318761f4df19e863a59c2ecaa1cb30705189232cc4b77bd53d34a35938bba
 file: tests/whole/support/world.rs 9aa8cff5aed364aa5773b52d6b8b2c70fc5c6acf6aa49a26c0ccc2bcfd229d6a
-file: tests/whole/through.rs df335793487f89d07517f8581ab01117a59acb4af5087e0c91524acab253dad3
+file: tests/whole/through.rs 44db6e7c0902468503b10038033f7dc470d337f837083e2e0a6dcc0a9ce246a5
 file: tests/whole/trouble.rs 9c3d0c44c48e4660c2b84994201f1833c267fdf26ede63313f8983929e51d291
 file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff33372104883664e2b240cb
 file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c551454901060ba0a7
@@ -133,22 +133,22 @@ file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c5514
 - [ok] decisions-are-pure: src/parts.rs:116 rows of splits, fire, bar, menu, panel, saved names and the place of a new window are functions of plain values with tests of their own; when the keeper tidies up is its one wait, and it is a constant
 - [ok] every-effect-behind-a-seam: src/outside.rs:220 shells, files, clipboard, saving and notices go through Outside and Shell, which tests/whole counts, fails and holds; free bytes are asked through Free, which the tests of past replace
 - [ok] dependencies-point-one-way: src/windows.rs:9 windows uses desk, app uses windows; parts, fire, bar, menu and panel use nothing outside the core; past, keeper and engine are the edge and none of the core uses them
-- [ok] names-say-what-it-is: src/desk/through.rs:19 Letter, Behind and Solid say what a place shows; Bar, Page, Seam, Stretch, Several each have their sentence
+- [ok] names-say-what-it-is: src/desk/through.rs:21 Letter, Behind and Solid say what a place shows; Bar, Page, Seam, Stretch, Several each have their sentence
 - [breach] types-say-what-it-is: src/sheet.rs:173 orders, targets of the mouse, tabs and reasons are enums, but some new functions take plain values of one type side by side: middle and letters_in here, whole in shape.rs, whole_lines in keeper.rs, the bar and the drawn boxes
 - [ok] no-second-copy: src/layout.rs:127 where a terminal behind the front is drawn stands once, for the picture and for the click through it; a script that looks for equal lines found one copy, shortening a text, and it is one function in sheet.rs now
-- [ok] written-once: src/config.rs:251 every new number is a parameter in config.rs or a named constant with its reason beside it
-- [ok] units-in-the-name: src/config.rs:221 new parameters end in _bytes, _secs or _ms, fire_width and font sizes are points and their text says so
+- [ok] written-once: src/config.rs:253 every new number is a parameter in config.rs or a named constant with its reason beside it
+- [ok] units-in-the-name: src/config.rs:223 new parameters end in _bytes, _secs or _ms, fire_width and font sizes are points and their text says so
 - [ok] errors-are-typed: src/outside.rs:52 why old lines went is an enum; the words inside Failed come from the system and are only shown, never compared
 - [ok] nothing-is-dropped-in-silence: src/desk/shells.rs:212 old lines that go for a limit, a full disk or a failure are said on the screen once and logged; whatever comes for a window that has closed has nobody left to go to
 - [ok] secrets-stay-out-of-the-code: src/past.rs:1 no secret is read or written; old lines lie in files without a name that only the operator's programs can open and that end with the terminal
 - [ok] use-what-the-workspace-holds: src/page.rs:48 old lines are laid out by the terminal engine itself, colours are written as the usual escape codes, and the thread waits with the channels of std
 - [ok] public-names-only: src/keeper.rs:387 only public functions of alacritty_terminal and cosmic-text are used, nothing is copied from them
 - [ok] borrow-before-clone: src/keeper.rs:219 the keeper uses its rows and its text again with every bite; making new rows had cost half of the engine's time and was measured away
-- [ok] a-log-answers-what-happened: src/windows.rs:242 windows and shells that open and close, saves, reasons for lost lines and the parameters in force are logged; frames and keys are not
+- [ok] a-log-answers-what-happened: src/windows.rs:249 windows and shells that open and close, saves, reasons for lost lines and the parameters in force are logged; frames and keys are not
 - [ok] a-failure-log-says-what-next: src/app.rs:230 a script read all 26 warn and error calls: each has a next; three in src/free.rs had none and got one
 - [ok] logs-hold-no-content: src/mac.rs:83 folders, titles, texts and saved names are not logged; tests/whole/logging.rs looks for a word that was typed, shown, pasted and saved
 - [ok] a-test-for-every-behaviour: tests/whole/windows.rs:1 tests 1-2 of the spec: tests/shells/marks.rs and src/mood.rs; 3-6, 9, 27: splits.rs, with the theme of each split as specs/rightclick.md has it; 7, 23: glass.rs; 8, 28: fire.rs; 10: menu.rs; 11-13: closing.rs and src/saving.rs; 14-17: tests/shells/old_lines.rs, src/past.rs and old_lines.rs; 18, 19, 22: windows.rs; 20: through.rs; 21: src/config.rs; 24: src/theme.rs; 25, 26: panel.rs; 29: tests/budgets
-- [ok] a-test-can-fail: tests/whole/through.rs:186 twelve things were broken on purpose in a copy, one at a time: the tests caught nine, three tests were made stronger, and then all twelve were caught
+- [ok] a-test-can-fail: tests/whole/through.rs:190 twelve things were broken on purpose in a copy, one at a time: the tests caught nine, three tests were made stronger, and then all twelve were caught; the tests issue 5 added to that file are answered in reviews/5_click_through.md
 - [ok] the-failures-are-tested: tests/whole/closing.rs:198 saving, starting a shell and the settings fail and hang in tests/whole; a full disk, a broken file and a silent df in src/past.rs, src/free.rs and tests/shells/old_lines.rs
 - [ok] tests-touch-nothing-real: tests/shells/stage.rs:23 homes, saved texts and old lines of the tests lie below the target folder; no test opens a port or the operator's files
 - [ok] tests-clean-up-after-themselves: tests/budgets/live.rs:86 folders go with a Drop, and the Drop of an Actor in tests/shells stops its shell first, also when a test fails; target/tmp was empty after the last runs
@@ -157,6 +157,6 @@ file: tests/whole/windows.rs 51c3da8431e5621b4931962daf5eb871f1b00bc0f95be4c5514
 - [ok] done-is-proved: tests/budgets/speed.rs:163 rules check, fmt, clippy, tests and audit each exited with 0 after the last change; all 393 tests passed, and passed again one by one in random order; on the release build all eight budgets were met after the new name: 100 MiB in 3.4 s with a longest gap of 48 ms in the round other programs disturbed least, memory 415 MiB of 450 for the first terminal and 68 of 75 for each more; earlier runs on a busy Mac had missed the flood test twice and measured up to 462 and 89 MiB
 - [ok] nothing-left-behind-in-the-code: src/lib.rs:68 every new module is used, clippy finds nothing dead, and the script for the real window lives in a copy in the scratch folder
 - [ok] nothing-left-behind-on-the-machine: macos/bundle.sh:13 the hand-over names the app installed again, the entry in the Dock and the copy of the look file; the scratch folder is emptied
-- [ok] the-diff-is-only-the-task: config.example.toml:150 changed are files in src, src/compose, src/desk, src/gpu, tests and this one, all named by the spec, and macos/icon.py for the blue Squid the operator asked for, which specs/kterm.md covers
+- [ok] the-diff-is-only-the-task: config.example.toml:152 changed are files in src, src/compose, src/desk, src/gpu, tests and this one, all named by the spec, and macos/icon.py for the blue Squid the operator asked for, which specs/kterm.md covers
 - [ok] no-code-before-an-approved-spec: src/windows.rs:36 the operator typed `approve spec windows` before the first line, and the spec has not changed since; what specs/rightclick.md orders was built after that one was approved
 - [ok] a-spec-leaves-no-choice-open: src/keeper.rs:40 decided here and named in the hand-over: bites of 1,000 rows instead of up to 4,000 and a program that waits from 6,000 rows on instead of 1 million, which was measured faster and smaller; files larger than 64 MiB when much is kept, so that fewer than 256 are open; the oldest open window counts as the first; a window's number is told only while there are several; a press selects the split at once, also when the click then goes through; the keeper gives spare memory back after one second of quiet; a new window opens where none stands yet

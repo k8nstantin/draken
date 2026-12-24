@@ -2,10 +2,12 @@
 
 use std::time::Instant;
 
+use super::orders::Click;
 use super::{Desk, Order};
 use crate::config::Effects;
 use crate::curve::BULGE;
 use crate::keys::Mods;
+use crate::layout::Under;
 use crate::mouse::Asked;
 use crate::outside::Spot;
 use crate::screen::Style;
@@ -81,20 +83,43 @@ impl Desk {
         })
     }
 
-    /// The left button came up in the selected terminal where it went down: a letter behind it comes to the front.
+    /// The terminal that lies at a place of the window in pixels, with or without a letter there: the split at that
+    /// place, and the selected one in a window that is not split, in the strip and on a line between two splits.
+    #[must_use]
+    pub fn lies(&self, at: [f32; 2]) -> Option<Number> {
+        let front = self.stack.front();
+        let Under::Below([x, _]) = self.layout.under(at, self.bulge(), self.terminals.len()) else {
+            return front;
+        };
+        if !self.parts.split() || self.parts.filled {
+            return front;
+        }
+        let spans = self.parts.spans(self.layout.window[0]);
+        let on_line = self.layout.line_at(x, spans.iter().map(|(_, span)| *span));
+        let inside = |(_, [from, to]): &&(Number, [f32; 2])| (*from..*to).contains(&x);
+        let part = spans.iter().find(inside).map(|(number, _)| *number);
+        part.filter(|_| on_line.is_none()).or(front)
+    }
+
+    /// The left button came up in the selected terminal where it went down. With Cmd the window that lies behind
+    /// there comes to the front, or a terminal of this window whose letter shows there. Without, only a letter that
+    /// shows brings its terminal, and a program that asked for the mouse keeps the click.
     pub(super) fn clicked(&mut self, from: [f32; 2], mods: Mods, now: Instant) {
         let at = self.pointer.at;
         let moved = [at[0] - from[0], at[1] - from[1]];
         let far = moved.iter().any(|by| by.abs() > STILL * self.layout.scale);
+        let with_cmd = mods.has(Mods::CMD);
         let front = self.front_mut();
         let own = front.is_some_and(|front| front.modes().mouse != Asked::Nothing);
-        if far || (own && !mods.has(Mods::CMD)) {
+        if far || !self.config.click_through || (own && !with_cmd) {
             return;
         }
+        let through = Order::Through(Click { at, with_cmd });
         match self.shows(at, now) {
-            Showing::Letter(number) => self.select(number),
-            Showing::Behind => self.orders.push(Order::Through(at)),
-            Showing::Solid => {}
+            Showing::Letter(number) if Some(number) != self.stack.front() => self.select(number),
+            Showing::Letter(_) | Showing::Solid if with_cmd => self.orders.push(through),
+            Showing::Letter(_) | Showing::Solid => {}
+            Showing::Behind => self.orders.push(through),
         }
     }
 }

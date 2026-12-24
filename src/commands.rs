@@ -51,6 +51,8 @@ pub enum Command {
     NextEffects,
     /// Rain on or off.
     FlipRain,
+    /// The click through the glass on or off.
+    FlipClickThrough,
     /// The next monster for this terminal.
     NextMonster,
     /// Copy what is selected.
