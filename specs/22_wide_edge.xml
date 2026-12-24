@@ -43,6 +43,7 @@
     <file>tests/whole/support/*.rs</file>
     <file>tests/budgets/*.rs</file>
     <file>tools/qa/script.rs</file>
+    <file>tools/qa/run.py</file>
     <file>specs/qa.xml</file>
     <file>README.md</file>
     <file>reviews/*.md</file>
