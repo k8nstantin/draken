@@ -63,5 +63,6 @@
     <part id="failed-files">When a check of the saved files fails, they are kept in target/qa/failed until the next run.</part>
     <part id="narrow-prompt">The splits of window 11 are narrower than their prompt. The window gets narrower and wider, and no split loses the line above its prompt.</part>
     <part id="full-screen-real">Only with --full-screen: the copy is an ordinary app for that time, because the Mac does not let a background app fill the screen. The Mac itself is asked whether the window fills it, and its size is compared with the screen's.</part>
+    <part id="pointer-room">The pointer is skipped, and the run says so, when the real mouse rests less than 200 points below the top of the screen: the Mac puts no window above its menu bar, so the bottom of one cannot be put under it.</part>
   </added>
 </qa>
