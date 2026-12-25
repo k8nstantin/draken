@@ -3,9 +3,7 @@
 mod above;
 mod borders;
 mod monsters;
-mod roll;
 mod sheets;
-mod strip;
 mod terminal;
 
 use std::collections::HashMap;
@@ -17,7 +15,7 @@ use crate::curve::BULGE;
 use crate::decode::{Decode, katakana};
 use crate::frame::{Finish, Frame, Layer, Paint, Quad};
 use crate::grab::Near;
-use crate::layout::{Crowd, Divide, Layout, Room};
+use crate::layout::{Layout, Room};
 use crate::look::Print;
 use crate::mood::Mood;
 use crate::rain::{Clock, letters};
@@ -28,10 +26,8 @@ use crate::stock::{Laid, Stock};
 use crate::store::{Cut, Face, Full, LetterKey, Pen, Store, Text};
 use crate::theme::Colour;
 use crate::units::{floor, measure, whole};
-pub use roll::{HEAD, Pictured, Shape, Shot};
 
 /// One terminal as it is at this moment.
-#[derive(Clone, Copy)]
 pub struct View<'a> {
     /// Its number.
     pub number: Number,
@@ -61,6 +57,8 @@ pub struct View<'a> {
     pub since_key: Duration,
     /// Who its monster was before, and for how long it has been someone else.
     pub before: Option<(Kind, Duration)>,
+    /// What stands in the strip at the top.
+    pub title: &'a str,
     /// Whether an agent in it calls for the operator, who has not come to it yet.
     pub calls: bool,
 }
@@ -72,25 +70,6 @@ pub struct Streak {
     pub from: (usize, usize),
     /// How far the streak has faded, from 0 to 1.
     pub faded: f32,
-}
-
-/// What stands in the strip at the top.
-#[derive(Debug, Clone, Default)]
-pub struct Strip {
-    /// How many small monsters stand there.
-    pub crowd: Crowd,
-    /// The terminals of the window from left to right.
-    pub terminals: Vec<Number>,
-    /// The one of them that shows.
-    pub shown: Option<Number>,
-    /// Its splits from left to right, and whether each is in sight.
-    pub splits: Vec<(Number, bool)>,
-    /// What the terminal that shows is called.
-    pub name: String,
-    /// The terminals that call, or of which a split does.
-    pub calling: Vec<Number>,
-    /// The one that called first, and the words that say so.
-    pub call: Option<(Number, String)>,
 }
 
 /// Everything a frame shows.
@@ -105,20 +84,12 @@ pub struct Scene<'a> {
     pub time: Duration,
     /// Every terminal, by its number.
     pub views: Vec<View<'a>>,
-    /// Which of them are drawn and where: from the back to the front, or the splits as they are read.
+    /// Which of them are drawn and where: from the back to the front, or the splits from left to right.
     pub places: Vec<Place>,
     /// The one that is selected.
     pub selected: Option<Number>,
-    /// Whether splits are in sight.
+    /// Whether the window is split.
     pub split: bool,
-    /// The lines between the places.
-    pub lines: Vec<Divide>,
-    /// The strip at the top.
-    pub strip: Strip,
-    /// The number that stands at the top of some places.
-    pub badges: Vec<(Number, String)>,
-    /// The pictures of the open preview, from the back to the front.
-    pub roll: Option<&'a [Shot<'a>]>,
     /// The letters of Draken itself.
     pub own: Print,
     /// The streak behind the cursor of the selected one.
@@ -159,8 +130,6 @@ pub fn compose(
         scene,
         store: &mut stock.letters,
         laid: &mut stock.laid,
-        old_small: std::mem::take(&mut stock.small),
-        small: HashMap::new(),
         pen,
         quads: std::mem::take(&mut frame.quads),
         halos: std::mem::take(&mut frame.halos),
@@ -168,7 +137,6 @@ pub fn compose(
     let done = composer.all(&mut frame.layers);
     frame.quads = composer.quads;
     frame.halos = composer.halos;
-    stock.small = composer.small;
     done
 }
 
@@ -213,9 +181,6 @@ struct Composer<'a> {
     scene: &'a Scene<'a>,
     store: &'a mut Store,
     laid: &'a mut HashMap<Number, Laid>,
-    /// The small screens of the last frame, and those of this one: what is not drawn any more is not kept.
-    old_small: HashMap<Edition, Laid>,
-    small: HashMap<Edition, Laid>,
     pen: &'a mut dyn Pen,
     quads: Vec<Quad>,
     halos: Vec<Quad>,
@@ -237,7 +202,6 @@ impl Composer<'_> {
         self.bars();
         self.lit();
         self.above()?;
-        self.roll()?;
         self.sheets()?;
         layers.push(Layer {
             quads: span(from, self.quads.len()),

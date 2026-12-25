@@ -1,7 +1,6 @@
 //! Draken's own keys: what a press with Command does.
 
 use crate::keys::{Key, Mods, Press};
-use crate::parts::Side;
 
 /// Something the operator orders with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,18 +21,14 @@ pub enum Command {
     GlowStronger,
     /// The glow one step weaker.
     GlowWeaker,
-    /// Dissolve to the next terminal; in one with splits select what is below.
+    /// Dissolve to the next terminal.
     Dissolve,
-    /// A new split on this side of the terminal.
-    Split(Side),
-    /// Select what comes on this side.
-    Select(Side),
-    /// Take the selected split out of sight; it runs on.
-    MakeVirtual,
-    /// The preview: of all terminals, or in a split of the virtual ones of its side.
-    Preview,
-    /// The preview of all terminals.
-    PreviewTerminals,
+    /// A split to the right of the selected one.
+    Split,
+    /// Select the split to the left.
+    SelectLeft,
+    /// Select the split to the right.
+    SelectRight,
     /// Let the selected split fill the window, or put it back.
     Fill,
     /// A new terminal in front.
@@ -97,8 +92,7 @@ pub fn command(press: &Press) -> Option<Command> {
     let Key::Char(char) = press.key else {
         return match (shift, option) {
             (false, false) => (press.key == Key::Return).then_some(Command::FullScreen),
-            (true, false) if press.key == Key::Return => Some(Command::Fill),
-            (true, false) => arrow(&press.key).map(Command::Split),
+            (true, false) => (press.key == Key::Return).then_some(Command::Fill),
             (false, true) => with_option_named(&press.key),
             (true, true) => None,
         };
@@ -112,24 +106,13 @@ pub fn command(press: &Press) -> Option<Command> {
 }
 
 fn with_option_named(key: &Key) -> Option<Command> {
-    let side = arrow(key)?;
-    Some(if side == Side::Down {
-        Command::Dissolve
-    } else {
-        Command::Select(side)
-    })
-}
-
-/// The side an arrow key points to.
-fn arrow(key: &Key) -> Option<Side> {
     [
-        (Key::Left, Side::Left),
-        (Key::Right, Side::Right),
-        (Key::Up, Side::Up),
-        (Key::Down, Side::Down),
+        (Key::Down, Command::Dissolve),
+        (Key::Left, Command::SelectLeft),
+        (Key::Right, Command::SelectRight),
     ]
     .into_iter()
-    .find_map(|(own, side)| (own == *key).then_some(side))
+    .find_map(|(own, command)| (own == *key).then_some(command))
 }
 
 fn with_option(char: char) -> Option<Command> {
@@ -147,7 +130,6 @@ fn with_shift(char: char) -> Option<Command> {
         '[' | '{' => Command::GlowWeaker,
         'f' => Command::NextFont,
         'l' => Command::NextBackgroundColour,
-        'j' => Command::PreviewTerminals,
         '=' | '+' => Command::Larger,
         _ => return None,
     })
@@ -158,10 +140,8 @@ fn plain(char: char) -> Option<Command> {
         'g' => Command::FlipBackground,
         ']' => Command::BackgroundClearer,
         '[' => Command::BackgroundDarker,
-        'd' => Command::Split(Side::Right),
+        'd' => Command::Split,
         't' => Command::NewTerminal,
-        'b' => Command::MakeVirtual,
-        'j' => Command::Preview,
         digit @ '1'..='9' => Command::Bring(u8::try_from(digit).ok()? - b'0'),
         '=' | '+' => Command::Larger,
         '-' => Command::Smaller,
@@ -208,9 +188,7 @@ mod tests {
                 Some(Command::NextBackgroundColour),
             ),
             ('t', Command::NewTerminal, None),
-            ('d', Command::Split(Side::Right), None),
-            ('b', Command::MakeVirtual, None),
-            ('j', Command::Preview, Some(Command::PreviewTerminals)),
+            ('d', Command::Split, None),
             ('s', Command::Save, None),
             ('1', Command::Bring(1), None),
             ('9', Command::Bring(9), None),
@@ -238,23 +216,13 @@ mod tests {
         assert_eq!(of(Key::Return, Mods::SHIFT), Some(Command::Fill));
         for (key, command) in [
             (Key::Down, Command::Dissolve),
-            (Key::Left, Command::Select(Side::Left)),
-            (Key::Right, Command::Select(Side::Right)),
-            (Key::Up, Command::Select(Side::Up)),
+            (Key::Left, Command::SelectLeft),
+            (Key::Right, Command::SelectRight),
             (Key::Char(']'), Command::LettersStronger),
             (Key::Char('['), Command::LettersFainter),
         ] {
             assert_eq!(of(key.clone(), Mods::OPTION), Some(command), "{key:?}");
             assert_eq!(of(key, Mods::OPTION.with(Mods::SHIFT)), None);
-        }
-        for (key, side) in [
-            (Key::Left, Side::Left),
-            (Key::Right, Side::Right),
-            (Key::Up, Side::Up),
-            (Key::Down, Side::Down),
-        ] {
-            assert_eq!(of(key.clone(), Mods::SHIFT), Some(Command::Split(side)));
-            assert_eq!(of(key, Mods::NONE), None, "alone it is no command");
         }
     }
 

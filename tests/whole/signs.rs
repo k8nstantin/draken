@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use draken::compose::{Scene, Strip, View, compose};
+use draken::compose::{Scene, View, compose};
 use draken::config::{Config, Effects, Kind, Sign};
 use draken::frame::{Frame, Paint, Quad};
 use draken::keys::{Key, Mods};
@@ -72,6 +72,7 @@ impl Prompts {
                 mood: self.mood,
                 since_key: Duration::MAX,
                 before: None,
+                title: "",
             }],
             places: vec![Place {
                 number: 1,
@@ -81,10 +82,6 @@ impl Prompts {
             }],
             selected: Some(1),
             split: false,
-            lines: Vec::new(),
-            strip: Strip::default(),
-            badges: Vec::new(),
-            roll: None,
             own: PRINT,
             streak: None,
             rain: Clock::default(),

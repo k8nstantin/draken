@@ -10,7 +10,6 @@ use crate::desk::{Desk, Order, Showing, Ways};
 use crate::layout::Layout;
 use crate::look::Theme;
 use crate::pace::{Seen, sooner};
-use crate::roll::Card;
 use crate::stack::Number;
 use crate::store::Fonts;
 
@@ -157,8 +156,10 @@ impl Windows {
     /// One turn of every window. Answers what the app has to do, and in which window.
     pub fn turn(&mut self, now: Instant) -> Vec<(WindowNumber, Order)> {
         for number in self.order() {
-            self.turn_one(number, now);
-            let shared = self.desk_mut(number).and_then(Desk::take_shared);
+            let shared = self.desk_mut(number).and_then(|desk| {
+                desk.turn(now);
+                desk.take_shared()
+            });
             if let Some(shared) = shared {
                 let others = self.order.iter_mut().filter(|one| one.number != number);
                 others.for_each(|one| one.desk.follow(&shared, now));
@@ -171,77 +172,7 @@ impl Windows {
                 self.carry_out(number, order, &mut left, now);
             }
         }
-        self.tell_neighbours();
-        self.tell_news();
         left
-    }
-
-    /// One turn of a window. While its preview is open it gets the terminals of the others to draw: no desk knows
-    /// another one.
-    fn turn_one(&mut self, number: WindowNumber, now: Instant) {
-        let watched = self.desk(number).map_or_else(Vec::new, Desk::watches);
-        let Some(at) = self.order.iter().position(|one| one.number == number) else {
-            return;
-        };
-        let (before, rest) = self.order.split_at_mut(at);
-        let Some((own, after)) = rest.split_first_mut() else {
-            return;
-        };
-        for card in &watched {
-            let mut others = before.iter_mut().chain(after.iter_mut());
-            if let Some(other) = others.find(|one| Some(one.number) == card.window) {
-                other.desk.refresh_for_another(card.number, now);
-            }
-        }
-        let picture = |card: &Card| {
-            let mut others = before.iter().chain(after.iter());
-            let other = others.find(|one| Some(one.number) == card.window)?;
-            let mut picture = other.desk.pictured(card.number, now)?;
-            picture.name = format!("{}, window {}", picture.name, other.number);
-            Some((*card, picture))
-        };
-        let pictures: Vec<_> = watched.iter().filter_map(picture).collect();
-        own.desk.turn_among(&pictures, now);
-    }
-
-    /// Tells each window which terminals the others have, in the order in which the windows opened.
-    fn tell_neighbours(&mut self) {
-        let mut all: Vec<Card> = Vec::new();
-        for age in &self.ages {
-            let numbers = self.desk(*age).map_or_else(Vec::new, Desk::all_terminals);
-            all.extend(numbers.into_iter().map(|number| Card {
-                window: Some(*age),
-                number,
-            }));
-        }
-        for one in &mut self.order {
-            let others = all.iter().filter(|card| card.window != Some(one.number));
-            one.desk.know(others.copied().collect());
-        }
-    }
-
-    /// Tells each window which of its terminals the preview of another one draws, and that one whether anything new came.
-    fn tell_news(&mut self) {
-        let of = |one: &Window| (one.number, one.desk.watches());
-        let watching: Vec<_> = self.order.iter().map(of).collect();
-        let mut fresh = Vec::new();
-        for one in &mut self.order {
-            let all = watching.iter().flat_map(|(_, cards)| cards);
-            let own = all.filter(|card| card.window == Some(one.number));
-            let own: Vec<Number> = own.map(|card| card.number).collect();
-            one.desk.show_to_another(&own);
-            if one.desk.take_news() {
-                fresh.push(one.number);
-            }
-        }
-        for (number, cards) in watching {
-            let is_new = |card: &Card| card.window.is_some_and(|window| fresh.contains(&window));
-            if cards.iter().any(is_new)
-                && let Some(desk) = self.desk_mut(number)
-            {
-                desk.spoiled();
-            }
-        }
     }
 
     /// Does what concerns more than one window; the rest is left to the app.
@@ -269,13 +200,6 @@ impl Windows {
                     if let Some(desk) = self.desk_mut(window) {
                         desk.select(terminal);
                     }
-                    self.bring(window);
-                    left.push((window, Order::Front));
-                }
-            }
-            Order::Take { window, terminal } => {
-                if let Some(desk) = self.desk_mut(window) {
-                    desk.taken(terminal);
                     self.bring(window);
                     left.push((window, Order::Front));
                 }

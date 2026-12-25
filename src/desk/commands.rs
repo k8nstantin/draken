@@ -3,14 +3,13 @@
 use std::time::Instant;
 
 use super::asking::Closes;
-use super::rooms::Crowded;
 use super::sheets::FIELD;
 use super::{Desk, Order};
 use crate::commands::Command;
 use crate::config::{Config, Effects, GLOW_MOST};
 use crate::lanes::Job;
 use crate::look::{Look, after};
-use crate::parts::{Parts, Side};
+use crate::parts::Side;
 use crate::paste;
 use crate::prompt::without_monster;
 use crate::settings::short;
@@ -50,14 +49,17 @@ impl Desk {
                 self.remember("click_through", !self.config.click_through, now);
             }
             Command::NewTerminal => self.open_terminal(now),
-            Command::Split(side) => self.split(side, None, now),
-            Command::Select(side) => self.select_beside(side, now),
-            Command::MakeVirtual => self.make_virtual(now),
-            Command::Preview => self.open_preview(now),
-            Command::PreviewTerminals => self.preview_terminals(now),
+            Command::Split => self.split(None, now),
+            Command::SelectLeft => self.select_beside(Side::Left),
+            Command::SelectRight => self.select_beside(Side::Right),
             Command::Fill => self.flip_filled(),
-            Command::Bring(number) => self.reach(number, Crowded::Stays, now),
-            Command::Dissolve => self.dissolve(now),
+            Command::Bring(number) => self.select(number),
+            // In a split window nothing of the same window lies behind.
+            Command::Dissolve if self.parts.split() => {}
+            Command::Dissolve => {
+                self.stack.dissolve(now, self.config.dissolve_settle_ms);
+                self.pacing.changed = true;
+            }
             Command::Copy => self.copy(now),
             Command::Paste => self.read_clipboard(now),
             Command::ClearScrollback => {
@@ -84,16 +86,6 @@ impl Desk {
         }
     }
 
-    /// Lets a terminal melt away behind the others. One with splits is left as it is: its arrow goes to what is below.
-    fn dissolve(&mut self, now: Instant) {
-        if self.parts().is_some_and(Parts::has_splits) {
-            self.select_beside(Side::Down, now);
-        } else {
-            self.stack.dissolve(now, self.config.dissolve_settle_ms);
-            self.pacing.changed = true;
-        }
-    }
-
     /// The screen of the front terminal was changed by the operator.
     pub(super) fn front_is_stale(&mut self) {
         if let Some(front) = self.front_mut() {
@@ -110,7 +102,7 @@ impl Desk {
 
     /// Changes the look of the selected terminal, and of no other. A monster that becomes another one shape-shifts.
     pub(super) fn dress(&mut self, change: impl FnOnce(&mut Look), now: Instant) {
-        let Some(number) = self.selected() else {
+        let Some(number) = self.stack.front() else {
             return;
         };
         let Some(terminal) = self.terminals.get_mut(&number) else {
@@ -126,7 +118,7 @@ impl Desk {
 
     /// The letters of the selected terminal larger or smaller; those of the first one are remembered.
     fn resize_letters(&mut self, by: f32, now: Instant) {
-        let Some(front) = self.selected() else {
+        let Some(front) = self.stack.front() else {
             return;
         };
         let Some(terminal) = self.terminals.get(&front) else {

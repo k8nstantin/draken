@@ -179,11 +179,11 @@ fn a_window_brings_the_terminal_and_the_split_that_was_clicked() {
     let at = [412.0 + 12.0 + 25.0 - 100.0, 40.0 + 6.0 * 20.0 + 10.0 - 60.0];
     several.keys_go_to(1);
     several.click([20.0, 300.0]);
-    assert_eq!(several.desk(1).selected(), Some(1));
+    assert_eq!(several.desk(1).order(), [1, 2]);
     several.keys_go_to(2);
     several.click(at);
     assert_eq!(several.front(), 1);
-    assert_eq!(several.desk(1).selected(), Some(2));
+    assert_eq!(several.desk(1).order(), [2, 1]);
 }
 
 #[test]
@@ -424,12 +424,13 @@ fn a_split_window_comes_whole_with_the_split_that_was_clicked() {
             [100.0, 300.0]
         };
         several.click(other);
-        assert_ne!(several.desk(1).selected().unwrap(), part);
+        assert_ne!(several.desk(1).order()[0], part);
         several.keys_go_to(2);
         cmd_click(&mut several, [x - 100.0, 300.0 - 60.0]);
         assert_eq!(several.front(), 1, "{x}");
-        assert_eq!(several.desk(1).selected().unwrap(), part, "{x}");
-        let all = several.desk(1).parts().unwrap().in_sight();
+        assert_eq!(several.desk(1).order()[0], part, "{x}");
+        let mut all = several.desk(1).order().to_vec();
+        all.sort_unstable();
         assert_eq!(all, [1, 2, 3], "all its splits are there");
     }
 }
@@ -489,8 +490,8 @@ fn the_line_of_the_menu_flips_the_switch_and_says_how_it_stands() {
     assert!(!table.desk.config().click_through);
     table.right_click(at);
     assert_eq!(switch_says(&table), "off");
-    // Without selected text the arrows reach it as the ninth line.
-    for _ in 0..9 {
+    // Without selected text the arrows reach it as the sixth line.
+    for _ in 0..6 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Return, "\r", Mods::NONE);

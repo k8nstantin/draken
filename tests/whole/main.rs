@@ -31,13 +31,9 @@ mod panel;
 #[cfg(test)]
 mod picture;
 #[cfg(test)]
-mod preview;
-#[cfg(test)]
 mod rightclick;
 #[cfg(test)]
 mod settings;
-#[cfg(test)]
-mod sides;
 #[cfg(test)]
 mod signs;
 #[cfg(test)]

@@ -15,7 +15,7 @@ impl Desk {
         if self.wake_from_rain(now) {
             return;
         }
-        if self.key_on_roll(press, now) || self.key_on_sheet(press, now) {
+        if self.key_on_sheet(press, now) {
             return;
         }
         if let Some(command) = command(press) {
@@ -29,7 +29,7 @@ impl Desk {
             return;
         };
         if matches!(front.life, Life::Ended { .. }) {
-            if let (Key::Return, Some(number)) = (&press.key, self.selected()) {
+            if let (Key::Return, Some(number)) = (&press.key, self.stack.front()) {
                 self.start_shell(number, None, now);
                 self.pacing.changed = true;
             }
@@ -45,7 +45,7 @@ impl Desk {
 
     /// The operator typed text that no single key stands for: a letter with an accent, or one of an input method.
     pub fn text(&mut self, text: &str, now: Instant) {
-        if self.wake_from_rain(now) || self.roll.is_some() || self.text_on_sheet(text) {
+        if self.wake_from_rain(now) || self.text_on_sheet(text) {
             return;
         }
         if let Some(front) = self.front_mut() {
@@ -64,7 +64,7 @@ impl Desk {
 
     /// Sends bytes to the program of the selected terminal.
     fn send(&mut self, bytes: Vec<u8>, now: Instant) {
-        if let Some(front) = self.selected() {
+        if let Some(front) = self.stack.front() {
             self.send_to(front, bytes, now);
         }
     }

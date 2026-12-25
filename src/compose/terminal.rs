@@ -1,14 +1,15 @@
-//! One terminal of a frame: its background, rain, cells and streak.
+//! One terminal of a frame: its background, rain, cells, streak and title.
 
 use super::{Composer, Shower, Streak, View};
 use crate::cells::{Colours, Flicker, Painter};
 use crate::frame::{Paint, Quad};
 use crate::prompt::live_mark;
+use crate::sheet::shortened;
 use crate::stack::Place;
 use crate::stock::Source;
 use crate::store::Full;
 use crate::theme::Colour;
-use crate::units::whole;
+use crate::units::{floor, whole};
 
 impl Composer<'_> {
     pub(super) fn terminal(&mut self, view: &View<'_>, place: Place) -> Result<(), Full> {
@@ -32,11 +33,14 @@ impl Composer<'_> {
                 seed: u32::from(view.number),
             })?;
         } else {
-            self.edge(view.room.place, view.letters);
+            self.edge(view.letters);
         }
         self.cells(view, selected)?;
         if let Some(streak) = scene.streak.filter(|_| selected) {
             self.streak(view, streak);
+        }
+        if selected || !scene.split {
+            self.title(view, place.depth)?;
         }
         Ok(())
     }
@@ -67,13 +71,11 @@ impl Composer<'_> {
             .filter(|_| flicker.is_none())
             .map(|edition| Source {
                 edition,
-                rows: (0, view.screen.rows),
                 grid,
                 cut,
                 colours,
                 has_keys,
                 left_out,
-                asleep: None,
             });
         // safe-because: it is an Option, no error; a terminal without a kept screen gets an empty one, filled below
         let mut laid = self.laid.remove(&view.number).unwrap_or_default();
@@ -99,17 +101,37 @@ impl Composer<'_> {
     }
 
     /// The outline of a terminal behind the front.
-    fn edge(&mut self, [left, top, width, height]: [f32; 4], colour: Colour) {
+    fn edge(&mut self, colour: Colour) {
+        let [width, height] = self.scene.layout.window;
         let thin = self.scene.layout.scale;
         for place in [
-            [left, top, width, thin],
-            [left, top + height - thin, width, thin],
-            [left, top, thin, height],
-            [left + width - thin, top, thin, height],
+            [0.0, 0.0, width, thin],
+            [0.0, height - thin, width, thin],
+            [0.0, 0.0, thin, height],
+            [width - thin, 0.0, thin, height],
         ] {
             self.quads
                 .push(Quad::plain(place, colour, 110, Paint::Solid));
         }
+    }
+
+    /// The title, of the front terminal only: those behind have their monsters.
+    fn title(&mut self, view: &View<'_>, depth: f32) -> Result<(), Full> {
+        let strength = 0.75 * (1.0 - depth);
+        if strength <= 0.0 {
+            return Ok(());
+        }
+        let layout = self.scene.layout;
+        let [x, middle] = layout.title();
+        let [cell_width, cell_height] = self.scene.own.cell;
+        let room = layout.small_monster(0, self.scene.views.len())[0] - x;
+        let most = floor(room / cell_width);
+        let text = shortened(format!("{}  {}", view.number, view.title), most);
+        self.line(
+            &text,
+            [x, middle - cell_height / 2.0],
+            (view.letters, strength, Paint::Letter),
+        )
     }
 
     fn streak(&mut self, view: &View<'_>, streak: Streak) {
