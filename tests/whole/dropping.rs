@@ -17,7 +17,7 @@ use super::support::table::Table;
 use super::support::world::{Goes, World};
 
 fn drop_on(table: &mut Table, path: &str) {
-    table.desk.dropped(Path::new(path), table.now);
+    table.desk.dropped(Path::new(path), None, table.now);
     table.turn();
 }
 
@@ -62,20 +62,61 @@ fn several_files_come_in_order_and_one_that_is_refused_stops_none() {
     assert_eq!(table.sent(0), "/tmp/a.png /tmp/c.png ");
     said(&table, "line break");
     let broken = Path::new(OsStr::from_bytes(b"/tmp/\xff"));
-    table.desk.dropped(broken, table.now);
+    table.desk.dropped(broken, None, table.now);
     assert_eq!(table.sent(0), "");
     said(&table, "not text");
 }
 
+/// Drops at a place of the window and answers what the two splits got and which one is selected after it.
+fn drop_at(table: &mut Table, at: Option<[f32; 2]>) -> (String, String, u8) {
+    table.desk.dropped(Path::new("/tmp/a.png"), at, table.now);
+    table.turn();
+    (table.sent(0), table.sent(1), table.desk.order()[0])
+}
+
 #[test]
-fn the_selected_split_gets_it() {
+fn the_split_under_the_mouse_gets_it_and_is_selected() {
+    let path = || "/tmp/a.png ".to_owned();
     let mut table = Table::new("");
     table.split();
-    drop_on(&mut table, "/tmp/a.png");
-    assert_eq!(
-        (table.sent(0), table.sent(1)),
-        (String::new(), "/tmp/a.png ".to_owned())
-    );
+    let [wide, high] = table.desk.layout().window;
+    let (left, right) = ([wide * 0.25, high * 0.5], [wide * 0.75, high * 0.5]);
+    assert_eq!(table.desk.order()[0], 2);
+    assert_eq!(drop_at(&mut table, Some(left)), (path(), String::new(), 1));
+    assert_eq!(drop_at(&mut table, Some(right)), (String::new(), path(), 2));
+    let on_none = [
+        None,
+        Some([wide * 0.5, high * 0.5]), // the line between them
+        Some([wide * 0.25, 12.0]),      // the strip at the top
+    ];
+    for at in on_none {
+        assert_eq!(
+            drop_at(&mut table, at),
+            (String::new(), path(), 2),
+            "{at:?}"
+        );
+    }
+    table.cmd('w');
+    assert_eq!(table.desk.sheets().len(), 1, "the question");
+    let nothing = (String::new(), String::new(), 2);
+    assert_eq!(drop_at(&mut table, Some(left)), nothing);
+    table.press(Key::Escape, "", Mods::NONE);
+    table.ends(0, Some(2));
+    assert_eq!(drop_at(&mut table, Some(left)).2, 1);
+    said(&table, "has ended");
+}
+
+#[test]
+fn one_message_counts_the_refused_files_of_a_drop() {
+    let mut table = Table::new("");
+    for path in ["/tmp/a\nb", "/tmp/c.png", "/tmp/d\te"] {
+        table.desk.dropped(Path::new(path), None, table.now);
+    }
+    said(&table, "2 files are not pasted");
+    table.turn();
+    assert_eq!(table.sent(0), "/tmp/c.png ");
+    drop_on(&mut table, "/tmp/a\nb");
+    said(&table, "A file is not pasted");
 }
 
 #[test]
@@ -100,9 +141,11 @@ fn nothing_is_pasted_under_a_question_or_the_settings() {
     // High enough for the whole tab.
     table.desk.resized([1_624.0, 3_000.0], 1.0, table.now);
     table.turn();
+    table.split();
     table.cmd(',');
     drop_on(&mut table, "/tmp/a.png");
     said(&table, "settings are open");
+    assert_eq!(drop_at(&mut table, Some([400.0, 1_500.0])).2, 2);
     table.choose(&Act::Edit("rain"));
     let before = format!("{:?}", table.desk.sheets());
     drop_on(&mut table, "/tmp/a.png");
@@ -113,10 +156,10 @@ fn nothing_is_pasted_under_a_question_or_the_settings() {
     table.type_text("x");
     table.cmd('w');
     assert_eq!(table.desk.sheets().len(), 1, "the question");
-    assert_eq!(table.sent(0), "x");
+    assert_eq!(table.sent(1), "x");
     drop_on(&mut table, "/tmp/a.png");
     said(&table, "question is open");
-    assert_eq!(table.sent(0), "");
+    assert_eq!((table.sent(0), table.sent(1)), Default::default());
     assert_eq!(table.desk.sheets().len(), 1);
 }
 

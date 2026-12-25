@@ -22,7 +22,7 @@ use crate::config::OptionAsAlt;
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gpu::window::WindowCanvas;
 use crate::grab::LEAST;
-use crate::hand::Hand;
+use crate::hand::{Hand, mouse_in};
 use crate::input::{button, press};
 use crate::keys::Mods;
 use crate::log::Log;
@@ -462,7 +462,8 @@ fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant
             }
         }
         WindowEvent::Ime(Ime::Commit(text)) => desk.text(&text, now),
-        WindowEvent::DroppedFile(path) => desk.dropped(&path, now),
+        // The event does not say where, so the Mac is asked for the mouse.
+        WindowEvent::DroppedFile(path) => desk.dropped(&path, mouse_in(&shown.window), now),
         WindowEvent::CursorMoved { position, .. } => {
             if let Some(hand) = &shown.hand {
                 hand.follow(&shown.window, &shown.pointer);

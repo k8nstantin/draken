@@ -9,9 +9,10 @@ use crate::paste::{Unfit, shell_word};
 use crate::terminal::Life;
 
 impl Desk {
-    /// The operator dropped a file or a folder on the window. Its path is pasted into the selected terminal as one word
-    /// with a space after it, and no Return. Of several files each comes on its own. What cannot be pasted is said.
-    pub fn dropped(&mut self, path: &Path, now: Instant) {
+    /// The operator dropped a file or a folder on the window, at this place in pixels if it is known. The split there is
+    /// selected, and the path is pasted into it as one word with a space after it, and no Return. Of several files each
+    /// comes on its own, with no turn between them. What cannot be pasted is said.
+    pub fn dropped(&mut self, path: &Path, at: Option<[f32; 2]>, now: Instant) {
         self.wake_from_rain(now);
         if self.seen != Seen::InFront {
             self.orders.push(Order::Front);
@@ -25,6 +26,9 @@ impl Desk {
         if self.covered() {
             self.say("Nothing pasted: the settings are open", now);
             return;
+        }
+        if let Some(under) = at.and_then(|at| self.lies(at)) {
+            self.select(under);
         }
         let Some(front) = self.front_mut() else {
             return;
@@ -41,11 +45,23 @@ impl Desk {
         }
         match shell_word(path) {
             Ok(word) => self.paste(ticket, Some(&format!("{word} ")), now),
-            Err(Unfit::ControlCharacter) => self.say(
-                "A file is not pasted: its name holds a line break or another control character",
-                now,
-            ),
-            Err(Unfit::NotText) => self.say("A file is not pasted: its name is not text", now),
+            Err(why) => self.refuse(why, now),
         }
+    }
+
+    /// Says that a file is not pasted, or how many of one drop are not.
+    fn refuse(&mut self, why: Unfit, now: Instant) {
+        self.refused += 1;
+        let text = match (self.refused, why) {
+            (1, Unfit::ControlCharacter) => {
+                "A file is not pasted: its name holds a line break or another control character"
+                    .to_owned()
+            }
+            (1, Unfit::NotText) => "A file is not pasted: its name is not text".to_owned(),
+            (count, _) => format!(
+                "{count} files are not pasted: their names hold a line break or another control character, or are not text"
+            ),
+        };
+        self.say(text, now);
     }
 }
