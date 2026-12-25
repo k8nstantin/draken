@@ -67,7 +67,7 @@ file: tests/whole/naming.rs 935bc164ee71caf8b82e6752619aeeabbca80c44dce516960a34
 file: tests/whole/old_lines.rs d0e1196ba3e68a53c916977197608c395b99ec2c1a14ae67616a6dd2cd6185c8
 file: tests/whole/panel.rs 4b244113343d2fb00317b3771fb4681942b093d965866c742786994924d5e85f
 file: tests/whole/picture.rs b7baebb1a692738c0c2e4ed089173a0e4b87b753a6aa20b66b7e38541386b5af
-file: tests/whole/preview.rs 2bbf8a17f67999266f255e88012faa3b0628ce8154a225e92b13fce3bc4587c4
+file: tests/whole/preview.rs a6aba07102dfb58bd1c422d40a49a67e49be389593a34cb08dfb3d7b12dea4b7
 file: tests/whole/rightclick.rs 4657f297530c9e48c93bbdcbacf521639ce6b779417f13d9ceddf8c0c2296d18
 file: tests/whole/settings.rs 6445767dfd3ef647952a2dc53b2832fb94c4bf918cf461fe2328824207b3af1a
 file: tests/whole/sides.rs 4c910ad2794ccc0497a2d76cd9eecc4d06f499dfb7a14b487cb89ff013d94f21
@@ -115,7 +115,7 @@ file: tools/qa/script.rs c1d719408b49d9dc4e3ed71607fbc260c9ed84d30a7047955558dce
 - [ok] tests-clean-up-after-themselves: tests/whole/support/table.rs:1 the new tests make no file and start no program; the scratch folders of the table are taken away by their Drop
 - [ok] no-test-is-weakened: tests/whole/splits.rs:37 assertions changed where the issue changed the behaviour: a new split is the outermost, a terminal shows with its own splits only, the menu has 13 lines; free of src/stack.rs went with its assertion, and the pull request names all of them
 - [ok] say-what-was-tested-and-what-was-not: specs/qa.xml:84 the feel of a real wheel, the looks and the new part of the QA are named as not tried, there and in the pull request
-- [ok] done-is-proved: tests/budgets/speed.rs:1 after the last change to the code rules check, fmt, clippy, tests and audit each exited with 0, 534 tests passed; on the release build all 9 speed tests passed on a quiet machine, two had failed while another build ran, and main measured beside it gave the same numbers
+- [ok] done-is-proved: tests/budgets/speed.rs:1 after the last change to the code rules check, fmt, clippy, tests and audit each exited with 0, 535 tests passed; on the release build all 9 speed tests passed on a quiet machine, two had failed while another build ran, and main measured beside it gave the same numbers
 - [ok] nothing-left-behind-in-the-code: src/stack.rs:1 the diff holds the task; .claude/approvals.json, specs/opensource.md and reviews/opensource.md are not of this change and are not committed with it
 - [ok] nothing-left-behind-on-the-machine: tools/qa/run.py:1 the hand-over names the scratch folder and target/qa, which hold build output, and the mock-up
 - [ok] the-diff-is-only-the-task: specs/28_split_four_sides.xml:40 every changed path is in its list of files
