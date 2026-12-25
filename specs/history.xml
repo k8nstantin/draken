@@ -10,5 +10,5 @@
   <spec issue="20" name="20_readme_and_pictures" day="2026-12-24">Docs: the README shows everything Draken can do today, with new pictures</spec>
   <spec issue="22" name="22_wide_edge" day="2026-12-24">Feature: a wide edge around every window and split, to resize it without aiming</spec>
   <spec issue="11" name="11_drop_anything" day="2026-12-24">Fix: a file or folder dropped on a window does nothing</spec>
-  <spec issue="28" name="28_split_four_sides" day="2026-12-25">Feature: a terminal and its splits on four sides, as many as you like, and a roll that finds them all</spec>
+  <spec issue="28" name="28_split_four_sides" day="2026-12-25">Feature: a live preview of every terminal and its splits in one roll of the wheel, and splits on four sides</spec>
 </history>
