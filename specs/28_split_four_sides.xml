@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="28" name="28_split_four_sides" branch="28_split_four_sides">
+  <title>A new split on any of the four sides: left, right, above or below</title>
+
+  <source>GitHub issue 28 of k8nstantin/draken, approved by the operator on 2026-12-25 with the words "build 28", after a mock-up of the menu. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A new split stands left of, right of, above or below the selected one. The four can be mixed: rows and columns lie inside each other.</item>
+    <item id="2">The menu has four lines instead of "Split screen": Split left, Split right, Split up, Split down, in this order, each with its arrow, the six monsters and its key. A click on the line splits on that side with the look of the selected one, a click on a monster on that side in its theme.</item>
+    <item id="3">Cmd Shift and an arrow splits on that side. Cmd D splits to the right, as before.</item>
+    <item id="4">Cmd Option and an arrow selects the split on that side. Where several stand there, the one across from the cursor. Cmd Option Down still dissolves in a window that is not split.</item>
+    <item id="5">A new split in a row that goes the same way gets an equal share, and the others give up theirs alike. One across that shares the room of the selected one, half and half.</item>
+    <item id="6">The line between an upper and a lower split is pulled as the one between left and right. It lights up, and the arrows of the pointer go up and down. No split gets narrower than 10 columns or lower than 3 rows by it.</item>
+    <item id="7">A split that closes leaves its room to the others of its row or column, in proportion.</item>
+    <item id="8">Where any split would have fewer than 10 columns or 3 rows nothing is split, and Draken says so as before.</item>
+    <item id="9">A window whose splits stand side by side only looks and works as before.</item>
+  </wanted>
+
+  <left-out>
+    <item>Dragging a split to another side: issue 19.</item>
+    <item>Ready-made arrangements.</item>
+    <item>The pictures of the README: they show the old menu until they are drawn anew.</item>
+    <item>New parts of the QA. They come when the operator orders the QA.</item>
+  </left-out>
+
+  <files>
+    <file>src/parts.rs</file>
+    <file>src/layout.rs</file>
+    <file>src/grab.rs</file>
+    <file>src/arrows.rs</file>
+    <file>src/commands.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/sheet.rs</file>
+    <file>src/compose.rs</file>
+    <file>src/compose/*.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>tests/budgets/*.rs</file>
+    <file>tools/qa/script.rs</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/grab.rs: Run, whether splits stand side by side or one above the other, and Line, a line between two splits: its place among all lines, and the run of its row. Near::Line holds a Line. src/arrows.rs makes the arrows of it.</step>
+    <step id="2">src/parts.rs: Side gets Up and Down. The splits are a group with a run, whose parts are terminals or groups of the other run, each with its share. places answers the place of each terminal in the window, lines the lines between them, at what lies at a place, beside the terminal on a side. row stays: all terminals in reading order, each with its share of its row or column.</step>
+    <step id="3">src/layout.rs: a split is given its place with all four sides. At the border of the window it loses the edge, at the top the strip too, and at a line half of the edge. Heights are shared out from the end of the strip to the edge at the bottom, so that two halves have equally many rows.</step>
+    <step id="4">src/desk/rooms.rs splits on a side, selects on a side and pulls both kinds of lines. The mouse, the light of the edge, the glass and the dropped file ask src/parts.rs with both coordinates.</step>
+    <step id="5">src/compose/borders.rs draws the lines it is given by the scene, in the colour of the first terminal before the line.</step>
+    <step id="6">src/commands.rs: Split and Select have a side. src/menu.rs: the four lines. src/sheet.rs: Act::Split has a side and a theme.</step>
+    <step id="7">README.md: the keys and what a split can do.</step>
+  </how>
+
+  <volume>stack_max terminals at most, 64 of them in the largest setting that was tried. Places are worked out by one walk over them, a few times for each frame, as the spans were before. A terminal at rest still does no work.</volume>
+
+  <checked>
+    <check id="1" of="1 5">Each side from the first, a middle and the last split: the order and the places are written down as plain numbers.</check>
+    <check id="2" of="1">Many mixed splits at several sizes of the window, with and without an edge: the places cover the window without a gap or an overlap, and each program is told the size of its own.</check>
+    <check id="3" of="2">Each line and each monster of the menu splits on its side; the arrow keys go through the four lines.</check>
+    <check id="4" of="3 4">The table of keys; going to each side, with several splits there, and at the ends; Cmd Option Down in both kinds of window.</check>
+    <check id="5" of="6">Both kinds of lines are pulled to their least on both sides, also when a group stands beside them; the light and the arrows of the pointer.</check>
+    <check id="6" of="7">Closing each split of a mixed window: the places of those that are left, and no group with one part or with the run of the one around it.</check>
+    <check id="7" of="8">No room in the width, and none in the height: nothing changes and Draken says so.</check>
+    <check id="8" of="1 6">A click, the wheel, a selection, a program with the mouse, a dropped file and the click through the glass reach the split under the mouse, above and below.</check>
+    <check id="9" of="9">The tests of today for splits, the edge, the mouse and the glass keep what they expect. The tests of the menu get the new lines and size.</check>
+  </checked>
+
+  <walked>
+    <case>The window gets smaller than its splits need: each keeps its share, with at least 2 columns and 1 row, as before.</case>
+    <case>The mouse is where two lines meet: the line of the outer row or column is taken.</case>
+    <case>One split fills the window and Cmd Option with an arrow is pressed: the one beside its place is selected and the splits are back, as before.</case>
+    <case>The cursor of a program is hidden: the split across from the middle is taken.</case>
+    <case>A split closes and leaves a group with one part: that part takes the place of the group. When it is itself a group with the run of the one around it, its parts join that one.</case>
+    <case>The splits change while a line is held or lit: it is looked up in each frame, and one that is gone is neither pulled nor drawn, as before.</case>
+    <case>The shell of the new split does not start: the split stays and says so, as before.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">parts, layout, grab, arrows, commands and menu are core and know nothing of the window. grab knows neither parts nor layout.</answer>
+    <answer rule="policy-is-a-parameter">Nothing is added. The least number of rows is a bound like the least number of columns: a constant with its reason.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">No parameter is added.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The numbered checks.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator approved the issue; this file is committed before the code.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: 3 rows are the least; heights are shared out below the strip; the outer line wins where two meet; the thin line has the colour of the first terminal before it. What lies below or above a terminal further back in a stack counts as behind it, as what lies left and right of it did before.</answer>
+    <answer rule="speed-has-a-budget">The budgets of today hold.</answer>
+  </answers>
+</spec>
