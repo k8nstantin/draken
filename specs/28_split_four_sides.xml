@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="28" name="28_split_four_sides" branch="28_split_four_sides">
+  <title>A live preview of every terminal and its splits in one roll of the wheel, and splits on four sides</title>
+
+  <source>GitHub issue 28 of k8nstantin/draken. The operator approved a first design on 2026-12-25 with the words "build 28", stopped the building the same day for a new idea, and settled that idea with a clickable mock-up: splits stay in sight until the operator makes them virtual, and the preview is the main feature. The operator ordered the building of it on 2026-12-25 with the word "build", as far as an open pull request. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">The preview: Cmd and the wheel show live pictures of terminals, one above the other, the chosen one large in the middle. It is the main thing of this change. A picture is the real screen with its own colours and monster, and goes on while it is looked at. It is there in the frame after the first turn of the wheel. It says when an agent in it needs the operator.</item>
+    <item id="2">Over the terminal, by a click on its number, by Cmd J in it, or by Cmd Shift J from anywhere, the preview goes through all terminals: those of this window in the order of the strip, then those of the other windows. Each picture has the splits that are in sight around the terminal, where they stand, and says how many splits there are and how many are virtual.</item>
+    <item id="3">Over a split, by a click on its number or by Cmd J in it, the preview goes through that split and the virtual ones of its side.</item>
+    <item id="4">In the preview of all terminals, letting go of Cmd, Return or a click takes one. It shows with its splits, those in sight, the virtual ones, the shares and the selection as they were left. One of another window brings that window to the front.</item>
+    <item id="5">In the preview of a side, letting go of Cmd or Return lets the chosen one change places with the split it was opened on, which is virtual then. A click on a virtual one brings it to the front as one more split, the outermost of its side, and the preview stays open for the next click. After a click, letting go only closes the preview.</item>
+    <item id="6">Esc and a click beside the pictures close the preview and change nothing more. It stops at both ends.</item>
+    <item id="7">A window holds terminals, and each terminal has its own splits: on its left, its right, above and below it, any number on each side, or none. One terminal shows at a time, with those of its splits that are in sight.</item>
+    <item id="8">A new split is the outermost of its side. Those on the left and right stand side by side, each as high as the window. Those above and below stand one over the other, each as wide as the terminal. All stay in sight until the operator makes one virtual.</item>
+    <item id="9">"Make this split virtual" and Cmd B take the selected split out of sight. It goes on running, the others get its room and the terminal is selected. A side whose splits are all virtual takes no room.</item>
+    <item id="10">A split shows how many are virtual on its side, such as "+2 virtual", at its top right, and nothing when there are none. The terminal shows its number among the terminals of the window, such as 1/4, when there is more than one.</item>
+    <item id="11">The menu has four lines instead of "Split screen": Split left, Split right, Split up, Split down, in this order, each with its arrow, the six monsters and its key. A click on the line adds a split on that side of the terminal with the look of the selected one, a click on a monster adds it in that theme. Cmd Shift and an arrow does the same, and Cmd D adds on the right. Cmd T makes a new terminal.</item>
+    <item id="12">Cmd Option and an arrow selects the next one in that direction. Toward a side whose splits are all virtual it opens the preview of that side, and letting go brings the chosen one to the front. Cmd Option Down still dissolves to the next terminal when this one has no splits.</item>
+    <item id="13">The strip has the small monsters of all terminals of the window at the left, the name of the one that shows, and at the right those of its splits, in a group for each side, the virtual ones faint. A click selects it, and brings a virtual one to the front first. A call has a sign at the monster, and at that of the terminal when one of its splits calls. The name is that of the folder, and the title of the terminal when the folder is not known.</item>
+    <item id="14">When one that is not selected calls, the strip lights up in its colour and says the terminal, the side, whether it is virtual, its name, and that it needs the operator. Several: the one that called first, and how many more. A click brings it to the front and selects it. Where there is no room for it, it takes the place of the outermost split of its side, which is virtual then. Until the click nothing moves and the selection stays.</item>
+    <item id="15">Only the operator adds, makes virtual, brings to the front and closes. A call never does, and neither does a split that closes.</item>
+    <item id="16">What comes into sight gets an equal share of its row or column, and the others give up theirs alike. All lines can be pulled: they light up, and the arrows of the pointer show the way. Nothing gets narrower than 10 columns or lower than 3 rows by it. Where it would, nothing is added or brought to the front, and Draken says so, and that one can be made virtual.</item>
+    <item id="17">A virtual split keeps the size it had. The splits in sight of a terminal that does not show have the size of their places, so that no text jumps when it comes up.</item>
+    <item id="18">A split that closes leaves its room to the others. Closing a terminal closes its splits, virtual ones too. When it has any, Draken asks first, with the question and the saving of the texts that closing a window has. A program that ends by itself in a terminal with splits closes nothing: it stays and says so.</item>
+    <item id="19">stack_max counts a terminal with its splits. A window holds 255 of them in all, as many as there are numbers. At either end Draken says so and adds nothing.</item>
+    <item id="21">The QA gets a new part, as the operator ordered on 2026-12-25 while this was built: many windows, with many terminals and splits on all sides, are hammered. The wheel scrolls in each of them, up and down and from every side, the preview is turned from end to end over terminals and over splits, splits go virtual and come back, and all of it is looked at through clear glass. It is added to issue 15 and to specs/qa.xml; the old parts stay as they are.</item>
+    <item id="22">The QA gets every other feature too, as the operator ordered on 2026-12-25 after its first whole run: dimming, colours, letters, glow, rain, copying and pasting, clearing, the settings panel, the preview by key, dissolving, the switch of the click through the glass, the next window and hiding. Each is tried in several windows and splits, and it is looked at that only the selected one changes. It is added to issue 15 and to specs/qa.xml; the old parts stay as they are.</item>
+    <item id="20">A window whose terminals have no splits looks and works as before, but for the strip.</item>
+  </wanted>
+
+  <left-out>
+    <item>Splits inside of a split. The rows and columns inside each other of the first design go.</item>
+    <item>Dragging a split to another side or to another terminal: issue 19.</item>
+    <item>The three lines of the bar, and what an agent asks: issue 23. No agent tells Draken its question today.</item>
+    <item>The tilt that the pictures of the preview have in the mock-up. They are flat, smaller and darker the further away they are.</item>
+    <item>The pictures of the README: they show the old menu until they are drawn anew.</item>
+    <item>Running the QA. Its new part is written with this change; it runs when the operator orders the QA.</item>
+  </left-out>
+
+  <files>
+    <file>src/parts.rs</file>
+    <file>src/layout.rs</file>
+    <file>src/grab.rs</file>
+    <file>src/arrows.rs</file>
+    <file>src/commands.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/sheet.rs</file>
+    <file>src/roll.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/config.rs</file>
+    <file>config.example.toml</file>
+    <file>src/stack.rs</file>
+    <file>src/stock.rs</file>
+    <file>src/screen.rs</file>
+    <file>src/view.rs</file>
+    <file>src/lib.rs</file>
+    <file>src/app.rs</file>
+    <file>src/input.rs</file>
+    <file>src/compose.rs</file>
+    <file>src/compose/*.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>tests/budgets/*.rs</file>
+    <file>tools/qa/script.rs</file>
+    <file>tools/qa/*.rs</file>
+    <file>tools/qa/run.py</file>
+    <file>specs/qa.xml</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always speed spec</when>
+
+  <how>
+    <step id="1">src/grab.rs: Run, whether places stand side by side or one above the other, and Line, a line between two places. src/arrows.rs makes the arrows of it. Written for the first design, and kept.</step>
+    <step id="2">src/parts.rs: a terminal and its four sides. Each side holds its splits from the terminal outward, each with its share and whether it is virtual. With no window at hand it answers what is added, made virtual, brought to the front, changed for another and closed, the place of each one in sight, the lines, what lies at a point, and what comes next in a direction. The row is left, the terminal with what is above and below it, and right; the groups inside of groups go.</step>
+    <step id="3">src/stack.rs: the terminals of a window, from the front to the back, as before. Its numbers are those of terminals only; the desk keeps the parts and the selected one for each.</step>
+    <step id="4">src/layout.rs: a place has all four sides. At the border of the window it loses the edge, at the top the strip too, and at a line half of the edge. Written for the first design, and kept. New: where the number of a place stands, the two groups of the strip and where it says who calls.</step>
+    <step id="5">src/roll.rs: the preview, with no window at hand: what it goes through, which one is chosen, how far the wheel has turned, what letting go and a click do, and where each picture stands for a size of the window. A picture of a terminal is laid out by src/parts.rs for the smaller size.</step>
+    <step id="6">src/desk/rolling.rs opens and closes the preview and gives it the wheel and the keys. While it is open no key and no wheel reaches a program. src/desk/wheel.rs asks it first when Cmd is held alone.</step>
+    <step id="7">src/windows.rs gives the desk with the open preview the terminals of the other windows to draw, and brings a window to the front when one of its terminals is taken. No desk knows another.</step>
+    <step id="8">src/desk/rooms.rs adds, selects, makes virtual, brings to the front and pulls. fit gives each one in sight the size of its place.</step>
+    <step id="9">src/compose/roll.rs, a new file, draws the pictures: the same cells as in a terminal, with smaller letters, five pictures at most, from the screens as they are in this frame. src/compose/borders.rs draws the lines. src/compose/above.rs draws the numbers, the lit strip and its words, and the small monsters.</step>
+    <step id="10">src/commands.rs: Split and Select have a side; Preview, PreviewTerminals and MakeVirtual are new. src/menu.rs: the four lines and "Make this split virtual", faint in the terminal. src/sheet.rs: Act::Split has a side and a theme.</step>
+    <step id="11">README.md: the preview first, then the splits and the keys.</step>
+    <step id="12">In this order: 1 to 4 and 8, so that splits stand and go virtual; then 5 to 7 and 9, the preview; then the strip and its calls, the menu and the README.</step>
+  </how>
+
+  <volume>255 terminals and splits in a window at worst, 64 of them for one terminal in the largest setting, and windows_max windows. In the window are drawn those in sight, as many as there is room for. The preview shows five pictures: of a side five terminals, of all terminals five with up to five each at the usual size; more are drawn up to 25 small screens in all, and beyond that a small screen is an empty place in its colour, which is counted in the log. Only the rows that are seen, not covered by a nearer picture, are laid out, and what did not change is not laid out again. The preview draws only while it is open. A terminal at rest still does no work, also when it is virtual: a call lights the strip once, without moving pictures.</volume>
+
+  <checked>
+    <check id="1" of="1 2 4">The preview of all terminals, with none, one and many splits: each picture has its splits where they stand in the window, and shows text that arrives while it is open. The one that is taken is as it was left. From a new terminal without splits all others are found. Cmd Shift J in a split. One of another window brings that window to the front, and one whose window closes meanwhile leaves the preview.</check>
+    <check id="2" of="1 3 5">The preview of a side: letting go changes places and moves nothing else; one click and two clicks bring one and two to the front; letting go after a click changes nothing more; a click without room says so.</check>
+    <check id="3" of="1 6">Opened by wheel, key and number; both ends; Return, Esc and a click beside the pictures. A wheel that turns little by little, and by lines. The picture is there in the frame after the first turn.</check>
+    <check id="4" of="1">Speed: a frame with 25 small screens in the open preview, rain and fire stays inside the budget of a frame.</check>
+    <check id="5" of="1">While the preview is open a program gets no key and no wheel. The wheel alone scrolls as before.</check>
+    <check id="6" of="7 8 16">Several splits on every side, in sight and virtual, at several sizes of the window, with and without an edge: the places cover the window without a gap or an overlap, and are written down as plain numbers for some. The outermost is the newest.</check>
+    <check id="7" of="11">Each line and each monster of the menu, and each key, adds on its side, from the terminal and from a split. Cmd T.</check>
+    <check id="8" of="9 10 17">Making one virtual, the last one of a side too: it still gets its output, the others get its room, the numbers are right. The size each program is told: in sight, virtual, and in a terminal that does not show.</check>
+    <check id="9" of="12">Each arrow from each place, where a side is empty and where all of it is virtual. Cmd Option Down with and without splits.</check>
+    <check id="10" of="13 14 15">A call from a split in sight, from a virtual one, from another terminal and its split, from two at once: the words of the strip, the signs, the selection and what is in sight stay, a key goes where it went. The click brings it, with room and without, and the light goes out. The call ends by itself: the light goes out.</check>
+    <check id="11" of="16 19">Both kinds of lines are pulled to their least on both sides; the light and the arrows of the pointer; no room in the width and none in the height; stack_max reached.</check>
+    <check id="12" of="15 18">Closing a split in sight, a virtual one, and the last one of each side: no virtual one comes forward. Closing a terminal with splits, with each answer, and one without. A program that ends by itself in both.</check>
+    <check id="13" of="7">A click, a selection, a program with the mouse, a dropped file and the click through the glass reach what is under the mouse in each place.</check>
+    <check id="14" of="20">The tests of today for one terminal, the stack, the edge, the mouse and the glass keep what they expect. Those that a split beside a split of today is made in, and those of the strip, are changed where the sides ask for it, each named in the pull request.</check>
+    <check id="15" of="21">The copy that the QA runs is built with the new part in it, and no window is opened for that. The part itself is tried when the operator orders the QA.</check>
+  </checked>
+
+  <walked>
+    <case>The window gets smaller than its places need: each keeps its share, with at least 2 columns and 1 row, as before.</case>
+    <case>The mouse is where two lines meet: the line that stands is taken, for it goes through the whole height.</case>
+    <case>One that is in the preview closes while it is open: it leaves the preview, and the next one is chosen when it was the chosen one. With one left the preview closes.</case>
+    <case>The split the preview was opened on closes meanwhile: letting go brings the chosen one to the front on that side.</case>
+    <case>Cmd is let go while another app is in front, so that Draken does not hear of it: the preview closes when the window loses the keys, and changes nothing more.</case>
+    <case>The wheel goes on turning by itself after Cmd was let go: until it rests it scrolls nothing, as text would run away under the mouse.</case>
+    <case>A split fills the window and the preview is opened: it goes through the virtual ones of its side, and the one that is taken fills the window. An arrow to another one puts all of them back first, as before.</case>
+    <case>Cmd J in a split whose side has no virtual ones, and Cmd Shift J with one terminal: Draken says that there is nothing to show.</case>
+    <case>The last window but one closes while its terminals are in the preview of another: they leave it, as above.</case>
+    <case>A window gets a new size: the terminals that do not show get their new sizes too, once, when the size has settled.</case>
+    <case>The glass is clear and there are several terminals without splits: they are seen behind each other, as before. A terminal with splits shows none behind it.</case>
+    <case>The one that calls is selected by any other way than the strip: its call is over, as before.</case>
+    <case>A name is too long for the strip: it is cut with an ellipsis, and the terminal and the side stay whole.</case>
+    <case>A line is held or lit while its place goes: it is looked up in each frame, and one that is gone is neither pulled nor drawn, as before.</case>
+    <case>The shell of a new terminal or split does not start: it stays and says so, as before.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">parts, layout, grab, roll, arrows, commands and menu are core and know nothing of the window. grab knows neither parts nor layout, and roll does not know the desk.</answer>
+    <answer rule="policy-is-a-parameter">Nothing is added. How many splits there may be is stack_max; 255 for a window is what the number of a terminal can hold. The least number of rows is a bound like the least number of columns, and the five pictures, the 25 small screens and their sizes are the look of the preview: constants with their reason.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">No parameter is added.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">The numbered checks.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator settled this design with the mock-up and ordered it with the word "build" on 2026-12-25; its code was written after that. Code of the first design, which was approved too, is kept where it fits.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: 3 rows are the least; heights are shared out below the strip; the line that stands wins where two meet; the thin line has the colour of the first terminal before it; the sides are those of the terminal, also when a split is selected; a new split and one that is brought to the front is the outermost; the preview lists the other windows after this one, in the order in which they were opened; 45 points of the wheel go one picture further.</answer>
+    <answer rule="a-cache-has-a-limit-and-an-end">The small screens that were laid out for the last frame of the preview, in src/stock.rs. Measured on 2026-12-25 at 5120 x 2880 with 25 of them: without it a frame took the main thread 5.7 to 6.7 ms, with it 3.8 to 3.9 ms, and 4 are allowed. It holds the 25 small screens of one frame at most. One goes when its screen, its place, its rows or its colours change, when it is not drawn any more, when the preview closes and when the letters go.</answer>
+    <answer rule="speed-has-a-budget">The budgets of today hold, and check 4 adds the open preview to them.</answer>
+  </answers>
+</spec>

@@ -1,6 +1,6 @@
 //! The pair of arrows that the pointer becomes on the edge of a window, as a picture.
 
-use crate::grab::{End, Near};
+use crate::grab::{End, Near, Run};
 use crate::theme::Colour;
 use crate::units::{measure, whole};
 
@@ -31,7 +31,12 @@ impl Way {
     #[must_use]
     pub const fn of(near: Near) -> Option<Self> {
         let pull = match near {
-            Near::Line(_) => return Some(Self::Across),
+            Near::Line(line) => {
+                return Some(match line.run {
+                    Run::Across => Self::Across,
+                    Run::Down => Self::UpDown,
+                });
+            }
             Near::Side(pull) => pull,
         };
         match (pull.across, pull.down) {
@@ -137,7 +142,7 @@ pub fn tiff(picture: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grab::Pull;
+    use crate::grab::{Line, Pull};
 
     const ALL: [Way; 4] = [Way::Across, Way::UpDown, Way::Falling, Way::Rising];
     const INK: Colour = Colour::hex(0x4f_d8_ff);
@@ -162,7 +167,9 @@ mod tests {
         ] {
             assert_eq!(Way::of(Near::Side(Pull { across, down })), wanted);
         }
-        assert_eq!(Way::of(Near::Line(2)), Some(Way::Across));
+        let of = |run| Way::of(Near::Line(Line { place: 2, run }));
+        assert_eq!(of(Run::Across), Some(Way::Across));
+        assert_eq!(of(Run::Down), Some(Way::UpDown));
     }
 
     #[test]

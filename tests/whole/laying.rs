@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use draken::compose::{Scene, View, compose};
+use draken::compose::{Scene, Strip, View, compose};
 use draken::config::{Config, Kind};
 use draken::decode::{Decode, Rules};
 use draken::frame::Frame;
@@ -76,7 +76,6 @@ impl Page {
             mood: Mood::Ready,
             since_key: Duration::MAX,
             before: None,
-            title: "",
         };
         let scene = Scene {
             config: &config,
@@ -92,6 +91,10 @@ impl Page {
             }],
             selected: Some(1),
             split: false,
+            lines: Vec::new(),
+            strip: Strip::default(),
+            badges: Vec::new(),
+            roll: None,
             own: PRINT,
             streak: None,
             rain: Clock::default(),

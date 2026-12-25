@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::units::{measure, share};
 
-/// A terminal, by the number it keeps as long as it is open: 1 to 8.
+/// A terminal or a split, by the number it keeps as long as it is open: 1 to 255.
 pub type Number = u8;
 
 /// How far the front one is dissolved.
@@ -31,7 +31,7 @@ pub struct Place {
     pub presence: f32,
 }
 
-/// The terminals from the front to the back.
+/// The terminals from the front to the back, without their splits.
 #[derive(Debug, Clone)]
 pub struct Stack {
     order: Vec<Number>,
@@ -58,12 +58,6 @@ impl Stack {
     #[must_use]
     pub fn order(&self) -> &[Number] {
         &self.order
-    }
-
-    /// The lowest number that is free, up to `most`.
-    #[must_use]
-    pub fn free(&self, most: usize) -> Option<Number> {
-        (1..=u8::try_from(most).unwrap_or(u8::MAX)).find(|number| !self.order.contains(number))
     }
 
     /// Puts a terminal in front: a new one, or one that is in the stack. Answers false when nothing moved.
@@ -291,15 +285,12 @@ mod tests {
     }
 
     #[test]
-    fn numbers_are_kept_and_the_lowest_free_one_is_next() {
+    fn numbers_are_kept_when_another_one_goes() {
         let mut stack = stack(3);
         stack.remove(2);
-        assert_eq!(stack.free(8), Some(2));
         assert_eq!(stack.order(), [1, 3]);
         assert!(stack.bring(3));
         assert!(!stack.bring(3));
         assert_eq!(stack.order(), [3, 1]);
-        let full = super::tests::stack(8);
-        assert_eq!(full.free(8), None);
     }
 }

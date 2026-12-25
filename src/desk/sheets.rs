@@ -4,12 +4,14 @@ use std::time::Instant;
 
 use toml::Value;
 
+use super::rooms::Crowded;
 use super::{Desk, Order};
 use crate::commands::{Command, command};
 use crate::config::Config;
 use crate::control::typed;
 use crate::keys::{Key, Mods, Press};
 use crate::lanes::{Job, Ticket};
+use crate::layout::Small;
 use crate::look::themes;
 use crate::menu::{Ground, Menu, Offer, Way, lights_up, menu, question, step};
 use crate::mouse::Button;
@@ -52,10 +54,7 @@ impl Desk {
     }
 
     fn ground(&self) -> Ground {
-        let front = self
-            .stack
-            .front()
-            .and_then(|front| self.terminals.get(&front));
+        let front = self.selected().and_then(|front| self.terminals.get(&front));
         Ground {
             inside: self.layout.inside(),
             strip: self.layout.strip(),
@@ -68,10 +67,7 @@ impl Desk {
     /// The parameters with the look of the selected terminal, as the panel shows them.
     fn in_front(&self) -> Config {
         let (mut config, _) = self.settings.config();
-        let front = self
-            .stack
-            .front()
-            .and_then(|front| self.terminals.get(&front));
+        let front = self.selected().and_then(|front| self.terminals.get(&front));
         if let Some(front) = front {
             config.letters = front.look.letters;
             config.background = front.look.background;
@@ -125,7 +121,9 @@ impl Desk {
             colours,
             themes: themes(colours, &self.config.stack_monsters),
             has_text: open.has_text,
-            split: self.parts.split(),
+            is_split: self
+                .parts()
+                .is_some_and(|parts| parts.terminal() != open.of),
             click_through: self.config.click_through,
         }
     }
@@ -148,17 +146,32 @@ impl Desk {
         }
     }
 
-    /// A press on a small monster selects its terminal. On that of the selected one, and with the right button on each,
-    /// it opens the menu under it.
-    pub(super) fn press_small_monster(&mut self, index: usize, button: Button) {
-        let Some(number) = self.terminals.keys().nth(index).copied() else {
+    /// A press on a small monster goes to its terminal as that was left, or to its split; a virtual one comes to the
+    /// front first. On that of the selected one, and with the right button on each, it opens the menu under it.
+    pub(super) fn press_small_monster(&mut self, small: Small, button: Button, now: Instant) {
+        let number = match small {
+            Small::Terminal(index) => self.parts.keys().nth(index).copied(),
+            Small::Split(index) => self.split_at(index),
+        };
+        let Some(number) = number else {
             return;
         };
-        if button == Button::Right || self.stack.front() == Some(number) {
-            let [left, top, _, high] = self.layout.small_monster(index, self.terminals.len());
+        if button == Button::Right || self.selected() == Some(number) {
+            self.reach(number, Crowded::Stays, now);
+            let [left, top, _, high] = self.layout.small_monster(small, &self.crowd());
             self.open_menu(number, Menu::Under([left, top + high]));
+        } else if matches!(small, Small::Terminal(_)) && self.stack.front() != Some(number) {
+            self.bring_terminal(number);
         } else {
-            self.select(number);
+            self.reach(number, Crowded::Stays, now);
+        }
+    }
+
+    /// Brings a terminal to the front with its splits, as it was left.
+    pub(super) fn bring_terminal(&mut self, number: Number) {
+        if self.parts.contains_key(&number) {
+            self.stack.bring(number);
+            self.front_changed();
         }
     }
 
@@ -170,7 +183,7 @@ impl Desk {
 
     /// The menu of a terminal that is not the selected one any more closes: no line of it may reach another one.
     pub(super) fn close_menu_of_another(&mut self) {
-        let front = self.stack.front();
+        let front = self.selected();
         if self.sheets.menu.is_some_and(|open| Some(open.of) != front) {
             self.close_menu();
         }
@@ -373,9 +386,9 @@ impl Desk {
                 self.close_menu();
                 self.command(command, now);
             }
-            Act::Split(theme) => {
+            Act::Split(side, theme) => {
                 self.close_menu();
-                self.split(Some(theme), now);
+                self.split(side, Some(theme), now);
             }
             Act::Letters(colour) => self.dress(|look| look.letters = colour, now),
             Act::Monster(kind) => self.dress(|look| look.monster = kind, now),

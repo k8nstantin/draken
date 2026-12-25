@@ -4,6 +4,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use draken::commands::Command;
+use draken::parts::Side;
 use draken::prompt::MARK;
 
 use super::live::{Live, memory};
@@ -63,7 +64,8 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
         live.run_until("the text", |live| {
             live.desk.settled() && live.shows("ready")
         });
-        live.desk.command(Command::Split, Instant::now());
+        live.desk
+            .command(Command::Split(Side::Right), Instant::now());
         for _ in 0..smaller {
             live.desk.command(Command::Smaller, Instant::now());
         }
@@ -77,9 +79,44 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
     assert_eq!(sizes, [14.0, 14.0, 13.0, 11.0]);
     live.desk.command(Command::Settings, Instant::now());
     assert_eq!(
-        (live.desk.parts().row().len(), live.desk.sheets().len()),
+        (
+            live.desk.parts().unwrap().in_sight().len(),
+            live.desk.sheets().len()
+        ),
         (4, 1)
     );
+    assert_cheap(&mut live);
+}
+
+#[test]
+fn a_frame_of_the_preview_with_25_small_screens_rain_and_fire_is_cheap() {
+    let mut live = Live::new(
+        "preview",
+        FULL,
+        "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3\nfire_width = 12",
+    );
+    for terminal in 0..5 {
+        if terminal > 0 {
+            live.desk.command(Command::NewTerminal, Instant::now());
+        }
+        for side in Side::ALL {
+            live.run_until("a shell", |live| live.desk.settled());
+            live.desk.command(Command::Split(side), Instant::now());
+        }
+    }
+    live.run_until("the text", |live| {
+        live.desk.settled() && live.shows("ready")
+    });
+    // It opens on the one after the second: that is the middle one, and all five have a picture.
+    live.desk.command(Command::Bring(6), Instant::now());
+    live.desk.command(Command::PreviewTerminals, Instant::now());
+    assert_eq!(live.desk.spots().len(), 5);
+    let numbers = live.desk.all_terminals().into_iter();
+    let small = numbers.map(|number| {
+        let shows = live.desk.pictured(number, Instant::now());
+        shows.unwrap().views.len()
+    });
+    assert_eq!(small.sum::<usize>(), 25);
     assert_cheap(&mut live);
 }
 

@@ -51,6 +51,7 @@ pub mod pointer;
 pub mod prompt;
 pub mod rain;
 pub mod redraw;
+pub mod roll;
 pub mod rows;
 pub mod saving;
 pub mod screen;

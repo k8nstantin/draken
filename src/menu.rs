@@ -4,6 +4,7 @@ use crate::commands::Command;
 use crate::config::Kind;
 use crate::control::{OFF, ON};
 use crate::look::Theme;
+use crate::parts::Side;
 use crate::shape::OneOf;
 use crate::sheet::{
     Act, Piece, Reply, Sheet, Shows, chosen, letters_in, middle, width_of, wrapped,
@@ -17,7 +18,7 @@ const LINE: f32 = 34.0;
 const COLOURS: f32 = 42.0; // constant: see `LINE`
 /// The room of the monsters under the colours, in points.
 const MONSTERS: f32 = 46.0; // constant: see `LINE`
-/// The room of one theme beside the line that splits, in points.
+/// The room of one theme beside a line that splits, in points.
 const THEME: f32 = 26.0; // constant: see `LINE`
 /// The room left and right of the letters, in points.
 const SIDE: f32 = 16.0; // constant: see `LINE`
@@ -33,11 +34,25 @@ struct Line {
     act: Option<Act>,
 }
 
+impl Line {
+    /// The side it splits on, if it does: the themes stand beside it.
+    const fn side(&self) -> Option<Side> {
+        match self.act {
+            Some(Act::Command(Command::Split(side))) => Some(side),
+            _ => None,
+        }
+    }
+}
+
 /// The lines of the menu.
-const LINES: [(&str, &str, Command); 9] = [
+const LINES: [(&str, &str, Command); 13] = [
     ("Copy", "⌘C", Command::Copy),
     ("Paste", "⌘V", Command::Paste),
-    (SPLIT, "⌘D", Command::Split),
+    ("Split left  ←", "⌘⇧←", Command::Split(Side::Left)),
+    ("Split right →", "⌘D", Command::Split(Side::Right)),
+    ("Split up    ↑", "⌘⇧↑", Command::Split(Side::Up)),
+    ("Split down  ↓", "⌘⇧↓", Command::Split(Side::Down)),
+    ("Make this split virtual", "⌘B", Command::MakeVirtual),
     ("New window", "⌘N", Command::NewWindow),
     ("New terminal", "⌘T", Command::NewTerminal),
     ("Save the text", "⌘S", Command::Save),
@@ -45,9 +60,7 @@ const LINES: [(&str, &str, Command); 9] = [
     ("Settings", "⌘,", Command::Settings),
     ("Close this split", "⌘W", Command::Close),
 ];
-/// The line the themes stand beside. constant: see `LINES`
-const SPLIT: &str = "Split screen";
-/// What the last line says in a window that is not split.
+/// What the last line says in the terminal itself.
 const ALONE: &str = "Close this terminal"; // constant: see `LINES`
 
 /// The answers to the question.
@@ -87,8 +100,8 @@ pub struct Offer<'a> {
     pub themes: Vec<Theme>,
     /// Whether text is selected, so that there is something to copy.
     pub has_text: bool,
-    /// Whether the window is split.
-    pub split: bool,
+    /// Whether it is the menu of a split, and not of the terminal itself.
+    pub is_split: bool,
     /// Whether a click with Cmd goes through the glass.
     pub click_through: bool,
 }
@@ -118,10 +131,11 @@ pub enum Way {
 }
 
 /// The lines as they are now.
-fn lines_of(offer: &Offer<'_>) -> [Line; 9] {
+fn lines_of(offer: &Offer<'_>) -> [Line; 13] {
     LINES.map(|(says, key, command)| {
-        let is_faint = command == Command::Copy && !offer.has_text;
-        let is_alone = command == Command::Close && !offer.split;
+        let is_faint = (command == Command::Copy && !offer.has_text)
+            || (command == Command::MakeVirtual && !offer.is_split);
+        let is_alone = command == Command::Close && !offer.is_split;
         let is_off = command == Command::FlipClickThrough && !offer.click_through;
         Line {
             says: if is_alone { ALONE } else { says },
@@ -140,15 +154,14 @@ pub fn step(lit: Option<&Act>, way: Way, offer: &Offer<'_>) -> Option<Act> {
     if way == Way::Up {
         acts.reverse();
     }
-    let split = Act::Command(Command::Split);
-    let lit = lit.map(|lit| {
-        if matches!(lit, Act::Split(_)) {
-            &split
+    let line = lit.map(|lit| {
+        if let Act::Split(side, _) = lit {
+            Act::Command(Command::Split(*side))
         } else {
-            lit
+            lit.clone()
         }
     });
-    let at = lit.and_then(|lit| acts.iter().position(|act| act == lit));
+    let at = line.and_then(|line| acts.iter().position(|act| *act == line));
     let next = at.and_then(|at| acts.get(at + 1));
     next.or(acts.first()).cloned()
 }
@@ -156,7 +169,7 @@ pub fn step(lit: Option<&Act>, way: Way, offer: &Offer<'_>) -> Option<Act> {
 /// Whether this lights up under the mouse: a line does, and a theme beside one.
 #[must_use]
 pub const fn lights_up(act: &Act) -> bool {
-    matches!(act, Act::Command(_) | Act::Split(_) | Act::Answer(_))
+    matches!(act, Act::Command(_) | Act::Split(..) | Act::Answer(_))
 }
 
 /// The menu: the colours, the monsters, and the lines. In a low window all of it is lower.
@@ -172,10 +185,12 @@ pub fn menu(menu: Menu, ground: Ground, offer: &Offer<'_>, lit: Option<&Act>) ->
     let lines = lines_of(offer);
     let whole = (COLOURS + MONSTERS + LINE * measure(lines.len()) + EDGE) * scale;
     let unit = scale * (most_high / whole).min(1.0);
-    // A key has two letters, and there is room for two more before it.
-    let longest = lines.iter().map(|line| width_of(line.says, cell[0]));
-    let with_themes = width_of(SPLIT, cell[0]) + THEME * scale * measure(offer.themes.len());
-    let widest = longest.fold(with_themes, f32::max) + 4.0 * cell[0];
+    // A key has three letters at most, and there is room for two more before it.
+    let widest = lines.iter().map(|line| {
+        let themes = line.side().map_or(0, |_| offer.themes.len());
+        width_of(line.says, cell[0]) + THEME * scale * measure(themes)
+    });
+    let widest = widest.fold(0.0, f32::max) + 5.0 * cell[0];
     let wide = (widest + 2.0 * SIDE * scale).min(most_wide);
     // As high as its lines, and in a lower window as high as that: said so, that no rounding makes it higher.
     let mut sheet = Sheet::new(menu.place([wide, whole.min(most_high)], ground), ink);
@@ -191,13 +206,14 @@ pub fn menu(menu: Menu, ground: Ground, offer: &Offer<'_>, lit: Option<&Act>) ->
     let below = top + (COLOURS + MONSTERS) * unit;
     let high = LINE * unit;
     put_lines(&mut sheet, &lines, (below, high), ground, lit);
-    if let Some(at) = lines.iter().position(|line| line.says == SPLIT) {
-        let from = left + width_of(SPLIT, cell[0]) + cell[0];
-        let to = left + inner - 3.0 * cell[0];
+    for (at, line) in lines.iter().enumerate() {
+        let Some(side) = line.side() else { continue };
+        let from = left + width_of(line.says, cell[0]) + cell[0];
+        let to = left + inner - 4.0 * cell[0];
         let place = [from, below + measure(at) * high, (to - from).max(0.0), high];
         let themes = offer.themes.iter();
         let themes: Vec<_> = themes
-            .map(|theme| (theme.monster, theme.letters, Act::Split(*theme)))
+            .map(|theme| (theme.monster, theme.letters, Act::Split(side, *theme)))
             .collect();
         monsters(&mut sheet, place, &themes, lit);
     }
@@ -384,21 +400,21 @@ mod tests {
         }
     }
 
-    /// What the menu offers in a split window while text is selected.
+    /// What the menu of a split offers while text is selected.
     fn offer() -> Offer<'static> {
         Offer {
             colours: &COLOURS,
             themes: themes(&COLOURS, &[Kind::Slime, Kind::Squid]),
             has_text: true,
-            split: true,
+            is_split: true,
             click_through: true,
         }
     }
 
-    /// The lines ten arrows lead to, one after the other.
+    /// The lines fourteen arrows lead to, one after the other.
     fn through(offer: &Offer<'_>, way: Way) -> Vec<Command> {
         let mut lit = None;
-        let all = (0..10).map(|_| {
+        let all = (0..14).map(|_| {
             lit = step(lit.as_ref(), way, offer);
             let Some(Act::Command(command)) = &lit else {
                 panic!("no line is lit");
@@ -441,19 +457,19 @@ mod tests {
         let ground = ground([2_000.0, 1_800.0]);
         let place = |opens| menu(opens, ground, &offer(), None).place;
         let [.., wide, high] = place(Menu::Mouse([100.0, 200.0]));
-        // 400 points of rows; the line with the themes is the widest: 16 letters, 6 monsters and the sides.
-        assert_eq!([wide, high], [632.0, 800.0]);
+        // 536 points of rows; the lines with the themes are the widest: 18 letters, 6 monsters and the sides.
+        assert_eq!([wide, high], [664.0, 1_072.0]);
         for (at, left_top) in [
             ([100.0, 200.0], [100.0, 200.0]),
-            ([1_900.0, 200.0], [1_268.0, 200.0]),
-            ([100.0, 1_700.0], [100.0, 900.0]),
-            ([1_900.0, 1_700.0], [1_268.0, 900.0]),
+            ([1_900.0, 200.0], [1_236.0, 200.0]),
+            ([100.0, 1_700.0], [100.0, 628.0]),
+            ([1_900.0, 1_700.0], [1_236.0, 628.0]),
             ([100.0, 10.0], [100.0, 56.0]),
         ] {
             assert_eq!(place(Menu::Mouse(at))[..2], left_top, "{at:?}");
         }
         // Under a monster it is only moved, so that it stays there.
-        assert_eq!(place(Menu::Under([1_900.0, 56.0]))[..2], [1_368.0, 56.0]);
+        assert_eq!(place(Menu::Under([1_900.0, 56.0]))[..2], [1_336.0, 56.0]);
     }
 
     #[test]
@@ -461,7 +477,11 @@ mod tests {
         let mut wanted = vec![
             Command::Copy,
             Command::Paste,
-            Command::Split,
+            Command::Split(Side::Left),
+            Command::Split(Side::Right),
+            Command::Split(Side::Up),
+            Command::Split(Side::Down),
+            Command::MakeVirtual,
             Command::NewWindow,
             Command::NewTerminal,
             Command::Save,
@@ -472,23 +492,34 @@ mod tests {
         ];
         assert_eq!(through(&offer(), Way::Down), wanted);
         wanted.reverse();
-        assert_eq!(through(&offer(), Way::Up)[..9], wanted[1..]);
+        assert_eq!(through(&offer(), Way::Up)[..13], wanted[1..]);
         let without = Offer {
             has_text: false,
             ..offer()
         };
         let without = through(&without, Way::Down);
-        assert_eq!(without[..2], [Command::Paste, Command::Split]);
-        assert_eq!(without[8], Command::Paste, "around, past Copy");
+        assert_eq!(without[..2], [Command::Paste, Command::Split(Side::Left)]);
+        assert_eq!(without[12], Command::Paste, "around, past Copy");
+        let terminal = Offer {
+            is_split: false,
+            ..offer()
+        };
+        let lines = through(&terminal, Way::Down);
+        assert_eq!(lines[6], Command::NewWindow, "past what only a split can");
+        let last = |offer: &Offer<'_>| lines_of(offer)[12].says;
+        assert_eq!(last(&offer()), "Close this split");
+        assert_eq!(last(&terminal), "Close this terminal");
     }
 
     #[test]
     fn from_a_theme_the_arrows_go_on_from_its_line() {
         let offer = offer();
-        let theme = Act::Split(offer.themes[3]);
-        let to = |way| step(Some(&theme), way, &offer);
-        assert_eq!(to(Way::Down), Some(Act::Command(Command::NewWindow)));
-        assert_eq!(to(Way::Up), Some(Act::Command(Command::Paste)));
+        let to = |side, way| step(Some(&Act::Split(side, offer.themes[3])), way, &offer);
+        let line = |command| Some(Act::Command(command));
+        assert_eq!(to(Side::Left, Way::Up), line(Command::Paste));
+        assert_eq!(to(Side::Left, Way::Down), line(Command::Split(Side::Right)));
+        assert_eq!(to(Side::Down, Way::Up), line(Command::Split(Side::Up)));
+        assert_eq!(to(Side::Down, Way::Down), line(Command::MakeVirtual));
     }
 
     #[test]
@@ -496,9 +527,9 @@ mod tests {
         let key = |offer: &Offer<'_>| {
             let lines = lines_of(offer);
             let says: Vec<_> = lines.iter().map(|line| line.says).collect();
-            assert_eq!(says[5..8], ["Save the text", "Click through", "Settings"]);
-            assert_eq!(lines.len(), 9);
-            lines[6].key
+            assert_eq!(says[9..12], ["Save the text", "Click through", "Settings"]);
+            assert_eq!(lines.len(), 13);
+            lines[10].key
         };
         assert_eq!(key(&offer()), "on");
         let off = Offer {

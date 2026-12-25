@@ -21,6 +21,7 @@ impl Desk {
             self.say("Nothing pasted: a question is open", now);
             return;
         }
+        self.close_roll();
         self.close_menu();
         // With no question and no menu, what still covers the terminals is the settings panel.
         if self.covered() {

@@ -2,6 +2,7 @@
 
 use crate::arrows::Way;
 use crate::grab::Pull;
+use crate::stack::Number;
 use crate::theme::Colour;
 
 /// Something the window has to do.
@@ -31,6 +32,13 @@ pub enum Order {
     NewWindow,
     /// The next window comes to the front.
     NextWindow,
+    /// The operator took a terminal of another window in the preview: that window comes to the front with it.
+    Take {
+        /// The window it is in.
+        window: usize,
+        /// Its number there.
+        terminal: Number,
+    },
     /// The operator clicked through the glass: what is behind the window there comes to the front.
     Through(Click),
     /// End Draken, as the operator ordered; something may have to be asked first.

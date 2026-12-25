@@ -182,6 +182,9 @@ impl Shown {
             .with_if(Mods::CMD, state.super_key())
             .with_if(Mods::OPTION, state.alt_key())
             .with_if(Mods::ALT, alt);
+        if !state.super_key() {
+            desk.let_go_of_cmd();
+        }
         if !(state.super_key() && state.alt_key()) {
             desk.let_go(Instant::now());
         }
@@ -223,6 +226,7 @@ impl Shown {
             Order::Open(_)
             | Order::Exit
             | Order::NewWindow
+            | Order::Take { .. }
             | Order::NextWindow
             | Order::Through(_)
             | Order::Quit

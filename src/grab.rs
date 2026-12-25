@@ -26,13 +26,31 @@ pub struct Pull {
     pub down: End,
 }
 
+/// How splits stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Run {
+    /// Side by side, from left to right.
+    Across,
+    /// One above the other, from the top down.
+    Down,
+}
+
+/// A line between two places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Line {
+    /// Its place among those that run as it does, counted from the left or from the top.
+    pub place: usize,
+    /// How the splits stand that it lies between.
+    pub run: Run,
+}
+
 /// What the mouse can pull where it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Near {
     /// A side or a corner of the window.
     Side(Pull),
-    /// The line behind the split with this place.
-    Line(usize),
+    /// A line between two splits.
+    Line(Line),
 }
 
 /// Where a window is and how large, in points.
