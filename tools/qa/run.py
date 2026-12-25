@@ -3,6 +3,8 @@
 
   tools/qa/run.py                 everything but full screen
   tools/qa/run.py --full-screen   that too; it takes the whole screen for some seconds
+  tools/qa/run.py --hammer        only the part with many windows and splits on four sides; it is no whole QA
+  tools/qa/run.py --hammer glass  of that part only the clicks through the glass
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
 with 1 when one failed, and with 2 when it could not be run.
@@ -27,7 +29,7 @@ PLACE = ROOT / "target" / "qa"
 COPY, WINIT, BUILD, REPORT, FAILED = (PLACE / name for name in ("copy", "winit", "build", "last.log", "failed"))
 SCRIPT = Path(__file__).with_name("script.rs")
 
-LONGEST_SECS = 600
+LONGEST_SECS = 2400
 LOOK_SECS = 0.5
 LEAVE_SECS = 5
 FLOOD_LINES = 400_000
@@ -72,7 +74,15 @@ CHANGES = [
     (COPY / "src/app.rs", "window.set_minimized(false);\n                window.focus_window();\n",
      "script::raise(window);\n"),
     (COPY / "src/app.rs", "        self.shown.insert(number, shown);",
-     "        script::raise(&shown.window);\n        self.shown.insert(number, shown);"),
+     "        script::raise(&shown.window);\n        self.shown.insert(number, shown);\n"
+     "        script::in_front(self, number);"),
+    # The keyboard is not at the copy: which window has the keys goes by what the script and Draken bring to the front.
+    (COPY / "src/app.rs", "            shown.covered = covered;\n",
+     "            shown.covered = covered;\n"
+     "            shown.focused = script::has_keys(*number, shown.focused, covered, self.windows.order()[0]);\n"),
+    (COPY / "src/app.rs", "        // A window that closed may have had the mouse on its edge.\n",
+     "        if order == Order::Front {\n            script::in_front(self, number);\n        }\n"
+     "        // A window that closed may have had the mouse on its edge.\n"),
     # The mouse is where the script says.
     (COPY / "src/hand.rs", "fn mouse_on_screen() -> [f64; 2] {\n",
      "fn mouse_on_screen() -> [f64; 2] {\n    if let Some(at) = crate::app::script::mouse() {\n        return at;\n"
@@ -80,10 +90,21 @@ CHANGES = [
     # What the script looks at.
     (COPY / "src/desk/rooms.rs", "    pub(super) fn room(", "    pub fn room("),
     (COPY / "src/desk/strip.rs", "    pub(super) fn numbers(", "    pub fn numbers("),
+    (COPY / "src/desk/strip.rs", "    pub(super) fn crowd(", "    pub fn crowd("),
+    (COPY / "src/desk/through.rs", "    pub(super) fn bulge(", "    pub fn bulge("),
     (COPY / "src/windows.rs", "    fn behind(\n", "    pub fn behind(\n"),
     (COPY / "src/desk.rs", "    /// Since Draken started.\n",
      "    /// The text that is marked in the selected terminal.\n    pub fn marked(&mut self) -> Option<String> {\n"
-     "        self.front_mut()?.shell()?.selected()\n    }\n\n    /// Since Draken started.\n"),
+     "        self.front_mut()?.shell()?.selected()\n    }\n\n"
+     "    /// Whether a press here means a cell of a terminal, and nothing that lies over it.\n"
+     "    pub fn is_plain(&mut self, at: [f32; 2]) -> bool {\n"
+     "        let was = std::mem::replace(&mut self.pointer.at, at);\n"
+     "        let target = self.target();\n"
+     "        let edge = matches!(self.layout.under(at, self.bulge(), &self.crowd()), crate::layout::Under::Edge(_));\n"
+     "        let plain = !edge && matches!(target, pointer::Target::Cell(..)) && self.monster_at(target).is_none();\n"
+     "        self.pointer.at = was;\n        plain\n    }\n\n"
+     "    /// Since Draken started.\n"),
+    (COPY / "src/desk/pointer.rs", "    fn monster_at(", "    pub(super) fn monster_at("),
     # Only the mouse of the script is heard, and its button counts as held outside of the window too.
     (WINIT / "src/platform_impl/macos/view.rs", "    fn mouse_motion(&self, event: &NSEvent) {\n",
      f"    fn mouse_motion(&self, event: &NSEvent) {{\n        {BEARS}\n"),
@@ -209,12 +230,13 @@ def below(table, top):
     return found
 
 
-def drive(program, home, full_screen, report, shells):
+def drive(program, home, wanted, report, shells):
     """Runs the copy to its end, and notes in `shells` each program it starts, with its start."""
     user = getpass.getuser()
     given = {"HOME": home, "USER": user, "LOGNAME": user, "SHELL": "/bin/zsh", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
              "TMPDIR": tempfile.gettempdir(), "LANG": "en_US.UTF-8"}
-    given |= {"QA_FULL_SCREEN": "1"} if full_screen else {}
+    given |= {"QA_FULL_SCREEN": "1"} if wanted.full_screen else {}
+    given |= {"QA_HAMMER": wanted.hammer} if wanted.hammer else {}
     began, most = time.monotonic(), 0
     with (PLACE / "errors.log").open("w") as errors:
         draken = subprocess.Popen([program], env=given, cwd=home, stdout=subprocess.PIPE, stderr=errors, text=True)
@@ -301,6 +323,8 @@ def read_files(home, report):
 def main():
     options = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     options.add_argument("--full-screen", action="store_true", help="try full screen too; it takes the whole screen")
+    options.add_argument("--hammer", nargs="?", const="all", choices=["all", "glass"],
+                         help="only the part with many windows and splits, or only its clicks through the glass")
     options = options.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     PLACE.mkdir(parents=True, exist_ok=True)
@@ -315,10 +339,13 @@ def main():
         print("The windows open now. They lie on top, but your keys and your mouse stay yours: do not click on them.",
               flush=True)
         report = Report()
-        drive(program, str(home), options.full_screen, report, shells)
+        drive(program, str(home), options, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
         before = len(report.failed)
-        read_files(home, report)
+        if options.hammer:
+            report.line("skip  the parts of before and the saved files: only without --hammer")
+        else:
+            read_files(home, report)
         shutil.rmtree(FAILED, ignore_errors=True)
         if len(report.failed) > before:
             shutil.copytree(home / "draken", FAILED)
