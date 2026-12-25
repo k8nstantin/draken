@@ -44,7 +44,8 @@ fn the_default_prompt_becomes_the_monsters() {
     actor.type_text(&"x".repeat(100));
     actor.type_text("\u{1}y\u{5}\u{7f}");
     actor.wait_for("the long line", |actor| {
-        actor.text().matches('x').count() == 99
+        // 99 letters are also there for a moment while the 100 still arrive, so the last one typed has to be there too.
+        actor.text().contains('y') && actor.text().matches('x').count() == 99
     });
     assert!(actor.rows()[row].contains(">>> yxxx"), "{}", actor.text());
     actor.end();

@@ -5,6 +5,7 @@ mod answers;
 mod asking;
 mod bar_pull;
 mod commands;
+mod dropping;
 mod edging;
 mod ending;
 mod grabbing;
@@ -138,6 +139,8 @@ pub struct Desk {
     seen: Seen,
     orders: Vec<Order>,
     notice: Option<(String, Instant)>,
+    /// How many dropped files were refused for their names since the last turn, which is in one drop.
+    refused: usize,
     pacing: Pacing,
     due: Due,
     started: Instant,
@@ -226,6 +229,7 @@ impl Desk {
             idle: None,
             jolt: None,
             jolts: 0,
+            refused: 0,
             asked: Vec::new(),
             closing: None,
             sheets: Sheets::default(),
@@ -329,6 +333,7 @@ impl Desk {
 
     /// One turn: takes what came, does what is due, and draws if it is time.
     pub fn turn(&mut self, now: Instant) {
+        self.refused = 0;
         self.take_answers(now);
         self.hear_shells(now);
         self.do_what_is_due(now);

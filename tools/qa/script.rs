@@ -12,13 +12,16 @@ use std::sync::mpsc::sync_channel;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, class, define_class, msg_send, sel,
+};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSCursor, NSEvent, NSEventModifierFlags as Held,
     NSEventType as Kind, NSScreen, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
 };
-use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
+use objc2_foundation::{NSArray, NSPoint, NSProcessInfo, NSString};
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -28,6 +31,7 @@ use super::{App, News};
 use crate::desk::Showing;
 use crate::mouse::Asked;
 use crate::pace::Seen;
+use crate::terminal::Life;
 
 /// Something done on the thread of the windows.
 pub type Work = Box<dyn FnOnce(&mut App, &ActiveEventLoop) + Send>;
@@ -69,10 +73,13 @@ const EDGES: [(&str, usize, usize); 8] = [
 static MOUSE: Mutex<Option<Point>> = Mutex::new(None);
 static HEARD: AtomicUsize = AtomicUsize::new(0);
 static TOOK_KEYBOARD: AtomicBool = AtomicBool::new(false);
+/// Whether a window that is raised takes the keyboard too, as in Draken itself.
+static FOCUSES: AtomicBool = AtomicBool::new(false);
 
-/// Where the script holds the mouse on the screen.
+/// Where the script holds the mouse on the screen, counted as the Mac does: from the bottom, further down being more.
 pub fn mouse() -> Option<Point> {
-    *MOUSE.lock().unwrap()
+    let [x, y] = (*MOUSE.lock().unwrap())?;
+    Some([x, y - main_screen()[1]])
 }
 
 /// A button of the mouse arrived.
@@ -82,6 +89,9 @@ pub fn heard() {
 
 /// Puts a window above the others, without giving it the keyboard.
 pub fn raise(window: &Window) {
+    if FOCUSES.load(Ordering::SeqCst) {
+        window.focus_window();
+    }
     of_mac(window).orderFrontRegardless();
 }
 
@@ -132,8 +142,10 @@ fn all_parts(qa: &mut Qa) {
     stack(qa);
     save(qa);
     other_screen(qa);
+    dropping(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
+        drop_keyboard(qa);
     } else {
         println!("skip  full screen: only with --full-screen");
     }
@@ -1002,6 +1014,7 @@ fn keyboard_untouched(qa: &mut Qa, when: &str) {
 fn full_screen(qa: &mut Qa) {
     let w = 5;
     keyboard_untouched(qa, "until it fills the screen");
+    qa.ask(|_, _| listen_for_the_end());
     qa.bring(w);
     let before = qa.outline(w);
     qa.ask(move |app, _| {
@@ -1040,6 +1053,12 @@ fn full_screen(qa: &mut Qa) {
     qa.types("it takes typing", w, top, "full");
     qa.command('\r');
     let back = qa.until(COMES, move |app| !fills(app));
+    let done = Instant::now();
+    let left = qa.until(COMES, |_| LEFT_FULL_SCREEN.load(Ordering::SeqCst) > 0);
+    println!(
+        "note  the Mac was done with leaving the full screen after {} ms more: {left}",
+        done.elapsed().as_millis()
+    );
     nap(1500);
     let now = qa.outline(w);
     qa.check(
@@ -1126,6 +1145,562 @@ fn end(qa: &mut Qa) {
     sleep(Duration::from_secs(90));
     println!("FAIL  Draken ends after Cmd-Q and y | it still runs after 90 s");
     std::process::exit(3);
+}
+
+// ---- the end of the full screen, appended with issue 11
+
+/// How often the Mac was done with taking a window out of the full screen. Until then it takes no click on the green
+/// button.
+static LEFT_FULL_SCREEN: AtomicUsize = AtomicUsize::new(0);
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    struct Listener;
+
+    impl Listener {
+        #[unsafe(method(left:))]
+        fn left(&self, _: &AnyObject) {
+            LEFT_FULL_SCREEN.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+);
+
+fn listen_for_the_end() {
+    unsafe {
+        let listener: Retained<Listener> = msg_send![Listener::class(), new];
+        let center: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let name = NSString::from_str("NSWindowDidExitFullScreenNotification");
+        let of: Option<&AnyObject> = None;
+        let _: () = msg_send![&*center, addObserver: &*listener, selector: sel!(left:), name: &*name, object: of];
+        std::mem::forget(listener); // it listens until the end
+    }
+}
+
+// ---- files that are dropped, appended with issue 11
+
+define_class!(
+    /// What the Mac gives a window while files are dragged over it: here with a pasteboard of the script's own.
+    #[unsafe(super(NSObject))]
+    #[ivars = Retained<AnyObject>]
+    struct Carried;
+
+    impl Carried {
+        #[unsafe(method_id(draggingPasteboard))]
+        fn dragging_pasteboard(&self) -> Retained<AnyObject> {
+            self.ivars().clone()
+        }
+    }
+);
+
+/// Puts files on a pasteboard as the Finder does, and tells a window of the drop with the calls the Mac makes. Answers
+/// whether the window took it.
+fn drop_files(window: &NSWindow, paths: &[String]) -> bool {
+    let urls: Vec<Retained<AnyObject>> = paths
+        .iter()
+        .map(|path| unsafe {
+            msg_send![class!(NSURL), fileURLWithPath: &*NSString::from_str(path)]
+        })
+        .collect();
+    let urls = NSArray::from_retained_slice(&urls);
+    unsafe {
+        let board: Retained<AnyObject> = msg_send![class!(NSPasteboard), pasteboardWithUniqueName];
+        let _count: isize = msg_send![&*board, clearContents];
+        let written: bool = msg_send![&*board, writeObjects: &*urls];
+        let carried = Carried::alloc().set_ivars(board.clone());
+        let carried: Retained<Carried> = msg_send![super(carried), init];
+        let taker: Retained<AnyObject> = msg_send![window, delegate];
+        let enters: bool = msg_send![&*taker, draggingEntered: &*carried];
+        let ready: bool = msg_send![&*taker, prepareForDragOperation: &*carried];
+        let drops: bool = msg_send![&*taker, performDragOperation: &*carried];
+        let _: () = msg_send![&*taker, concludeDragOperation: &*carried];
+        let _: () = msg_send![&*board, releaseGlobally];
+        written && enters && ready && drops
+    }
+}
+
+/// Makes a file in the home folder of the run and answers its path.
+fn made(name: &str, holds: &str) -> String {
+    let path = std::path::Path::new(&std::env::var("HOME").unwrap())
+        .join("dropped")
+        .join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, format!("{holds}\n")).unwrap();
+    path.to_str().unwrap().to_owned()
+}
+
+/// The text of a terminal without spaces and ends of rows, so that it does not matter where a long line wraps.
+fn squeezed(app: &App, w: usize, t: u8) -> String {
+    text(app, w, t).concat().replace(' ', "")
+}
+
+fn has_line(app: &App, w: usize, t: u8, want: &str) -> bool {
+    text(app, w, t).iter().any(|line| line == want)
+}
+
+fn sheets(app: &App, w: usize) -> usize {
+    app.windows.desk(w).unwrap().sheets().len()
+}
+
+fn asks(app: &App, w: usize) -> bool {
+    app.windows.desk(w).unwrap().question().is_some()
+}
+
+impl Qa {
+    /// Drops files on the selected split.
+    fn drops(&mut self, w: usize, paths: &[String]) -> bool {
+        let top = self.top(w);
+        let split = self.row(w).iter().position(|one| *one == top).unwrap();
+        self.drops_on(w, split, paths)
+    }
+
+    /// Drops files on the middle of a split. No event tells the window of the mouse before, as in a real drop.
+    fn drops_on(&mut self, w: usize, split: usize, paths: &[String]) -> bool {
+        let (middle, paths) = (self.middle_of(w, split), paths.to_vec());
+        self.go(w, middle);
+        let at = self.at;
+        self.ask(move |app, _| {
+            *MOUSE.lock().unwrap() = Some(at);
+            drop_files(&of_mac(&app.shown[&w].window), &paths)
+        })
+    }
+
+    /// Types without Return.
+    fn begins(&self, line: &str) {
+        let letters: Vec<String> = line.chars().map(String::from).collect();
+        let keys: Vec<(char, &str)> = letters
+            .iter()
+            .map(|one| (one.chars().next().unwrap(), one.as_str()))
+            .collect();
+        self.keys(&keys, NONE);
+    }
+
+    /// Waits until this stands in a terminal, wrapped or not.
+    fn stands(&self, w: usize, t: u8, what: &str) -> bool {
+        let what: &'static str = what.to_owned().leak();
+        self.until(COMES, move |app| squeezed(app, w, t).contains(what))
+    }
+
+    fn comes_out(&self, w: usize, t: u8, line: &str) -> bool {
+        let line: &'static str = line.to_owned().leak();
+        self.until(COMES, move |app| has_line(app, w, t, line))
+    }
+
+    /// Empties the line that is typed at the prompt.
+    fn wipes(&self) {
+        self.keys(&[('u', "\u{15}")], Held::Control);
+        nap(100);
+    }
+
+    fn says(&self, w: usize, what: &'static str) -> bool {
+        self.until(2.0, move |app| {
+            let said = app.windows.desk(w).unwrap().notice();
+            said.is_some_and(|said| said.contains(what))
+        })
+    }
+}
+
+fn dropping(qa: &mut Qa) {
+    drop_everywhere(qa);
+    drop_names(qa);
+    drop_several(qa);
+    drop_program(qa);
+    drop_covered(qa);
+    drop_ended(qa);
+    drop_behind(qa);
+    drop_split(qa);
+    drop_refused(qa);
+}
+
+fn drop_everywhere(qa: &mut Qa) {
+    for w in 1..=WINDOWS {
+        qa.bring(w);
+        let row = qa.row(w);
+        let t = row[row.len() / 2];
+        if row.len() > 1 {
+            qa.click_split(w, row.len() / 2);
+        }
+        let (path, holds) = (
+            made(&format!("w{w}.txt"), &format!("q7w{w}")),
+            format!("q7w{w}"),
+        );
+        qa.begins("cat ");
+        let taken = qa.drops(w, &[path]);
+        let stands = qa.stands(w, t, &format!("/dropped/w{w}.txt"));
+        nap(200);
+        let want: &'static str = holds.leak();
+        let early = qa.ask(move |app, _| has_line(app, w, t, want));
+        qa.check(
+            format!("window {w}: a dropped file stands at the prompt and nothing runs"),
+            taken && stands && !early,
+            (taken, stands, early, qa.last_lines(w, t)),
+        );
+        qa.keys(&[('\r', "\r")], NONE);
+        let comes = qa.comes_out(w, t, want);
+        let elsewhere = qa.ask(move |app, _| {
+            let mut all = Vec::new();
+            for n in app.windows.order() {
+                for u in app.windows.desk(n).unwrap().order() {
+                    if (n, *u) != (w, t) && has_line(app, n, *u, want) {
+                        all.push((n, *u));
+                    }
+                }
+            }
+            all
+        });
+        qa.check(
+            format!("window {w}: after Return the shell reads that file, there and nowhere else"),
+            comes && elsewhere.is_empty(),
+            (comes, elsewhere, qa.last_lines(w, t)),
+        );
+    }
+}
+
+fn drop_names(qa: &mut Qa) {
+    let w = 2;
+    qa.bring(w);
+    let t = qa.top(w);
+    let inside = made("a folder/inside.txt", "q7inside");
+    let folder = inside.strip_suffix("/inside.txt").unwrap().to_owned();
+    for (what, order, path, comes) in [
+        (
+            "a name with every sign a shell knows",
+            "cat ",
+            made(
+                r#"it's "it" $HOME (1) [2]{3} & ; * ? ! # ~ ^ = % \ <a>|`b`.txt"#,
+                "q7signs",
+            ),
+            "q7signs",
+        ),
+        (
+            "a name with an umlaut taken apart and a Chinese letter",
+            "cat ",
+            made("Gru\u{308}\u{df}e \u{732b}.txt", "q7letters"),
+            "q7letters",
+        ),
+        ("a folder", "ls ", folder, "inside.txt"),
+    ] {
+        qa.begins(order);
+        let taken = qa.drops(w, &[path]);
+        let stands = qa.stands(w, t, "/dropped/");
+        nap(300);
+        qa.keys(&[('\r', "\r")], NONE);
+        let right = qa.comes_out(w, t, comes);
+        qa.check(
+            format!("dropped, the shell finds {what}"),
+            taken && stands && right,
+            (taken, stands, right, qa.last_lines(w, t)),
+        );
+    }
+}
+
+fn drop_several(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    let t = qa.top(w);
+    let four = [
+        made("one.txt", "q7one"),
+        made("bro\nken.txt", "q7broken"),
+        made("two.txt", "q7two"),
+        made("three.txt", "q7three"),
+    ];
+    qa.begins("cat ");
+    let taken = qa.drops(w, &four);
+    let said = qa.says(w, "line break");
+    qa.check(
+        "of four files the one with a line break in its name is refused, and the window says so",
+        taken && said,
+        (taken, qa.notice(w)),
+    );
+    qa.stands(w, t, "/dropped/three.txt");
+    nap(200);
+    qa.keys(&[('\r', "\r")], NONE);
+    qa.comes_out(w, t, "q7three");
+    let lines = qa.text(w, t);
+    let came: Vec<&str> = lines
+        .iter()
+        .map(String::as_str)
+        .filter(|line| ["q7one", "q7two", "q7three", "q7broken"].contains(line))
+        .collect();
+    qa.check(
+        "the other three come in their order",
+        came == ["q7one", "q7two", "q7three"],
+        &came,
+    );
+    let sixty: Vec<String> = (1..=60)
+        .map(|i| made(&format!("many {i}.txt"), "q7many"))
+        .collect();
+    qa.begins("n=(");
+    let taken = qa.drops(w, &sixty);
+    qa.stands(w, t, r"/dropped/many\60.txt");
+    nap(500);
+    qa.line(")");
+    qa.line("echo q$((3+4))n-${#n}-${${n[1]}:t}-${${n[60]}:t}-");
+    let all = qa.comes_out(w, t, "q7n-60-many 1.txt-many 60.txt-");
+    qa.check(
+        "sixty files at once all arrive, in order",
+        taken && all,
+        (taken, qa.last_lines(w, t)),
+    );
+}
+
+fn drop_program(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    let t = qa.top(w);
+    let wraps = move |app: &mut App| {
+        let desk = app.windows.desk(w).unwrap();
+        desk.terminal(t).unwrap().modes().wrapped_paste
+    };
+    let prompt = qa.until(COMES, wraps);
+    qa.line("cat");
+    let plain = qa.until(COMES, move |app| !wraps(app));
+    let taken = qa.drops(w, &[made("plain.txt", "q7plain")]);
+    qa.stands(w, t, "/dropped/plain.txt");
+    qa.keys(&[('\r', "\r")], NONE);
+    let twice = qa.until(COMES, move |app| {
+        squeezed(app, w, t).matches("/dropped/plain.txt").count() == 2
+    });
+    let marks = qa.ask(move |app, _| squeezed(app, w, t).contains("200~"));
+    qa.check(
+        "a program that asks for no marks gets the bare path",
+        prompt && plain && taken && twice && !marks,
+        (prompt, plain, taken, twice, marks, qa.last_lines(w, t)),
+    );
+    qa.keys(&[('c', "\u{3}")], Held::Control);
+    qa.until(COMES, wraps);
+    qa.types("and the shell is back after it", w, t, "dropcat");
+}
+
+fn drop_covered(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    let t = qa.top(w);
+    let size = qa.outline(w).1;
+    qa.go(w, [size[0] * 0.4, size[1] * 0.4]);
+    qa.button(w, Kind::RightMouseDown, NONE);
+    qa.button(w, Kind::RightMouseUp, NONE);
+    let opens = qa.until(COMES, move |app| sheets(app, w) == 1);
+    qa.drops(w, &[made("menu.txt", "q7menu")]);
+    let gone = qa.until(COMES, move |app| sheets(app, w) == 0);
+    let stands = qa.stands(w, t, "/dropped/menu.txt");
+    qa.check(
+        "dropped with the menu open, it closes and the path is pasted",
+        opens && gone && stands,
+        (opens, gone, stands),
+    );
+    qa.wipes();
+    qa.command(',');
+    let opens = qa.until(COMES, move |app| sheets(app, w) == 1);
+    qa.drops(w, &[made("settings.txt", "q7settings")]);
+    let said = qa.says(w, "settings are open");
+    nap(200);
+    let (stays, pasted) = qa.ask(move |app, _| {
+        let pasted = squeezed(app, w, t).contains("/dropped/settings");
+        (sheets(app, w) == 1, pasted)
+    });
+    qa.check(
+        "with the settings open nothing is pasted, it says why, and they stay",
+        opens && said && stays && !pasted,
+        (opens, said, stays, pasted, qa.notice(w)),
+    );
+    qa.command(',');
+    qa.until(COMES, move |app| sheets(app, w) == 0);
+    qa.command('w');
+    let opens = qa.until(COMES, move |app| asks(app, w));
+    qa.drops(w, &[made("question.txt", "q7question")]);
+    let said = qa.says(w, "question is open");
+    nap(200);
+    let (stays, pasted) = qa.ask(move |app, _| {
+        let pasted = squeezed(app, w, t).contains("/dropped/question");
+        (asks(app, w), pasted)
+    });
+    qa.check(
+        "with a question open nothing is pasted, it says why, and the question stays",
+        opens && said && stays && !pasted,
+        (opens, said, stays, pasted, qa.notice(w)),
+    );
+    qa.keys(&[('\u{1b}', "\u{1b}")], NONE);
+    qa.until(COMES, move |app| !asks(app, w));
+    qa.types("and typing goes on after it", w, t, "dropcovered");
+}
+
+fn drop_ended(qa: &mut Qa) {
+    let w = 1;
+    qa.bring(w);
+    let before = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().len());
+    qa.command('t');
+    qa.ready(w, before + 1);
+    let t = qa.top(w);
+    let ended = move |app: &mut App| {
+        let desk = app.windows.desk(w).unwrap();
+        desk.terminal(t)
+            .is_some_and(|one| matches!(one.life, Life::Ended { .. }))
+    };
+    qa.line("exit 3");
+    let ends = qa.until(COMES, ended);
+    qa.drops(w, &[made("ended.txt", "q7ended")]);
+    let said = qa.says(w, "has ended");
+    qa.check(
+        "dropped where the shell has ended, the window says so",
+        ends && said,
+        (ends, qa.notice(w)),
+    );
+    qa.keys(&[('\r', "\r")], NONE);
+    let again = qa.until(COMES, move |app| !ended(app)) && qa.ready(w, before + 1);
+    let pasted = qa.ask(move |app, _| squeezed(app, w, t).contains("/dropped/ended"));
+    qa.check(
+        "Return starts a new shell there, and the path is not in it",
+        again && !pasted,
+        (again, pasted),
+    );
+    qa.types("and that shell works", w, t, "dropended");
+    qa.command('w');
+    qa.until(COMES, move |app| asks(app, w));
+    qa.keys(&[('n', "n")], NONE);
+    let closes = qa.until(COMES, move |app| {
+        app.windows.desk(w).unwrap().order().len() == before
+    });
+    qa.check("n closes it again", closes, ());
+}
+
+fn drop_behind(qa: &mut Qa) {
+    let (over, w) = (5, 4);
+    qa.bring(w);
+    let t = qa.top(w);
+    qa.bring(over);
+    let on_top = |app: &App| -> isize {
+        let top: Retained<NSWindow> = unsafe {
+            let all: Retained<AnyObject> = msg_send![&*this_app(), orderedWindows];
+            msg_send![&*all, objectAtIndex: 0usize]
+        };
+        let mut all = app.shown.iter();
+        all.find(|(_, shown)| of_mac(&shown.window).windowNumber() == top.windowNumber())
+            .map_or(0, |(number, _)| *number as isize)
+    };
+    // The keyboard is not at the copy, so the Mac does not say that this one lies behind: the script does.
+    let first = qa.ask(move |app, _| {
+        app.windows.seen(w, Seen::Behind, Instant::now());
+        on_top(app)
+    });
+    qa.drops(w, &[made("behind.txt", "q7behind")]);
+    let comes = qa.until(COMES, move |app| on_top(app) == w as isize);
+    let stands = qa.stands(w, t, "/dropped/behind.txt");
+    qa.check(
+        "dropped on a window behind another, it comes on top and has the path",
+        first == over as isize && comes && stands,
+        (first, comes, stands),
+    );
+    qa.bring(w);
+    qa.wipes();
+    qa.types("and typing goes to it", w, t, "dropbehind");
+}
+
+/// The split under the mouse gets the file, also when another one is selected.
+fn drop_split(qa: &mut Qa) {
+    for w in [2, 3, WINDOWS] {
+        qa.bring(w);
+        let row = qa.row(w);
+        let (first, last) = (row[0], row[row.len() - 1]);
+        qa.click_split(w, 0);
+        let was = qa.top(w);
+        let taken = qa.drops_on(w, row.len() - 1, &[made("under.txt", "q7under")]);
+        let stands = qa.stands(w, last, "/dropped/under.txt");
+        let (now, other) = (
+            qa.top(w),
+            qa.ask(move |app, _| squeezed(app, w, first).contains("/dropped/under.txt")),
+        );
+        qa.check(
+            format!("window {w}: the split under the mouse gets the file and is selected"),
+            taken && was == first && now == last && stands && !other,
+            (taken, was, now, stands, other),
+        );
+        qa.wipes();
+        qa.types(
+            &format!("window {w}: typing goes on in that split"),
+            w,
+            last,
+            &format!("under{w}"),
+        );
+    }
+}
+
+fn drop_refused(qa: &mut Qa) {
+    let w = 2;
+    qa.bring(w);
+    let t = qa.top(w);
+    let three = [
+        made("bad\none.txt", "q7bad"),
+        made("good.txt", "q7good"),
+        made("bad\ntwo.txt", "q7bad"),
+    ];
+    qa.drops(w, &three);
+    let said = qa.says(w, "2 files are not pasted");
+    let stands = qa.stands(w, t, "/dropped/good.txt");
+    qa.check(
+        "of three files two are refused, and one message says so",
+        said && stands,
+        (stands, qa.notice(w)),
+    );
+    qa.wipes();
+}
+
+/// An app of the Mac, carried between the two threads and only used on that of the windows.
+struct SendBack(Retained<AnyObject>);
+unsafe impl Send for SendBack {}
+
+/// Another app has the keyboard, as while something is dragged out of the Finder. Only with --full-screen, because the
+/// copy takes the keyboard for a moment.
+fn drop_keyboard(qa: &mut Qa) {
+    let w = 6;
+    qa.bring(w);
+    let t = qa.top(w);
+    let has =
+        move |app: &mut App| this_app().isActive() && of_mac(&app.shown[&w].window).isKeyWindow();
+    let sees = move |app: &mut App| {
+        let shown = &app.shown[&w];
+        let key = of_mac(&shown.window).isKeyWindow();
+        (this_app().isActive(), key, shown.focused)
+    };
+    // The app that has the keyboard now gets it back, as the Finder has it while a file is dragged out of it.
+    let other = qa.ask(|_, _| unsafe {
+        let space: Retained<AnyObject> = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let front: Retained<AnyObject> = msg_send![&*space, frontmostApplication];
+        SendBack(front)
+    });
+    qa.ask(move |app, _| {
+        this_app().setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        app.shown[&w].window.focus_window();
+    });
+    let had = qa.until(COMES, has);
+    qa.ask(move |_, _| unsafe {
+        let other = other;
+        let _: () = msg_send![&*this_app(), yieldActivationToApplication: &*other.0];
+        let _given: bool = msg_send![&*other.0, activateWithOptions: 0usize];
+    });
+    let away = qa.until(COMES, move |app| {
+        let (active, _, focused) = sees(app);
+        !active && !focused
+    });
+    let before = qa.ask(move |app, _| sees(app));
+    FOCUSES.store(true, Ordering::SeqCst);
+    qa.drops(w, &[made("keyboard.txt", "q7keyboard")]);
+    let back = qa.until(3.0, has);
+    let after = qa.ask(move |app, _| sees(app));
+    let stands = qa.stands(w, t, "/dropped/keyboard.txt");
+    qa.check(
+        "dropped while another app has the keyboard, Draken has it after that",
+        had && away && back && stands,
+        (had, away, before, back, after, stands),
+    );
+    FOCUSES.store(false, Ordering::SeqCst);
+    qa.ask(|_, _| {
+        this_app().setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        this_app().deactivate();
+    });
+    nap(500);
+    TOOK_KEYBOARD.store(false, Ordering::SeqCst);
+    qa.bring(w);
+    qa.wipes();
 }
 
 // ---- the hands and the eyes
@@ -1329,7 +1904,12 @@ impl Qa {
                 near.iter()
                     .map(move |part| [x, middle[1] + high * part.min(0.2)])
             });
-            let mut free = places.into_iter().filter(|place| {
+            // When letters show through at all of these, the rest of the split is looked through.
+            let rest = (0..=16).flat_map(|i| {
+                let x = middle[0] + wide * (f64::from(i) * 0.05 - 0.4);
+                (0..=60).map(move |j| [x, high * (0.12 + f64::from(j) * 0.013)])
+            });
+            let mut free = places.chain(rest).filter(|place| {
                 let pixel = place.map(|side| side as f32 * desk.layout().scale);
                 !matches!(desk.shows(pixel, now), Showing::Behind)
                     || app.windows.behind(w, pixel, false, now).is_none()

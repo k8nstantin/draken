@@ -294,6 +294,7 @@ def read_files(home, report):
     report.check("the log has one line for each saved text", saved != len(texts) and f"{saved} lines, {len(texts)} files")
     report.check("the log has no warning and no error", [line for line in log if re.search(r"\b(WARN|ERROR)\b", line)])
     report.check("the log holds nothing that was typed", [line for line in log if re.search(r"q42|q\$|echo|seq ", line)])
+    report.check("the log holds no path of a dropped file", [line for line in log if "/dropped/" in line])
 
 
 def main():

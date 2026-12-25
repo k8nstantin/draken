@@ -24,6 +24,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **Faces that tell how it goes.** Every agent you [connect](#connect-your-agents) shows when it is working, when it is done and when it is waiting for you.
 - **It calls you.** When an agent in another split needs you, a `!` stands at its face. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
 - **`⇧ ↩` starts a new line** in the prompt of an agent instead of sending it.
+- **Drop a file or a folder on it**, or several at once. The path is written into the prompt, so an agent can open the picture, the PDF or the log you mean. Nothing is sent before you press Return.
 
 ### Sessions
 

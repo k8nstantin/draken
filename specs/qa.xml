@@ -65,4 +65,20 @@
     <part id="full-screen-real">Only with --full-screen: the copy is an ordinary app for that time, because the Mac does not let a background app fill the screen. The Mac itself is asked whether the window fills it, and its size is compared with the screen's.</part>
     <part id="pointer-room">The pointer is skipped, and the run says so, when the real mouse rests less than 200 points below the top of the screen: the Mac puts no window above its menu bar, so the bottom of one cannot be put under it.</part>
   </added>
+  <added issue="11" day="2026-12-24" feature="A file or folder dropped on a window is pasted as its path">
+    <part id="drop-how">Real files of the run's own home folder are put on a pasteboard of the script's own, and the window is told of the drop with the calls the Mac makes. The operator's clipboard and mouse are not used.</part>
+    <part id="drop-everywhere">In each of the 12 windows: `cat ` is typed in the middle split and a file dropped. Its path stands at that prompt, nothing runs before Return, and after Return the text of the file comes out there and in no other terminal.</part>
+    <part id="drop-names">A name with quotes, brackets, a dollar and every other sign a shell knows, one with an umlaut as the Mac takes it apart and a Chinese letter, and a folder: the shell finds each of them.</part>
+    <part id="drop-several">Four files at once, one of them with a line break in its name: the other three come in their order, and the window says that one was not pasted. Sixty files at once: all arrive, in order.</part>
+    <part id="drop-program">On a running program that asks for no marks around a paste, the path arrives without them.</part>
+    <part id="drop-covered">With the menu open it closes and the path is pasted. With the settings open, and with the question of Cmd-W open, nothing is pasted, the window says why, and the settings and the question stay.</part>
+    <part id="drop-ended">In a terminal whose shell has ended nothing is pasted and the window says so. Return starts a new shell there.</part>
+    <part id="drop-behind">Dropped on a window that lies behind another, the path is pasted there and the Mac has that window on top.</part>
+    <part id="drop-keyboard">Only with --full-screen, because it takes the keyboard for a moment: another app has the keyboard, a file is dropped, and Draken has the keyboard after it, so that typing goes on there.</part>
+    <part id="drop-log">After the end the log holds no path of a dropped file.</part>
+    <part id="drop-split">In windows 2, 3 and 12 the first split is selected and a file dropped on the last one: that one gets the path and is selected, and typing goes on there.</part>
+    <part id="drop-refused">Of three files two have a line break in their names: the window says that 2 are not pasted, and the third arrives.</part>
+    <part id="full-screen-left">Only with --full-screen: before the click on the green button the QA waits until the Mac says that it is done with leaving the full screen. For about half a second after it the Mac takes no click there; measured on 2026-12-24, clicks 0.04, 0.24 and 0.44 s after it did nothing, seven from 0.65 s on worked.</part>
+    <not-seen>The drag itself, from the Finder with a real hand, with the plus at the pointer. And whether an agent shows the path as a picture.</not-seen>
+  </added>
 </qa>
