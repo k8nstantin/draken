@@ -1,31 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <spec issue="28" name="28_split_four_sides" branch="28_split_four_sides">
-  <title>Terminals on the four sides of a main one, as many as you like behind each other, and a roll to flip through them</title>
+  <title>A terminal and its splits on four sides, as many as you like, and a roll that finds them all</title>
 
   <source>GitHub issue 28 of k8nstantin/draken. The operator approved a first design on 2026-12-25 with the words "build 28", stopped the building the same day for a new idea, and ordered the mock-up, the issue and this file to be changed to it. The new design is not approved yet: no code is written for it before the operator says so. Where this file and the issue differ, the issue holds.</source>
 
   <wanted>
-    <item id="1">A window has five places: the middle, and one on each side of it. Each place holds any number of terminals, up to stack_max for the window. One of them shows, the others go on running behind it.</item>
-    <item id="2">Left and right are as high as the window. Above and below are as wide as the middle.</item>
-    <item id="3">The menu has four lines instead of "Split screen": Split left, Split right, Split up, Split down, in this order, each with its arrow, the six monsters and its key. A click on the line adds a terminal on that side of the middle with the look of the selected one, a click on a monster adds it in that theme. Cmd Shift and an arrow does the same, and Cmd D adds on the right. Cmd T adds one in the place of the selected one.</item>
-    <item id="4">A terminal that is added to a place where others are comes right after the one that shows, and shows instead of it.</item>
-    <item id="5">Cmd and the wheel over a place, Cmd J, or a click on its number opens the roll: its terminals as small live pictures, one above the other, the chosen one large in the middle. Letting go of Cmd takes the chosen one, a click takes the one clicked, Return takes the chosen one. Esc and a click beside the pictures leave all as it was. The roll stops at both ends.</item>
-    <item id="6">A place with more than one terminal shows its number, such as 2/3, at its top right.</item>
-    <item id="7">"Hide this side" and Cmd B put a side away with all of its terminals, which go on running. The others get its room and the middle is selected. A click on one of its small monsters, or Cmd Option and the arrow to it, brings it back with the share it had.</item>
-    <item id="8">When a terminal that is not selected calls, the strip at the top lights up in its colour and says its name, that it needs the operator, its side and its number. Several: the one that called first, and how many more. A click on it, or on a small monster, shows and selects that terminal in its place. Until then nothing moves and the selection stays.</item>
-    <item id="9">Only the operator adds, flips, hides and closes. A call never does.</item>
-    <item id="10">Cmd Option and an arrow selects the place on that side. Cmd Option Down still dissolves in a window that has the middle alone.</item>
-    <item id="11">A place that is added gets an equal share of its row or column, and the others give up theirs alike. All lines can be pulled: they light up, and the arrows of the pointer show the way. No place gets narrower than 10 columns or lower than 3 rows by it. Where one would, nothing is added, and Draken says so as before.</item>
-    <item id="12">The terminals behind have the size of their place, so that no text jumps when they come to the front. Those of a side that is put away keep the size they had.</item>
-    <item id="13">A terminal that closes leaves its place to the one before it, or to the next. The last one of a side leaves the room to the others. When the last one of the middle closes, the terminal used last moves into the middle.</item>
-    <item id="14">A window with one terminal, and one whose terminals are all in the middle, looks and works as before.</item>
+    <item id="1">A window holds terminals, and each terminal has its own splits: on its left, its right, above and below it, any number on each side, or none. One terminal shows at a time, with its splits around it. Of each side one split shows, the others go on running behind it.</item>
+    <item id="2">Left and right are as high as the window. Above and below are as wide as the terminal.</item>
+    <item id="3">The menu has four lines instead of "Split screen": Split left, Split right, Split up, Split down, in this order, each with its arrow, the six monsters and its key. A click on the line adds a split on that side of the terminal with the look of the selected one, a click on a monster adds it in that theme. Cmd Shift and an arrow does the same, and Cmd D adds on the right. Cmd T makes a new terminal when the terminal is selected, and one more split on the same side when a split is.</item>
+    <item id="4">A split that is added to a side where others are comes right after the one that shows, and shows instead of it.</item>
+    <item id="5">Cmd and the wheel over a split, Cmd J in it, or a click on its number opens the roll of that side: its splits as small live pictures, one above the other, the chosen one large in the middle.</item>
+    <item id="6">Cmd and the wheel over the terminal, Cmd J in it, a click on its number, or Cmd Shift J from anywhere opens the roll of all terminals: those of this window in the order of the strip, then those of the other windows. Each picture shows the terminal with its splits around it, as they stand.</item>
+    <item id="7">Letting go of Cmd takes the chosen one, Return too, a click takes the one clicked. Esc and a click beside the pictures leave all as it was. The roll stops at both ends.</item>
+    <item id="8">A terminal that is taken shows with its splits, those in front, the sides that are put away, the shares and the selection as they were left. One of another window brings that window to the front.</item>
+    <item id="9">A side with more than one split shows its number, such as 2/3, at its top right. The terminal shows its own among all terminals of the window when there is more than one.</item>
+    <item id="10">"Hide these splits" and Cmd B put a side away with all of its splits, which go on running. The others get its room and the terminal is selected. A click on one of its small monsters, or Cmd Option and the arrow to it, brings it back with the share it had.</item>
+    <item id="11">The strip has the small monsters of all terminals of the window at the left, the name of the one that shows, and at the right those of its splits, in a group for each side. A click shows and selects it. A call has a sign at the monster, and at that of the terminal when one of its splits calls. The name is that of the folder, and the title of the terminal when the folder is not known.</item>
+    <item id="12">When one that is not selected calls, the strip lights up in its colour and says the terminal, the side and the number of the split, its name, and that it needs the operator. Several: the one that called first, and how many more. A click shows and selects it in its place. Until then nothing moves and the selection stays.</item>
+    <item id="13">Only the operator adds, flips, hides and closes. A call never does.</item>
+    <item id="14">Cmd Option and an arrow selects what stands on that side. Cmd Option Down still dissolves to the next terminal when this one has no splits.</item>
+    <item id="15">A side that is new gets an equal share of its row or column, and the others give up theirs alike. All lines can be pulled: they light up, and the arrows of the pointer show the way. Nothing gets narrower than 10 columns or lower than 3 rows by it. Where it would, nothing is added, and Draken says so as before.</item>
+    <item id="16">What is behind has the size of its place, so that no text jumps when it comes to the front. That goes for the terminals that do not show, too. The splits of a side that is put away keep the size they had.</item>
+    <item id="17">A split that closes leaves its place to the one before it, or to the next. The last one of a side leaves the room to the others.</item>
+    <item id="18">Closing a terminal closes its splits. When it has any, Draken asks first, with the question and the saving of the texts that closing a window has. A program that ends by itself in a terminal with splits closes nothing: it stays and says so.</item>
+    <item id="19">stack_max counts a terminal with its splits. A window holds 255 of them in all, as many as there are numbers. At either end Draken says so and adds nothing.</item>
+    <item id="20">A window whose terminals have no splits looks and works as before, but for the strip.</item>
   </wanted>
 
   <left-out>
-    <item>Splits inside of a side, and two terminals of one side next to each other. The rows and columns inside each other of the first design go.</item>
-    <item>Dragging a terminal to another side: issue 19.</item>
+    <item>Splits inside of a split, and two splits of one side next to each other. The rows and columns inside each other of the first design go.</item>
+    <item>Dragging a split to another side or to another terminal: issue 19.</item>
     <item>The three lines of the bar, and what an agent asks: issue 23. No agent tells Draken its question today.</item>
-    <item>The tilt that the pictures of the roll have in the mock-up. They are flat, smaller and fainter the further away they are.</item>
+    <item>The tilt that the pictures of the roll have in the mock-up. They are flat, smaller and darker the further away they are.</item>
     <item>The pictures of the README: they show the old menu until they are drawn anew.</item>
     <item>New parts of the QA. They come when the operator orders the QA.</item>
   </left-out>
@@ -39,6 +45,8 @@
     <file>src/menu.rs</file>
     <file>src/sheet.rs</file>
     <file>src/roll.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/config.rs</file>
     <file>src/stack.rs</file>
     <file>src/view.rs</file>
     <file>src/lib.rs</file>
@@ -60,57 +68,63 @@
 
   <how>
     <step id="1">src/grab.rs: Run, whether places stand side by side or one above the other, and Line, a line between two places. src/arrows.rs makes the arrows of it. Written for the first design, and kept.</step>
-    <step id="2">src/parts.rs: the five places. Each holds its terminals in order, which of them shows, its share, and whether it is put away. With no window at hand it answers what is added, shown, put away, brought back and closed, which terminals show, the place of each in the window, the lines, what lies at a point, and the place on a side. The groups inside of groups go.</step>
-    <step id="3">src/layout.rs: a place has all four sides. At the border of the window it loses the edge, at the top the strip too, and at a line half of the edge. Written for the first design, and kept. New: where the number of a place stands, and where the strip says who calls.</step>
-    <step id="4">src/roll.rs: the roll, with no window at hand: which place it goes through, which one is chosen, how far the wheel has turned, and where each picture stands for a size of the window.</step>
-    <step id="5">src/desk/rolling.rs opens and closes the roll and gives it the wheel and the keys. While it is open no key and no wheel reaches a program. src/desk/wheel.rs asks it first when Cmd is held alone.</step>
-    <step id="6">src/desk/rooms.rs adds, selects, puts away and pulls. fit gives every terminal of a place that shows the size of that place. Bringing a terminal shows it in its own place and no longer swaps it into the selected one.</step>
-    <step id="7">src/compose/borders.rs draws the lines. src/compose/above.rs draws the number of a place, the lit strip and its words, and the small monsters in groups, one for each place. src/compose/roll.rs, a new file, draws the pictures: the same cells as in a terminal, with smaller letters, five of them at most.</step>
-    <step id="8">src/commands.rs: Split and Select have a side; Flip and PutAway are new. src/menu.rs: the four lines and "Hide this side", faint in the middle. src/sheet.rs: Act::Split has a side and a theme.</step>
-    <step id="9">README.md: the keys and what the sides can do.</step>
+    <step id="2">src/parts.rs: a terminal and its four sides. Each side holds its splits in order, which of them shows, its share, and whether it is put away. With no window at hand it answers what is added, shown, put away, brought back and closed, which ones show, the place of each in the window, the lines, what lies at a point, and what stands on a side. The groups inside of groups go.</step>
+    <step id="3">src/stack.rs: the terminals of a window, from the front to the back, as before. Its numbers are those of terminals only; the desk keeps the parts and the selected one for each.</step>
+    <step id="4">src/layout.rs: a place has all four sides. At the border of the window it loses the edge, at the top the strip too, and at a line half of the edge. Written for the first design, and kept. New: where the number of a place stands, the two groups of the strip and where it says who calls.</step>
+    <step id="5">src/roll.rs: the roll, with no window at hand: what it goes through, which one is chosen, how far the wheel has turned, and where each picture stands for a size of the window. A picture of a terminal is laid out by src/parts.rs for the smaller size.</step>
+    <step id="6">src/desk/rolling.rs opens and closes the roll and gives it the wheel and the keys. While it is open no key and no wheel reaches a program. src/desk/wheel.rs asks it first when Cmd is held alone.</step>
+    <step id="7">src/windows.rs gives the desk with the open roll the terminals of the other windows to draw, and brings a window to the front when one of its terminals is taken. No desk knows another.</step>
+    <step id="8">src/desk/rooms.rs adds, selects, puts away and pulls. fit gives every terminal and split the size of its place. Bringing one shows it in its own place and no longer swaps it into the selected one.</step>
+    <step id="9">src/compose/borders.rs draws the lines. src/compose/above.rs draws the numbers, the lit strip and its words, and the small monsters. src/compose/roll.rs, a new file, draws the pictures: the same cells as in a terminal, with smaller letters, five pictures at most.</step>
+    <step id="10">src/commands.rs: Split and Select have a side; Flip, FlipTerminals and PutAway are new. src/menu.rs: the four lines and "Hide these splits", faint in the terminal. src/sheet.rs: Act::Split has a side and a theme.</step>
+    <step id="11">README.md: the keys, the splits and the roll.</step>
   </how>
 
-  <volume>stack_max terminals at most, 64 of them in the largest setting, all in one place at worst. At most five terminals are drawn in the window and five more in the roll; the others are not drawn at all. Places are worked out by one walk over the five. The roll draws only while it is open. A terminal at rest still does no work, also when it is hidden: a call lights the strip once, without moving pictures.</volume>
+  <volume>255 terminals and splits in a window at worst, 64 of them for one terminal in the largest setting, and windows_max windows. At most five are drawn in the window. The roll shows five pictures: of splits five more, of terminals five with five each, so 25 at worst; the others are not drawn at all. Only the rows that fit into a picture are read. The roll draws only while it is open. A terminal at rest still does no work, also when it is behind: a call lights the strip once, without moving pictures.</volume>
 
   <checked>
-    <check id="1" of="1 2 11">Every set of sides, there or put away, at several sizes of the window, with and without an edge: the places cover the window without a gap or an overlap, and are written down as plain numbers for some.</check>
-    <check id="2" of="3 4">Each line and each monster of the menu, and each key, adds on its side, from the middle and from a side; a second and a third one there; the program behind still gets its output.</check>
-    <check id="3" of="5 6">The roll by wheel, by Cmd J and by the number, at both ends, let go, Return, Esc, a click on a picture and one beside them. A wheel that turns little by little, and by lines. The number is there with two and not with one.</check>
-    <check id="4" of="5">While the roll is open a program gets no key and no wheel. The wheel alone scrolls as before.</check>
-    <check id="5" of="7 12">Each side is put away and brought back by the monster and by the key, with its share. The size each program is told, in front, behind and put away.</check>
-    <check id="6" of="8 9">A call from behind, from a side that is put away, from two at once: the words of the strip, the selection and what shows stay, a key goes where it went. The click shows it, and the light goes out. The call ends by itself: the light goes out.</check>
-    <check id="7" of="10">Each arrow from each place, where a side is empty and where it is put away. Cmd Option Down in both kinds of window.</check>
-    <check id="8" of="11">Both kinds of lines are pulled to their least on both sides; the light and the arrows of the pointer; no room in the width and none in the height.</check>
-    <check id="9" of="13">Closing the one that shows, one behind, the last one of each side, and the last one of the middle.</check>
-    <check id="10" of="1 5">A click, a selection, a program with the mouse, a dropped file and the click through the glass reach the terminal under the mouse in each place.</check>
-    <check id="11" of="5">Speed: a frame with five places, the roll open with five pictures, rain and fire stays inside the budget of a frame.</check>
-    <check id="12" of="14">The tests of today for one terminal, the stack, the edge, the mouse and the glass keep what they expect. Those that make three or more splits side by side are changed to the sides, each named in the pull request.</check>
+    <check id="1" of="1 2 15">Every set of sides, there or put away, at several sizes of the window, with and without an edge: the places cover the window without a gap or an overlap, and are written down as plain numbers for some.</check>
+    <check id="2" of="3 4">Each line and each monster of the menu, and each key, adds on its side, from the terminal and from a split; a second and a third one there; the program behind still gets its output. Cmd T in the terminal and in a split.</check>
+    <check id="3" of="5 7 9">The roll of a side by wheel, by Cmd J and by the number, at both ends, let go, Return, Esc, a click on a picture and one beside them. A wheel that turns little by little, and by lines. The number is there with two and not with one. The terminal and the other sides stay.</check>
+    <check id="4" of="6 7 8">The roll of all terminals, with none, one and many splits: each picture has its splits where they stand. The one that is taken is as it was left: in front, put away, shares and selection. From a new terminal without splits all others are found. Cmd Shift J in a split. One of another window brings that window to the front, and one whose window closes meanwhile leaves the roll.</check>
+    <check id="5" of="5 6">While the roll is open a program gets no key and no wheel. The wheel alone scrolls as before.</check>
+    <check id="6" of="10 16">Each side is put away and brought back by the monster and by the key, with its share. The size each program is told, in front, behind, put away, and in a terminal that does not show.</check>
+    <check id="7" of="11 12 13">A call from a split behind, from a side that is put away, from another terminal and its split, from two at once: the words of the strip, the signs, the selection and what shows stay, a key goes where it went. The click shows it, and the light goes out. The call ends by itself: the light goes out.</check>
+    <check id="8" of="14">Each arrow from each place, where a side is empty and where it is put away. Cmd Option Down with and without splits.</check>
+    <check id="9" of="15 19">Both kinds of lines are pulled to their least on both sides; the light and the arrows of the pointer; no room in the width and none in the height; stack_max reached.</check>
+    <check id="10" of="17 18">Closing the split that shows, one behind, and the last one of each side. Closing a terminal with splits, with each answer, and one without. A program that ends by itself in both.</check>
+    <check id="11" of="1 5">A click, a selection, a program with the mouse, a dropped file and the click through the glass reach what is under the mouse in each place.</check>
+    <check id="12" of="6">Speed: a frame with five places, the roll open with 25 small ones, rain and fire stays inside the budget of a frame.</check>
+    <check id="13" of="20">The tests of today for one terminal, the stack, the edge, the mouse and the glass keep what they expect. Those that make three or more splits side by side, and those of the strip, are changed to the sides, each named in the pull request.</check>
   </checked>
 
   <walked>
     <case>The window gets smaller than its places need: each keeps its share, with at least 2 columns and 1 row, as before.</case>
     <case>The mouse is where two lines meet: the line that stands is taken, for it goes through the whole height.</case>
-    <case>A terminal of the roll ends while it is open: it leaves the roll, and the next one is chosen when it was the chosen one. With one left the roll closes.</case>
-    <case>A terminal is added to a side that is put away: the side comes back and shows the new one.</case>
+    <case>One that is in the roll closes while it is open: it leaves the roll, and the next one is chosen when it was the chosen one. With one left the roll closes.</case>
+    <case>A split is added to a side that is put away: the side comes back and shows the new one.</case>
     <case>Cmd is let go while another app is in front, so that Draken does not hear of it: the roll closes when the window loses the keys, and leaves all as it was.</case>
     <case>The wheel goes on turning by itself after Cmd was let go: until it rests it scrolls nothing, as text would run away under the mouse.</case>
-    <case>A place fills the window and the roll is opened: it goes through that place. An arrow to another place puts all of them back first, as before.</case>
-    <case>The terminal that calls is selected by any other way than the strip: its call is over, as before.</case>
-    <case>A name is too long for the strip: it is cut with an ellipsis, and the side and the number stay whole.</case>
+    <case>A split fills the window and the roll is opened: it goes through the splits of its side. An arrow to another side puts all of them back first, as before.</case>
+    <case>The last window but one closes while its terminals are in the roll of another: they leave it, as above.</case>
+    <case>A window gets a new size: the terminals that do not show get their new sizes too, once, when the size has settled.</case>
+    <case>The glass is clear and there are several terminals without splits: they are seen behind each other, as before. A terminal with splits shows none behind it.</case>
+    <case>The one that calls is selected by any other way than the strip: its call is over, as before.</case>
+    <case>A name is too long for the strip: it is cut with an ellipsis, and the terminal, the side and the number stay whole.</case>
     <case>A line is held or lit while its place goes: it is looked up in each frame, and one that is gone is neither pulled nor drawn, as before.</case>
-    <case>The shell of a new terminal does not start: the terminal stays and says so, as before.</case>
+    <case>The shell of a new terminal or split does not start: it stays and says so, as before.</case>
   </walked>
 
   <answers>
     <answer rule="dependencies-point-one-way">parts, layout, grab, roll, arrows, commands and menu are core and know nothing of the window. grab knows neither parts nor layout, and roll does not know the desk.</answer>
-    <answer rule="policy-is-a-parameter">Nothing is added. How many terminals there may be is stack_max. The least number of rows is a bound like the least number of columns, and the five pictures and their sizes are the look of the roll: constants with their reason.</answer>
+    <answer rule="policy-is-a-parameter">Nothing is added. How many splits there may be is stack_max; 255 for a window is what the number of a terminal can hold. The least number of rows is a bound like the least number of columns, and the five pictures and their sizes are the look of the roll: constants with their reason.</answer>
     <answer rule="a-parameter-is-live-and-cheap">No parameter is added.</answer>
     <answer rule="performance-settings-are-parameters">None is added.</answer>
     <answer rule="a-test-for-every-behaviour">The numbered checks.</answer>
     <answer rule="no-code-before-an-approved-spec">Code of the first design, which was approved, is in the working tree and not committed. Nothing is written for this design before the operator approves it.</answer>
     <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
     <answer rule="a-spec-states-volume">The part volume.</answer>
-    <answer rule="a-spec-leaves-no-choice-open">Decided here: 3 rows are the least; heights are shared out below the strip; the line that stands wins where two meet; the thin line has the colour of the first terminal before it; the sides are those of the middle, whichever terminal is selected; 45 points of the wheel go one picture further.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: 3 rows are the least; heights are shared out below the strip; the line that stands wins where two meet; the thin line has the colour of the first terminal before it; the sides are those of the terminal, also when a split is selected; the roll lists the other windows after this one, in the order in which they were opened; 45 points of the wheel go one picture further.</answer>
     <answer rule="speed-has-a-budget">The budgets of today hold, and check 11 adds the open roll to them.</answer>
   </answers>
 </spec>
