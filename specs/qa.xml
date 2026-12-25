@@ -76,6 +76,8 @@
     <part id="drop-behind">Dropped on a window that lies behind another, the path is pasted there and the Mac has that window on top.</part>
     <part id="drop-keyboard">Only with --full-screen, because it takes the keyboard for a moment: another app has the keyboard, a file is dropped, and Draken has the keyboard after it, so that typing goes on there.</part>
     <part id="drop-log">After the end the log holds no path of a dropped file.</part>
+    <part id="drop-split">In windows 2, 3 and 12 the first split is selected and a file dropped on the last one: that one gets the path and is selected, and typing goes on there.</part>
+    <part id="drop-refused">Of three files two have a line break in their names: the window says that 2 are not pasted, and the third arrives.</part>
     <not-seen>The drag itself, from the Finder with a real hand, with the plus at the pointer. And whether an agent shows the path as a picture.</not-seen>
   </added>
 </qa>

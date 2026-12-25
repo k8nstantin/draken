@@ -5,7 +5,7 @@
   <source>GitHub issue 11 of k8nstantin/draken, approved by the operator on 2026-12-24 for all files and folders. Where this file and the issue differ, the issue holds.</source>
 
   <wanted>
-    <item id="1">A file or a folder dropped on a window is pasted into the selected terminal as its whole path with one space after it. It goes the way of a paste: wrapped in marks where the program asks for that, whole or not at all by paste_max_bytes, and the terminal counts as used.</item>
+    <item id="1">A file or a folder dropped on a window is pasted into the terminal under the mouse, which item 10 selects, as its whole path with one space after it. It goes the way of a paste: wrapped in marks where the program asks for that, whole or not at all by paste_max_bytes, and the terminal counts as used.</item>
     <item id="2">The path is one word for a shell: a backslash stands before each ASCII character that is not a letter, a digit or one of / . _ - + , : @ % =. Letters that are not ASCII stay as they are.</item>
     <item id="3">Several files dropped at once are pasted in the order in which the Mac names them, each as item 1 says.</item>
     <item id="4">No Return is sent. A path with a control character in it (a line break, a tab, an escape) or one that is not text is refused as a whole, and the window says so. The other files of the same drop are pasted.</item>
@@ -14,11 +14,14 @@
     <item id="7">In a terminal whose program has ended or has not started yet nothing is pasted, and the window says so.</item>
     <item id="8">The README names it.</item>
     <item id="9">The QA tries it in real windows, as the operator ordered on 2026-12-24 after the pull request was open: new parts at the end of specs/qa.xml, of issue 15 and of the script. The old parts stay as they are.</item>
+    <item id="10">In a split window the split under the mouse is selected and gets the path, so that typing goes on there. On the line between two splits, on the strip at the top, and when the Mac does not say where the mouse is or it is outside of the window, the selected one gets it. Under a question or the settings nothing is selected. Ordered by the operator on 2026-12-24 after the review.</item>
+    <item id="11">When several files of one drop are refused for their names, one message says how many. For one file the message stays as item 4 says. Ordered by the operator on 2026-12-24 after the review.</item>
+    <item id="12">The test the_default_prompt_becomes_the_monsters waits until the last letter typed has come, not for a number of letters that is also there while they arrive. Found with the tests of this issue; ordered by the operator on 2026-12-24.</item>
   </wanted>
 
   <left-out>
     <item>What is not a file: marked text, a link, a picture dragged straight out of a web page. winit registers a window for the names of files only, so such a drop never reaches Draken; and its own handler would need unsafe code, which is forbidden here.</item>
-    <item>The split under the mouse: winit does not say where a file was dropped, so it is the selected one.</item>
+    <item>One order to come to the front for a whole drop: today each file of a drop on a window behind gives one. No harm was seen, and the operator left it on 2026-12-24.</item>
     <item>Pasting a picture from the clipboard; showing or copying a dropped file; a mark on the window while a file is held over it.</item>
     <item>A folder dropped into a field of the settings.</item>
   </left-out>
@@ -28,8 +31,10 @@
     <file>src/paste.rs</file>
     <file>src/desk.rs</file>
     <file>src/desk/dropping.rs</file>
+    <file>src/hand.rs</file>
     <file>tests/whole/main.rs</file>
     <file>tests/whole/dropping.rs</file>
+    <file>tests/shells/marks.rs</file>
     <file>README.md</file>
     <file>tools/qa/script.rs</file>
     <file>tools/qa/run.py</file>
@@ -44,6 +49,8 @@
     <step id="3">src/app.rs: DroppedFile goes to the desk of its window. HoveredFile and HoveredFileCancelled go on asking nothing.</step>
     <step id="4">README.md: a line under Agents.</step>
     <step id="5">tools/qa/script.rs: real files are put on a pasteboard of the script's own, and the window is told of the drop with the four calls the Mac makes, so the event goes through winit and src/app.rs. The clipboard and the real mouse are not used. tools/qa/run.py looks for the names of the files in the log.</step>
+    <step id="6">src/hand.rs: mouse_in answers where the mouse is in a window, in pixels, or nothing when it is outside. winit gives no place with a drop, but the Mac can be asked for the mouse at any time, as for a window that is held. The Mac counts from the bottom of the main screen, winit from its top, so the height of the main screen lies between them. src/app.rs gives that place to the desk with the path.</step>
+    <step id="7">src/desk/dropping.rs: the terminal at that place is found as for a click through the glass, and selected. src/desk.rs keeps how many files were refused for their names since the last turn: the files of one drop come one after another without a turn between them.</step>
   </how>
 
   <volume>One event of the window library for each file. A path of the Mac has at most 1,024 bytes, so at most twice as many and a space. A drop of 1,000 files is 1,000 pastes; when the program does not read, the limit of today stops them and says so.</volume>
@@ -53,15 +60,19 @@
     <check id="2" of="2">A table of names: a space, both quotes, a dollar, brackets, a backslash, an umlaut, and the characters that stay.</check>
     <check id="3" of="2">A real zsh reads the word back as the same path, for a name with every printable ASCII character but the slash.</check>
     <check id="4" of="3 4">Three files, the second with a line break in its name: the first and the third arrive in order, and it is said that one was refused. Names with a tab, an escape, and bytes that are not UTF-8 are refused.</check>
+    <check id="10" of="10">Two splits: a drop on the one that is not selected goes there and selects it. On the line, on the strip, outside, and without a place the selected one gets it. With the settings open the selection stays. A split whose program has ended, under the mouse, is selected and it is said.</check>
+    <check id="11" of="11">Three files, two refused: one message with the number 2, and the third arrives. The next drop counts from one again.</check>
+    <check id="12" of="12">The test passes many times in a row.</check>
     <check id="5" of="5">A window behind others gets the order to come to the front, one that is in front gets none; also when the path is refused.</check>
     <check id="6" of="6">With a question open, with the settings open and while a field is typed in: nothing is sent, the field keeps its text, it is said why. With the menu open: it closes and the path arrives. In the rain: it ends and the path arrives.</check>
     <check id="7" of="7">After the program has ended, and before it has started: nothing is sent and it is said.</check>
-    <check id="9" of="1 2 3 4 5 6 7 9">The parts of specs/qa.xml added for issue 11, in 12 real windows.</check>
+    <check id="9" of="1 2 3 4 5 6 7 9 10 11">The parts of specs/qa.xml added for issue 11, in 12 real windows.</check>
     <check id="8" of="1 5">By hand in the real app, by the operator: a picture is dropped on an agent, and the agent can say what is in it.</check>
   </checked>
 
   <walked>
-    <case>Two splits, the drop lies on the one that is not selected: the selected one gets it, as the issue says.</case>
+    <case>Two splits, the drop lies on the one that is not selected: it is selected and gets the path.</case>
+    <case>The mouse moves on between the drop and the event: both come in the same moment of the Mac, and a hand that lets go moves no split further. If it did, the path would stand unsent in the split beside.</case>
     <case>The program does not read: the paste that exists says so and sends nothing more.</case>
     <case>The window closes between the drop and the event: the app finds no window and does nothing, as with every event.</case>
     <case>The file is gone or cannot be read: the path is pasted all the same. Draken does not open it.</case>
