@@ -373,6 +373,7 @@ impl Desk {
     /// The same with the pictures of terminals of other windows, which its preview draws.
     pub fn turn_among(&mut self, others: &[(Card, Pictured<'_>)], now: Instant) {
         self.refused = 0;
+        self.take_let_go(now);
         self.take_answers(now);
         self.hear_shells(now);
         self.do_what_is_due(now);

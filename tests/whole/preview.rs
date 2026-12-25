@@ -46,7 +46,7 @@ fn roll(table: &mut Table, points: f32) {
 }
 
 fn let_go(table: &mut Table) {
-    table.desk.let_go_of_cmd(table.now);
+    table.desk.let_go_of_cmd();
     table.turn();
 }
 
@@ -437,6 +437,77 @@ fn it_closes_and_changes_nothing_when_the_window_loses_the_keys() {
 }
 
 #[test]
+fn cmd_let_go_because_the_window_lost_the_keys_takes_nothing() {
+    // The Mac says first that Cmd is let go and then that the keys are gone, and both come before the next turn.
+    let mut table = three("");
+    table.point([600.0, 300.0]);
+    roll(&mut table, -ONE);
+    assert_eq!(chosen(&table), Some(4));
+    table.desk.let_go_of_cmd();
+    table.desk.seen(Seen::Behind, table.now);
+    table.turn();
+    assert!(table.desk.preview().is_none());
+    assert_eq!(table.desk.order(), [5, 4, 1]);
+    // And no other window is brought to the front.
+    let mut several = two("");
+    turn_wheel(&mut several, ONE);
+    assert_eq!(several.desk(2).preview().unwrap().chosen(), Some(other(1)));
+    several.orders.clear();
+    several.desk(2).let_go_of_cmd();
+    let now = several.now;
+    several.windows.seen(2, Seen::Behind, now);
+    several.settle();
+    assert_eq!((several.front(), several.orders.as_slice()), (2, &[][..]));
+}
+
+#[test]
+fn a_key_right_after_cmd_is_let_go_reaches_the_taken_one() {
+    let mut table = three("");
+    table.point([600.0, 300.0]);
+    roll(&mut table, -ONE);
+    table.desk.let_go_of_cmd();
+    table.press(Key::Char('x'), "x", Mods::NONE);
+    table.settle();
+    assert_eq!((table.selected(), table.sent(3)), (4, "x".to_owned()));
+}
+
+#[test]
+fn a_split_with_letters_too_large_for_the_place_stays_virtual() {
+    let mut table = Table::new("");
+    table.split();
+    for _ in 0..12 {
+        table.cmd('=');
+    }
+    hide(&mut table, &[2]);
+    for _ in 0..5 {
+        table.split();
+    }
+    let before = (table.row(), table.places());
+    table.point([800.0, 300.0]);
+    roll(&mut table, ONE);
+    assert_eq!(chosen(&table), Some(2));
+    let_go(&mut table);
+    assert!(table.notice().unwrap().starts_with("No room"));
+    assert_eq!((table.row(), table.places()), before);
+}
+
+#[test]
+fn in_a_window_too_small_for_its_places_splits_still_change_places() {
+    let mut table = Table::new("");
+    table.split();
+    hide(&mut table, &[2]);
+    for _ in 0..5 {
+        table.split();
+    }
+    table.desk.resized([400.0, 300.0], 1.0, table.now);
+    table.settle();
+    table.point([390.0, 200.0]);
+    roll(&mut table, ONE);
+    let_go(&mut table);
+    assert_eq!(table.row(), [1, 3, 4, 5, 6, 2]);
+}
+
+#[test]
 fn the_taken_split_fills_the_window_when_the_one_it_was_opened_on_did() {
     let mut table = around("");
     hide(&mut table, &[2]);
@@ -530,8 +601,7 @@ fn a_terminal_of_another_window_is_shown_alive_and_brings_its_window() {
     let desk = several.desk(2);
     assert_eq!(desk.watches(), [other(1)]);
     several.orders.clear();
-    let now = several.now;
-    several.desk(2).let_go_of_cmd(now);
+    several.desk(2).let_go_of_cmd();
     several.settle();
     assert_eq!(several.front(), 1);
     assert_eq!(several.orders, [(1, Order::Front)]);
@@ -554,8 +624,7 @@ fn a_terminal_that_lies_behind_in_another_window_comes_to_its_front() {
     several.keys_go_to(2);
     turn_wheel(&mut several, ONE);
     assert_eq!(several.desk(2).preview().unwrap().chosen(), Some(other(1)));
-    let now = several.now;
-    several.desk(2).let_go_of_cmd(now);
+    several.desk(2).let_go_of_cmd();
     several.settle();
     assert_eq!((several.front(), shows(&mut several)), (1, 1));
 }

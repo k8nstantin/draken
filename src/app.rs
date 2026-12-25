@@ -183,7 +183,7 @@ impl Shown {
             .with_if(Mods::OPTION, state.alt_key())
             .with_if(Mods::ALT, alt);
         if !state.super_key() {
-            desk.let_go_of_cmd(Instant::now());
+            desk.let_go_of_cmd();
         }
         if !(state.super_key() && state.alt_key()) {
             desk.let_go(Instant::now());

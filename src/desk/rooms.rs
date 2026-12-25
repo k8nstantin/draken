@@ -174,11 +174,19 @@ impl Desk {
         self.front_changed();
     }
 
-    /// Puts a virtual split in the place of one in sight, which is virtual then.
-    pub(super) fn change_places(&mut self, old: Number, new: Number) {
-        if let Some(parts) = self.parts_mut() {
-            parts.change(old, new);
+    /// Puts a virtual split in the place of one in sight, which is virtual then. One whose letters are too large for
+    /// that place stays virtual. In a window that is too small for its places already they change all the same.
+    pub(super) fn change_places(&mut self, old: Number, new: Number, now: Instant) {
+        let Some(parts) = self.parts() else {
+            return;
+        };
+        let mut wanted = parts.clone();
+        wanted.change(old, new);
+        if self.has_room(parts) && !self.has_room(&wanted) {
+            self.say_no_room(now);
+            return;
         }
+        self.parts.insert(wanted.terminal(), wanted);
         self.fit();
         self.front_changed();
     }

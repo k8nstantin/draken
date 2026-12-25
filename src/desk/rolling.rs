@@ -31,6 +31,8 @@ pub(super) struct Preview {
     middle: f32,
     /// How many small screens had no room among those with text in the last frame.
     pub(super) empty: usize,
+    /// Whether Cmd was let go since the last turn.
+    let_go: bool,
 }
 
 impl Desk {
@@ -112,6 +114,7 @@ impl Desk {
             roll,
             middle,
             empty: 0,
+            let_go: false,
         });
         self.pacing.changed = true;
         true
@@ -181,6 +184,7 @@ impl Desk {
     /// The wheel turned. Answers whether the preview took it, or just closed: a wheel goes on turning by itself for a
     /// while, and the text would run away under the mouse.
     pub(super) fn wheel_on_roll(&mut self, pixels: f32, mods: Mods, now: Instant) -> bool {
+        self.take_let_go(now);
         let points = pixels / self.layout.scale;
         if let Some(preview) = &mut self.roll {
             self.last_input = now;
@@ -200,6 +204,7 @@ impl Desk {
 
     /// A key was pressed. Answers whether the preview took it: it takes all of them.
     pub(super) fn key_on_roll(&mut self, press: &Press, now: Instant) -> bool {
+        self.take_let_go(now);
         let Some(preview) = &mut self.roll else {
             return false;
         };
@@ -223,6 +228,7 @@ impl Desk {
     /// A button went down. Answers whether the preview took it: it takes every press. One on a picture takes that, or
     /// brings it to the front when it is a virtual split; one beside them closes the preview.
     pub(super) fn pressed_on_roll(&mut self, button: Button, now: Instant) -> bool {
+        self.take_let_go(now);
         let at = self.flat();
         let Some(preview) = &self.roll else {
             return false;
@@ -254,10 +260,19 @@ impl Desk {
         }
     }
 
-    /// The operator let go of Cmd: what is chosen is taken.
-    pub fn let_go_of_cmd(&mut self, now: Instant) {
-        let is_held = |preview: &Preview| preview.roll.is_held();
-        if self.roll.as_ref().is_some_and(is_held) {
+    /// The operator let go of Cmd: what is chosen is taken, in the next turn or before the next key, wheel or press.
+    ///
+    /// The Mac says the same when the window loses the keys, and that it lost them only after it. Then the preview has
+    /// closed before the turn, and nothing is taken.
+    pub const fn let_go_of_cmd(&mut self) {
+        if let Some(preview) = &mut self.roll {
+            preview.let_go = preview.roll.is_held();
+        }
+    }
+
+    /// Takes what is chosen when Cmd was let go.
+    pub(super) fn take_let_go(&mut self, now: Instant) {
+        if self.roll.as_ref().is_some_and(|preview| preview.let_go) {
             self.take_chosen(now);
             self.spent = Some(now);
         }
@@ -276,7 +291,7 @@ impl Desk {
             Through::Terminals => self.take(card, now),
             Through::Side {
                 from: Some(from), ..
-            } => self.change_places(from, card.number),
+            } => self.change_places(from, card.number, now),
             Through::Side { from: None, .. } => self.reach(card.number, Crowded::Stays, now),
         }
     }
