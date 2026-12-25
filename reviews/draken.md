@@ -6,7 +6,7 @@ file: config.example.toml 268d63e8b4f8ce1111b641f2e64e7821928b4ba5ef70ca1e81aea3
 file: macos/Info.plist 41693c068831ddf789284793b20472754bc37964595d766a34ae0a4edc8456c7
 file: macos/bundle.sh 2a5a7cd22d5052537f0576603fd4637c833117712ece0bdf6ffe5bdc3976c30e
 file: macos/icon.py 3eaf8d3808d03866f4f509d3486346269a3b473b38a0b67b048b30033b317b65
-file: src/app.rs 9674ab1cdf44c33a6608652ed4285615bbc87ce6f51768432df9db10c4b25b5a
+file: src/app.rs cc262d6169335a2593ba071d6209938321c6e68a742d5cfc7e18a2681def6179
 file: src/arrows.rs ef0c4a96fd517e349c79bd87b5ddb14d4970bd3110a70c57b09fd446d1b3e841
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -24,12 +24,12 @@ file: src/control.rs c565d1d21c8f0706277804c816792befddca1e3bf09863ec95fa3b8daad
 file: src/copying.rs 82eaa95910f50b6d88b03a38095b542ba4fdef8d8f56ce8d2b6136400fcb81d8
 file: src/curve.rs b19d17f4061a818ab0d461af6d4e3073c95b8bf52fc7903b0468f636e3ad792f
 file: src/decode.rs 680bb5a9ba7290e112b0742c5550ba617b5528a91478733d44b4ad6ea0837fc5
-file: src/desk.rs 3fc78b509551547556d06a1ed4c8a5df0ecbd9b2deda74239c81f974b581504b
+file: src/desk.rs 277fea0c6978c561dbf3cdc89da52390b9be0d452bcb6b546a7e89a41891b756
 file: src/desk/answers.rs 95ad6a7aca0211d6897bee9b94acd56dcad81c7b6e75c31c7cf28a76c129ccde
 file: src/desk/asking.rs ba3ca7369ff3241089dc2e8d5b7f4178a3f95fd798db6fd968850016f357df91
 file: src/desk/bar_pull.rs 6bc09f4c1253de4fe2d9f02ec6bbaa7a0a351d6f00d1216feb723babcee41273
 file: src/desk/commands.rs be0d7e0a03070eb0a675c63da1a95b8082a757248b0bf7c89e7cf0c6b830285d
-file: src/desk/dropping.rs 82fd167a12ab659ccad8f2d73154b0a34a0e97c39a918752b52bde996aec6fd9
+file: src/desk/dropping.rs b1b402364898a27d615b7fc02d059dfde17c169442f44f0b22d20a25667b6e80
 file: src/desk/edging.rs 52f8f15cd95d5ae6abf18dca21fc92e49ec3d59fd28ece860100bc4e3b329e3a
 file: src/desk/ending.rs 9b1186350d4bfbf3f5d1f400f8c4720277b026a714486bd90ff496a6f49c536c
 file: src/desk/grabbing.rs 49c115a90c5d7cdb9c8b7e772551be12576ecb75ffd473e8d08cd1f6d56e3ff4
@@ -57,7 +57,7 @@ file: src/gpu/scene.rs a750326003408826954f673d233c9acaa2f0bd8935a93b34caef581b8
 file: src/gpu/window.rs baffb1ecaebb374527f2a9a0e323f34b4b18a6d52082b4357ad3405ea91bfdbb
 file: src/grab.rs 0cefe55e8a51a6c33baddb3d04879c3132f9b7d47dab4d0e6f96eebaa864726c
 file: src/halo.rs c2a347cc0f0fe46d0e96d8e8ae4160b8ae620e573a7804d85d78beb463eb122e
-file: src/hand.rs 860f524c60809dad4085123e2d850fc1d816eb4153499e39bf5577cf1c8be049
+file: src/hand.rs 63f8c66d3d9ba354aefbede1210845c47c072e98a1c3b91de832ed082418ad01
 file: src/input.rs 54b01a01a2c5b7e3b37aa41d9a833326f7cd1384bca6a8768b1966703a33a04b
 file: src/keeper.rs 22fc965c09415053b3c08d46ec25c38086b8ce6b024c5423274d025460d51947
 file: src/kept.rs 7ebf762dfdaf37120dee18dfdf0c361beeabd84ee9f49252eaa230008262e214
@@ -112,14 +112,14 @@ file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf4720
 file: tests/budgets/speed.rs ef48ea873aa14b02eaeee4d6c07c682db27dbe97b9a953709899470b247c37db
 file: tests/program/main.rs 489aaaf9438ca88f45ecd8fc9ec21d26147dfe4317959e4e7ad613080ffd2ca5
 file: tests/shells/main.rs f0d923625cc5d9a7bb7808a65a18ffc171062d9341114ace1c96c9ffdfae434d
-file: tests/shells/marks.rs 151759a9204a6cdba00816b402d0a5a14575b4a4d01cbf926961b97671cb87ea
+file: tests/shells/marks.rs 74bedf85c34f52cab65bb7fdf8a250f0a43c9e6f45eb64c9b5588a80a7e07ce6
 file: tests/shells/old_lines.rs 6a37dab2081ca5107ec9f384d01d85cd5b2f73493c68266a01018e68cc5857d6
 file: tests/shells/running.rs feeaa3d712be3734255ad06f5728f1c840309443c3f4bed99f01b1200928f5e4
 file: tests/shells/stage.rs acdbbae7bd7e200dcde80b004caa0ed1a68457e71dbccf57fa89ca582ee8ce55
 file: tests/shells/widths.rs fcfa657a1bcda87e021929d83c0b259e32e277090e481ed95d1aa86b2cded420
 file: tests/whole/agents.rs 82ac55023a74e7c8e6f44ad2d6806d37f0a6e254f0c3b809e76b8fe4c278ca91
 file: tests/whole/closing.rs 59f2375bcb1214d6b86cd0d662be32d4ceada711bad8d54f28eebe9e07d47560
-file: tests/whole/dropping.rs 8e4863fa138dd49d294426075a9c0bd0d4eaa0bd07c8a730353c28580cad11be
+file: tests/whole/dropping.rs 161cd17fa8112b6505300f21f0387573b5be4980bfbf9abf796ffe94504a009e
 file: tests/whole/edge.rs 3244174bbfd4a4beb2d1427a5bad827eed28b291aa00ee84b9e4de437041fb40
 file: tests/whole/fire.rs 51d93dcb029d174466689ef7475c1d5bb3c5c48ea539d495099e2fa48572dc83
 file: tests/whole/frames.rs 9dd61a3cdb0961f8e05c634f1b2a7a19cf0226c3bd28f75d929f58f0b34f2507
@@ -152,27 +152,27 @@ file: tests/whole/windows.rs c0b901be4e21bb766591afb0243f9d7d17d890076588f1befc0
 
 - [ok] one-job-per-file: tests/whole/naming.rs:1 the one new file holds the tests of the name; no other file got another job, and the title of a window moved from app.rs to windows.rs, which knows the numbers
 - [ok] decisions-are-pure: src/windows.rs:21 the title of a window was made where the window is opened and is a function of its number now; there is no new wait, retry or limit; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
-- [not here] every-effect-behind-a-seam: the change adds no call that leaves the process; since then only two lines about the license came into Cargo.toml, and the library uuid with issue 8, answered in reviews/8_session_uuid7.md; the library objc2-app-kit came with issue 3, answered in reviews/3_grab_anywhere.md; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
+- [not here] every-effect-behind-a-seam: the change adds no call that leaves the process; since then only two lines about the license came into Cargo.toml, and the library uuid with issue 8, answered in reviews/8_session_uuid7.md; the library objc2-app-kit came with issue 3, answered in reviews/3_grab_anywhere.md; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
 - [ok] dependencies-point-one-way: src/windows.rs:8 the use lines before and after were compared by a script: none is new and one is gone, log no longer uses config; issue 7 added two since, answered in reviews/7_written_once.md; the use lines of all 68 top modules were sorted by a script again, and there is no cycle
 - [ok] names-say-what-it-is: src/config.rs:367 NAME is the name as it is seen, title is what a window is called; every other name is the old one with draken in the place of kterm; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
 - [ok] types-say-what-it-is: src/windows.rs:21 it takes the number of a window by its type; the counts of functions with a bool or with two alike side by side are the same as before, 19 and 31; issue 5 added one function with a bool since, behind in src/windows.rs, answered in reviews/5_click_through.md; issue 3 added fills_screen in src/desk/grabbing.rs, answered in reviews/3_grab_anywhere.md; counted again by a script before and after issues 20, 22 and 11: as many functions with a bool as before, 19, and as many with two alike side by side
 - [ok] no-second-copy: src/desk/painting.rs:260 window, terminal, notice and what programs are told all use NAME; the title of a window is made in one place; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
 - [ok] written-once: src/config.rs:319 the small name stands where the old one stood: in the paths of Places, in save_folder, in the beginning of a mark and in the zsh part, which cannot read a constant; the real zsh of tests/shells fails when the last two differ; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
-- [not here] units-in-the-name: the change adds no number, and neither do the two license lines; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
-- [not here] errors-are-typed: the change makes, returns and compares no error, and the license lines are no code; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
+- [not here] units-in-the-name: the change adds no number, and neither do the two license lines; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
+- [not here] errors-are-typed: the change makes, returns and compares no error, and the license lines are no code; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
 - [ok] nothing-is-dropped-in-silence: src/log.rs:51 the log leaves out the lines of libraries, as before, and knows its own by the name of the crate; had it kept NAME it would have left out all, which three tests notice
 - [ok] secrets-stay-out-of-the-code: src/mood.rs:49 the variable of the token has a new name only; it still goes into the shell's environment and into no log line
 - [ok] use-what-the-workspace-holds: src/main.rs:63 the name of the crate and of the program are taken from what cargo tells the compiler and not written again
-- [not here] public-names-only: no library is newly used, and no code was copied from one; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
+- [not here] public-names-only: no library is newly used, and no code was copied from one; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
 - [ok] borrow-before-clone: src/desk/painting.rs:260 nothing new is made in a frame; a title is made once, when a window opens; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
 - [ok] a-log-answers-what-happened: src/log.rs:51 the same lines are written as before, now by draken and into ~/Library/Logs/draken/draken.log
 - [ok] a-failure-log-says-what-next: src/mac.rs:91 no warn or error is new; two of them say the new name in their `next`
 - [ok] logs-hold-no-content: tests/whole/logging.rs:46 no field of a log line changed, and this test still finds nothing typed or seen in the log
 - [ok] a-test-for-every-behaviour: tests/whole/naming.rs:66 1: this one and the one below it; 2: src/config.rs and a saved text here; 3: tests/shells/marks.rs with a real zsh; 4 and 6: here; 5: tests/whole/logging.rs
 - [ok] a-test-can-fail: tests/whole/naming.rs:96 twelve things were broken on purpose in a copy, one at a time, and the tests caught all of them; in the first round one break was not made because its words stood twice, and one ended the whole test program instead of failing a test, which the Drop in tests/whole/logging.rs no longer does
-- [not here] the-failures-are-tested: the change adds no call and no read outside of its tests; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md
-- [ok] tests-touch-nothing-real: tests/shells/marks.rs:116 the real zsh gets a home under the target folder, so it reads no file of the operator; the search for the old name reads the files of this project only
-- [ok] tests-clean-up-after-themselves: tests/shells/marks.rs:116 its home and its shell end in the Drops of Home and Actor; target/tmp was empty after the last runs
+- [not here] the-failures-are-tested: the change adds no call and no read outside of its tests; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
+- [ok] tests-touch-nothing-real: tests/shells/marks.rs:117 the real zsh gets a home under the target folder, so it reads no file of the operator; the search for the old name reads the files of this project only; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
+- [ok] tests-clean-up-after-themselves: tests/shells/marks.rs:117 its home and its shell end in the Drops of Home and Actor; target/tmp was empty after the last runs; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md
 - [ok] no-test-is-weakened: tests/whole/agents.rs:106 apart from the name no older test asks for anything else; the Drop in tests/whole/logging.rs lets a test that failed already say why
 - [ok] say-what-was-tested-and-what-was-not: tests/whole/naming.rs:1 the hand-over names what no test covers: the name in the menu bar, the Dock and the questions of macOS, which are looked at in the installed app, and what only the operator can click
 - [ok] done-is-proved: src/lib.rs:1 rules check, fmt, clippy, tests and audit each exited with 0 after the last change; all 393 tests passed, and passed again one by one in random order; on the release build all eight budgets were met after the new name: 100 MiB in 3.4 s with a longest gap of 48 ms in the round other programs disturbed least, memory 415 MiB of 450 for the first terminal and 68 of 75 for each more; earlier runs on a busy Mac had missed the flood test twice and measured up to 462 and 89 MiB; run again on 2026-12-24 with issue 3: patterns 0, format 0, lints 0, tests 0 with 430 passed, advisories 0; run again on 2026-12-24 with issue 11: patterns 0, tests of the rules 0, format 0, lints 0, tests 0 with 473 passed, advisories 0, and the eight speed tests of a release build 0

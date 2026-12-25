@@ -8,7 +8,7 @@ file: macos/Info.plist 41693c068831ddf789284793b20472754bc37964595d766a34ae0a4ed
 file: macos/bundle.sh 2a5a7cd22d5052537f0576603fd4637c833117712ece0bdf6ffe5bdc3976c30e
 file: macos/icon.py 3eaf8d3808d03866f4f509d3486346269a3b473b38a0b67b048b30033b317b65
 file: rust-toolchain.toml 5ab0dff3df2e95ad697f5ab7c81197327abf43e24b416e929ea4a21fd8de839b
-file: src/app.rs 9674ab1cdf44c33a6608652ed4285615bbc87ce6f51768432df9db10c4b25b5a
+file: src/app.rs cc262d6169335a2593ba071d6209938321c6e68a742d5cfc7e18a2681def6179
 file: src/arrows.rs ef0c4a96fd517e349c79bd87b5ddb14d4970bd3110a70c57b09fd446d1b3e841
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -26,12 +26,12 @@ file: src/control.rs c565d1d21c8f0706277804c816792befddca1e3bf09863ec95fa3b8daad
 file: src/copying.rs 82eaa95910f50b6d88b03a38095b542ba4fdef8d8f56ce8d2b6136400fcb81d8
 file: src/curve.rs b19d17f4061a818ab0d461af6d4e3073c95b8bf52fc7903b0468f636e3ad792f
 file: src/decode.rs 680bb5a9ba7290e112b0742c5550ba617b5528a91478733d44b4ad6ea0837fc5
-file: src/desk.rs 3fc78b509551547556d06a1ed4c8a5df0ecbd9b2deda74239c81f974b581504b
+file: src/desk.rs 277fea0c6978c561dbf3cdc89da52390b9be0d452bcb6b546a7e89a41891b756
 file: src/desk/answers.rs 95ad6a7aca0211d6897bee9b94acd56dcad81c7b6e75c31c7cf28a76c129ccde
 file: src/desk/asking.rs ba3ca7369ff3241089dc2e8d5b7f4178a3f95fd798db6fd968850016f357df91
 file: src/desk/bar_pull.rs 6bc09f4c1253de4fe2d9f02ec6bbaa7a0a351d6f00d1216feb723babcee41273
 file: src/desk/commands.rs be0d7e0a03070eb0a675c63da1a95b8082a757248b0bf7c89e7cf0c6b830285d
-file: src/desk/dropping.rs 82fd167a12ab659ccad8f2d73154b0a34a0e97c39a918752b52bde996aec6fd9
+file: src/desk/dropping.rs b1b402364898a27d615b7fc02d059dfde17c169442f44f0b22d20a25667b6e80
 file: src/desk/edging.rs 52f8f15cd95d5ae6abf18dca21fc92e49ec3d59fd28ece860100bc4e3b329e3a
 file: src/desk/ending.rs 9b1186350d4bfbf3f5d1f400f8c4720277b026a714486bd90ff496a6f49c536c
 file: src/desk/grabbing.rs 49c115a90c5d7cdb9c8b7e772551be12576ecb75ffd473e8d08cd1f6d56e3ff4
@@ -59,7 +59,7 @@ file: src/gpu/scene.rs a750326003408826954f673d233c9acaa2f0bd8935a93b34caef581b8
 file: src/gpu/window.rs baffb1ecaebb374527f2a9a0e323f34b4b18a6d52082b4357ad3405ea91bfdbb
 file: src/grab.rs 0cefe55e8a51a6c33baddb3d04879c3132f9b7d47dab4d0e6f96eebaa864726c
 file: src/halo.rs c2a347cc0f0fe46d0e96d8e8ae4160b8ae620e573a7804d85d78beb463eb122e
-file: src/hand.rs 860f524c60809dad4085123e2d850fc1d816eb4153499e39bf5577cf1c8be049
+file: src/hand.rs 63f8c66d3d9ba354aefbede1210845c47c072e98a1c3b91de832ed082418ad01
 file: src/input.rs 54b01a01a2c5b7e3b37aa41d9a833326f7cd1384bca6a8768b1966703a33a04b
 file: src/keeper.rs 22fc965c09415053b3c08d46ec25c38086b8ce6b024c5423274d025460d51947
 file: src/kept.rs 7ebf762dfdaf37120dee18dfdf0c361beeabd84ee9f49252eaa230008262e214
@@ -114,14 +114,14 @@ file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf4720
 file: tests/budgets/speed.rs ef48ea873aa14b02eaeee4d6c07c682db27dbe97b9a953709899470b247c37db
 file: tests/program/main.rs 489aaaf9438ca88f45ecd8fc9ec21d26147dfe4317959e4e7ad613080ffd2ca5
 file: tests/shells/main.rs f0d923625cc5d9a7bb7808a65a18ffc171062d9341114ace1c96c9ffdfae434d
-file: tests/shells/marks.rs 151759a9204a6cdba00816b402d0a5a14575b4a4d01cbf926961b97671cb87ea
+file: tests/shells/marks.rs 74bedf85c34f52cab65bb7fdf8a250f0a43c9e6f45eb64c9b5588a80a7e07ce6
 file: tests/shells/old_lines.rs 6a37dab2081ca5107ec9f384d01d85cd5b2f73493c68266a01018e68cc5857d6
 file: tests/shells/running.rs feeaa3d712be3734255ad06f5728f1c840309443c3f4bed99f01b1200928f5e4
 file: tests/shells/stage.rs acdbbae7bd7e200dcde80b004caa0ed1a68457e71dbccf57fa89ca582ee8ce55
 file: tests/shells/widths.rs fcfa657a1bcda87e021929d83c0b259e32e277090e481ed95d1aa86b2cded420
 file: tests/whole/agents.rs 82ac55023a74e7c8e6f44ad2d6806d37f0a6e254f0c3b809e76b8fe4c278ca91
 file: tests/whole/closing.rs 59f2375bcb1214d6b86cd0d662be32d4ceada711bad8d54f28eebe9e07d47560
-file: tests/whole/dropping.rs 8e4863fa138dd49d294426075a9c0bd0d4eaa0bd07c8a730353c28580cad11be
+file: tests/whole/dropping.rs 161cd17fa8112b6505300f21f0387573b5be4980bfbf9abf796ffe94504a009e
 file: tests/whole/edge.rs 3244174bbfd4a4beb2d1427a5bad827eed28b291aa00ee84b9e4de437041fb40
 file: tests/whole/fire.rs 51d93dcb029d174466689ef7475c1d5bb3c5c48ea539d495099e2fa48572dc83
 file: tests/whole/frames.rs 9dd61a3cdb0961f8e05c634f1b2a7a19cf0226c3bd28f75d929f58f0b34f2507
@@ -155,7 +155,7 @@ file: tests/whole/windows.rs c0b901be4e21bb766591afb0243f9d7d17d890076588f1befc0
 - [ok] one-job-per-file: src/desk/ending.rs:1 the first line of every file says its one job; the longest is now src/desk/pointer.rs with 494 lines without its tests
 - [ok] decisions-are-pure: src/pace.rs:44 every wait and retry is `wait` and `after_failures`, tested as a table; which paint, mood, key bytes, order and dissolve follow is in functions of plain values, and the clock comes in as `now`
 - [ok] every-effect-behind-a-seam: src/outside.rs:224 files, clipboard, notices and shells go through this trait and the picture through `Canvas`; the World of tests/whole counts, fails and holds each of them
-- [ok] dependencies-point-one-way: src/desk.rs:38 the use lines of all 65 top modules were sorted by a script: there is no cycle, and only desk and settings name an edge module, lanes, whose helpers they are given their work by; issue 3 added grab, core, and hand, edge, since: hand uses grab, app uses hand, and there is no cycle; the use lines of all 68 top modules were sorted by a script again, and there is no cycle
+- [ok] dependencies-point-one-way: src/desk.rs:38 the use lines of all 65 top modules were sorted by a script: there is no cycle, and only desk and settings name an edge module, lanes, whose helpers they are given their work by; issue 3 added grab, core, and hand, edge, since: hand uses grab, app uses hand, and there is no cycle; the use lines of all 68 top modules were sorted by a script again, and there is no cycle; the fixes of issue 11 add one use line to src, from the app to the hand, and no cycle
 - [ok] names-say-what-it-is: src/lanes.rs:19 no filler names; choices that were a bare true or false have names such as Known, Shown and Held
 - [ok] no-recursion-on-data: src/tell.rs:89 the only function that calls itself writes kterm's own hooks, whose depth is fixed in the function above it; no data from outside is walked
 - [breach] types-say-what-it-is: src/layout.rs:101 31 functions take two plain values of one type side by side, such as columns and rows, width and height or title and text; 19 take one bool, which the limit of one allows; counted again by a script before and after issues 20, 22 and 11: as many functions with a bool as before, 19, and as many with two alike side by side
@@ -165,7 +165,7 @@ file: tests/whole/windows.rs c0b901be4e21bb766591afb0243f9d7d17d890076588f1befc0
 - [ok] every-loop-has-a-bound: src/desk/ending.rs:30 this one ends at the exit time that stop_secs sets; the others end with the quads, cells, layers or open jobs they walk
 - [ok] every-wait-has-a-limit: src/lanes.rs:280 no async code; every wait on a file, the clipboard or a shell is made by a helper and given up after helper_timeout_secs, the end after stop_secs
 - [ok] batches-not-rows-not-everything: src/desk/shells.rs:103 one turn takes at most events_max events of a terminal, the keeper writes at most 1,000 rows at a time, and a paste is one piece of at most paste_max_bytes
-- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data
+- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data; the fixes of issue 11 add no stored data
 - [ok] nothing-blocks-the-runtime: src/lanes.rs:200 there is no async code; what stands for it here is the main thread, and every call that may block is done on these helper threads
 - [ok] no-lock-across-a-wait: src/engine.rs:269 there is no await; the locks are the terminal's and those of its old lines, always taken in one order, and the main thread holds them only while a screen is copied or scrolled; a script found no await, no tokio and no RwLock in src again
 - [ok] faster-is-measured: tests/budgets/speed.rs:34 same tests before and after: main thread 11.8-13.5 ms to 0.7-3.9, key to frame 21-23 ms to 11-13; with all old lines kept 100 MiB take 3.2 s on a calm Mac, against 1.4 s when only 10,000 lines were kept; issues 20, 22 and 11 changed nothing for speed; with issue 11 the 100 MiB took 2.8 s in each of three rounds
