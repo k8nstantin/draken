@@ -1,7 +1,7 @@
 # Review of 28_split_four_sides
 
 file: config.example.toml 7f7757cab57154a288bc9b8be25b24b24ffd69eeb6a2c18fb656d9f6f2a8bcb5
-file: src/app.rs ddc58e3687a50ed5ee5663f6c239dea7502a0e299c192db0fef86fcdc94c07f7
+file: src/app.rs 4ebccd745bb7e0abc584822cda1701ec7deed2c508a857c1e40ca4c3cfe8310b
 file: src/arrows.rs 2cf686eef229e3da1b3870138f9f0991edf0a06ef28249b0106331f4958a16f7
 file: src/commands.rs 4f0dc7896e90968814e7232378d0aefc481f1e0ddd57b406326140748fe67cba
 file: src/compose.rs 1dc82e9419e4ddbfb3e294b158661b10fcb1e12ac88bfb1a25b49f712e06b4a1
@@ -13,7 +13,7 @@ file: src/compose/sheets.rs dedd440a78aaedabd21fb7ab3178f963f5253c8b14b0488d3865
 file: src/compose/strip.rs 3f5d547d47eff29bdcc5c1094798c5a84e39b99206c95ad4f07e6c78a456536e
 file: src/compose/terminal.rs b110b8dc8fe7982c15ec95c7924be14c0d24e3f09f873d2c71862601b1a188ac
 file: src/config.rs b6f2534663a3f748eeac9c9cbe1d7f8863f69985b6531201e350614e6fe2671a
-file: src/desk.rs 3a85952623bdf86c9d349c97017609d5dfc5a7873e1374f5e6325e04de2bde22
+file: src/desk.rs d4adb1301334aff90b7285d821d3a551fa23572a6914cbd5c1e71367c8b03c5b
 file: src/desk/answers.rs 95ad6a7aca0211d6897bee9b94acd56dcad81c7b6e75c31c7cf28a76c129ccde
 file: src/desk/asking.rs 371808c39effdd2988b4472ac82345b0e3adf3171b07d83daf8059b26f2478ad
 file: src/desk/bar_pull.rs 6bc09f4c1253de4fe2d9f02ec6bbaa7a0a351d6f00d1216feb723babcee41273
@@ -27,8 +27,8 @@ file: src/desk/orders.rs c5ef576e150b97b22d066f43b72dff66c0919998936562b953bd7fe
 file: src/desk/painting.rs 5ac06e0e4d079ae4ce1896b79c408faffe7399f265404dc0dab4636661bba590
 file: src/desk/pointer.rs d6552295d55a97e05475936603d0634e32d5365fa9a0b2916b7fcc57c9d4692a
 file: src/desk/remembering.rs 51024e87bab38a179e425f487f9721f2f4424bd3604fb48752a56ea3d1f10230
-file: src/desk/rolling.rs bb2e6b14384d0e60fbe251ce1ce9e9a7d05a1fdc350d6858c1c16d3ef2aa43a5
-file: src/desk/rooms.rs 846a655d268d30e7aab25430e7f0253eda6c1aae17daf77e6428b16a974d343c
+file: src/desk/rolling.rs f1b84fee934e61d29f0b59e47b998d4270ed0794c74afd30ef5c877927105369
+file: src/desk/rooms.rs 5c914f322eac797c57625bd12db18a7ad91fed481fe495e1474301b6f361bb68
 file: src/desk/sheets.rs 6802a110b8b65b0935d38cce912811928f9521ff10780332863d4b34709a289b
 file: src/desk/shells.rs 986aa418ec5352c8f3f7856ddcd406646567e36ef4d6f05df10821d49410aada
 file: src/desk/strip.rs f6d58b486625a2a03a74d0b1946c7254b0f6470120006a2457a4298c05ac6096
@@ -67,7 +67,7 @@ file: tests/whole/naming.rs 935bc164ee71caf8b82e6752619aeeabbca80c44dce516960a34
 file: tests/whole/old_lines.rs d0e1196ba3e68a53c916977197608c395b99ec2c1a14ae67616a6dd2cd6185c8
 file: tests/whole/panel.rs 4b244113343d2fb00317b3771fb4681942b093d965866c742786994924d5e85f
 file: tests/whole/picture.rs b7baebb1a692738c0c2e4ed089173a0e4b87b753a6aa20b66b7e38541386b5af
-file: tests/whole/preview.rs a6aba07102dfb58bd1c422d40a49a67e49be389593a34cb08dfb3d7b12dea4b7
+file: tests/whole/preview.rs c26ea9273e059303c78ff1a2465ff74de9e6536fd83ea4e5b85bf9776c9a11e3
 file: tests/whole/rightclick.rs 4657f297530c9e48c93bbdcbacf521639ce6b779417f13d9ceddf8c0c2296d18
 file: tests/whole/settings.rs 6445767dfd3ef647952a2dc53b2832fb94c4bf918cf461fe2328824207b3af1a
 file: tests/whole/sides.rs 4c910ad2794ccc0497a2d76cd9eecc4d06f499dfb7a14b487cb89ff013d94f21
@@ -85,37 +85,37 @@ file: tests/whole/through.rs eccab23cdcc0b58d450fde58a1a713f74b8321612f3a942716d
 file: tests/whole/trouble.rs 9c3d0c44c48e4660c2b84994201f1833c267fdf26ede63313f8983929e51d291
 file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff33372104883664e2b240cb
 file: tests/whole/windows.rs c38f67353df77c68055ddde1bf36ea9cc56cada1b85d007d4b43488698e9e820
-file: tools/qa/run.py e31ff31091e33d66f775a0898d25e8ba92b13e9021b21dcacd6b72ca389f78d8
-file: tools/qa/script.rs c1d719408b49d9dc4e3ed71607fbc260c9ed84d30a7047955558dce8585d76d2
+file: tools/qa/run.py c2c995291ca9046e2b79698d4ccd132675aa8bf9bfb18acc325803c590cc60f2
+file: tools/qa/script.rs 2dd65390659c72a00b26865480fcdefc2d88a9db72a3e720bc21fa159e2a5dc4
 
-- [ok] one-job-per-file: src/desk/rolling.rs:1 each new file says its one job in its first line: the preview's choice, its desk side, its drawing, the strip on the desk and the strip as drawn
+- [ok] one-job-per-file: src/desk/rolling.rs:1 each new file says its one job in its first line: the preview's choice, its desk side, its drawing, the strip on the desk and the strip as drawn; letting go of Cmd stays in the desk side of the preview
 - [ok] decisions-are-pure: src/roll.rs:145 what the wheel, a click and letting go decide is worked out there from plain values, and the room of splits in src/parts.rs; the clock is given in
-- [not here] every-effect-behind-a-seam: the change adds no call that leaves the process; a shell is started through the seam that was there
+- [not here] every-effect-behind-a-seam: the change adds no call that leaves the process; a shell is started through the seam that was there, and the clock is given to take_let_go
 - [ok] dependencies-point-one-way: src/roll.rs:4 the roll uses layout, parts, stack and units only, parts uses grab, layout and stack, and no desk names another: src/windows.rs:181 carries the pictures
-- [ok] names-say-what-it-is: src/desk/rooms.rs:23 the names are the words of the issue: terminal, split, side, virtual, preview, and TakesAPlace for a call without room
+- [ok] names-say-what-it-is: src/desk/rooms.rs:24 the names are the words of the issue: terminal, split, side, virtual, preview, and TakesAPlace for a call without room; let_go_of_cmd notes it and take_let_go takes what was chosen
 - [ok] types-say-what-it-is: src/roll.rs:55 Hold, Side, Through, Next and Crowded are enums; no function is called with a bare true or false but the still picture of src/desk/painting.rs, which was so before
-- [ok] no-second-copy: src/desk/rooms.rs:77 the preview and the window take the places from the same function, and small and large screens the same cells
-- [ok] written-once: src/desk/rolling.rs:25 the numbers of the preview stand once, as constants with their reason; the sentence about no room stands once in src/desk/rooms.rs:267
+- [ok] no-second-copy: src/desk/rooms.rs:70 the preview and the window take the places from the same function, and small and large screens the same cells; change_places asks the same has_room as a new split
+- [ok] written-once: src/desk/rolling.rs:22 the numbers of the preview stand once, as constants with their reason; the sentence about no room stands once in src/desk/rooms.rs:277
 - [ok] units-in-the-name: src/roll.rs:145 the wheel is given in points, as its name says; times are Instant and Duration
 - [ok] a-cache-has-a-limit-and-an-end: src/compose.rs:162 the small screens of one frame, 25 at most; what the next frame does not draw is dropped, and src/stock.rs:69 empties it with the letters; a frame at 5120 x 2880 went from 5.7 to 6.7 ms down to 3.8 to 3.9 ms
 - [ok] the-release-is-built-for-speed: Cargo.toml:28 the profile is as it was and matches the four parameters
 - [not here] errors-are-typed: the change adds no error; what cannot be done is said to the operator in a sentence and compared nowhere
-- [ok] nothing-is-dropped-in-silence: src/desk/rolling.rs:470 small screens beyond 25 are drawn without text, and their number is logged when it changes; a split without room is said, not dropped
-- [ok] secrets-stay-out-of-the-code: src/desk/rolling.rs:475 the only new line of the log has two counts
+- [ok] nothing-is-dropped-in-silence: src/desk/rolling.rs:490 small screens beyond 25 are drawn without text, and their number is logged when it changes; a split without room is said, not dropped, also when it changes places; a preview that closes with the keys of the window drops the choice on purpose, as the spec says
+- [ok] secrets-stay-out-of-the-code: src/desk/rolling.rs:490 the only new line of the log has two counts
 - [ok] use-what-the-workspace-holds: src/desk.rs:1 the parts of a window stand in the BTreeMap of std, and nothing of a dependency is written again
 - [not here] public-names-only: Draken is one crate, and nothing is copied from another
 - [ok] borrow-before-clone: src/windows.rs:181 the pictures of other windows are borrowed; the parts are cloned once for a new split to try whether it has room, not in a loop over data
-- [ok] a-log-answers-what-happened: src/desk/rolling.rs:470 opening, closing and saving are logged as before; the preview logs how many screens stay empty, since the rest of it is seen by the operator
+- [ok] a-log-answers-what-happened: src/desk/rolling.rs:490 opening, closing and saving are logged as before; the preview logs how many screens stay empty, since the rest of it is seen by the operator
 - [ok] a-failure-log-says-what-next: src/desk/painting.rs:124 the one warning in changed code is the one of before, with its error, the count and the next step
-- [ok] logs-hold-no-content: src/desk/rolling.rs:475 counts only; no name, folder or text of a terminal
-- [ok] a-test-for-every-behaviour: tests/whole/preview.rs:95 items 1 to 6 there, 7 to 18 in tests/whole/sides.rs:102 and the tests of parts, layout, menu and commands, speed in tests/budgets/speed.rs; item 21 is only compiled
-- [ok] a-test-can-fail: tests/whole/preview.rs:181 each looks at places, shells, letters or texts that change with the code: left out change_places there, for one, and the split stays where it was
+- [ok] logs-hold-no-content: src/desk/rolling.rs:490 counts only; no name, folder or text of a terminal
+- [ok] a-test-for-every-behaviour: tests/whole/preview.rs:95 items 1 to 6 there, 7 to 18 in tests/whole/sides.rs:102 and the tests of parts, layout, menu and commands, speed in tests/budgets/speed.rs; losing the keys with Cmd held in tests/whole/preview.rs:440, a place too small in :475; item 21 is only compiled
+- [ok] a-test-can-fail: tests/whole/preview.rs:440 each looks at places, shells, letters or texts that change with the code; the four new ones were tried in a copy: taking the choice when the keys are gone, not taking it before a key, no look at the room, and a look at it in a crowded window too each made its own test fail
 - [ok] the-failures-are-tested: tests/whole/sides.rs:319 a shell that does not come leaves the other splits as they are; there is no database
 - [ok] tests-touch-nothing-real: tests/whole/preview.rs:25 shells, clock and clipboard are made up; the speed tests draw without a window
 - [ok] tests-clean-up-after-themselves: tests/whole/support/table.rs:1 the new tests make no file and start no program; the scratch folders of the table are taken away by their Drop
 - [ok] no-test-is-weakened: tests/whole/splits.rs:37 assertions changed where the issue changed the behaviour: a new split is the outermost, a terminal shows with its own splits only, the menu has 13 lines; free of src/stack.rs went with its assertion, and the pull request names all of them
-- [ok] say-what-was-tested-and-what-was-not: specs/qa.xml:84 the feel of a real wheel, the looks and the new part of the QA are named as not tried, there and in the pull request
-- [ok] done-is-proved: tests/budgets/speed.rs:1 after the last change to the code rules check, fmt, clippy, tests and audit each exited with 0, 535 tests passed; on the release build all 9 speed tests passed on a quiet machine, two had failed while another build ran, and main measured beside it gave the same numbers
+- [ok] say-what-was-tested-and-what-was-not: specs/qa.xml:84 the feel of a real wheel and the looks are named as not tried, there and in the pull request; the QA in real windows ran whole on the last code, 1549 checks and none failed, without full screen and without a second screen
+- [ok] done-is-proved: tests/budgets/speed.rs:148 after the last change to the code rules check, fmt, clippy, tests and audit each exited with 0, 539 tests passed; of the 9 speed tests on the release build 8 passed, and the preview took 4.0 to 4.2 ms where 4 are allowed; the code before the last two corrections, measured in turns with it, took 3.9 to 4.2 ms, so they are not the cause, and the pull request says so
 - [ok] nothing-left-behind-in-the-code: src/stack.rs:1 the diff holds the task; .claude/approvals.json, specs/opensource.md and reviews/opensource.md are not of this change and are not committed with it
 - [ok] nothing-left-behind-on-the-machine: tools/qa/run.py:1 the hand-over names the scratch folder and target/qa, which hold build output, and the mock-up
 - [ok] the-diff-is-only-the-task: specs/28_split_four_sides.xml:40 every changed path is in its list of files
