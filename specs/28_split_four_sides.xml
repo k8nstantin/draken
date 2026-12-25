@@ -48,6 +48,7 @@
     <file>src/roll.rs</file>
     <file>src/windows.rs</file>
     <file>src/config.rs</file>
+    <file>config.example.toml</file>
     <file>src/stack.rs</file>
     <file>src/stock.rs</file>
     <file>src/screen.rs</file>
