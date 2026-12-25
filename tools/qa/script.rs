@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
-use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, class, define_class, msg_send};
+use objc2::{
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, class, define_class, msg_send, sel,
+};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSCursor, NSEvent, NSEventModifierFlags as Held,
     NSEventType as Kind, NSScreen, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
@@ -74,9 +76,10 @@ static TOOK_KEYBOARD: AtomicBool = AtomicBool::new(false);
 /// Whether a window that is raised takes the keyboard too, as in Draken itself.
 static FOCUSES: AtomicBool = AtomicBool::new(false);
 
-/// Where the script holds the mouse on the screen.
+/// Where the script holds the mouse on the screen, counted as the Mac does: from the bottom, further down being more.
 pub fn mouse() -> Option<Point> {
-    *MOUSE.lock().unwrap()
+    let [x, y] = (*MOUSE.lock().unwrap())?;
+    Some([x, y - main_screen()[1]])
 }
 
 /// A button of the mouse arrived.
@@ -1011,6 +1014,7 @@ fn keyboard_untouched(qa: &mut Qa, when: &str) {
 fn full_screen(qa: &mut Qa) {
     let w = 5;
     keyboard_untouched(qa, "until it fills the screen");
+    qa.ask(|_, _| listen_for_the_end());
     qa.bring(w);
     let before = qa.outline(w);
     qa.ask(move |app, _| {
@@ -1049,6 +1053,12 @@ fn full_screen(qa: &mut Qa) {
     qa.types("it takes typing", w, top, "full");
     qa.command('\r');
     let back = qa.until(COMES, move |app| !fills(app));
+    let done = Instant::now();
+    let left = qa.until(COMES, |_| LEFT_FULL_SCREEN.load(Ordering::SeqCst) > 0);
+    println!(
+        "note  the Mac was done with leaving the full screen after {} ms more: {left}",
+        done.elapsed().as_millis()
+    );
     nap(1500);
     let now = qa.outline(w);
     qa.check(
@@ -1137,6 +1147,35 @@ fn end(qa: &mut Qa) {
     std::process::exit(3);
 }
 
+// ---- the end of the full screen, appended with issue 11
+
+/// How often the Mac was done with taking a window out of the full screen. Until then it takes no click on the green
+/// button.
+static LEFT_FULL_SCREEN: AtomicUsize = AtomicUsize::new(0);
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    struct Listener;
+
+    impl Listener {
+        #[unsafe(method(left:))]
+        fn left(&self, _: &AnyObject) {
+            LEFT_FULL_SCREEN.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+);
+
+fn listen_for_the_end() {
+    unsafe {
+        let listener: Retained<Listener> = msg_send![Listener::class(), new];
+        let center: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let name = NSString::from_str("NSWindowDidExitFullScreenNotification");
+        let of: Option<&AnyObject> = None;
+        let _: () = msg_send![&*center, addObserver: &*listener, selector: sel!(left:), name: &*name, object: of];
+        std::mem::forget(listener); // it listens until the end
+    }
+}
+
 // ---- files that are dropped, appended with issue 11
 
 define_class!(
@@ -1207,9 +1246,22 @@ fn asks(app: &App, w: usize) -> bool {
 }
 
 impl Qa {
-    fn drops(&self, w: usize, paths: &[String]) -> bool {
-        let paths = paths.to_vec();
-        self.ask(move |app, _| drop_files(&of_mac(&app.shown[&w].window), &paths))
+    /// Drops files on the selected split.
+    fn drops(&mut self, w: usize, paths: &[String]) -> bool {
+        let top = self.top(w);
+        let split = self.row(w).iter().position(|one| *one == top).unwrap();
+        self.drops_on(w, split, paths)
+    }
+
+    /// Drops files on the middle of a split. No event tells the window of the mouse before, as in a real drop.
+    fn drops_on(&mut self, w: usize, split: usize, paths: &[String]) -> bool {
+        let (middle, paths) = (self.middle_of(w, split), paths.to_vec());
+        self.go(w, middle);
+        let at = self.at;
+        self.ask(move |app, _| {
+            *MOUSE.lock().unwrap() = Some(at);
+            drop_files(&of_mac(&app.shown[&w].window), &paths)
+        })
     }
 
     /// Types without Return.
@@ -1255,6 +1307,8 @@ fn dropping(qa: &mut Qa) {
     drop_covered(qa);
     drop_ended(qa);
     drop_behind(qa);
+    drop_split(qa);
+    drop_refused(qa);
 }
 
 fn drop_everywhere(qa: &mut Qa) {
@@ -1539,6 +1593,55 @@ fn drop_behind(qa: &mut Qa) {
     qa.bring(w);
     qa.wipes();
     qa.types("and typing goes to it", w, t, "dropbehind");
+}
+
+/// The split under the mouse gets the file, also when another one is selected.
+fn drop_split(qa: &mut Qa) {
+    for w in [2, 3, WINDOWS] {
+        qa.bring(w);
+        let row = qa.row(w);
+        let (first, last) = (row[0], row[row.len() - 1]);
+        qa.click_split(w, 0);
+        let was = qa.top(w);
+        let taken = qa.drops_on(w, row.len() - 1, &[made("under.txt", "q7under")]);
+        let stands = qa.stands(w, last, "/dropped/under.txt");
+        let (now, other) = (
+            qa.top(w),
+            qa.ask(move |app, _| squeezed(app, w, first).contains("/dropped/under.txt")),
+        );
+        qa.check(
+            format!("window {w}: the split under the mouse gets the file and is selected"),
+            taken && was == first && now == last && stands && !other,
+            (taken, was, now, stands, other),
+        );
+        qa.wipes();
+        qa.types(
+            &format!("window {w}: typing goes on in that split"),
+            w,
+            last,
+            &format!("under{w}"),
+        );
+    }
+}
+
+fn drop_refused(qa: &mut Qa) {
+    let w = 2;
+    qa.bring(w);
+    let t = qa.top(w);
+    let three = [
+        made("bad\none.txt", "q7bad"),
+        made("good.txt", "q7good"),
+        made("bad\ntwo.txt", "q7bad"),
+    ];
+    qa.drops(w, &three);
+    let said = qa.says(w, "2 files are not pasted");
+    let stands = qa.stands(w, t, "/dropped/good.txt");
+    qa.check(
+        "of three files two are refused, and one message says so",
+        said && stands,
+        (stands, qa.notice(w)),
+    );
+    qa.wipes();
 }
 
 /// An app of the Mac, carried between the two threads and only used on that of the windows.

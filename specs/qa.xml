@@ -78,6 +78,7 @@
     <part id="drop-log">After the end the log holds no path of a dropped file.</part>
     <part id="drop-split">In windows 2, 3 and 12 the first split is selected and a file dropped on the last one: that one gets the path and is selected, and typing goes on there.</part>
     <part id="drop-refused">Of three files two have a line break in their names: the window says that 2 are not pasted, and the third arrives.</part>
+    <part id="full-screen-left">Only with --full-screen: before the click on the green button the QA waits until the Mac says that it is done with leaving the full screen. For about half a second after it the Mac takes no click there; measured on 2026-12-24, clicks 0.04, 0.24 and 0.44 s after it did nothing, seven from 0.65 s on worked.</part>
     <not-seen>The drag itself, from the Finder with a real hand, with the plus at the pointer. And whether an agent shows the path as a picture.</not-seen>
   </added>
 </qa>
