@@ -215,7 +215,7 @@ impl Live {
 
     /// Whether the front terminal shows this text.
     pub fn shows(&self, text: &str) -> bool {
-        let front = self.desk.terminal(self.desk.order()[0]).unwrap();
+        let front = self.desk.terminal(self.desk.selected().unwrap()).unwrap();
         front.screen.lines().any(|line| {
             line.iter()
                 .map(|cell| cell.char)

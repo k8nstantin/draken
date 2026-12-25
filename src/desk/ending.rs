@@ -16,7 +16,7 @@ impl Desk {
         if self.due.save.is_some() {
             self.save_look(now);
         }
-        for number in self.stack.order().to_vec() {
+        for number in self.numbers() {
             self.let_go_of(number, now);
         }
         self.due.exit = Some(now + self.config.stop_secs);

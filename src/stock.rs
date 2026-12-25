@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use crate::cells::{Cells, Colours, Grid};
+use crate::config::Kind;
 use crate::prompt::Apart;
 use crate::screen::Edition;
 use crate::stack::Number;
@@ -14,6 +15,8 @@ use crate::store::{Cut, Store};
 pub struct Source {
     /// Which screen it is.
     pub edition: Edition,
+    /// How many of its rows are left out at the top, and how many are laid out.
+    pub rows: (usize, usize),
     /// Where its cells are.
     pub grid: Grid,
     /// The size of its letters.
@@ -24,6 +27,8 @@ pub struct Source {
     pub has_keys: bool,
     /// The arrows that are drawn apart.
     pub left_out: Apart,
+    /// Whose sleeping monsters are among its cells; none where they are drawn apart too.
+    pub asleep: Option<Kind>,
 }
 
 /// A screen that was laid out.
@@ -42,6 +47,8 @@ pub struct Stock {
     pub letters: Store,
     /// The screens, one for each terminal at most.
     pub laid: HashMap<Number, Laid>,
+    /// The small screens of the open preview, as they were laid out for the last frame.
+    pub small: HashMap<Edition, Laid>,
 }
 
 impl Stock {
@@ -51,6 +58,7 @@ impl Stock {
         Self {
             letters: Store::new(most),
             laid: HashMap::new(),
+            small: HashMap::new(),
         }
     }
 
@@ -58,5 +66,6 @@ impl Stock {
     pub fn empty(&mut self) {
         self.letters.empty();
         self.laid.clear();
+        self.small.clear();
     }
 }

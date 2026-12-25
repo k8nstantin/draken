@@ -1,6 +1,6 @@
 # Draken
 
-**The Mac terminal for working with a team of AI agents.** Run them side by side in one window, see at once which one needs you, and keep a record of every session.
+**The Mac terminal for working with a team of AI agents.** Roll the wheel and see all of them live, see at once which one needs you, and keep a record of every session.
 
 ![Three splits in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
 
@@ -8,7 +8,8 @@
 
 ## Why use it
 
-- **The whole team in one window.** One agent writes, one reviews, one runs the tests, side by side. No more hunting through tabs.
+- **One roll of the wheel finds everything.** Hold `⌘` and roll: live pictures of all your terminals go by, each with its splits around it. Let go, and you are there.
+- **The whole team in one window.** One agent writes, one reviews, one runs the tests, around one terminal. No more hunting through tabs.
 - **You see who needs you.** Every agent has a small face at the top, and it calls when it waits for you.
 - **Every session can be kept**, from the first line on, as plain text you can read and search later. Draken asks before one closes.
 - **It stays out of the way.** The glass is see-through, and you move a window by holding it anywhere.
@@ -19,10 +20,18 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 ## What it can do
 
+### The live preview
+
+- **Hold `⌘` and roll the wheel on a terminal.** All your terminals come up, those of your other windows too, one above the other and the chosen one large in the middle. Each has its splits where they really stand.
+- **They are live.** The pictures are the real screens in their own colors, and the text in them goes on while you look. One that needs you says so.
+- **Let go of `⌘` or click a picture**, and that terminal comes up with all its splits as you left them. `Esc` leaves everything as it was.
+- **Everything is in one place.** Open one new, empty terminal, roll, and all the others are there.
+- **Roll on a split** and you go through the virtual ones of its side.
+
 ### Agents
 
 - **Faces that tell how it goes.** Every agent you [connect](#connect-your-agents) shows when it is working, when it is done and when it is waiting for you.
-- **It calls you.** When an agent in another split needs you, a `!` stands at its face. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
+- **It calls you.** When an agent in another split needs you, a `!` stands at its face, and the bar at the top lights up and says where it is. One click takes you there, also when it is out of sight. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
 - **`⇧ ↩` starts a new line** in the prompt of an agent instead of sending it.
 - **Drop a file or a folder on it**, or several at once. The path is written into the prompt, so an agent can open the picture, the PDF or the log you mean. Nothing is sent before you press Return.
 
@@ -36,10 +45,11 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 ### Windows and splits
 
-- **Split as often as there is room.** Pull the line between two splits to give one more. A split starts in the folder of the one beside it.
+- **Splits on all four sides.** A terminal has as many as you want on its left, its right, above and below it, or none. Each new one stands further out. Pull the line between two to give one more room. A split starts in the folder of the one you are in.
+- **Make a split virtual** with `⌘ B`: it goes out of sight and runs on, and the others get its room. Bring it back from the preview of its side. Nothing hides, shows or closes by itself.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
-- **Stack terminals** behind each other in one window with `⌘ T`, and open as many windows as you need with `⌘ N`.
-- **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. The line between two splits works the same way. How wide the edge is, you say in the settings.
+- **More terminals** in one window with `⌘ T`, each with its own splits. Open as many windows as you need with `⌘ N`.
+- **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. The lines between splits work the same way. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
 
@@ -88,21 +98,26 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 
 | Windows and splits | |
 |---|---|
-| `⌘ D` | split the screen |
-| `⌘ ⌥ ←` `⌘ ⌥ →` | select the split beside it; a click does too |
+| `⌘` wheel | the live preview: on a terminal all terminals, on a split the virtual ones of its side |
+| `⌘ J` | the same with the keys; hold `⌘` and press `J` again to go on |
+| `⌘ ⇧ J` | the preview of all terminals, also from a split |
+| `⌘ ⇧ ←` `⌘ ⇧ →` `⌘ ⇧ ↑` `⌘ ⇧ ↓` | new split on that side |
+| `⌘ D` | new split on the right |
+| `⌘ B` | make this split virtual |
+| `⌘ ⌥ ←` `⌘ ⌥ →` `⌘ ⌥ ↑` `⌘ ⌥ ↓` | go to the next split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |
 | `⌘ 1` to `⌘ 9` | bring that terminal to the front |
-| `⌘ ⌥ ↓` | dissolve to the next terminal of the stack |
+| `⌘ ⌥ ↓` | in a terminal without splits: dissolve to the next one |
 | `⌘ N` | new window |
 | `` ⌘ ` `` | next window |
 | `⌘ ↩` | full screen, and back |
-| `⌘ W` | close this terminal |
+| `⌘ W` | close this split, or the terminal with its splits |
 | `⌘ H` `⌘ Q` | hide Draken, quit it |
 
 | Mouse | |
 |---|---|
-| press on the edge, then drag | resize the window, or two splits at the line between them |
+| press on the edge, then drag | resize the window, or splits at the line between them |
 | hold still, then drag | move the window from anywhere |
 | drag right away | mark text; hold `⇧` if you want to rest first |
 | `⌘` click | bring the Draken window behind the mouse to the front |
@@ -147,7 +162,7 @@ The octopus at the prompt shows up in zsh when your prompt is the one macOS ship
 cargo test --locked --workspace --all-features
 ```
 
-`tools/qa/run.py` tries Draken as you would: 12 real windows with 78 terminals, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
+`tools/qa/run.py` tries Draken as you would: 15 real windows with some 150 terminals and splits, typing, clicking, scrolling, the preview, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
 
 `tools/pictures/draw.py` draws the pictures of this page again. Draken draws them itself, from a made-up session.
 

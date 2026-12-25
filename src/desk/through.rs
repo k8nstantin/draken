@@ -7,10 +7,10 @@ use super::{Desk, Order};
 use crate::config::Effects;
 use crate::curve::BULGE;
 use crate::keys::Mods;
-use crate::layout::Under;
+use crate::layout::{Under, holds};
 use crate::mouse::Asked;
 use crate::outside::Spot;
-use crate::parts::Across;
+use crate::parts::Lies;
 use crate::screen::Style;
 use crate::stack::Number;
 
@@ -56,8 +56,7 @@ impl Desk {
             };
             let ([left, top], scale) = self.layout.behind(place.depth);
             let spot = [(x - left) / scale, (y - top) / scale];
-            let [from, _, wide, _] = room.place;
-            if !(from..from + wide).contains(&spot[0]) {
+            if !holds(room.place, spot) {
                 continue;
             }
             let seen = terminal.look.letters_level.now(now, fade) * place.presence > 0.0;
@@ -89,15 +88,15 @@ impl Desk {
     /// in a window that is closing: its terminals are gone.
     #[must_use]
     pub fn lies(&self, at: [f32; 2]) -> Option<Number> {
-        let front = self.stack.front();
-        let x = match self.layout.under(at, self.bulge(), self.terminals.len()) {
-            Under::Below([x, _]) => x,
-            Under::Edge(_) => self.layout.seen(at, self.bulge())[0],
-            Under::SmallMonster(_) | Under::Strip => return front,
+        let front = self.selected();
+        let place = match self.layout.under(at, self.bulge(), &self.crowd()) {
+            Under::Below(place) => place,
+            Under::Edge(_) => self.layout.seen(at, self.bulge()),
+            Under::Small(_) | Under::Strip => return front,
         };
-        match self.parts.at(x, &self.layout) {
-            Some(Across::Split(number)) => Some(number),
-            Some(Across::Line(_)) | None => front,
+        match self.parts()?.at(place, &self.layout) {
+            Some(Lies::Split(number)) => Some(number),
+            Some(Lies::Line(_)) | None => front,
         }
     }
 
@@ -125,7 +124,7 @@ impl Desk {
         }
         let through = Order::Through(Click { at, with_cmd });
         match self.shows(at, now) {
-            Showing::Letter(number) if Some(number) != self.stack.front() => self.select(number),
+            Showing::Letter(number) if Some(number) != self.selected() => self.select(number),
             Showing::Letter(_) | Showing::Solid if with_cmd => self.orders.push(through),
             Showing::Letter(_) | Showing::Solid => {}
             Showing::Behind => self.orders.push(through),

@@ -1,16 +1,13 @@
-//! What lies above every terminal: the idle rain, the small monsters and a line of Draken itself.
+//! What lies above every terminal: the idle rain, the strip, the numbers at the places and a line of Draken itself.
 
-use super::monsters::Shown;
 use super::{Composer, Shower};
 use crate::frame::{Paint, Quad};
-use crate::monster::{Spot, draw};
-use crate::sprites::{HIGH, WIDE};
 use crate::store::Full;
 use crate::theme::Colour;
 use crate::units::{floor, measure, whole};
 
 impl Composer<'_> {
-    /// What lies above every terminal: the idle rain, the small monsters and a line of Draken itself.
+    /// What lies above every terminal: the idle rain, the strip, the numbers and a line of Draken itself.
     pub(super) fn above(&mut self) -> Result<(), Full> {
         let scene = self.scene;
         let [width, height] = scene.layout.window;
@@ -33,37 +30,8 @@ impl Composer<'_> {
                 seed: 0,
             })?;
         }
-        for (index, view) in scene.views.iter().enumerate() {
-            let [left, top, wide, high] = scene.layout.small_monster(index, scene.views.len());
-            // Where many stand they are smaller, so that none covers the next.
-            let pixel = (1.35 * scene.layout.scale).min(wide * 0.9 / measure(WIDE));
-            let at = [
-                left + (wide - pixel * measure(WIDE)) / 2.0,
-                top + (high - pixel * measure(HIGH)) / 2.0 + pixel,
-            ];
-            let is_front = front.is_some_and(|front| front.number == view.number);
-            let pose = self.pose(view, Shown::Alive);
-            draw(
-                &pose,
-                Spot {
-                    at,
-                    pixel,
-                    alpha: if is_front { 255 } else { 190 },
-                    paint: Paint::Always,
-                },
-                &mut self.quads,
-            );
-            if is_front && scene.views.len() > 1 {
-                let line = [
-                    at[0],
-                    top + high - scene.layout.scale * 1.5,
-                    pixel * measure(WIDE),
-                    scene.layout.scale * 1.5,
-                ];
-                self.quads
-                    .push(Quad::plain(line, view.letters, 255, Paint::Always));
-            }
-        }
+        self.strip()?;
+        self.badges()?;
         match (scene.notice, front) {
             (Some(text), Some(front)) => self.notice(text, front.letters),
             (_, _) => Ok(()),

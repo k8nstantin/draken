@@ -255,7 +255,7 @@ parameters! {
     frame_retry_max_secs: Duration = secs(30), Secs(1, 3_600), Yes, Limits;
     /// The most windows.
     windows_max: usize = 16, Whole(1, 64), Yes, Limits;
-    /// The most terminals of one window.
+    /// The most splits of a terminal, itself counted too.
     stack_max: usize = 32, Whole(1, 64), No, Limits;
     /// How many terminals of the stack are drawn.
     stack_visible: usize = 3, Whole(1, 8), Yes, Limits;

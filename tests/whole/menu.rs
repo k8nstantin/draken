@@ -7,6 +7,7 @@ use draken::config::Kind;
 use draken::desk::Order;
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Writing};
+use draken::parts::Side;
 use draken::prompt::MARK;
 use draken::shape::OneOf;
 use draken::sheet::{Act, Reply, Shows};
@@ -15,8 +16,10 @@ use draken::theme::Colour;
 use super::support::table::Table;
 
 const SECOND: Duration = Duration::from_secs(1); // constant: some frames
-/// On the small monster of the only terminal, which has the last 36 points of the strip.
-const SMALL: [f32; 2] = [800.0, 10.0];
+/// On the small monster of the only terminal: the 36 points beside the buttons of the Mac.
+const SMALL: [f32; 2] = [100.0, 10.0];
+/// On that of its only split, which has the last 36 points of the strip.
+const SPLIT: [f32; 2] = [800.0, 10.0];
 
 fn open(settings: &str) -> Table {
     let mut table = Table::new(settings);
@@ -32,6 +35,8 @@ fn is_open(table: &Table) -> bool {
 #[test]
 fn it_opens_under_the_monster_at_the_prompt_and_under_the_small_one() {
     let mut table = Table::new("");
+    // High enough that the menu has room below the monster.
+    table.desk.resized([824.0, 640.0], 1.0, table.now);
     table.show(0, &["old", "", &format!("shop {MARK}     >>> ls")]);
     table.pass(SECOND / 10);
     for (at, wanted) in [
@@ -52,6 +57,11 @@ fn it_opens_under_the_monster_at_the_prompt_and_under_the_small_one() {
         }
     }
     table.click(SMALL);
+    let [left, top, ..] = table.desk.sheets()[0].place;
+    assert_eq!([left, top], [82.0, 28.0], "right under it");
+    table.press(Key::Escape, "", Mods::NONE);
+    table.split();
+    table.click(SPLIT);
     let [left, top, wide, _] = table.desk.sheets()[0].place;
     assert_eq!((left + wide, top), (824.0, 28.0), "held inside the window");
 }
@@ -64,12 +74,12 @@ fn a_monster_of_another_split_selects_it_and_a_small_one_only_selects() {
     table.pass(SECOND / 10);
     table.click([30.0, 70.0]);
     assert!(is_open(&table));
-    assert_eq!(table.desk.order(), [1, 2]);
+    assert_eq!(table.selected(), 1);
     table.press(Key::Escape, "", Mods::NONE);
-    table.click(SMALL);
+    table.click(SPLIT);
     assert!(!is_open(&table), "that of the other one selects it");
-    assert_eq!(table.desk.order(), [2, 1]);
-    table.click(SMALL);
+    assert_eq!(table.selected(), 2);
+    table.click(SPLIT);
     assert!(is_open(&table));
 }
 
@@ -77,7 +87,7 @@ fn a_monster_of_another_split_selects_it_and_a_small_one_only_selects() {
 fn every_line_does_once_what_its_key_does() {
     for (command, check) in [
         (
-            Command::Split,
+            Command::Split(Side::Right),
             (|table| table.row() == [1, 2]) as fn(&Table) -> bool,
         ),
         (Command::NewWindow, |table| {
@@ -106,7 +116,7 @@ fn every_line_does_once_what_its_key_does() {
 fn colours_and_monsters_are_picked_while_it_stays_open() {
     let mut table = Table::new("");
     table.split();
-    table.click(SMALL);
+    table.click(SPLIT);
     let green = Colour::hex(0x00_ff_41);
     table.choose(&Act::Letters(green));
     for (_, kind) in Kind::ALL {
@@ -143,8 +153,8 @@ fn colours_and_monsters_are_picked_while_it_stays_open() {
 #[test]
 fn the_arrows_and_return_go_through_the_lines() {
     let mut table = open("");
-    // Without a selected text there are eight lines to go through, and the second of them splits.
-    for _ in 0..11 {
+    // Without a selected text there are eleven lines to go through, and the third of them splits to the right.
+    for _ in 0..15 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Up, "", Mods::NONE);
@@ -172,7 +182,10 @@ fn the_line_under_the_mouse_lights_up() {
         place(&table, Command::Save).1,
         Shows::Fill(_, 255)
     ));
-    assert!(matches!(place(&table, Command::Split).1, Shows::Fill(_, 0)));
+    assert!(matches!(
+        place(&table, Command::Split(Side::Right)).1,
+        Shows::Fill(_, 0)
+    ));
 }
 
 #[test]
@@ -196,7 +209,8 @@ fn a_click_elsewhere_and_escape_only_close_it_and_no_key_is_lost() {
     table.cmd('t');
     table.settle();
     assert_eq!(table.desk.order(), [2, 1], "a Command key too");
-    table.click(SMALL);
+    // That of the second terminal stands beside that of the first.
+    table.click([SMALL[0] + 36.0, SMALL[1]]);
     table.press(Key::Return, "\r", Mods::NONE);
     assert_eq!(table.sent(1), "\r", "Return without a lit line");
 }

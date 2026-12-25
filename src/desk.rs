@@ -14,9 +14,11 @@ mod orders;
 mod painting;
 mod pointer;
 mod remembering;
+mod rolling;
 mod rooms;
 mod sheets;
 mod shells;
+mod strip;
 mod through;
 mod timing;
 mod wheel;
@@ -29,6 +31,7 @@ use std::time::{Duration, Instant};
 use tracing::warn;
 use uuid::Uuid;
 
+use crate::compose::Pictured;
 use crate::config::{Config, FALLBACK_FONT};
 use crate::frame::{Canvas, Frame};
 use crate::lanes::{Job, Known, Lanes, Limits};
@@ -39,6 +42,7 @@ use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
 use crate::parts::Parts;
 use crate::rain::Clock;
+use crate::roll::Card;
 use crate::settings::Settings;
 use crate::shape::OneOf;
 use crate::stack::{Number, Stack};
@@ -48,8 +52,12 @@ use crate::terminal::{Call, Life, Terminal};
 use asking::{Closes, Closing};
 pub use orders::Order;
 use pointer::Pointer;
+use rolling::Preview;
 use sheets::Sheets;
 pub use through::Showing;
+
+/// So long after its last change the size of a window has settled.
+const SETTLED: Duration = Duration::from_millis(200); // constant: longer than a hand rests while it pulls
 
 /// Where random numbers come from; a test gives its own.
 pub type Chance = Rc<dyn Fn() -> u64>;
@@ -91,6 +99,8 @@ struct Pacing {
     shown: Option<bool>,
     /// Whether the window throws a shadow.
     shadow: Option<bool>,
+    /// Whether the strip said in the last frame who calls.
+    lit: bool,
 }
 
 /// Moments at which something is due.
@@ -104,6 +114,8 @@ struct Due {
     exit: Option<Instant>,
     /// The frame of a key that its program has not answered.
     key: Option<Instant>,
+    /// The terminals that are not drawn get the size the window has by now.
+    fit: Option<Instant>,
 }
 
 /// Everything Draken is, but its window.
@@ -130,10 +142,22 @@ pub struct Desk {
     /// The letters of Draken itself.
     own: Print,
     terminals: BTreeMap<Number, Terminal>,
-    /// The terminals from the front to the back. The one in front is the selected one, in a split window too.
+    /// The terminals from the front to the back, without their splits.
     stack: Stack,
-    /// The splits of the window.
-    parts: Parts,
+    /// Each terminal with its splits, by the number of the terminal.
+    parts: BTreeMap<Number, Parts>,
+    /// Those that called for the operator, the one that did so first at the front.
+    called: Vec<Number>,
+    /// The preview while it is open.
+    roll: Option<Preview>,
+    /// Since when the wheel turns without being heard, after the preview closed.
+    spent: Option<Instant>,
+    /// The terminals of the other windows, for the preview.
+    neighbours: Vec<Card>,
+    /// Those that another window draws in its preview.
+    watched: Vec<Number>,
+    /// Whether something new came for that window.
+    news: bool,
     leaving: Vec<Leaving>,
     tickets: u64,
     seen: Seen,
@@ -215,7 +239,13 @@ impl Desk {
             },
             terminals: BTreeMap::new(),
             stack: Stack::new(),
-            parts: Parts::default(),
+            parts: BTreeMap::new(),
+            called: Vec::new(),
+            roll: None,
+            spent: None,
+            neighbours: Vec::new(),
+            watched: Vec::new(),
+            news: false,
             leaving: Vec::new(),
             tickets: 0,
             seen: Seen::InFront,
@@ -295,7 +325,9 @@ impl Desk {
         if !same_letters {
             self.set_letters();
         }
-        self.lay_edge();
+        self.measure_edge();
+        self.fit_drawn(now);
+        self.due.fit = Some(now + SETTLED);
         self.open_first(now);
     }
 
@@ -313,6 +345,8 @@ impl Desk {
         } else {
             self.idle = None;
             self.stack.let_go(now);
+            // Whether Cmd is let go now is not heard any more.
+            self.close_roll();
         }
         self.seen = seen;
         self.pacing.changed = true;
@@ -333,13 +367,19 @@ impl Desk {
 
     /// One turn: takes what came, does what is due, and draws if it is time.
     pub fn turn(&mut self, now: Instant) {
+        self.turn_among(&[], now);
+    }
+
+    /// The same with the pictures of terminals of other windows, which its preview draws.
+    pub fn turn_among(&mut self, others: &[(Card, Pictured<'_>)], now: Instant) {
         self.refused = 0;
         self.take_answers(now);
         self.hear_shells(now);
         self.do_what_is_due(now);
+        self.keep_roll();
         self.keep_light();
         if self.frame_at(now).is_some_and(|at| at <= now) {
-            self.paint(now);
+            self.paint(others, now);
         }
     }
 
@@ -361,6 +401,9 @@ impl Desk {
             // The frame may come much later, when the window has just lost the keys.
             self.due.key = None;
             self.pacing.changed = true;
+        }
+        if is_due(self.due.fit) {
+            self.fit();
         }
         if is_due(self.due.check) {
             self.look_at_settings(now);
@@ -405,14 +448,14 @@ impl Desk {
         }
     }
 
-    /// Another terminal is in front.
+    /// Another terminal or split is selected.
     fn front_changed(&mut self) {
         self.pacing.changed = true;
         self.close_menu_of_another();
         self.looked_at();
     }
 
-    /// The operator sees the front terminal: whatever it asked for is no news any more.
+    /// The operator sees the selected one: whatever it asked for is no news any more.
     fn looked_at(&mut self) {
         if self.seen == Seen::InFront
             && let Some(front) = self.front_mut()
@@ -422,12 +465,12 @@ impl Desk {
     }
 
     fn front_mut(&mut self) -> Option<&mut Terminal> {
-        self.terminals.get_mut(&self.stack.front()?)
+        self.terminals.get_mut(&self.selected()?)
     }
 
     /// Where the cursor is in the window, if it moved since this was last asked: left, top, width and height.
     pub fn cursor_moved(&mut self) -> Option<[f32; 4]> {
-        let front = self.stack.front()?;
+        let front = self.selected()?;
         let cursor = self.terminals.get(&front)?.screen.cursor?;
         let grid = self.room(front)?.grid;
         let [x, y] = grid.at(cursor.column, cursor.row);
@@ -442,16 +485,10 @@ impl Desk {
         self.notice.as_ref().map(|(text, _)| text.as_str())
     }
 
-    /// The terminals from the front to the back.
+    /// The terminals from the front to the back, without their splits.
     #[must_use]
     pub fn order(&self) -> &[Number] {
         self.stack.order()
-    }
-
-    /// The splits of the window.
-    #[must_use]
-    pub const fn parts(&self) -> &Parts {
-        &self.parts
     }
 
     /// One terminal.

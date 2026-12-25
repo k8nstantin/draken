@@ -2,11 +2,11 @@
 
 use std::time::{Duration, Instant};
 
-use draken::compose::{Scene, View, compose};
+use draken::compose::{Scene, Strip, View, compose};
 use draken::config::{Config, Effects, Kind};
 use draken::decode::Decode;
 use draken::frame::{Canvas, Frame};
-use draken::layout::Under;
+use draken::layout::{Crowd, Under};
 use draken::mood::Mood;
 use draken::rain::Clock;
 use draken::screen::{Cell, Cursor, CursorForm, Screen};
@@ -56,7 +56,6 @@ impl<'a> One<'a> {
             mood: Mood::Ready,
             since_key: Duration::MAX,
             before: None,
-            title: "",
         }
     }
 }
@@ -105,6 +104,10 @@ impl Painting {
                 .rfind(|place| place.melt < 1.0)
                 .map(|place| place.number),
             split: false,
+            lines: Vec::new(),
+            strip: Strip::default(),
+            badges: Vec::new(),
+            roll: None,
             own: PRINT,
             places,
             streak: None,
@@ -283,7 +286,7 @@ fn the_cell_under_the_mouse_is_the_one_that_is_drawn_there() {
             mean(lit.iter().map(|(x, _)| *x).collect()),
             mean(lit.iter().map(|(_, y)| *y).collect()),
         ];
-        let under = LAYOUT.under(mouse, draken::curve::BULGE, 1);
+        let under = LAYOUT.under(mouse, draken::curve::BULGE, &Crowd::default());
         let Under::Below(place) = under else {
             panic!("{column} {row}: {under:?}");
         };

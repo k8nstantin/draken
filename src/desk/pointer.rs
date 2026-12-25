@@ -4,13 +4,13 @@ use std::time::Instant;
 
 use super::{Desk, Order};
 use crate::arrows::Way;
-use crate::grab::Near;
+use crate::grab::{Line, Near};
 use crate::keys::Mods;
-use crate::layout::Under;
+use crate::layout::{Small, Under};
 use crate::menu::Menu;
 use crate::mouse::{self, Act, Asked, Button, Event};
 use crate::outside::{Grain, Scroll, Select, Spot};
-use crate::parts::Across;
+use crate::parts::Lies;
 use crate::prompt::{CELLS, ROWS, live_mark};
 use crate::stack::Number;
 use crate::terminal::Terminal;
@@ -30,8 +30,8 @@ pub(super) enum Holding {
     Withheld(Number, Spot),
     /// It moves or resizes the window.
     Grabbed,
-    /// It pulls the line behind the split with this place.
-    Line(usize),
+    /// It pulls this line between two splits.
+    Line(Line),
     /// It pulls the bar of the selected terminal, held so many pixels below its top.
     Bar(f32),
 }
@@ -39,12 +39,16 @@ pub(super) enum Holding {
 /// What the mouse points at.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Target {
-    /// The small monster with this place in the row.
-    SmallMonster(usize),
+    /// This small monster.
+    Small(Small),
     /// The strip at the top.
     Strip,
-    /// The line behind the split with this place.
-    Line(usize),
+    /// The words in the strip that say who calls.
+    Call,
+    /// The number at the top of this one, which opens the preview.
+    Badge(Number),
+    /// This line between two splits.
+    Line(Line),
     /// The bar of a terminal that is scrolled back.
     Bar(Number),
     /// The monster at the prompt in use of a terminal, with its left bottom there.
@@ -84,20 +88,24 @@ pub(super) struct Pointer {
 
 impl Desk {
     pub(super) fn target(&self) -> Target {
-        let count = self.terminals.len();
-        let [x, y] = match self.layout.under(self.pointer.at, self.bulge(), count) {
-            Under::SmallMonster(index) => return Target::SmallMonster(index),
+        let crowd = self.crowd();
+        let place = match self.layout.under(self.pointer.at, self.bulge(), &crowd) {
+            Under::Small(small) => return Target::Small(small),
+            Under::Strip if self.is_on_call(&crowd) => return Target::Call,
             Under::Strip => return Target::Strip,
             Under::Below(place) => place,
             // Only what does not pull the window asks this: the cell beside the edge.
             Under::Edge(_) => self.flat(),
         };
-        let number = match self.parts.at(x, &self.layout) {
-            Some(Across::Line(line)) => return Target::Line(line),
-            Some(Across::Split(number)) => Some(number),
-            None => self.stack.front(),
+        let number = match self.parts().and_then(|parts| parts.at(place, &self.layout)) {
+            Some(Lies::Line(line)) => return Target::Line(line),
+            Some(Lies::Split(number)) => Some(number),
+            None => self.selected(),
         };
-        number.map_or(Target::Nothing, |number| self.in_room(number, [x, y]))
+        if let Some(number) = self.badge_at(place) {
+            return Target::Badge(number);
+        }
+        number.map_or(Target::Nothing, |number| self.in_room(number, place))
     }
 
     /// What of a terminal is at a place: its bar, or a cell.
@@ -135,26 +143,32 @@ impl Desk {
     pub(super) fn pointed(&self) -> Option<Number> {
         match self.target() {
             Target::Cell(number, _) | Target::Bar(number) => Some(number),
-            Target::SmallMonster(_)
+            Target::Badge(number) => Some(number),
+            Target::Small(_)
+            | Target::Call
             | Target::Strip
             | Target::Line(_)
             | Target::Monster(..)
-            | Target::Nothing => self.stack.front(),
+            | Target::Nothing => self.selected(),
         }
     }
 
     /// The mouse is at another place, in pixels.
     pub fn mouse_moved(&mut self, at: [f32; 2], mods: Mods, now: Instant) {
         self.pointer.at = at;
-        if self.is_kept(now) || self.moved_on_edge() || self.moved_on_sheet(self.flat(), now) {
+        if self.is_kept(now)
+            || self.roll.is_some()
+            || self.moved_on_edge()
+            || self.moved_on_sheet(self.flat(), now)
+        {
             return;
         }
-        let Some(front) = self.stack.front() else {
+        let Some(front) = self.selected() else {
             return;
         };
         let held = self.pointer.holding;
         if let Holding::Line(line) = held {
-            self.pull_line(line, self.flat()[0]);
+            self.pull_line(line, self.flat());
             return;
         }
         if let Holding::Bar(grip) = held {
@@ -190,7 +204,7 @@ impl Desk {
 
     /// A selection that is pulled above or below the letters scrolls.
     fn scroll_past_edge(&mut self) {
-        let Some(room) = self.stack.front().and_then(|front| self.room(front)) else {
+        let Some(room) = self.selected().and_then(|front| self.room(front)) else {
             return;
         };
         let y = self.flat()[1];
@@ -228,6 +242,7 @@ impl Desk {
         self.pointer.turned = button == Button::Left && mods.has(Mods::CTRL);
         let button = self.turned(button);
         if self.wake_from_rain(now)
+            || self.pressed_on_roll(button, now)
             || self.pressed_on_edge(button, mods)
             || self.pressed_on_sheet(button, self.flat(), now)
         {
@@ -239,7 +254,9 @@ impl Desk {
         }
         let target = self.target();
         match self.monster_at(target).unwrap_or(target) {
-            Target::SmallMonster(index) => self.press_small_monster(index, button),
+            Target::Small(small) => self.press_small_monster(small, button, now),
+            Target::Call => self.answer_call(now),
+            Target::Badge(number) if button == Button::Left => self.press_badge(number, now),
             Target::Monster(number, below) => self.open_menu(number, Menu::Under(below)),
             Target::Strip => self.orders.push(Order::Drag),
             Target::Line(line) if button == Button::Left => {
@@ -252,7 +269,7 @@ impl Desk {
                 }
             }
             Target::Cell(number, spot) => self.press_cell(number, spot, (button, mods), now),
-            Target::Line(_) | Target::Nothing => {}
+            Target::Line(_) | Target::Badge(_) | Target::Nothing => {}
         }
     }
 
@@ -287,8 +304,8 @@ impl Desk {
     /// a program that asked for the mouse gets it.
     fn press_right(&mut self, mods: Mods, now: Instant) {
         let target = self.target();
-        if let Target::SmallMonster(index) = target {
-            self.press_small_monster(index, Button::Right);
+        if let Target::Small(small) = target {
+            self.press_small_monster(small, Button::Right, now);
             return;
         }
         let Some(number) = self.pointed() else {
@@ -358,8 +375,7 @@ impl Desk {
             self.clicked(self.pointer.pressed, mods, now);
         }
         let front = self
-            .stack
-            .front()
+            .selected()
             .filter(|_| matches!(holding, Holding::Reported(_)));
         let target = front.map(|front| self.cell_of(front, self.flat()));
         if let Some(Target::Cell(number, spot)) = target {

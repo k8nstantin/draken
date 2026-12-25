@@ -7,21 +7,22 @@ use super::pointer::Target;
 use crate::keys::Mods;
 use crate::mouse::{Act, Asked, Button};
 use crate::outside::Scroll;
+use crate::parts::Parts;
 
-/// How long the wheel must rest before it can dissolve again.
-const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
+/// How long the wheel must rest before it does something else again.
+pub(super) const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
 
 impl Desk {
     /// The wheel turned by so many pixels; above zero is away from the operator.
     pub fn wheel(&mut self, pixels: f32, mods: Mods, now: Instant) {
-        if self.wheel_on_sheet(pixels) {
+        if self.wheel_on_roll(pixels, mods, now) || self.wheel_on_sheet(pixels) {
             return;
         }
         if mods.has(Mods::CMD) && mods.has(Mods::OPTION) {
             self.pull(pixels, now);
             return;
         }
-        if self.wake_from_rain(now) {
+        if self.wake_from_rain(now) || self.opens_roll(pixels, mods, now) {
             return;
         }
         self.pointer.wheel += pixels / self.row_height();
@@ -89,8 +90,9 @@ impl Desk {
             .pointer
             .ignored
             .is_none_or(|since| now.saturating_duration_since(since) >= REST);
-        // In a split window nothing of the same window lies behind.
-        if !resting || self.stack.settling() || self.parts.split() {
+        // Behind a terminal with splits nothing of the same window lies.
+        let has_splits = self.parts().is_some_and(Parts::has_splits);
+        if !resting || self.stack.settling() || has_splits {
             self.pointer.ignored = Some(now);
             return;
         }

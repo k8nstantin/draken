@@ -114,7 +114,7 @@ pub struct Modes {
 }
 
 /// Tells a screen from every other: the program that fills it, and how often it has changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Edition {
     /// The program, by the number its start had.
     pub program: u64,

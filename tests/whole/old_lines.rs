@@ -111,7 +111,7 @@ fn each_split_has_its_own_bar_beside_the_line_that_is_pulled() {
     assert_eq!(lefts, [401.0, 813.0]);
     let there = [bars[0][0] + 1.0, 300.0];
     table.click(there);
-    assert_eq!(table.desk.order(), [1, 2], "its terminal is selected");
+    assert_eq!(table.selected(), 1, "it is selected");
     assert!(matches!(scrolls(&table, 0)[..], [Scroll::To(_)]));
     assert!(scrolls(&table, 1).is_empty());
     // The line between the two is still pulled.

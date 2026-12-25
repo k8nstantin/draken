@@ -6,7 +6,7 @@ use std::time::Duration;
 use super::{Composer, View};
 use crate::fire::{Hearth, fire, outline};
 use crate::frame::{Paint, Quad};
-use crate::grab::Near;
+use crate::grab::{Near, Run};
 use crate::menu::grown;
 use crate::theme::Colour;
 use crate::units::{wave, whole};
@@ -35,10 +35,16 @@ impl Composer<'_> {
             .collect();
         let [in_front, behind] = DARK;
         let dark = if scene.in_front { in_front } else { behind };
-        for view in views.iter().take(views.len().saturating_sub(1)) {
-            let [left, top, width, height] = scene.layout.between(&view.room);
+        for divide in &scene.lines {
+            let Some(view) = views.iter().find(|view| view.number == divide.before) else {
+                continue;
+            };
+            let [left, top, width, height] = scene.layout.between(divide);
             let thin = scene.layout.scale;
-            let line = [left + (width - thin) / 2.0, top, thin, height];
+            let line = match divide.line.run {
+                Run::Across => [left + (width - thin) / 2.0, top, thin, height],
+                Run::Down => [left, top + (height - thin) / 2.0, width, thin],
+            };
             let ink = view.letters.toward(Colour::BLACK, dark);
             self.quads.push(Quad::plain(line, ink, 255, Paint::Always));
         }
@@ -74,8 +80,8 @@ impl Composer<'_> {
         let parts = match near {
             Near::Side(pull) => scene.layout.sides(pull),
             Near::Line(line) => {
-                let left = scene.places.get(line).and_then(|place| view(place.number));
-                [left.map(|left| scene.layout.between(&left.room)), None]
+                let divide = scene.lines.iter().find(|divide| divide.line == line);
+                [divide.map(|divide| scene.layout.between(divide)), None]
             }
         };
         // The bar takes the middle third, and keeps as far from the ends as from the sides.

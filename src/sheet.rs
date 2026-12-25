@@ -5,6 +5,7 @@ use crate::commands::Command;
 use crate::config::{Kind, Tab};
 use crate::control::Slide;
 use crate::look::Theme;
+use crate::parts::Side;
 use crate::theme::Colour;
 use crate::units::{floor, measure};
 
@@ -27,8 +28,8 @@ pub enum Reply {
 pub enum Act {
     /// What a key does.
     Command(Command),
-    /// Splits the window; the new split has this theme.
-    Split(Theme),
+    /// Makes a split on this side; it has this theme.
+    Split(Side, Theme),
     /// Another colour of the letters.
     Letters(Colour),
     /// Another monster.
