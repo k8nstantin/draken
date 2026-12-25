@@ -81,4 +81,17 @@
     <part id="full-screen-left">Only with --full-screen: before the click on the green button the QA waits until the Mac says that it is done with leaving the full screen. For about half a second after it the Mac takes no click there; measured on 2026-12-24, clicks 0.04, 0.24 and 0.44 s after it did nothing, seven from 0.65 s on worked.</part>
     <not-seen>The drag itself, from the Finder with a real hand, with the plus at the pointer. And whether an agent shows the path as a picture.</not-seen>
   </added>
+  <added issue="28" day="2026-12-25" feature="A live preview of every terminal and its splits, and splits on four sides">
+    <part id="hammer-how">Ordered by the operator: lots of windows, terminals and splits, hammered. Three more windows, 13 to 15, each with three terminals, and each terminal with seven splits: two on the left, two on the right, one above and two below. That is 72 more shells, and some 150 in 15 windows with those of before.</part>
+    <part id="hammer-open">Each split is opened with Cmd-Shift and an arrow. A command typed in it comes out there and in no other terminal of the 15 windows. The splits stand around their terminal, the newest furthest out.</part>
+    <part id="hammer-scroll">In each of the 72 places 300 lines come out. The wheel over it scrolls that one up and down again to its end, and no other one, and selects nothing. Turned sideways it scrolls nothing.</part>
+    <part id="hammer-turn">Cmd and the wheel over a terminal: the preview brings the next one with all of its splits, through the three of each window and back to the first.</part>
+    <part id="hammer-splits">Splits go virtual and come back in every way there is: rolled on the split beside it both change places, and back; the arrow to a side that is all virtual opens the preview of it; a click on each picture brings that one to the front. In the end all stand as before.</part>
+    <part id="hammer-all">The preview is turned from end to end over every terminal of all 15 windows, there and back, three times, a picture in each frame. The one at its end is taken: it comes with its window.</part>
+    <part id="hammer-glass">With clear glass in all splits of window 13 and of window 15 in front of it, each split of the one behind is seen through the other, and a Cmd-click there goes to it.</part>
+    <part id="hammer-end">Each of the 72 still works, and Cmd-Q saves the text of every terminal, each in a file of its own.</part>
+    <part id="hammer-wheel">The turns of the wheel are given to the window as the library for windows gives them, not through the queue of the Mac: the Mac lets no script make a turn of a wheel that bears the number by which the QA knows its own.</part>
+    <part id="shape">The parts of before keep what they try. Where they counted the terminals of a window they count its splits too, since a split is no terminal of its own any more.</part>
+    <not-seen>How the preview feels under a real wheel with its own push, and how the pictures look.</not-seen>
+  </added>
 </qa>

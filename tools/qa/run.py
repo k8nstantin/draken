@@ -79,6 +79,7 @@ CHANGES = [
      "    }\n"),
     # What the script looks at.
     (COPY / "src/desk/rooms.rs", "    pub(super) fn room(", "    pub fn room("),
+    (COPY / "src/desk/strip.rs", "    pub(super) fn numbers(", "    pub fn numbers("),
     (COPY / "src/windows.rs", "    fn behind(\n", "    pub fn behind(\n"),
     (COPY / "src/desk.rs", "    /// Since Draken started.\n",
      "    /// The text that is marked in the selected terminal.\n    pub fn marked(&mut self) -> Option<String> {\n"

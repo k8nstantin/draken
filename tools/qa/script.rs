@@ -22,8 +22,11 @@ use objc2_app_kit::{
     NSEventType as Kind, NSScreen, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSPoint, NSProcessInfo, NSString};
+use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::keyboard::ModifiersState;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
@@ -143,6 +146,7 @@ fn all_parts(qa: &mut Qa) {
     save(qa);
     other_screen(qa);
     dropping(qa);
+    hammer(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);
@@ -586,7 +590,11 @@ fn edge(qa: &mut Qa) {
         held && near(now, want),
         (held, now, want),
     );
-    let share = move |app: &App| f64::from(app.windows.desk(w).unwrap().parts().row()[0].share);
+    let share = move |app: &App| {
+        let desk = app.windows.desk(w).unwrap();
+        let place = desk.room(row(app, w)[0]).unwrap().place;
+        f64::from(place[2] / desk.layout().window[0])
+    };
     let line = qa.ask(move |app, _| share(app)) * size[0];
     for (from, by) in [(6.0, 60.0), (-6.0, -60.0)] {
         let line = qa.ask(move |app, _| share(app)) * size[0];
@@ -898,7 +906,7 @@ fn stack(qa: &mut Qa) {
     for t in 1..=3u8 {
         qa.command((b'0' + t) as char);
         let comes = qa.until(COMES, move |app| {
-            app.windows.desk(w).unwrap().order()[0] == t
+            app.windows.desk(w).unwrap().selected() == Some(t)
         });
         qa.check(format!("Cmd-{t} selects terminal {t}"), comes, qa.top(w));
         qa.types(
@@ -915,9 +923,9 @@ fn stack(qa: &mut Qa) {
     qa.check("Cmd-W asks whether the text is saved", asks, ());
     qa.keys(&[('n', "n")], NONE);
     let closes = qa.until(COMES, move |app| {
-        app.windows.desk(w).unwrap().order().len() == 2
+        app.windows.desk(w).unwrap().numbers().len() == 2
     });
-    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers());
     qa.check(
         "n closes that terminal alone",
         closes && !left.contains(&3),
@@ -1102,7 +1110,7 @@ fn still_work(qa: &mut Qa) {
     for w in 1..=WINDOWS {
         qa.bring(w);
         let split = qa.row(w).len() > 1;
-        let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+        let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers());
         for t in all {
             qa.bring(w); // one click that went wrong stays one
             if split {
@@ -1111,7 +1119,7 @@ fn still_work(qa: &mut Qa) {
             } else {
                 qa.command((b'0' + t) as char);
                 qa.until(COMES, move |app| {
-                    app.windows.desk(w).unwrap().order()[0] == t
+                    app.windows.desk(w).unwrap().selected() == Some(t)
                 });
             }
             qa.types(
@@ -1339,9 +1347,9 @@ fn drop_everywhere(qa: &mut Qa) {
         let elsewhere = qa.ask(move |app, _| {
             let mut all = Vec::new();
             for n in app.windows.order() {
-                for u in app.windows.desk(n).unwrap().order() {
-                    if (n, *u) != (w, t) && has_line(app, n, *u, want) {
-                        all.push((n, *u));
+                for u in app.windows.desk(n).unwrap().numbers() {
+                    if (n, u) != (w, t) && has_line(app, n, u, want) {
+                        all.push((n, u));
                     }
                 }
             }
@@ -1527,7 +1535,7 @@ fn drop_covered(qa: &mut Qa) {
 fn drop_ended(qa: &mut Qa) {
     let w = 1;
     qa.bring(w);
-    let before = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().len());
+    let before = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers().len());
     qa.command('t');
     qa.ready(w, before + 1);
     let t = qa.top(w);
@@ -1558,7 +1566,7 @@ fn drop_ended(qa: &mut Qa) {
     qa.until(COMES, move |app| asks(app, w));
     qa.keys(&[('n', "n")], NONE);
     let closes = qa.until(COMES, move |app| {
-        app.windows.desk(w).unwrap().order().len() == before
+        app.windows.desk(w).unwrap().numbers().len() == before
     });
     qa.check("n closes it again", closes, ());
 }
@@ -1703,6 +1711,458 @@ fn drop_keyboard(qa: &mut Qa) {
     qa.wipes();
 }
 
+// ---- many windows, terminals and splits under the wheel, appended with issue 28
+
+/// The arrow keys as the Mac names them, left, right, up and down, with their codes.
+const ARROWS: [(char, u16); 4] = [
+    ('\u{f702}', 123),
+    ('\u{f703}', 124),
+    ('\u{f700}', 126),
+    ('\u{f701}', 125),
+];
+const LEFT: char = ARROWS[0].0;
+const RIGHT: char = ARROWS[1].0;
+const UP: char = ARROWS[2].0;
+const DOWN: char = ARROWS[3].0;
+/// The windows of this part: as many as Draken opens, less one.
+const HAMMERED: std::ops::RangeInclusive<usize> = WINDOWS + 1..=WINDOWS + 3;
+/// The terminals of each of them, and what stands in each: the terminal and its splits.
+const STACKED: u8 = 3;
+const AROUND: u8 = 8;
+/// So many points of the wheel are one picture of the preview.
+const PICTURE: f64 = 45.0;
+
+/// Three windows with three terminals each, and seven splits around each terminal.
+fn hammer(qa: &mut Qa) {
+    for w in HAMMERED {
+        hammer_open(qa, w);
+    }
+    for w in HAMMERED {
+        qa.bring(w);
+        for _ in 0..STACKED {
+            hammer_scroll(qa, w);
+            hammer_turn(qa, w, -PICTURE, 1);
+        }
+        hammer_splits(qa, w);
+    }
+    hammer_all(qa);
+    hammer_glass(qa);
+    for w in HAMMERED {
+        qa.bring(w);
+        for _ in 0..STACKED {
+            for t in qa.row(w) {
+                qa.click_on(w, t);
+                qa.types(
+                    &format!("window {w}, {t}: it still works after the hammer"),
+                    w,
+                    t,
+                    &format!("h{w}x{t}"),
+                );
+            }
+            hammer_turn(qa, w, -PICTURE, 1);
+        }
+    }
+}
+
+fn hammer_open(qa: &mut Qa, w: usize) {
+    qa.command('n');
+    let opens = qa.until(COMES, move |app| app.shown.contains_key(&w)) && qa.ready(w, 1);
+    qa.check(format!("Cmd-N opens window {w}"), opens, qa.front());
+    let screen = qa.ask(|_, _| main_screen());
+    let size = [
+        (screen[0] - 200.0).min(1500.0),
+        (screen[1] - 200.0).min(760.0),
+    ];
+    let place = 20.0 * (w - WINDOWS) as f64;
+    qa.place(w, ([40.0 + place, 40.0 + place], size));
+    for terminal in 0..STACKED {
+        let first = terminal * AROUND + 1;
+        if terminal > 0 {
+            qa.command('t');
+            qa.ready(w, usize::from(first));
+        }
+        let sides = [LEFT, LEFT, RIGHT, RIGHT, UP, DOWN, DOWN];
+        for t in first..first + AROUND {
+            if t > first {
+                let side = sides[usize::from(t - first - 1)];
+                qa.keys(&[(side, "")], CMD | Held::Shift);
+                qa.ready(w, usize::from(t));
+            }
+            // run.py looks for this one in the saved files.
+            qa.types(
+                &format!("window {w}: {t} opens, and a typed command runs in it"),
+                w,
+                t,
+                &format!("w{w}t{t}e"),
+            );
+        }
+        let want = [2, 1, 5, 0, 6, 7, 3, 4].map(|place| first + place).to_vec();
+        let row = qa.row(w);
+        qa.check(
+            format!(
+                "window {w}: the splits stand around terminal {first}, the newest furthest out"
+            ),
+            row == want,
+            (row, want),
+        );
+    }
+}
+
+/// The wheel in every place of the terminal that shows: up, sideways and down again.
+fn hammer_scroll(qa: &mut Qa, w: usize) {
+    let row = qa.row(w);
+    for t in &row {
+        qa.click_on(w, *t);
+        qa.line("seq 1 300; echo q$((40+2))seq");
+        qa.comes_out(w, *t, "q42seq");
+    }
+    let back = move |app: &App| -> Vec<(u8, usize)> {
+        let desk = app.windows.desk(w).unwrap();
+        let of = |t: u8| (t, desk.terminal(t).unwrap().screen.scrolled_back);
+        self::row(app, w).into_iter().map(of).collect()
+    };
+    let selected = qa.top(w);
+    for t in row {
+        let at = qa.center(w, t);
+        for _ in 0..12 {
+            qa.wheel(w, at, [0.0, 60.0], NONE);
+        }
+        let up = qa.until(COMES, move |app| {
+            back(app)
+                .iter()
+                .all(|(one, lines)| (*lines > 0) == (*one == t))
+        });
+        let before = qa.ask(move |app, _| back(app));
+        for by in [90.0, -90.0] {
+            qa.wheel(w, at, [by, 0.0], NONE);
+        }
+        nap(60);
+        let after = qa.ask(move |app, _| back(app));
+        for _ in 0..14 {
+            qa.wheel(w, at, [0.0, -60.0], NONE);
+        }
+        let down = qa.until(COMES, move |app| {
+            back(app).iter().all(|(_, lines)| *lines == 0)
+        });
+        qa.check(
+            format!("window {w}: the wheel over {t} scrolls it up and down, and no other"),
+            up && down && qa.top(w) == selected,
+            (up, down, &before),
+        );
+        qa.check(
+            format!("window {w}: a wheel that goes sideways over {t} scrolls nothing"),
+            before == after,
+            (before, after),
+        );
+    }
+}
+
+/// Goes so many pictures on in the preview of all terminals, with the mouse on the terminal that shows, and lets go.
+fn hammer_turn(qa: &mut Qa, w: usize, by: f64, count: usize) {
+    let terminal = qa.ask(move |app, _| app.windows.desk(w).unwrap().parts().unwrap().terminal());
+    let at = qa.center(w, terminal);
+    let wanted = qa.ask(move |app, _| {
+        let own = app.windows.desk(w).unwrap().all_terminals();
+        let now = own.iter().position(|one| *one == terminal).unwrap();
+        // After the last one of this window come those of the others: from there it goes back to the first.
+        own.get(now + count).copied().unwrap_or(own[0])
+    });
+    qa.wheel(w, at, [0.0, 0.0], CMD);
+    if wanted > terminal {
+        for _ in 0..count {
+            qa.wheel(w, at, [0.0, by], CMD);
+        }
+    } else {
+        qa.wheel(w, at, [0.0, by], CMD);
+        qa.wheel(w, at, [0.0, 4000.0], CMD);
+    }
+    let chosen = qa.chosen(w);
+    qa.release(w);
+    let shows = qa.until(COMES, move |app| {
+        let desk = app.windows.desk(w).unwrap();
+        desk.preview().is_none() && desk.parts().unwrap().terminal() == wanted
+    });
+    let around = qa.row(w);
+    qa.check(
+        format!("window {w}: the preview brings terminal {wanted} with its splits"),
+        shows && around.len() == usize::from(AROUND),
+        (terminal, chosen, around),
+    );
+    nap(250); // the wheel has to rest before it does something else
+}
+
+/// Splits go virtual and come back: by the wheel, by clicks on their pictures, and by an arrow.
+fn hammer_splits(qa: &mut Qa, w: usize) {
+    let row = qa.row(w);
+    let (outer, inner, first) = (row[0], row[1], row[3]);
+    let hide = |qa: &mut Qa, t: u8| {
+        qa.click_on(w, t);
+        qa.command('b');
+        qa.until(COMES, move |app| !self::row(app, w).contains(&t))
+    };
+    let hidden = hide(qa, outer);
+    qa.check(
+        format!("window {w}: Cmd-B makes {outer} virtual and the terminal is selected"),
+        hidden && qa.top(w) == first,
+        qa.row(w),
+    );
+    // The other one of that side changes places with it, and back.
+    for (on, wants) in [(inner, outer), (outer, inner)] {
+        let at = qa.center(w, on);
+        qa.wheel(w, at, [0.0, -PICTURE], CMD);
+        let chosen = qa.chosen(w);
+        qa.release(w);
+        let changed = qa.until(COMES, move |app| {
+            let now = self::row(app, w);
+            now[0] == wants && !now.contains(&on)
+        });
+        qa.check(
+            format!("window {w}: rolled on {on}, {wants} comes in its place"),
+            changed && qa.top(w) == wants,
+            (chosen, qa.row(w)),
+        );
+        nap(250);
+    }
+    let hidden = hide(qa, inner);
+    qa.click_on(w, first);
+    qa.keys(&[(LEFT, "")], CMD | Held::Option);
+    let open = qa.until(COMES, move |app| {
+        let desk = app.windows.desk(w).unwrap();
+        desk.preview().is_some_and(|roll| roll.cards().len() == 2)
+    });
+    qa.check(
+        format!("window {w}: the arrow to a side that is all virtual opens the preview of it"),
+        hidden && open,
+        qa.row(w),
+    );
+    for t in [inner, outer] {
+        let at = qa.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            let spots = desk.spots();
+            let (_, spot) = spots.iter().find(|(card, _)| card.number == t)?;
+            let [left, top, wide, high] = spot.place.map(f64::from);
+            let scale = f64::from(desk.layout().scale);
+            // The first of the two is chosen; of the other one only the bottom is free.
+            let y = top
+                + if spot.away == 0 {
+                    high / 2.0
+                } else {
+                    high - 4.0
+                };
+            Some([(left + wide / 2.0) / scale, y / scale])
+        });
+        if let Some(at) = at {
+            qa.click(w, at, CMD);
+        }
+        let comes = qa.until(COMES, move |app| self::row(app, w).contains(&t));
+        qa.check(
+            format!("window {w}: a click on its picture brings {t} to the front"),
+            at.is_some() && comes,
+            (at, qa.row(w)),
+        );
+    }
+    qa.release(w);
+    let closed = qa.until(COMES, move |app| {
+        app.windows.desk(w).unwrap().preview().is_none()
+    });
+    let now = qa.row(w);
+    qa.check(
+        format!("window {w}: all its splits stand around it as before"),
+        closed && now == row,
+        (now, row),
+    );
+}
+
+/// The preview from end to end over every terminal of every window, there and back, three times.
+fn hammer_all(qa: &mut Qa) {
+    let w = *HAMMERED.end();
+    qa.bring(w);
+    let count = qa.ask(|app, _| {
+        let all = app.windows.order().into_iter();
+        all.map(|w| app.windows.desk(w).unwrap().all_terminals().len())
+            .sum::<usize>()
+    });
+    let terminal = qa.ask(move |app, _| app.windows.desk(w).unwrap().parts().unwrap().terminal());
+    let at = qa.center(w, terminal);
+    let mut ends = Vec::new();
+    for _ in 0..3 {
+        for by in [-PICTURE, PICTURE] {
+            for _ in 0..count {
+                qa.wheel(w, at, [0.0, by], CMD);
+                nap(17); // one frame
+            }
+            ends.push(qa.chosen(w));
+        }
+    }
+    let (first, last) = (ends[1], ends[0]);
+    let right = ends.chunks(2).all(|two| two == [last, first]);
+    let cards = qa.ask(move |app, _| {
+        let roll = app.windows.desk(w).unwrap().preview();
+        roll.map_or(0, |roll| roll.cards().len())
+    });
+    qa.check(
+        format!("the preview goes through all {count} terminals of all windows, there and back"),
+        cards == count && right && first != last,
+        (cards, &ends),
+    );
+    // The last one lies in another window: letting go brings that one.
+    for _ in 0..count {
+        qa.wheel(w, at, [0.0, -PICTURE], CMD);
+    }
+    qa.release(w);
+    let want = last.and_then(|(window, _)| window);
+    let comes = qa.until(COMES, move |app| Some(app.windows.order()[0]) == want);
+    qa.check(
+        "and the one at its end comes with its window",
+        comes && last.map(|(_, number)| number) == Some(qa.top(want.unwrap_or(w))),
+        (last, qa.front()),
+    );
+}
+
+/// With clear glass each split of the window behind is seen through this one, and a Cmd-click goes to it.
+fn hammer_glass(qa: &mut Qa) {
+    let (under, over) = (*HAMMERED.start(), *HAMMERED.end());
+    for w in [under, over] {
+        qa.bring(w);
+        for t in qa.row(w) {
+            qa.click_on(w, t);
+            qa.command('g');
+        }
+    }
+    qa.ask(move |app, _| app.windows.seen(over, Seen::InFront, Instant::now()));
+    nap(600); // the glass gets clear little by little
+    for t in qa.row(under) {
+        qa.bring(under);
+        qa.bring(over);
+        let at = qa.ask(move |app, _| {
+            let (desk, now) = (app.windows.desk(over).unwrap(), Instant::now());
+            let ([wide, high], scale) = (outline(app, over).1, desk.layout().scale);
+            let all = (3..38)
+                .flat_map(|y| (1..60).map(move |x| [f64::from(x) / 60.0, f64::from(y) / 40.0]));
+            let mut all = all.map(|[x, y]| [x * wide, y * high]);
+            all.find(|at| {
+                let pixel = at.map(|side| side as f32 * scale);
+                app.windows.behind(over, pixel, true, now) == Some((under, t))
+            })
+        });
+        if let Some(at) = at {
+            qa.click(over, at, CMD);
+        }
+        let comes = qa.until(2.0, move |app| {
+            app.windows.order()[0] == under
+                && app.windows.desk(under).unwrap().selected() == Some(t)
+        });
+        qa.check(
+            format!("Cmd-click through window {over} goes to {t} in window {under}"),
+            comes,
+            (at, qa.front()),
+        );
+    }
+    for w in [under, over] {
+        qa.bring(w);
+        for t in qa.row(w) {
+            qa.click_on(w, t);
+            qa.command('g');
+        }
+    }
+    nap(600);
+}
+
+impl Qa {
+    /// The middle of the place of a terminal or a split, in the points of its window.
+    fn center(&self, w: usize, t: u8) -> Point {
+        self.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            let [left, top, wide, high] = desk.room(t).unwrap().place;
+            let scale = desk.layout().scale;
+            // In the upper row the strip is a part of the place.
+            let top = top.max(desk.layout().strip());
+            let high = high - (top - desk.room(t).unwrap().place[1]);
+            [left + wide / 2.0, top + high / 2.0].map(|side| f64::from(side / scale))
+        })
+    }
+
+    /// Selects one by a click where no letter of a window behind shows.
+    fn click_on(&mut self, w: usize, t: u8) {
+        let middle = self.center(w, t);
+        let at = self.ask(move |app, _| {
+            let (desk, now) = (app.windows.desk(w).unwrap(), Instant::now());
+            let near = [
+                0.0, 6.0, -6.0, 13.0, -13.0, 21.0, -21.0, 34.0, -34.0, 48.0, -48.0,
+            ];
+            let mut all = near
+                .iter()
+                .flat_map(|x| near.map(|y| [middle[0] + x, middle[1] + y]));
+            all.find(|place| {
+                let pixel = place.map(|side| side as f32 * desk.layout().scale);
+                !matches!(desk.shows(pixel, now), Showing::Behind)
+                    || app.windows.behind(w, pixel, false, now).is_none()
+            })
+        });
+        self.click(w, at.unwrap_or(middle), NONE);
+        let selected = self.until(2.0, move |app| {
+            app.windows.desk(w).unwrap().selected() == Some(t)
+        });
+        if !selected {
+            self.check(
+                format!("window {w}: a click selects {t}"),
+                false,
+                (at, self.top(w), self.front()),
+            );
+        }
+    }
+
+    /// Turns the wheel over a place, with keys held, as winit tells the window of it.
+    fn wheel(&self, w: usize, at: Point, by: Point, held: Held) {
+        self.ask(move |app, events| {
+            let (window, scale) = {
+                let window = &app.shown[&w].window;
+                (window.id(), window.scale_factor())
+            };
+            let device_id = DeviceId::dummy();
+            let mods = if held.contains(CMD) {
+                ModifiersState::SUPER
+            } else {
+                ModifiersState::empty()
+            };
+            let position = LogicalPosition::new(at[0], at[1]).to_physical(scale);
+            let delta = LogicalPosition::new(by[0], by[1]).to_physical(scale);
+            for event in [
+                WindowEvent::ModifiersChanged(mods.into()),
+                WindowEvent::CursorMoved {
+                    device_id,
+                    position,
+                },
+                WindowEvent::MouseWheel {
+                    device_id,
+                    delta: MouseScrollDelta::PixelDelta(delta),
+                    phase: TouchPhase::Moved,
+                },
+            ] {
+                app.window_event(events, window, event);
+            }
+        });
+    }
+
+    /// Lets go of Cmd.
+    fn release(&self, w: usize) {
+        self.ask(move |app, events| {
+            let window = app.shown[&w].window.id();
+            let none = ModifiersState::empty().into();
+            app.window_event(events, window, WindowEvent::ModifiersChanged(none));
+        });
+        nap(20);
+    }
+
+    /// What the open preview has chosen: its window, if that is another one, and its number.
+    fn chosen(&self, w: usize) -> Option<(Option<usize>, u8)> {
+        self.ask(move |app, _| {
+            let card = app.windows.desk(w)?.preview()?.chosen()?;
+            Some((card.window, card.number))
+        })
+    }
+}
+
 // ---- the hands and the eyes
 
 struct Qa {
@@ -1763,7 +2223,7 @@ impl Qa {
     }
 
     fn top(&self, w: usize) -> u8 {
-        self.ask(move |app, _| app.windows.desk(w).unwrap().order()[0])
+        self.ask(move |app, _| app.windows.desk(w).unwrap().selected().unwrap())
     }
 
     /// The terminals that stand side by side; without splits that is the selected one.
@@ -1776,7 +2236,7 @@ impl Qa {
             app.windows
                 .order()
                 .iter()
-                .map(|w| app.windows.desk(*w).unwrap().order().len())
+                .map(|w| app.windows.desk(*w).unwrap().numbers().len())
                 .sum()
         })
     }
@@ -1839,11 +2299,11 @@ impl Qa {
             let Some(desk) = app.windows.desk(w) else {
                 return false;
             };
-            let Some(&top) = desk.order().first() else {
+            let Some(top) = desk.selected() else {
                 return false;
             };
             desk.settled()
-                && desk.order().len() == count
+                && desk.numbers().len() == count
                 && desk
                     .terminal(top)
                     .is_some_and(|one| one.screen.cursor.is_some())
@@ -2074,12 +2534,8 @@ impl Qa {
         let elsewhere = self.ask(move |app, _| {
             let all = app.windows.order().into_iter();
             let all = all.flat_map(|n| {
-                app.windows
-                    .desk(n)
-                    .unwrap()
-                    .order()
-                    .iter()
-                    .map(move |u| (n, *u))
+                let all = app.windows.desk(n).unwrap().numbers();
+                all.into_iter().map(move |u| (n, u))
             });
             all.filter(|(n, u)| {
                 (*n, *u) != (w, t) && text(app, *n, *u).iter().any(|line| line == want)
@@ -2167,11 +2623,7 @@ fn outline(app: &App, w: usize) -> Outline {
 
 fn row(app: &App, w: usize) -> Vec<u8> {
     let desk = app.windows.desk(w).unwrap();
-    if desk.parts().split() {
-        desk.parts().row().iter().map(|part| part.number).collect()
-    } else {
-        vec![desk.order()[0]]
-    }
+    desk.parts().unwrap().in_sight()
 }
 
 fn text(app: &App, w: usize, t: u8) -> Vec<String> {
@@ -2235,6 +2687,9 @@ fn key_code(char: char) -> (u16, bool) {
     ];
     if char == '\u{1b}' {
         return (53, false);
+    }
+    if let Some((_, code)) = ARROWS.iter().find(|(arrow, _)| *arrow == char) {
+        return (*code, false);
     }
     for (plain, shifted, codes) in ROWS {
         for (row, shift) in [(plain, false), (shifted, true)] {
