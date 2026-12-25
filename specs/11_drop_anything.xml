@@ -13,6 +13,7 @@
     <item id="6">While a question or the settings are open nothing is pasted, and the window says why. An open menu closes and the path is pasted. The rain ends and the path is pasted.</item>
     <item id="7">In a terminal whose program has ended or has not started yet nothing is pasted, and the window says so.</item>
     <item id="8">The README names it.</item>
+    <item id="9">The QA tries it in real windows, as the operator ordered on 2026-12-24 after the pull request was open: new parts at the end of specs/qa.xml, of issue 15 and of the script. The old parts stay as they are.</item>
   </wanted>
 
   <left-out>
@@ -30,6 +31,8 @@
     <file>tests/whole/main.rs</file>
     <file>tests/whole/dropping.rs</file>
     <file>README.md</file>
+    <file>tools/qa/script.rs</file>
+    <file>tools/qa/run.py</file>
     <file>reviews/11_drop_anything.md</file>
   </files>
 
@@ -40,6 +43,7 @@
     <step id="2">src/desk/dropping.rs: Desk::dropped takes a path. It wakes from the rain, orders the window to the front unless it is there, looks for a question or the settings, closes a menu, looks whether the program runs, and gives the word with a space to the paste that exists.</step>
     <step id="3">src/app.rs: DroppedFile goes to the desk of its window. HoveredFile and HoveredFileCancelled go on asking nothing.</step>
     <step id="4">README.md: a line under Agents.</step>
+    <step id="5">tools/qa/script.rs: real files are put on a pasteboard of the script's own, and the window is told of the drop with the four calls the Mac makes, so the event goes through winit and src/app.rs. The clipboard and the real mouse are not used. tools/qa/run.py looks for the names of the files in the log.</step>
   </how>
 
   <volume>One event of the window library for each file. A path of the Mac has at most 1,024 bytes, so at most twice as many and a space. A drop of 1,000 files is 1,000 pastes; when the program does not read, the limit of today stops them and says so.</volume>
@@ -52,6 +56,7 @@
     <check id="5" of="5">A window behind others gets the order to come to the front, one that is in front gets none; also when the path is refused.</check>
     <check id="6" of="6">With a question open, with the settings open and while a field is typed in: nothing is sent, the field keeps its text, it is said why. With the menu open: it closes and the path arrives. In the rain: it ends and the path arrives.</check>
     <check id="7" of="7">After the program has ended, and before it has started: nothing is sent and it is said.</check>
+    <check id="9" of="1 2 3 4 5 6 7 9">The parts of specs/qa.xml added for issue 11, in 12 real windows.</check>
     <check id="8" of="1 5">By hand in the real app, by the operator: a picture is dropped on an agent, and the agent can say what is in it.</check>
   </checked>
 
@@ -68,7 +73,7 @@
     <answer rule="policy-is-a-parameter">None is added. Which characters stay bare is how a shell reads a word, and is a constant with its reason. paste_max_bytes is used as it is.</answer>
     <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
     <answer rule="performance-settings-are-parameters">None is added.</answer>
-    <answer rule="a-test-for-every-behaviour">The numbered checks; 8 is done by hand by the operator. The one line in the app that hands the event on has no test, because it needs a real window.</answer>
+    <answer rule="a-test-for-every-behaviour">The numbered checks; 8 is done by hand by the operator. The one line in the app that hands the event on needs a real window: the QA tries it, check 9.</answer>
     <answer rule="no-code-before-an-approved-spec">The operator approved the issue; this file is committed before the code.</answer>
     <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
     <answer rule="a-spec-states-volume">The part volume.</answer>
