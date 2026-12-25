@@ -85,12 +85,13 @@ file: tests/whole/through.rs eccab23cdcc0b58d450fde58a1a713f74b8321612f3a942716d
 file: tests/whole/trouble.rs 9c3d0c44c48e4660c2b84994201f1833c267fdf26ede63313f8983929e51d291
 file: tests/whole/typing.rs cb55bc48d5dd3da6cb4bd8bf38832f33de0009aeff33372104883664e2b240cb
 file: tests/whole/windows.rs c38f67353df77c68055ddde1bf36ea9cc56cada1b85d007d4b43488698e9e820
-file: tools/qa/run.py c2c995291ca9046e2b79698d4ccd132675aa8bf9bfb18acc325803c590cc60f2
-file: tools/qa/script.rs 2dd65390659c72a00b26865480fcdefc2d88a9db72a3e720bc21fa159e2a5dc4
+file: tools/qa/features.rs 90263a0bbca53491db7d1b196eeb0d9400c5e77d4e11126145e2363c5ca4a590
+file: tools/qa/run.py c0cb8bbc5db08e4af1972dc19c62a90dfc6db54d520dc3cb250cb00b93547c1e
+file: tools/qa/script.rs 70dbcb31c3a1f42770a592143e5a521fa6839fbdbffab0b0c72e4f1885d6fb7b
 
 - [ok] one-job-per-file: src/desk/rolling.rs:1 each new file says its one job in its first line: the preview's choice, its desk side, its drawing, the strip on the desk and the strip as drawn; letting go of Cmd stays in the desk side of the preview
 - [ok] decisions-are-pure: src/roll.rs:145 what the wheel, a click and letting go decide is worked out there from plain values, and the room of splits in src/parts.rs; the clock is given in
-- [not here] every-effect-behind-a-seam: the change adds no call that leaves the process; a shell is started through the seam that was there, and the clock is given to take_let_go
+- [not here] every-effect-behind-a-seam: the change adds no database and no network; in Draken itself no call that leaves the process is new, and tools/qa/run.py starts cargo, ps and the copy to try them for real, which is its job
 - [ok] dependencies-point-one-way: src/roll.rs:4 the roll uses layout, parts, stack and units only, parts uses grab, layout and stack, and no desk names another: src/windows.rs:181 carries the pictures
 - [ok] names-say-what-it-is: src/desk/rooms.rs:24 the names are the words of the issue: terminal, split, side, virtual, preview, and TakesAPlace for a call without room; let_go_of_cmd notes it and take_let_go takes what was chosen
 - [ok] types-say-what-it-is: src/roll.rs:55 Hold, Side, Through, Next and Crowded are enums; no function is called with a bare true or false but the still picture of src/desk/painting.rs, which was so before
@@ -99,25 +100,25 @@ file: tools/qa/script.rs 2dd65390659c72a00b26865480fcdefc2d88a9db72a3e720bc21fa1
 - [ok] units-in-the-name: src/roll.rs:145 the wheel is given in points, as its name says; times are Instant and Duration
 - [ok] a-cache-has-a-limit-and-an-end: src/compose.rs:162 the small screens of one frame, 25 at most; what the next frame does not draw is dropped, and src/stock.rs:69 empties it with the letters; a frame at 5120 x 2880 went from 5.7 to 6.7 ms down to 3.8 to 3.9 ms
 - [ok] the-release-is-built-for-speed: Cargo.toml:28 the profile is as it was and matches the four parameters
-- [not here] errors-are-typed: the change adds no error; what cannot be done is said to the operator in a sentence and compared nowhere
+- [not here] errors-are-typed: Draken gets no new error; tools/qa/run.py stops with its own CannotRun and compares no message, and the QA scripts print what they saw
 - [ok] nothing-is-dropped-in-silence: src/desk/rolling.rs:490 small screens beyond 25 are drawn without text, and their number is logged when it changes; a split without room is said, not dropped, also when it changes places; a preview that closes with the keys of the window drops the choice on purpose, as the spec says
 - [ok] secrets-stay-out-of-the-code: src/desk/rolling.rs:490 the only new line of the log has two counts
 - [ok] use-what-the-workspace-holds: src/desk.rs:1 the parts of a window stand in the BTreeMap of std, and nothing of a dependency is written again
-- [not here] public-names-only: Draken is one crate, and nothing is copied from another
+- [ok] public-names-only: tools/qa/run.py:121 the QA builds with a copy of arboard, as with one of winit, in target/qa only, and changes one name in it so that the clipboard of the operator is not used; nothing of either is copied into Draken
 - [ok] borrow-before-clone: src/windows.rs:181 the pictures of other windows are borrowed; the parts are cloned once for a new split to try whether it has room, not in a loop over data
 - [ok] a-log-answers-what-happened: src/desk/rolling.rs:490 opening, closing and saving are logged as before; the preview logs how many screens stay empty, since the rest of it is seen by the operator
 - [ok] a-failure-log-says-what-next: src/desk/painting.rs:124 the one warning in changed code is the one of before, with its error, the count and the next step
 - [ok] logs-hold-no-content: src/desk/rolling.rs:490 counts only; no name, folder or text of a terminal
-- [ok] a-test-for-every-behaviour: tests/whole/preview.rs:95 items 1 to 6 there, 7 to 18 in tests/whole/sides.rs:102 and the tests of parts, layout, menu and commands, speed in tests/budgets/speed.rs; losing the keys with Cmd held in tests/whole/preview.rs:440, a place too small in :475; item 21 is only compiled
+- [ok] a-test-for-every-behaviour: tests/whole/preview.rs:95 items 1 to 6 there, 7 to 18 in tests/whole/sides.rs:102 and the tests of parts, layout, menu and commands, speed in tests/budgets/speed.rs; losing the keys with Cmd held in tests/whole/preview.rs:440, a place too small in :475; items 21 and 22 are the QA itself, which ran in real windows
 - [ok] a-test-can-fail: tests/whole/preview.rs:440 each looks at places, shells, letters or texts that change with the code; the four new ones were tried in a copy: taking the choice when the keys are gone, not taking it before a key, no look at the room, and a look at it in a crowded window too each made its own test fail
 - [ok] the-failures-are-tested: tests/whole/sides.rs:319 a shell that does not come leaves the other splits as they are; there is no database
 - [ok] tests-touch-nothing-real: tests/whole/preview.rs:25 shells, clock and clipboard are made up; the speed tests draw without a window
 - [ok] tests-clean-up-after-themselves: tests/whole/support/table.rs:1 the new tests make no file and start no program; the scratch folders of the table are taken away by their Drop
 - [ok] no-test-is-weakened: tests/whole/splits.rs:37 assertions changed where the issue changed the behaviour: a new split is the outermost, a terminal shows with its own splits only, the menu has 13 lines; free of src/stack.rs went with its assertion, and the pull request names all of them
-- [ok] say-what-was-tested-and-what-was-not: specs/qa.xml:84 the feel of a real wheel and the looks are named as not tried, there and in the pull request; the QA in real windows ran whole on the last code, 1549 checks and none failed, without full screen and without a second screen
+- [ok] say-what-was-tested-and-what-was-not: specs/qa.xml:84 the feel of a real wheel, the looks, notifications and the button that opens the settings file are named as not tried; the QA in real windows ran whole on this code, 2120 checks and none failed, one of which, the key Cmd-1 in window 14, looked at nothing; it was corrected, and the part it stands in ran again alone with none failed; no full screen and no second screen
 - [ok] done-is-proved: tests/budgets/speed.rs:148 after the last change to the code rules check, fmt, clippy, tests and audit each exited with 0, 539 tests passed; of the 9 speed tests on the release build 8 passed, and the preview took 4.0 to 4.2 ms where 4 are allowed; the code before the last two corrections, measured in turns with it, took 3.9 to 4.2 ms, so they are not the cause, and the pull request says so
 - [ok] nothing-left-behind-in-the-code: src/stack.rs:1 the diff holds the task; .claude/approvals.json, specs/opensource.md and reviews/opensource.md are not of this change and are not committed with it
-- [ok] nothing-left-behind-on-the-machine: tools/qa/run.py:1 the hand-over names the scratch folder and target/qa, which hold build output, and the mock-up
+- [ok] nothing-left-behind-on-the-machine: tools/qa/run.py:30 target/qa holds the copies, the build and the logs, 1.1 GB, is not in git and stays for the next run; each home folder of a run is removed at its end, and the clipboard draken_qa is emptied; the hand-over names target/qa and the scratch folder
 - [ok] the-diff-is-only-the-task: specs/28_split_four_sides.xml:40 every changed path is in its list of files
 - [ok] no-code-before-an-approved-spec: specs/28_split_four_sides.xml:5 building was ordered on 2026-12-25 with the word build; code of the first design, approved too, is kept where it fits
 - [ok] a-spec-leaves-no-choice-open: specs/28_split_four_sides.xml:40 seven choices stand in the issue under Please look at these; added while building: the folder of a new terminal, the 25 screens with text, and the question before a terminal with splits closes; the pull request lists them
