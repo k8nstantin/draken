@@ -545,6 +545,22 @@ fn a_terminal_of_another_window_is_shown_alive_and_brings_its_window() {
 }
 
 #[test]
+fn a_terminal_that_lies_behind_in_another_window_comes_to_its_front() {
+    let mut several = two("");
+    several.keys_go_to(1);
+    several.cmd('t');
+    let shows = |several: &mut Several| several.desk(1).parts().unwrap().terminal();
+    assert_eq!(shows(&mut several), 3);
+    several.keys_go_to(2);
+    turn_wheel(&mut several, ONE);
+    assert_eq!(several.desk(2).preview().unwrap().chosen(), Some(other(1)));
+    let now = several.now;
+    several.desk(2).let_go_of_cmd(now);
+    several.settle();
+    assert_eq!((several.front(), shows(&mut several)), (1, 1));
+}
+
+#[test]
 fn a_window_that_closes_takes_its_terminals_out_of_it() {
     let mut several = two("");
     turn_wheel(&mut several, ONE);
