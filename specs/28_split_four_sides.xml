@@ -2,7 +2,7 @@
 <spec issue="28" name="28_split_four_sides" branch="28_split_four_sides">
   <title>A live preview of every terminal and its splits in one roll of the wheel, and splits on four sides</title>
 
-  <source>GitHub issue 28 of k8nstantin/draken. The operator approved a first design on 2026-12-25 with the words "build 28", stopped the building the same day for a new idea, and settled that idea with a clickable mock-up: splits stay in sight until the operator makes them virtual, and the preview is the main feature. The building of it is not ordered yet: no code is written for it before the operator says so. Where this file and the issue differ, the issue holds.</source>
+  <source>GitHub issue 28 of k8nstantin/draken. The operator approved a first design on 2026-12-25 with the words "build 28", stopped the building the same day for a new idea, and settled that idea with a clickable mock-up: splits stay in sight until the operator makes them virtual, and the preview is the main feature. The operator ordered the building of it on 2026-12-25 with the word "build", as far as an open pull request. Where this file and the issue differ, the issue holds.</source>
 
   <wanted>
     <item id="1">The preview: Cmd and the wheel show live pictures of terminals, one above the other, the chosen one large in the middle. It is the main thing of this change. A picture is the real screen with its own colours and monster, and goes on while it is looked at. It is there in the frame after the first turn of the wheel. It says when an agent in it needs the operator.</item>
@@ -24,6 +24,7 @@
     <item id="17">A virtual split keeps the size it had. The splits in sight of a terminal that does not show have the size of their places, so that no text jumps when it comes up.</item>
     <item id="18">A split that closes leaves its room to the others. Closing a terminal closes its splits, virtual ones too. When it has any, Draken asks first, with the question and the saving of the texts that closing a window has. A program that ends by itself in a terminal with splits closes nothing: it stays and says so.</item>
     <item id="19">stack_max counts a terminal with its splits. A window holds 255 of them in all, as many as there are numbers. At either end Draken says so and adds nothing.</item>
+    <item id="21">The QA gets a new part, as the operator ordered on 2026-12-25 while this was built: many windows, with many terminals and splits on all sides, are hammered. The wheel scrolls in each of them, up and down and from every side, the preview is turned from end to end over terminals and over splits, splits go virtual and come back, and all of it is looked at through clear glass. It is added to issue 15 and to specs/qa.xml; the old parts stay as they are.</item>
     <item id="20">A window whose terminals have no splits looks and works as before, but for the strip.</item>
   </wanted>
 
@@ -33,7 +34,7 @@
     <item>The three lines of the bar, and what an agent asks: issue 23. No agent tells Draken its question today.</item>
     <item>The tilt that the pictures of the preview have in the mock-up. They are flat, smaller and darker the further away they are.</item>
     <item>The pictures of the README: they show the old menu until they are drawn anew.</item>
-    <item>New parts of the QA. They come when the operator orders the QA.</item>
+    <item>Running the QA. Its new part is written with this change; it runs when the operator orders the QA.</item>
   </left-out>
 
   <files>
@@ -48,6 +49,8 @@
     <file>src/windows.rs</file>
     <file>src/config.rs</file>
     <file>src/stack.rs</file>
+    <file>src/stock.rs</file>
+    <file>src/screen.rs</file>
     <file>src/view.rs</file>
     <file>src/lib.rs</file>
     <file>src/app.rs</file>
@@ -60,11 +63,14 @@
     <file>tests/whole/support/*.rs</file>
     <file>tests/budgets/*.rs</file>
     <file>tools/qa/script.rs</file>
+    <file>tools/qa/*.rs</file>
+    <file>tools/qa/run.py</file>
+    <file>specs/qa.xml</file>
     <file>README.md</file>
     <file>reviews/*.md</file>
   </files>
 
-  <when>always spec</when>
+  <when>always speed spec</when>
 
   <how>
     <step id="1">src/grab.rs: Run, whether places stand side by side or one above the other, and Line, a line between two places. src/arrows.rs makes the arrows of it. Written for the first design, and kept.</step>
@@ -81,7 +87,7 @@
     <step id="12">In this order: 1 to 4 and 8, so that splits stand and go virtual; then 5 to 7 and 9, the preview; then the strip and its calls, the menu and the README.</step>
   </how>
 
-  <volume>255 terminals and splits in a window at worst, 64 of them for one terminal in the largest setting, and windows_max windows. In the window are drawn those in sight, as many as there is room for. The preview shows five pictures: of a side five terminals, of all terminals five with up to five each at the usual size; more are drawn up to 25 small screens in all, and beyond that a small screen is an empty place in its colour, which is counted in the log. Only the rows that fit into a picture are read. The preview draws only while it is open. A terminal at rest still does no work, also when it is virtual: a call lights the strip once, without moving pictures.</volume>
+  <volume>255 terminals and splits in a window at worst, 64 of them for one terminal in the largest setting, and windows_max windows. In the window are drawn those in sight, as many as there is room for. The preview shows five pictures: of a side five terminals, of all terminals five with up to five each at the usual size; more are drawn up to 25 small screens in all, and beyond that a small screen is an empty place in its colour, which is counted in the log. Only the rows that are seen, not covered by a nearer picture, are laid out, and what did not change is not laid out again. The preview draws only while it is open. A terminal at rest still does no work, also when it is virtual: a call lights the strip once, without moving pictures.</volume>
 
   <checked>
     <check id="1" of="1 2 4">The preview of all terminals, with none, one and many splits: each picture has its splits where they stand in the window, and shows text that arrives while it is open. The one that is taken is as it was left. From a new terminal without splits all others are found. Cmd Shift J in a split. One of another window brings that window to the front, and one whose window closes meanwhile leaves the preview.</check>
@@ -98,6 +104,7 @@
     <check id="12" of="15 18">Closing a split in sight, a virtual one, and the last one of each side: no virtual one comes forward. Closing a terminal with splits, with each answer, and one without. A program that ends by itself in both.</check>
     <check id="13" of="7">A click, a selection, a program with the mouse, a dropped file and the click through the glass reach what is under the mouse in each place.</check>
     <check id="14" of="20">The tests of today for one terminal, the stack, the edge, the mouse and the glass keep what they expect. Those that a split beside a split of today is made in, and those of the strip, are changed where the sides ask for it, each named in the pull request.</check>
+    <check id="15" of="21">The copy that the QA runs is built with the new part in it, and no window is opened for that. The part itself is tried when the operator orders the QA.</check>
   </checked>
 
   <walked>
@@ -124,10 +131,11 @@
     <answer rule="a-parameter-is-live-and-cheap">No parameter is added.</answer>
     <answer rule="performance-settings-are-parameters">None is added.</answer>
     <answer rule="a-test-for-every-behaviour">The numbered checks.</answer>
-    <answer rule="no-code-before-an-approved-spec">Code of the first design, which was approved, is in the working tree and not committed. Nothing is written for this design before the operator approves it.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator settled this design with the mock-up and ordered it with the word "build" on 2026-12-25; its code was written after that. Code of the first design, which was approved too, is kept where it fits.</answer>
     <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
     <answer rule="a-spec-states-volume">The part volume.</answer>
     <answer rule="a-spec-leaves-no-choice-open">Decided here: 3 rows are the least; heights are shared out below the strip; the line that stands wins where two meet; the thin line has the colour of the first terminal before it; the sides are those of the terminal, also when a split is selected; a new split and one that is brought to the front is the outermost; the preview lists the other windows after this one, in the order in which they were opened; 45 points of the wheel go one picture further.</answer>
+    <answer rule="a-cache-has-a-limit-and-an-end">The small screens that were laid out for the last frame of the preview, in src/stock.rs. Measured on 2026-12-25 at 5120 x 2880 with 25 of them: without it a frame took the main thread 5.7 to 6.7 ms, with it 3.8 to 3.9 ms, and 4 are allowed. It holds the 25 small screens of one frame at most. One goes when its screen, its place, its rows or its colours change, when it is not drawn any more, when the preview closes and when the letters go.</answer>
     <answer rule="speed-has-a-budget">The budgets of today hold, and check 4 adds the open preview to them.</answer>
   </answers>
 </spec>
