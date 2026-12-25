@@ -5,6 +5,7 @@
   tools/qa/run.py --full-screen   that too; it takes the whole screen for some seconds
   tools/qa/run.py --hammer        only the part with many windows and splits on four sides; it is no whole QA
   tools/qa/run.py --hammer glass  of that part only the clicks through the glass
+  tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
 with 1 when one failed, and with 2 when it could not be run.
@@ -26,8 +27,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
-COPY, WINIT, BUILD, REPORT, FAILED = (PLACE / name for name in ("copy", "winit", "build", "last.log", "failed"))
-SCRIPT = Path(__file__).with_name("script.rs")
+COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
+    PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
+SCRIPTS = ("script.rs", "features.rs")
 
 LONGEST_SECS = 2400
 LOOK_SECS = 0.5
@@ -41,6 +43,9 @@ SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 # The number that the mouse events of the script bear, here and in script.rs.
 BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
+
+# The clipboard of the copy, here and in features.rs: the operator's is neither read nor written.
+CLIPBOARD = "draken_qa"
 
 # What is changed in the copies: the file, the words that stand there once, and the words that take their place.
 CHANGES = [
@@ -113,6 +118,8 @@ CHANGES = [
      f"    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {{\n        {BEARS}\n"),
     (WINIT / "src/platform_impl/macos/view.rs",
      "let mouse_buttons_down = unsafe { NSEvent::pressedMouseButtons() };", "let mouse_buttons_down = 1;"),
+    (ARBOARD / "src/platform/osx.rs", "msg_send![NSPasteboard::class(), generalPasteboard]",
+     f'msg_send![NSPasteboard::class(), pasteboardWithName: ns_string!("{CLIPBOARD}")]'),
     # An event made by a script has no button number, but its kind says it.
     (WINIT / "src/platform_impl/macos/view.rs", "    match unsafe { event.buttonNumber() } {\n",
      "    use objc2_app_kit::NSEventType as Kind;\n"
@@ -133,18 +140,20 @@ def said(*command):
 
 
 def sources():
-    """Every file of the two copies as it has to read, before the changes."""
+    """Every file of the copies as it has to read, before the changes."""
     files = {}
     for name in said("git", "ls-files", "-co", "--exclude-standard", "--", "src", "config.example.toml", "Cargo.toml",
                      "Cargo.lock", "tests", "macos").splitlines():
         if (ROOT / name).is_file():
             files[COPY / name] = (ROOT / name).read_bytes()
-    files[COPY / "src/script.rs"] = SCRIPT.read_bytes()
+    for name in SCRIPTS:
+        files[COPY / "src" / name] = Path(__file__).with_name(name).read_bytes()
     packages = json.loads(said("cargo", "metadata", "--locked", "--offline", "--format-version", "1"))["packages"]
-    [winit] = [Path(one["manifest_path"]).parent for one in packages if one["name"] == "winit"]
-    for path in winit.rglob("*"):
-        if path.is_file():
-            files[WINIT / path.relative_to(winit)] = path.read_bytes()
+    for copy in (WINIT, ARBOARD):
+        [library] = [Path(one["manifest_path"]).parent for one in packages if one["name"] == copy.name]
+        for path in library.rglob("*"):
+            if path.is_file():
+                files[copy / path.relative_to(library)] = path.read_bytes()
     return files
 
 
@@ -157,14 +166,16 @@ def changed(files):
                             f"Draken changed there: correct CHANGES in tools/qa/run.py.\n{old}")
         files[path] = text.replace(old, new).encode("utf-8")
     # Each copy stands alone and is no part of the workspace around it.
-    files[COPY / "Cargo.toml"] += f'\n[patch.crates-io]\nwinit = {{ path = "{WINIT}" }}\n\n[workspace]\n'.encode()
-    files[WINIT / "Cargo.toml"] += b"\n[workspace]\n"
+    patches = "".join(f'{copy.name} = {{ path = "{copy}" }}\n' for copy in (WINIT, ARBOARD))
+    files[COPY / "Cargo.toml"] += f"\n[patch.crates-io]\n{patches}\n[workspace]\n".encode()
+    for copy in (WINIT, ARBOARD):
+        files[copy / "Cargo.toml"] += b"\n[workspace]\n"
     return files
 
 
 def lay_out(files):
     """Writes only what differs, so that the next build is short."""
-    for place in (COPY, WINIT):
+    for place in (COPY, WINIT, ARBOARD):
         for path in [p for p in place.rglob("*") if p.is_file() and p not in files]:
             path.unlink()
     for path, content in files.items():
@@ -236,7 +247,7 @@ def drive(program, home, wanted, report, shells):
     given = {"HOME": home, "USER": user, "LOGNAME": user, "SHELL": "/bin/zsh", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
              "TMPDIR": tempfile.gettempdir(), "LANG": "en_US.UTF-8"}
     given |= {"QA_FULL_SCREEN": "1"} if wanted.full_screen else {}
-    given |= {"QA_HAMMER": wanted.hammer} if wanted.hammer else {}
+    given |= {"QA_ONLY": wanted.only} if wanted.only else {}
     began, most = time.monotonic(), 0
     with (PLACE / "errors.log").open("w") as errors:
         draken = subprocess.Popen([program], env=given, cwd=home, stdout=subprocess.PIPE, stderr=errors, text=True)
@@ -323,8 +334,11 @@ def read_files(home, report):
 def main():
     options = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     options.add_argument("--full-screen", action="store_true", help="try full screen too; it takes the whole screen")
-    options.add_argument("--hammer", nargs="?", const="all", choices=["all", "glass"],
-                         help="only the part with many windows and splits, or only its clicks through the glass")
+    only = options.add_mutually_exclusive_group()
+    only.add_argument("--hammer", nargs="?", const="hammer", choices=["hammer", "glass"], dest="only",
+                      help="only the part with many windows and splits, or only its clicks through the glass")
+    only.add_argument("--features", action="store_const", const="features", dest="only",
+                      help="only the part with every feature that is set by key, menu or panel")
     options = options.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     PLACE.mkdir(parents=True, exist_ok=True)
@@ -342,8 +356,8 @@ def main():
         drive(program, str(home), options, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
         before = len(report.failed)
-        if options.hammer:
-            report.line("skip  the parts of before and the saved files: only without --hammer")
+        if options.only:
+            report.line("skip  the other parts and the saved files: only in a whole QA")
         else:
             read_files(home, report)
         shutil.rmtree(FAILED, ignore_errors=True)

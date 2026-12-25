@@ -41,6 +41,9 @@ use crate::roll::Card;
 use crate::sheet::Act;
 use crate::terminal::Life;
 
+#[path = "features.rs"]
+mod features;
+
 /// Something done on the thread of the windows.
 pub type Work = Box<dyn FnOnce(&mut App, &ActiveEventLoop) + Send>;
 
@@ -131,8 +134,8 @@ pub fn start(proxy: EventLoopProxy<News>) {
 fn all_parts(qa: &mut Qa) {
     let real = real_mouse();
     qa.wait("the first window", |app| app.shown.contains_key(&1));
-    if let Some(which) = std::env::var_os("QA_HAMMER") {
-        hammer_alone(qa, which == "glass");
+    if let Ok(which) = std::env::var("QA_ONLY") {
+        alone(qa, &which);
         return end(qa);
     }
     open_all(qa);
@@ -156,6 +159,7 @@ fn all_parts(qa: &mut Qa) {
     other_screen(qa);
     dropping(qa);
     hammer(qa);
+    features::all(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);
@@ -1813,21 +1817,35 @@ fn hammer(qa: &mut Qa) {
     }
 }
 
-/// The same behind windows with one terminal each, without the parts of before; or only its clicks through the glass.
-fn hammer_alone(qa: &mut Qa, only_glass: bool) {
+/// One part without those of before, behind windows with one terminal each: many windows and splits, of that only the
+/// clicks through the glass, or every feature.
+fn alone(qa: &mut Qa, which: &str) {
     qa.ready(1, 1);
     for w in 2..=WINDOWS {
         qa.command('n');
         qa.until(COMES, move |app| app.shown.contains_key(&w));
         qa.ready(w, 1);
     }
-    if only_glass {
-        for w in HAMMERED {
-            hammer_open(qa, w);
-        }
+    if which == "hammer" {
+        return hammer(qa);
+    }
+    for w in HAMMERED {
+        hammer_open(qa, w);
+    }
+    if which == "glass" {
         return hammer_glass(qa);
     }
-    hammer(qa);
+    // After the last terminal comes the first one, which shows after the other parts too.
+    for w in HAMMERED {
+        qa.bring(w);
+        hammer_turn(qa, w);
+    }
+    for w in [2, 8] {
+        qa.bring(w);
+        qa.command('d');
+        qa.ready(w, 2);
+    }
+    features::all(qa);
 }
 
 /// Opens a window with all it has. The three stand beside each other where the screen is wide enough for that.
@@ -2412,22 +2430,7 @@ fn hammer_glass(qa: &mut Qa) {
             qa.bring(under);
             qa.bring(over);
             nap(NO_DOUBLE.as_millis() as u64);
-            let at = qa.ask(move |app, _| {
-                let (now, [wide, high]) = (Instant::now(), outline(app, over).1);
-                let all = (12..190).flat_map(|y| {
-                    (4..236).map(move |x| [f64::from(x) / 240.0, f64::from(y) / 200.0])
-                });
-                let mut all = all.map(|[x, y]| [x * wide, y * high]);
-                all.find(|at| {
-                    let desk = app.windows.desk_mut(over).unwrap();
-                    let scale = desk.layout().scale;
-                    let pixel = at.map(|side| side as f32 * scale);
-                    // On the edge, a line, a monster or the strip a press means something else.
-                    desk.is_plain(pixel)
-                        && (with_cmd || matches!(desk.shows(pixel, now), Showing::Behind))
-                        && app.windows.behind(over, pixel, with_cmd, now) == Some((under, t))
-                })
-            });
+            let at = qa.see_through(over, under, t, with_cmd);
             let name = if with_cmd {
                 format!("Cmd-click through window {over} goes to {t} in window {under}")
             } else {
@@ -2569,6 +2572,26 @@ impl Qa {
             self.bring(w);
             self.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(t));
         }
+    }
+
+    /// A place in points of a window where a click goes through its glass to one of the window behind it: with Cmd
+    /// anywhere, without it on a letter.
+    fn see_through(&self, over: usize, under: usize, t: u8, with_cmd: bool) -> Option<Point> {
+        self.ask(move |app, _| {
+            let (now, [wide, high]) = (Instant::now(), outline(app, over).1);
+            let all = (12..190)
+                .flat_map(|y| (4..236).map(move |x| [f64::from(x) / 240.0, f64::from(y) / 200.0]));
+            let mut all = all.map(|[x, y]| [x * wide, y * high]);
+            all.find(|at| {
+                let desk = app.windows.desk_mut(over).unwrap();
+                let scale = desk.layout().scale;
+                let pixel = at.map(|side| side as f32 * scale);
+                // On the edge, a line, a monster or the strip a press means something else.
+                desk.is_plain(pixel)
+                    && (with_cmd || matches!(desk.shows(pixel, now), Showing::Behind))
+                    && app.windows.behind(over, pixel, with_cmd, now) == Some((under, t))
+            })
+        })
     }
 
     /// Opens the preview with the wheel over a place and turns it until this one is chosen. Answers whether it is.
@@ -3222,6 +3245,9 @@ fn key_code(char: char) -> (u16, bool) {
     ];
     if char == '\u{1b}' {
         return (53, false);
+    }
+    if char == '\u{7f}' {
+        return (51, false);
     }
     if let Some((_, code)) = ARROWS.iter().find(|(arrow, _)| *arrow == char) {
         return (*code, false);
