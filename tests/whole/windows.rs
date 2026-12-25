@@ -14,12 +14,11 @@ use super::support::several::Several;
 
 const SECOND: Duration = Duration::from_secs(1); // constant: longer than a change waits to be written
 
-/// The colour and the monster of the terminal that shows and of its splits.
+/// The colour and the monster of every terminal of a window.
 fn themes(several: &mut Several, window: usize) -> Vec<(String, Kind)> {
     let desk = several.desk(window);
     let look = |number: &u8| desk.terminal(*number).unwrap().look;
-    let numbers = desk.parts().unwrap().in_sight();
-    let looks = numbers.iter().map(look);
+    let looks = desk.order().iter().map(look);
     looks
         .map(|look| (look.letters.code(), look.monster))
         .collect()
@@ -51,8 +50,8 @@ fn each_window_has_its_own_terminals_and_keys() {
     several.cmd('t');
     assert_eq!(several.sent(), ["a", "b", "c", ""]);
     assert_eq!(several.desk(1).order(), [1]);
-    assert_eq!(several.desk(2).order(), [3, 1], "2 is a split of 1");
-    assert!(!several.desk(1).parts().unwrap().split());
+    assert_eq!(several.desk(2).order(), [3, 2, 1]);
+    assert!(!several.desk(1).parts().split());
     // The window behind takes no key and draws nothing until its program prints.
     several.pass(SECOND);
     let frames = several.frames(1);
@@ -158,7 +157,7 @@ fn a_theme_stays_in_its_split_and_every_new_window_starts_blue() {
     assert_eq!(themes(&mut several, 2), [blue(), blue()]);
     several.cmd('l');
     let green = ("#00ff41".to_owned(), Kind::Squid);
-    assert_eq!(themes(&mut several, 2), [blue(), green.clone()]);
+    assert_eq!(themes(&mut several, 2), [green.clone(), blue()]);
     assert_eq!(themes(&mut several, 1), [blue()]);
     assert_eq!(remembered(&mut several, "letters"), None);
     // A third window does not take it over from the second, but what the first remembers.
@@ -174,7 +173,7 @@ fn a_theme_stays_in_its_split_and_every_new_window_starts_blue() {
     let fang = ("#4fd8ff".to_owned(), Kind::Fang);
     assert_eq!(themes(&mut several, 4), std::slice::from_ref(&fang));
     assert_eq!(themes(&mut several, 1), [fang]);
-    assert_eq!(themes(&mut several, 2), [blue(), green]);
+    assert_eq!(themes(&mut several, 2), [green, blue()]);
     assert_eq!(themes(&mut several, 3), [blue()]);
 }
 
@@ -289,7 +288,7 @@ fn an_agent_in_another_window_calls_with_the_number_of_both() {
 #[test]
 fn a_menu_opens_another_window_too() {
     let mut several = Several::new("");
-    several.click([100.0, 14.0]);
+    several.click([800.0, 14.0]);
     several.choose(&Act::Command(Command::NewWindow));
     assert_eq!(several.windows.order(), [2, 1]);
     assert!(several.desk(1).sheets().is_empty());

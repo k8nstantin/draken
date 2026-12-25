@@ -366,23 +366,10 @@ impl Table {
         grounds.map(|quad| quad.place).collect()
     }
 
-    /// The terminal that shows and its splits as they are read; none when no split is in sight.
+    /// The terminals in the splits from left to right.
     pub fn row(&self) -> Vec<u8> {
-        let parts = self.desk.parts().filter(|parts| parts.split());
-        parts.map_or_else(Vec::new, |parts| parts.in_sight())
-    }
-
-    /// The numbers that stand at the places.
-    pub fn badges(&self) -> Vec<(u8, &'static str)> {
-        let badges = self.desk.badges().into_iter();
-        badges
-            .map(|(number, text)| (number, &*text.leak()))
-            .collect()
-    }
-
-    /// The one the keys go to.
-    pub fn selected(&self) -> u8 {
-        self.desk.selected().expect("a terminal")
+        let row = self.desk.parts().row();
+        row.iter().map(|part| part.number).collect()
     }
 
     /// A Command key.

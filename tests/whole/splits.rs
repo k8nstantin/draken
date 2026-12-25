@@ -34,12 +34,12 @@ fn assert_whole(places: &[[f32; 4]]) {
 }
 
 #[test]
-fn each_new_split_stands_outermost_and_all_share_the_window() {
+fn splits_stand_beside_the_one_they_come_from_and_share_the_window() {
     let mut table = Table::new("");
     table.says(0, "end:0");
     table.says(0, "at:/tmp/my shöp; echo/");
     table.split();
-    assert_eq!((table.row(), table.selected()), (vec![1, 2], 2));
+    assert_eq!((table.row(), table.desk.order()), (vec![1, 2], &[2, 1][..]));
     let folder = |index| {
         let shell = table.shell(index);
         let order = shell.lock().unwrap().order.clone().unwrap();
@@ -51,10 +51,10 @@ fn each_new_split_stands_outermost_and_all_share_the_window() {
     assert_eq!(table.row(), [1, 2, 3], "from the last one");
     table.cmd('1');
     table.split();
-    assert_eq!(table.row(), [1, 2, 3, 4], "from the first one");
+    assert_eq!(table.row(), [1, 4, 2, 3], "from the first one");
     table.cmd('2');
     table.split();
-    assert_eq!(table.row(), [1, 2, 3, 4, 5], "from the middle");
+    assert_eq!(table.row(), [1, 4, 2, 5, 3], "from the middle");
     let places = table.places();
     assert_eq!(places.len(), 5);
     assert_whole(&places);
@@ -113,7 +113,7 @@ fn a_click_and_the_arrows_select_and_stop_at_the_ends() {
     table.split();
     table.split();
     let before = sizes(&table);
-    let front = |table: &Table| table.selected();
+    let front = |table: &Table| table.desk.order()[0];
     table.click([100.0, 200.0]);
     assert_eq!(front(&table), 1);
     let seen: Vec<_> = [Key::Left, Key::Right, Key::Right, Key::Right, Key::Left]
@@ -137,7 +137,7 @@ fn the_wheel_scrolls_the_split_under_the_mouse_and_selects_nothing() {
     table.desk.wheel(40.0, Mods::NONE, table.now);
     let scrolled = |index| table.shell(index).lock().unwrap().scrolled.clone();
     assert_eq!((scrolled(0), scrolled(1)), (vec![Scroll::Lines(2)], vec![]));
-    assert_eq!(table.selected(), 2);
+    assert_eq!(table.desk.order(), [2, 1]);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_selection_that_is_pulled_over_a_line_stays_in_its_split() {
         _ => None,
     };
     assert_eq!((to(0), to(1)), (Some((37, 10)), None));
-    assert_eq!(table.selected(), 1);
+    assert_eq!(table.desk.order(), [1, 2]);
 }
 
 #[test]
@@ -179,7 +179,11 @@ fn a_line_is_pulled_as_far_as_ten_columns_and_shares_outlast_the_window() {
     let mut table = Table::new("");
     table.split();
     table.split();
-    let third = table.places()[2];
+    let shares = |table: &Table| -> Vec<f32> {
+        let row = table.desk.parts().row();
+        row.iter().map(|part| part.share).collect()
+    };
+    let third = shares(&table)[2];
     for (to, wanted) in [(0.0, [10, 40]), (WIDTH, [40, 10])] {
         table.point([WIDTH / 3.0 + 3.0, 300.0]);
         if to > 0.0 {
@@ -195,21 +199,20 @@ fn a_line_is_pulled_as_far_as_ten_columns_and_shares_outlast_the_window() {
         table.settle();
         assert_eq!([columns(&table, 0), columns(&table, 1)], wanted, "{to}");
     }
-    assert_eq!(table.places()[2], third, "the others keep their share");
+    assert_eq!(shares(&table)[2], third, "the others keep their share");
     assert_eq!(table.sent(0) + &table.sent(1), "", "no program heard of it");
-    let before = table.places();
+    let before = shares(&table);
     table.desk.resized([400.0, 300.0], 1.0, table.now);
     let small = table.places();
     assert_eq!(small.iter().map(|place| place[2]).sum::<f32>(), 400.0);
     table.desk.resized([WIDTH, 520.0], 1.0, table.now);
-    assert_eq!(table.places(), before);
+    assert_eq!(shares(&table), before);
     assert_whole(&table.places());
 }
 
 #[test]
 fn a_closed_split_gives_its_room_to_the_others_in_proportion() {
-    // They have a sixth, a half and a third: what is left of them is as 1 to 2, or as 1 to 3.
-    for (closed, wanted, widths) in [(2, [1, 3], [275.0, 549.0]), (3, [1, 2], [206.0, 618.0])] {
+    for (closed, wanted) in [(1, [2, 3]), (2, [1, 3]), (3, [1, 2])] {
         let mut table = Table::new("");
         table.split();
         table.split();
@@ -221,14 +224,18 @@ fn a_closed_split_gives_its_room_to_the_others_in_proportion() {
         table
             .desk
             .mouse_released(Button::Left, Mods::NONE, table.now);
+        let before: Vec<_> = table.desk.parts().row().to_vec();
         table.press(Key::Char(char::from(b'0' + closed)), "", Mods::CMD);
         table.cmd('w');
         table.settle();
         assert_eq!(table.row(), wanted);
-        let places = table.places();
-        assert_eq!([places[0][2], places[1][2]], widths, "{closed}");
-        assert_whole(&places);
-        assert_eq!(table.selected(), 1, "the terminal is selected");
+        let after = table.desk.parts().row();
+        let left = before.iter().filter(|part| part.number != closed);
+        let left: Vec<_> = left.map(|part| part.share).collect();
+        let was = left[0] / left[1];
+        assert!((after[0].share / after[1].share - was).abs() < 1e-3);
+        assert_whole(&table.places());
+        assert!(wanted.contains(&table.desk.order()[0]), "one is selected");
     }
 }
 
@@ -263,24 +270,18 @@ fn one_split_fills_the_window_and_goes_back() {
 }
 
 #[test]
-fn a_terminal_shows_alone_when_it_has_no_splits_and_with_its_own_when_it_has() {
+fn a_terminal_in_no_split_comes_into_the_selected_one() {
     let mut table = Table::new("");
     table.cmd('t');
     table.split();
     assert_eq!(table.row(), [2, 3]);
     table.cmd('1');
     table.settle();
-    assert_eq!((table.row(), table.selected()), (vec![], 1));
-    assert_eq!(columns(&table, 0), 80, "it has the whole window");
+    assert_eq!((table.row(), table.desk.order()[0]), (vec![2, 1], 1));
+    assert_eq!(columns(&table, 0), 38);
     table.cmd('t');
     table.settle();
-    assert_eq!(
-        (table.row(), table.selected()),
-        (vec![], 4),
-        "a new one too"
-    );
-    table.cmd('3');
-    assert_eq!((table.row(), table.selected()), (vec![2, 3], 3));
+    assert_eq!(table.row(), [2, 4], "a new one too");
     assert_eq!(table.places().len(), 2);
 }
 
@@ -361,5 +362,5 @@ fn a_dissolve_does_nothing_in_a_split_window() {
     table.desk.wheel(300.0, BOTH, table.now);
     table.desk.let_go(table.now);
     table.pass(SECOND);
-    assert_eq!((table.row(), table.selected()), (vec![1, 2], 2));
+    assert_eq!((table.row(), table.desk.order()), (vec![1, 2], &[2, 1][..]));
 }

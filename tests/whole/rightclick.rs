@@ -10,7 +10,6 @@ use draken::look::{Look, Theme};
 use draken::mouse::{Asked, Button, Writing};
 use draken::outside::Select;
 use draken::pace::Seen;
-use draken::parts::Side;
 use draken::sheet::{Act, Piece, Reply, Sheet, Shows};
 use draken::theme::Colour;
 use uuid::Uuid;
@@ -23,9 +22,7 @@ const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 /// A place in each of three parts, from which the menu has room to the right or to the left.
 const PARTS: [[f32; 2]; 3] = [[100.0, 100.0], [400.0, 100.0], [700.0, 100.0]];
 /// The menu with six themes in it: its width and its height with these letters.
-const MENU: [f32; 2] = [332.0, 536.0];
-/// A window in which the menu has room below each of these places.
-const HIGH: [f32; 2] = [824.0, 640.0];
+const MENU: [f32; 2] = [316.0, 400.0];
 /// The six themes, with the names Draken gives them.
 const THEMES: [(&str, Kind); 6] = [
     ("#4fd8ff", Kind::Squid),
@@ -64,10 +61,7 @@ fn open_menu(table: &Table) -> Sheet {
     let mut sheets = table.desk.sheets();
     assert_eq!(sheets.len(), 1);
     let sheet = sheets.remove(0);
-    assert!(
-        has(&sheet, &Act::Command(Command::Split(Side::Right))),
-        "it is the menu"
-    );
+    assert!(has(&sheet, &Act::Command(Command::Split)), "it is the menu");
     sheet
 }
 
@@ -115,7 +109,6 @@ fn it_selects_the_part_under_it_and_opens_the_menu_there() {
         (Button::Right, Mods::SHIFT),
     ] {
         let mut table = three("");
-        table.desk.resized(HIGH, 1.0, table.now);
         for (place, number, left) in [
             (PARTS[0], 1, 100.0),
             (PARTS[1], 2, 400.0),
@@ -123,7 +116,7 @@ fn it_selects_the_part_under_it_and_opens_the_menu_there() {
             (PARTS[0], 1, 100.0),
         ] {
             table.click_with(button, place, mods);
-            assert_eq!(table.selected(), number, "{button:?} {place:?}");
+            assert_eq!(table.desk.order()[0], number, "{button:?} {place:?}");
             let sheet = open_menu(&table);
             assert_eq!(sheet.place, [left, 100.0, MENU[0], MENU[1]]);
             table.press(Key::Escape, "", Mods::NONE);
@@ -141,8 +134,8 @@ fn assert_whole(sheet: &Sheet, [wide, high]: [f32; 2], at: [f32; 2]) {
     assert!(left >= 0.0 && top >= 0.0, "{at:?}");
     assert!(left + w <= wide && top + h <= high, "{at:?}");
     let acts = sheet.pieces.iter().filter(|one| one.act.is_some());
-    // Eleven lines, for Copy and what only a split can are faint, and six colours, six monsters and six themes for each of the four sides.
-    assert_eq!(acts.clone().count(), 11 + 36, "{at:?}");
+    // Eight lines, for Copy is faint, and six colours, six monsters and six themes.
+    assert_eq!(acts.clone().count(), 8 + 18, "{at:?}");
     for piece in acts {
         let [x, y, w, h] = piece.place;
         assert!(w > 0.0 && h > 0.0 && x >= left && y >= top, "{piece:?}");
@@ -180,15 +173,13 @@ fn every_line_does_what_it_says_once_and_for_the_part_that_was_clicked() {
         (Command::Paste, |table| {
             sent(table) == ["", "from outside", ""]
         }),
-        (Command::Split(Side::Right), |table| {
-            table.row() == [1, 2, 3, 4]
-        }),
+        (Command::Split, |table| table.row() == [1, 2, 4, 3]),
         (Command::NewWindow, |table| {
             let is_one = |order: &&Order| **order == Order::NewWindow;
             table.orders.iter().filter(is_one).count() == 1
         }),
         (Command::NewTerminal, |table| {
-            (table.row(), table.selected()) == (vec![], 4)
+            (table.row(), table.desk.order()[0]) == (vec![1, 4, 3], 4)
         }),
         (Command::Save, |table| {
             let saved = &table.world.state.lock().unwrap().saved;
@@ -216,7 +207,7 @@ fn every_line_does_what_it_says_once_and_for_the_part_that_was_clicked() {
         table.choose(&Act::Command(command));
         table.settle();
         assert!(check(&table), "{command:?}");
-        let is_menu = |sheet: &Sheet| has(sheet, &Act::Command(Command::Split(Side::Right)));
+        let is_menu = |sheet: &Sheet| has(sheet, &Act::Command(Command::Split));
         assert!(!table.desk.sheets().iter().any(is_menu), "{command:?}");
         // Nothing else happened.
         assert!(sent(&table).iter().all(String::is_empty), "{command:?}");
@@ -225,7 +216,7 @@ fn every_line_does_what_it_says_once_and_for_the_part_that_was_clicked() {
         assert_eq!(calls("write_clipboard"), wanted(Command::Copy));
         assert_eq!(calls("read_clipboard"), wanted(Command::Paste));
         assert_eq!(calls("save"), wanted(Command::Save));
-        let opened = wanted(Command::Split(Side::Right)) + wanted(Command::NewTerminal);
+        let opened = wanted(Command::Split) + wanted(Command::NewTerminal);
         assert_eq!(calls("start_shell"), 3 + opened, "{command:?}");
         let hung_up = |index| table.shell(index).lock().unwrap().hung_up;
         assert_eq!([0, 1, 2].map(hung_up), [false; 3], "{command:?}");
@@ -241,11 +232,6 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
     table.press(Key::Escape, "", Mods::NONE);
     table.split();
     table.right_click(PARTS[0]);
-    assert!(
-        says(&open_menu(&table), "Close this terminal"),
-        "with a split"
-    );
-    table.right_click(PARTS[2]);
     let sheet = open_menu(&table);
     assert!(says(&sheet, "Close this split") && !says(&sheet, "Close this terminal"));
     let shows = sheet.pieces.iter().filter_map(|one| match &one.shows {
@@ -255,11 +241,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
     let wanted = [
         ["Copy", "⌘C"],
         ["Paste", "⌘V"],
-        ["Split left  ←", "⌘⇧←"],
-        ["Split right →", "⌘D"],
-        ["Split up    ↑", "⌘⇧↑"],
-        ["Split down  ↓", "⌘⇧↓"],
-        ["Make this split virtual", "⌘B"],
+        ["Split screen", "⌘D"],
         ["New window", "⌘N"],
         ["New terminal", "⌘T"],
         ["Save the text", "⌘S"],
@@ -382,10 +364,10 @@ fn a_program_that_asked_for_the_mouse_gets_it_with_shift() {
     for (button, mods) in [(Button::Right, Mods::SHIFT), (Button::Left, both)] {
         table.click([50.0, 500.0]);
         table.click([50.0, 500.0]);
-        assert_eq!(table.selected(), 1);
+        assert_eq!(table.desk.order()[0], 1);
         table.click_with(button, at, mods);
         assert!(table.desk.sheets().is_empty(), "{button:?}");
-        assert_eq!(table.selected(), 2, "{button:?}");
+        assert_eq!(table.desk.order()[0], 2, "{button:?}");
         let wanted = "\x1b[<2;3;4M\x1b[<2;3;4m";
         assert_eq!(sent(&table), ["", wanted, ""], "{button:?}");
     }
@@ -437,10 +419,10 @@ fn an_open_menu_moves_and_a_question_and_the_panel_stay_as_they_are() {
     // On the menu itself it does nothing.
     let [left, top, ..] = first.place;
     table.right_click([left + 40.0, top + 200.0]);
-    assert_eq!(table.selected(), 1);
+    assert_eq!(table.desk.order()[0], 1);
     assert_eq!(open_menu(&table).place, first.place);
     table.right_click(PARTS[2]);
-    assert_eq!(table.selected(), 3);
+    assert_eq!(table.desk.order()[0], 3);
     assert_eq!(open_menu(&table).place[0], 700.0 - MENU[0]);
     table.press(Key::Escape, "", Mods::NONE);
     // A question.
@@ -449,7 +431,7 @@ fn an_open_menu_moves_and_a_question_and_the_panel_stay_as_they_are() {
     for place in [PARTS[0], [5.0, 5.0], [800.0, 10.0], [412.0, 400.0]] {
         table.right_click(place);
         assert_eq!(table.desk.sheets(), asked, "{place:?}");
-        assert_eq!(table.selected(), 3, "{place:?}");
+        assert_eq!(table.desk.order()[0], 3, "{place:?}");
     }
     table.right_click([412.0, 270.0]);
     let question = table.desk.question();
@@ -465,7 +447,7 @@ fn an_open_menu_moves_and_a_question_and_the_panel_stay_as_they_are() {
     for place in [PARTS[0], [300.0, 10.0], [1_600.0, 10.0], [1_500.0, 500.0]] {
         table.right_click(place);
         assert_eq!(table.desk.sheets(), panel, "{place:?}");
-        assert_eq!(table.selected(), 3, "{place:?}");
+        assert_eq!(table.desk.order()[0], 3, "{place:?}");
     }
     assert_eq!(sent(&table), ["", "", ""]);
 }
@@ -483,7 +465,7 @@ fn each_of_the_six_makes_a_split_of_that_colour_and_monster() {
         table.right_click(PARTS[1]);
         let sheet = open_menu(&table);
         let theme = |piece: &Piece| match piece.act {
-            Some(Act::Split(Side::Right, theme)) => Some(theme),
+            Some(Act::Split(theme)) => Some(theme),
             _ => None,
         };
         let offered: Vec<Theme> = sheet.pieces.iter().filter_map(theme).collect();
@@ -499,10 +481,10 @@ fn each_of_the_six_makes_a_split_of_that_colour_and_monster() {
         assert!(faces.eq(as_shown));
         let mut chosen = offered.iter();
         let chosen = chosen.find(|one| one.monster == monster).unwrap();
-        table.choose(&Act::Split(Side::Right, *chosen));
+        table.choose(&Act::Split(*chosen));
         table.settle();
         assert!(table.desk.sheets().is_empty());
-        assert_eq!((table.row(), table.selected()), (vec![1, 2, 3, 4], 4));
+        assert_eq!((table.row(), table.desk.order()[0]), (vec![1, 2, 4, 3], 4));
         let new = look(&table, 4);
         assert_eq!((new.letters.code().as_str(), new.monster), (code, monster));
         assert_eq!(new.background, from.background);
@@ -517,12 +499,11 @@ fn a_split_without_a_choice_has_the_theme_of_the_one_it_comes_from() {
     let ways: [Way; 3] = [
         ("the line", |table| {
             table.right_click(PARTS[1]);
-            table.choose(&Act::Command(Command::Split(Side::Right)));
+            table.choose(&Act::Command(Command::Split));
         }),
         ("return", |table| {
             table.right_click(PARTS[1]);
-            // Copy is faint, so the third line is Split right.
-            table.press(Key::Down, "", Mods::NONE);
+            // Copy is faint, so the second line is Split screen.
             table.press(Key::Down, "", Mods::NONE);
             table.press(Key::Down, "", Mods::NONE);
             table.press(Key::Return, "\r", Mods::NONE);
@@ -542,7 +523,7 @@ fn a_split_without_a_choice_has_the_theme_of_the_one_it_comes_from() {
         assert_eq!(from.letters.code(), "#ffb000");
         split(&mut table);
         table.settle();
-        assert_eq!(table.row(), [1, 2, 3, 4], "{what}");
+        assert_eq!(table.row(), [1, 2, 4, 3], "{what}");
         assert_eq!(look(&table, 4), from, "{what}");
     }
 }
@@ -556,13 +537,10 @@ fn a_theme_under_the_mouse_has_a_frame_and_return_takes_it() {
     let pink = pieces.find(|one| {
         matches!(
             one.act,
-            Some(Act::Split(
-                Side::Right,
-                Theme {
-                    monster: Kind::Dragon,
-                    ..
-                }
-            ))
+            Some(Act::Split(Theme {
+                monster: Kind::Dragon,
+                ..
+            }))
         )
     });
     let [left, top, wide, high] = pink.unwrap().place;
@@ -576,26 +554,19 @@ fn a_theme_under_the_mouse_has_a_frame_and_return_takes_it() {
     assert!(open_menu(&table).pieces.contains(&frame));
     table.press(Key::Return, "\r", Mods::NONE);
     table.settle();
-    assert_eq!(table.row(), [1, 2, 3, 4]);
+    assert_eq!(table.row(), [1, 4, 2, 3]);
     assert_eq!(look(&table, 4).monster, Kind::Dragon);
 }
 
 #[test]
 fn the_right_button_opens_the_menu_of_any_small_monster() {
     let mut table = three("");
-    table.desk.resized(HIGH, 1.0, table.now);
-    // Each has 36 points: the terminal beside the buttons of the Mac, its splits with 6 free at the right.
-    let held = 824.0 - MENU[0];
-    for (x, number, from) in [
-        (100.0, 1, 82.0),
-        (764.0, 2, held),
-        (800.0, 3, held),
-        (764.0, 2, held),
-    ] {
+    // Each has 36 points, and 6 are free at the right.
+    for (x, number) in [(728.0, 1), (764.0, 2), (800.0, 3), (764.0, 2)] {
         table.right_click([x, 10.0]);
-        assert_eq!(table.selected(), number);
-        let [left, top, ..] = open_menu(&table).place;
-        assert_eq!([left, top], [from, 28.0], "{x}");
+        assert_eq!(table.desk.order()[0], number);
+        let [left, top, wide, _] = open_menu(&table).place;
+        assert_eq!((left + wide, top), (824.0, 28.0), "held inside the window");
     }
 }
 
@@ -606,12 +577,16 @@ fn between_the_parts_and_on_the_strip_it_is_the_menu_of_the_selected_one() {
         table.cmd('2');
         table.right_click(place);
         open_menu(&table);
-        assert_eq!(table.selected(), 2, "{place:?}");
+        assert_eq!(table.desk.order()[0], 2, "{place:?}");
         let has_moved = |order: &Order| *order == Order::Drag;
         assert!(!table.orders.iter().any(has_moved), "{place:?}");
-        let before = table.places();
+        let shares = |table: &Table| -> Vec<f32> {
+            let row = table.desk.parts().row();
+            row.iter().map(|part| part.share).collect()
+        };
+        let before = shares(&table);
         table.point([400.0, 100.0]);
-        assert_eq!(table.places(), before, "no line is pulled");
+        assert_eq!(shares(&table), before, "no line is pulled");
     }
 }
 
@@ -620,19 +595,19 @@ fn a_menu_closes_with_its_part_and_reaches_no_other() {
     // The program ends in a part the operator never used, so that nothing is asked.
     let mut table = Table::new("");
     table.split();
-    table.right_click(PARTS[2]);
-    table.ends(1, Some(0));
-    assert_eq!((table.row(), table.selected()), (vec![], 1));
+    table.right_click(PARTS[0]);
+    table.ends(0, Some(0));
+    assert_eq!((table.row(), table.desk.order()), (vec![], &[2][..]));
     assert!(table.desk.sheets().is_empty());
     // Where the text is asked about, the question takes the place of the menu.
     let mut table = three("");
-    table.right_click(PARTS[1]);
-    table.ends(1, Some(0));
+    table.right_click(PARTS[0]);
+    table.ends(0, Some(0));
     assert!(table.desk.question().is_some());
     assert_eq!(table.desk.sheets().len(), 1);
     table.press(Key::Char('n'), "n", Mods::NONE);
     table.settle();
-    assert_eq!(table.row(), [1, 3]);
+    assert_eq!(table.row(), [2, 3]);
     assert!(table.desk.sheets().is_empty());
     // The end of another part leaves the menu alone.
     let mut table = Table::new("");
@@ -653,7 +628,7 @@ fn where_there_is_no_room_for_a_split_the_menu_closes_and_it_is_said() {
     table.right_click(PARTS[0]);
     let sheet = open_menu(&table);
     let mut acts = sheet.pieces.iter().filter_map(|one| one.act.clone());
-    let theme = acts.find(|act| matches!(act, Act::Split(..))).unwrap();
+    let theme = acts.find(|act| matches!(act, Act::Split(_))).unwrap();
     table.choose(&theme);
     assert!(table.notice().unwrap().starts_with("No room"));
     assert!(table.desk.sheets().is_empty());
@@ -667,11 +642,11 @@ fn in_the_idle_rain_the_first_one_only_wakes() {
     let raining = table.frame().quads.len();
     table.right_click(PARTS[0]);
     assert!(table.desk.sheets().is_empty());
-    assert_eq!(table.selected(), 3);
+    assert_eq!(table.desk.order()[0], 3);
     assert!(table.frame().quads.len() < raining, "the rain is gone");
     table.right_click(PARTS[0]);
     open_menu(&table);
-    assert_eq!(table.selected(), 1);
+    assert_eq!(table.desk.order()[0], 1);
 }
 
 #[test]
@@ -689,8 +664,8 @@ fn a_window_behind_comes_to_the_front_with_its_menu() {
     assert_eq!(several.orders, [(1, Order::Front)]);
     assert_eq!(several.windows.order(), [1, 2]);
     assert_eq!(several.desk(1).sheets().len(), 1);
-    several.choose(&Act::Command(Command::Split(Side::Right)));
-    assert_eq!(several.desk(1).parts().unwrap().in_sight().len(), 2);
+    several.choose(&Act::Command(Command::Split));
+    assert_eq!(several.desk(1).parts().row().len(), 2);
     assert_eq!(several.desk(2).order(), [1]);
 }
 

@@ -154,7 +154,7 @@ frame_retry_secs = 1
 frame_retry_max_secs = 30
 # The most windows.
 windows_max = 16
-# The most splits of a terminal, itself counted too. (restart)
+# The most terminals of one window. (restart)
 stack_max = 32
 # How many terminals of the stack are drawn.
 stack_visible = 3

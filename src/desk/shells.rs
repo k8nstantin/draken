@@ -14,7 +14,6 @@ use crate::look::{Level, Look, Print};
 use crate::mood::{Mark, Title, read_title};
 use crate::outside::{Gone, Keeps, Shell, ShellEvent, ShellOrder, Size, ToldColours};
 use crate::pace::Seen;
-use crate::parts::Parts;
 use crate::shape::OneOf;
 use crate::stack::Number;
 use crate::terminal::{Call, Life, Terminal};
@@ -30,32 +29,34 @@ impl Desk {
         }
     }
 
-    /// The lowest free number, for a new terminal or split; says so when there is none left.
+    /// The number of a new terminal; says so when there is none left.
     pub(super) fn free_number(&mut self, now: Instant) -> Option<Number> {
-        let free = (1..=Number::MAX).find(|number| !self.terminals.contains_key(number));
+        let most = self.config.stack_max;
+        let free = self.stack.free(most);
         if free.is_none() {
-            self.say(format!("{} terminals are the most", Number::MAX), now);
+            self.say(format!("{most} terminals are the most"), now);
         }
         free
     }
 
-    /// Opens a terminal in front. It looks like the one it is opened from, and starts in the folder of that one.
+    /// Opens a terminal in front, or in the selected split. It looks like the one it is opened from.
     pub(super) fn open_terminal(&mut self, now: Instant) {
         let Some(number) = self.free_number(now) else {
             return;
         };
-        let old = self.selected().and_then(|front| self.terminals.get(&front));
-        let folder = old.and_then(|old| old.folder.clone());
+        let front = self.stack.front();
+        let old = front.and_then(|front| self.terminals.get(&front));
         let like = match old.map(|old| (old.look, old.print)) {
             Some(like) => like,
             None => (self.first_look(), self.print(self.config.font_size)),
         };
-        self.parts.insert(number, Parts::new(number));
-        self.stack.bring(number);
-        self.open(number, like, folder, now);
+        if let Some(front) = front {
+            self.parts.swap(front, number);
+        }
+        self.open(number, like, None, now);
     }
 
-    /// Opens what has its place already, with this number, look, letters and folder.
+    /// Opens a terminal with this number, look, letters and folder, and selects it.
     pub(super) fn open(
         &mut self,
         number: Number,
@@ -71,6 +72,8 @@ impl Desk {
         let session = (self.ways.new_session)();
         let terminal = Terminal::new((session, 0), String::new(), like, size, now);
         self.terminals.insert(number, terminal);
+        self.stack.bring(number);
+        self.parts.filled = false;
         self.fit();
         self.start_shell(number, folder, now);
         self.front_changed();
@@ -129,9 +132,8 @@ impl Desk {
     }
 
     pub(super) fn hear_shells(&mut self, now: Instant) {
-        let mut drawn: Vec<Number> = self.drawn(now).iter().map(|place| place.number).collect();
-        drawn.extend(self.pictured_here());
-        for number in self.numbers() {
+        let drawn: Vec<Number> = self.drawn(now).iter().map(|place| place.number).collect();
+        for number in self.stack.order().to_vec() {
             // One turn takes only so many, so that a program that floods does not keep the window waiting.
             for _ in 0..self.config.events_max {
                 let event = self
@@ -147,14 +149,12 @@ impl Desk {
             };
             // Output that no frame waits for is left where it is: until it is asked for, it wakes nobody again.
             let drawn = drawn.contains(&number);
-            let watched = self.watched.contains(&number);
-            if terminal.stale && (self.pacing.changed || !drawn) && !watched {
+            if terminal.stale && (self.pacing.changed || !drawn) {
                 continue;
             }
             if terminal.shell().is_some_and(|shell| shell.take_output()) {
                 terminal.heard();
                 self.pacing.changed |= drawn;
-                self.news |= watched;
             }
         }
     }
@@ -269,16 +269,9 @@ impl Desk {
         if away {
             terminal.call = Call::Told;
             self.needs_operator(number, now);
-        } else if self.selected() != Some(number) {
-            if let Some(terminal) = self.terminals.get_mut(&number) {
-                terminal.call = Call::Shown;
-            }
-        } else {
-            return;
+        } else if self.stack.front() != Some(number) {
+            terminal.call = Call::Shown;
         }
-        // The one that called first is said first.
-        self.called.retain(|other| *other != number);
-        self.called.push(number);
     }
 
     /// Calls the operator, who is in another app: the Dock icon bounces, and the Mac shows a notification.
@@ -314,18 +307,14 @@ impl Desk {
         terminal.moods.hear(Mark::End(code.unwrap_or(1)), now);
         let ticket = terminal.ticket;
         self.pacing.changed = true;
-        // A terminal with splits stays, for they would close with it.
-        if code == Some(0) && !self.parts.get(&number).is_some_and(Parts::has_splits) {
+        if code == Some(0) {
             self.ask(Closes::One(ticket), now);
         }
     }
 
-    /// Closes a split, or a terminal with all its splits; the window closes with the last one.
+    /// Closes a terminal; Draken ends with the last one.
     pub(super) fn close(&mut self, number: Number, now: Instant) {
-        let own = self.parts.get(&number).map(Parts::numbers);
-        for one in own.unwrap_or_else(|| vec![number]) {
-            self.let_go_of(one, now);
-        }
+        self.let_go_of(number, now);
         if self.terminals.is_empty() {
             self.quit(now);
         } else {
@@ -336,7 +325,6 @@ impl Desk {
 
     pub(super) fn let_go_of(&mut self, number: Number, now: Instant) {
         self.leave(number);
-        self.called.retain(|other| *other != number);
         if let Some(terminal) = self.terminals.remove(&number) {
             self.see_out(terminal.life, now);
         }

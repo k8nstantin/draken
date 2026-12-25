@@ -7,7 +7,7 @@ use crate::grab::Near;
 use crate::keys::Mods;
 use crate::layout::Under;
 use crate::mouse::Button;
-use crate::parts::Lies;
+use crate::parts::Across;
 
 impl Desk {
     /// Says whether the window fills the screen. There it has no edge and cannot be grabbed.
@@ -20,12 +20,6 @@ impl Desk {
 
     /// Gives the edge the width it has now, and the terminals the room that is left.
     pub(super) fn lay_edge(&mut self) {
-        self.measure_edge();
-        self.fit();
-    }
-
-    /// Gives the edge the width it has now.
-    pub(super) fn measure_edge(&mut self) {
         let wanted = if self.pointer.filling {
             0.0
         } else {
@@ -33,6 +27,7 @@ impl Desk {
         };
         self.layout.edge = self.layout.edge_of(wanted);
         self.pacing.changed = true;
+        self.fit();
         // What is lit may lie elsewhere now. Before the mouse was in the window nothing is.
         if self.pointer.near.is_some() && self.pointer.holding == Holding::Nothing {
             self.look_at_edge();
@@ -45,17 +40,18 @@ impl Desk {
         if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
             return None;
         }
-        let crowd = self.crowd();
-        let under = self.layout.under([x, y], self.bulge(), &crowd);
+        let under = self
+            .layout
+            .under([x, y], self.bulge(), self.terminals.len());
         match under {
             Under::Edge(pull) => Some(Near::Side(pull)),
-            Under::Below(at) if self.layout.edge > 0.0 && !self.is_busy() => {
-                match self.parts().and_then(|parts| parts.at(at, &self.layout)) {
-                    Some(Lies::Line(line)) => Some(Near::Line(line)),
-                    Some(Lies::Split(_)) | None => None,
+            Under::Below([x, _]) if self.layout.edge > 0.0 && !self.covered() => {
+                match self.parts.at(x, &self.layout) {
+                    Some(Across::Line(line)) => Some(Near::Line(line)),
+                    Some(Across::Split(_)) | None => None,
                 }
             }
-            Under::Below(_) | Under::Small(_) | Under::Strip => None,
+            Under::Below(_) | Under::SmallMonster(_) | Under::Strip => None,
         }
     }
 
@@ -70,7 +66,10 @@ impl Desk {
     }
 
     fn light(&mut self, near: Option<Near>) {
-        let front = self.selected().and_then(|front| self.terminals.get(&front));
+        let front = self
+            .stack
+            .front()
+            .and_then(|front| self.terminals.get(&front));
         let ink = front.map_or(self.config.letters, |front| front.look.letters);
         let shown = near.and_then(Way::of).map(|way| (way, ink));
         if self.pointer.shown != shown {

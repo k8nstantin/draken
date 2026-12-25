@@ -38,7 +38,7 @@ impl Desk {
 
     /// The mouse has rested long enough: the window moves with it, and the press means nothing else any more.
     pub(super) fn grab(&mut self, now: Instant) {
-        if self.covered() || self.selected().is_none() {
+        if self.covered() || self.stack.front().is_none() {
             self.stop_resting(now);
             return;
         }
@@ -66,7 +66,7 @@ impl Desk {
         };
         let press = (Button::Left, Act::Press);
         let is_heard =
-            self.selected() == Some(number) && self.report(number, press, spot, Mods::NONE, now);
+            self.stack.front() == Some(number) && self.report(number, press, spot, Mods::NONE, now);
         self.pointer.holding = if is_heard {
             Holding::Reported(Button::Left)
         } else {

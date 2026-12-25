@@ -384,7 +384,7 @@ fn a_split_needs_only_the_part_of_the_edge_that_it_has() {
             table.cmd('d');
             table.settle();
         }
-        assert_eq!(table.row().len(), most, "{edge}");
+        assert_eq!(table.desk.order().len(), most, "{edge}");
         for index in 0..most {
             let columns = table.shell(index).lock().unwrap().size.unwrap().columns;
             assert!(columns >= 10, "split {index} has {columns}");
