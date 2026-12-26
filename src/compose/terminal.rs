@@ -15,12 +15,10 @@ impl Composer<'_> {
     pub(super) fn terminal(&mut self, view: &View<'_>, place: Place) -> Result<(), Full> {
         let scene = self.scene;
         let selected = scene.selected == Some(view.number);
-        self.quads.push(Quad::plain(
-            view.room.place,
-            view.background,
-            255,
-            Paint::Background,
-        ));
+        for ground in &view.site.grounds {
+            let ground = Quad::plain(*ground, view.background, 255, Paint::Background);
+            self.quads.push(ground);
+        }
         if place.depth <= 0.0 {
             // A dissolving terminal turns into rain.
             let boost = (place.melt * std::f32::consts::PI).sin().max(0.0);
@@ -39,10 +37,7 @@ impl Composer<'_> {
         if let Some(streak) = scene.streak.filter(|_| selected) {
             self.streak(view, streak);
         }
-        if selected || !scene.split {
-            self.title(view, place.depth)?;
-        }
-        Ok(())
+        self.title(view, place.depth)
     }
 
     /// The cells, and the monsters and their signs among them. A screen that did not change is not laid out again.
@@ -71,6 +66,7 @@ impl Composer<'_> {
             .filter(|_| flicker.is_none())
             .map(|edition| Source {
                 edition,
+                rows: (0, view.screen.rows),
                 grid,
                 cut,
                 colours,
@@ -79,7 +75,7 @@ impl Composer<'_> {
             });
         // safe-because: it is an Option, no error; a terminal without a kept screen gets an empty one, filled below
         let mut laid = self.laid.remove(&view.number).unwrap_or_default();
-        if source.is_none() || laid.source != source {
+        if !laid.follows(source.as_ref()) {
             let mut painter = Painter {
                 store: &mut *self.store,
                 pen: &mut *self.pen,
@@ -115,21 +111,23 @@ impl Composer<'_> {
         }
     }
 
-    /// The title, of the front terminal only: those behind have their monsters.
+    /// The name and the size in the bar: of each split, and else of the terminal in front only.
     fn title(&mut self, view: &View<'_>, depth: f32) -> Result<(), Full> {
         let strength = 0.75 * (1.0 - depth);
         if strength <= 0.0 {
             return Ok(());
         }
-        let layout = self.scene.layout;
-        let [x, middle] = layout.title();
         let [cell_width, cell_height] = self.scene.own.cell;
-        let room = layout.small_monster(0, self.scene.views.len())[0] - x;
-        let most = floor(room / cell_width);
-        let text = shortened(format!("{}  {}", view.number, view.title), most);
+        let [left, top, wide, high] = self.words(view);
+        let size = format!("  {} x {}", view.room.columns, view.room.rows);
+        let most = floor(wide / cell_width);
+        // The name gives way to the size, which is short.
+        let for_name = most.saturating_sub(size.len());
+        let name = shortened(format!("{}  {}", view.number, view.title), for_name);
+        let text = shortened(name + &size, most);
         self.line(
             &text,
-            [x, middle - cell_height / 2.0],
+            [left, top + (high - cell_height) / 2.0],
             (view.letters, strength, Paint::Letter),
         )
     }

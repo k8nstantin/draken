@@ -103,6 +103,7 @@ impl Windows {
         let mut all = self.order.iter_mut();
         if let Some(window) = all.find(|one| one.number == number) {
             window.place = place;
+            window.desk.moved(place);
         }
     }
 
@@ -221,10 +222,13 @@ impl Windows {
             Order::Open(_)
             | Order::Blur(_)
             | Order::Shadow(_)
+            | Order::Frame(_)
+            | Order::Over(_)
+            | Order::PutAway
             | Order::FullScreen
             | Order::Hide
             | Order::Drag
-            | Order::Grab(_)
+            | Order::Grab(..)
             | Order::LetGo
             | Order::Point(_)
             | Order::Attention

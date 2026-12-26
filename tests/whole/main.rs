@@ -7,6 +7,8 @@ mod closing;
 #[cfg(test)]
 mod dropping;
 #[cfg(test)]
+mod drum;
+#[cfg(test)]
 mod edge;
 #[cfg(test)]
 mod fire;

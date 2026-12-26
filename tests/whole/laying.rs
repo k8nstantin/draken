@@ -15,7 +15,7 @@ use draken::stock::Stock;
 use draken::store::{Cut, Fonts};
 use draken::theme::Colour;
 
-use super::support::page::{LAYOUT, PRINT};
+use super::support::page::{LAYOUT, PRINT, site};
 use super::support::table::Blocks;
 use super::support::text::screen;
 
@@ -33,6 +33,8 @@ struct Page {
     in_front: bool,
     print: Print,
     now: Instant,
+    /// How far the terminal stands from its usual place, in pixels.
+    off: [f32; 2],
 }
 
 impl Page {
@@ -50,7 +52,14 @@ impl Page {
             in_front: true,
             print: PRINT,
             now: Instant::now(),
+            off: [0.0, 0.0],
         }
+    }
+
+    /// Where the terminal stands.
+    fn place(&self) -> [f32; 4] {
+        let [left, top, wide, high] = LAYOUT.inside();
+        [left + self.off[0], top + self.off[1], wide, high]
     }
 
     /// How many letters the frame shows, by their halos, which nothing else has.
@@ -62,7 +71,8 @@ impl Page {
         };
         let view = View {
             number: 1,
-            room: LAYOUT.whole(self.print.cell),
+            room: LAYOUT.room(self.place(), self.print.cell),
+            site: site(),
             print: self.print,
             calls: false,
             screen: &self.screen,
@@ -101,6 +111,7 @@ impl Page {
             notice: None,
             sheets: &[],
             near: None,
+            calling: None,
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);
@@ -122,6 +133,35 @@ fn a_screen_that_did_not_change_is_taken_as_it_was() {
     let page = Page::new("abc");
     assert_eq!(page.letters_shown(&mut stock), 3);
     assert_eq!(page.secretly("abcde").letters_shown(&mut stock), 3);
+}
+
+#[test]
+fn a_terminal_at_another_place_is_moved_and_looks_as_if_it_was_laid_out_there() {
+    let mut stock = Stock::new(300);
+    let mut page = Page::new("abc");
+    page.letters_shown(&mut stock);
+    let mut page = {
+        page.off = [-120.0, 36.0];
+        assert_eq!(page.letters_shown(&mut stock), 3);
+        let mut fresh = Stock::new(300);
+        page.letters_shown(&mut fresh);
+        let places = |stock: &Stock| -> Vec<[f32; 4]> {
+            let cells = &stock.laid[&1].cells;
+            let all = cells.quads.iter().chain(&cells.halos);
+            all.map(|quad| quad.place).collect()
+        };
+        assert_eq!(places(&stock), places(&fresh));
+        page.secretly("abcde")
+    };
+    page.off = [40.0, 0.0];
+    assert_eq!(
+        page.letters_shown(&mut stock),
+        3,
+        "moved, not laid out anew"
+    );
+    // Between two pixels the letters lie otherwise.
+    page.off = [40.5, 0.0];
+    assert_eq!(page.letters_shown(&mut stock), 5);
 }
 
 #[test]

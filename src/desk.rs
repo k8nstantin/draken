@@ -4,6 +4,7 @@
 mod answers;
 mod asking;
 mod bar_pull;
+mod calling;
 mod commands;
 mod dropping;
 mod edging;
@@ -11,14 +12,17 @@ mod ending;
 mod grabbing;
 mod keyboard;
 mod orders;
+mod over;
 mod painting;
 mod pointer;
 mod remembering;
 mod rooms;
 mod sheets;
 mod shells;
+mod standing;
 mod through;
 mod timing;
+mod turning;
 mod wheel;
 
 use std::collections::BTreeMap;
@@ -37,18 +41,19 @@ use crate::look::{Print, Theme};
 use crate::mood::Mood;
 use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
-use crate::parts::Parts;
 use crate::rain::Clock;
 use crate::settings::Settings;
 use crate::shape::OneOf;
 use crate::stack::{Number, Stack};
 use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
-use crate::terminal::{Call, Life, Terminal};
+use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
 pub use orders::Order;
+use over::Over;
 use pointer::Pointer;
 use sheets::Sheets;
+use standing::{Kept, Standing};
 pub use through::Showing;
 
 /// Where random numbers come from; a test gives its own.
@@ -130,10 +135,13 @@ pub struct Desk {
     /// The letters of Draken itself.
     own: Print,
     terminals: BTreeMap<Number, Terminal>,
-    /// The terminals from the front to the back. The one in front is the selected one, in a split window too.
+    /// The main terminals from the front to the back.
     stack: Stack,
-    /// The splits of the window.
-    parts: Parts,
+    /// Each main terminal with its splits.
+    clusters: BTreeMap<Number, Kept>,
+    standing: Standing,
+    /// Whether the selected split fills the window.
+    filled: bool,
     leaving: Vec<Leaving>,
     tickets: u64,
     seen: Seen,
@@ -157,6 +165,8 @@ pub struct Desk {
     closing: Option<Closing>,
     sheets: Sheets,
     pointer: Pointer,
+    /// The window over the screen, with the drum or the map.
+    over: Over,
     /// Where the cursor was when the window last asked.
     cursor: Option<[f32; 4]>,
 }
@@ -215,7 +225,9 @@ impl Desk {
             },
             terminals: BTreeMap::new(),
             stack: Stack::new(),
-            parts: Parts::default(),
+            clusters: BTreeMap::new(),
+            standing: Standing::default(),
+            filled: false,
             leaving: Vec::new(),
             tickets: 0,
             seen: Seen::InFront,
@@ -234,6 +246,7 @@ impl Desk {
             closing: None,
             sheets: Sheets::default(),
             pointer: Pointer::default(),
+            over: Over::new(config.letter_store_max),
             cursor: None,
             config,
         }
@@ -286,39 +299,23 @@ impl Desk {
     /// The window has another size.
     pub fn resized(&mut self, size: [f32; 2], scale: f32, now: Instant) {
         let same_letters = (self.layout.scale - scale).abs() < f32::EPSILON;
-        self.layout.window = size;
         self.layout.scale = scale;
-        if let Some(canvas) = &mut self.canvas {
-            let [width, height] = size.map(crate::units::whole);
-            canvas.resize(width, height);
-        }
+        self.set_window(size);
         if !same_letters {
             self.set_letters();
         }
         self.lay_edge();
+        self.after_full_screen();
         self.open_first(now);
     }
 
-    /// The operator sees more or less of the window than before.
-    pub fn seen(&mut self, seen: Seen, now: Instant) {
-        if self.seen == seen {
-            return;
+    /// Notes the size of the window, and gives its picture the same.
+    fn set_window(&mut self, size: [f32; 2]) {
+        self.layout.window = size;
+        if let Some(canvas) = &mut self.canvas {
+            let [width, height] = size.map(crate::units::whole);
+            canvas.resize(width, height);
         }
-        let in_front = seen == Seen::InFront;
-        if in_front != (self.seen == Seen::InFront) {
-            self.tell_focus(in_front, now);
-        }
-        if in_front {
-            self.last_input = now;
-        } else {
-            self.idle = None;
-            self.stack.let_go(now);
-        }
-        self.seen = seen;
-        self.pacing.changed = true;
-        self.looked_at();
-        // Files may have changed while another app was in front.
-        self.due.check = in_front.then_some(now);
     }
 
     /// Something of the window has to be drawn again.
@@ -338,8 +335,12 @@ impl Desk {
         self.hear_shells(now);
         self.do_what_is_due(now);
         self.keep_light();
-        if self.frame_at(now).is_some_and(|at| at <= now) {
+        self.mind_over(now);
+        if !self.standing.waits && self.frame_at(now).is_some_and(|at| at <= now) {
             self.paint(now);
+        }
+        if self.over_at(now).is_some_and(|at| at <= now) {
+            self.paint_over(now);
         }
     }
 
@@ -355,6 +356,7 @@ impl Desk {
             self.pacing.changed = true;
         }
         if self.stack.arrive(now, self.config.dissolve_settle_ms) {
+            self.arrange();
             self.front_changed();
         }
         if is_due(self.due.key) {
@@ -405,29 +407,14 @@ impl Desk {
         }
     }
 
-    /// Another terminal is in front.
-    fn front_changed(&mut self) {
-        self.pacing.changed = true;
-        self.close_menu_of_another();
-        self.looked_at();
-    }
-
-    /// The operator sees the front terminal: whatever it asked for is no news any more.
-    fn looked_at(&mut self) {
-        if self.seen == Seen::InFront
-            && let Some(front) = self.front_mut()
-        {
-            front.call = Call::None;
-        }
-    }
-
     fn front_mut(&mut self) -> Option<&mut Terminal> {
-        self.terminals.get_mut(&self.stack.front()?)
+        let current = self.current()?;
+        self.terminals.get_mut(&current)
     }
 
     /// Where the cursor is in the window, if it moved since this was last asked: left, top, width and height.
     pub fn cursor_moved(&mut self) -> Option<[f32; 4]> {
-        let front = self.stack.front()?;
+        let front = self.current()?;
         let cursor = self.terminals.get(&front)?.screen.cursor?;
         let grid = self.room(front)?.grid;
         let [x, y] = grid.at(cursor.column, cursor.row);
@@ -442,16 +429,10 @@ impl Desk {
         self.notice.as_ref().map(|(text, _)| text.as_str())
     }
 
-    /// The terminals from the front to the back.
+    /// The main terminals from the front to the back.
     #[must_use]
     pub fn order(&self) -> &[Number] {
         self.stack.order()
-    }
-
-    /// The splits of the window.
-    #[must_use]
-    pub const fn parts(&self) -> &Parts {
-        &self.parts
     }
 
     /// One terminal.

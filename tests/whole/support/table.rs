@@ -137,12 +137,25 @@ pub fn with_edge(settings: &str) -> String {
     }
 }
 
+/// The screen of the test, without the menu bar and the Dock, in points.
+pub const SCREEN: [f32; 4] = [0.0, 30.0, 2_560.0, 1_700.0];
+/// Where the window opens on it, and how large it is.
+pub const PLACE: [f32; 4] = [860.0, 600.0, 824.0, 532.0];
+
 pub struct Table {
     pub desk: Desk,
     pub world: Arc<World>,
     pub shown: Arc<Mutex<Shown>>,
     pub now: Instant,
     pub orders: Vec<Order>,
+    /// The left top and the size of the window in points, as the Mac has them.
+    pub frame: [f32; 4],
+    /// Every frame the desk has ordered.
+    pub frames_ordered: Vec<[f32; 4]>,
+    /// Where the window over the screen stands, in points, while there is one.
+    pub over: Option<[f32; 4]>,
+    /// What that shows; none before it was there for the first time.
+    pub over_shown: Option<Arc<Mutex<Shown>>>,
     woken: Receiver<()>,
 }
 
@@ -176,6 +189,10 @@ impl Table {
             shown: Arc::default(),
             now,
             orders: Vec::new(),
+            frame: PLACE,
+            frames_ordered: Vec::new(),
+            over: None,
+            over_shown: None,
             woken,
         }
     }
@@ -197,14 +214,41 @@ impl Table {
         let names = ["Andale Mono", "Menlo", "Monaco"]
             .map(str::to_owned)
             .to_vec();
-        self.desk.take_canvas(canvas, [824.0, 520.0], 1.0, self.now);
+        self.desk.stands_on(SCREEN);
+        self.desk.moved([PLACE[0], PLACE[1]]);
+        self.desk
+            .take_canvas(canvas, [PLACE[2], PLACE[3]], 1.0, self.now);
         self.desk.take_fonts(Box::new(Blocks(names)), self.now);
     }
 
     /// One turn at this moment.
     pub fn turn(&mut self) {
         self.desk.turn(self.now);
-        self.orders.extend(self.desk.take_orders());
+        for order in self.desk.take_orders() {
+            // The Mac gives the window what is asked for.
+            if let Order::Frame(frame) = order {
+                self.frame = frame;
+                self.frames_ordered.push(frame);
+                self.desk.framed(frame, self.now);
+            } else if let Order::Over(over) = order {
+                self.stand_over(over);
+            } else {
+                self.orders.push(order);
+            }
+        }
+    }
+
+    /// The window over the screen stands where it is wanted, or goes.
+    fn stand_over(&mut self, wanted: Option<[f32; 4]>) {
+        self.over = wanted;
+        if wanted.is_some() && self.over_shown.is_none() {
+            let shown = Arc::default();
+            self.desk.take_over(Box::new(Paper(Arc::clone(&shown))));
+            self.over_shown = Some(shown);
+        }
+        if let Some([_, _, wide, high]) = wanted {
+            self.desk.over_framed([wide, high], self.now);
+        }
     }
 
     /// Turns, without moving the clock, until this is so.
@@ -366,10 +410,35 @@ impl Table {
         grounds.map(|quad| quad.place).collect()
     }
 
-    /// The terminals in the splits from left to right.
-    pub fn row(&self) -> Vec<u8> {
-        let row = self.desk.parts().row();
-        row.iter().map(|part| part.number).collect()
+    /// The terminals that are seen in the cluster in front, the main one first and then as they were made.
+    pub fn seen(&self) -> Vec<u8> {
+        let places = self.desk.cluster().unwrap().places().iter();
+        places.filter_map(|place| place.number()).collect()
+    }
+
+    /// What the last frame of the window over the screen shows.
+    pub fn over_frame(&self) -> Frame {
+        let shown = self.over_shown.as_ref().expect("a window over the screen");
+        shown.lock().unwrap().last.clone()
+    }
+
+    /// The wheel turns by so many points with Cmd held, over a point of the window.
+    pub fn cmd_wheel(&mut self, at: [f32; 2], points: f32) {
+        self.point(at);
+        self.desk.wheel(points, Mods::CMD, self.now);
+        self.turn();
+    }
+
+    /// Cmd is let go.
+    pub fn let_go(&mut self) {
+        self.desk.let_go_of_cmd();
+        self.turn();
+    }
+
+    /// A click of the left button in the window over the screen.
+    pub fn click_over(&mut self, at: [f32; 2]) {
+        self.desk.over_pressed(at, Button::Left, self.now);
+        self.turn();
     }
 
     /// A Command key.

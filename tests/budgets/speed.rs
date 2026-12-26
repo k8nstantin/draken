@@ -3,7 +3,9 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use draken::cluster::Toward;
 use draken::commands::Command;
+use draken::keys::{Key, Mods, Press};
 use draken::prompt::MARK;
 
 use super::live::{Live, memory};
@@ -63,7 +65,8 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
         live.run_until("the text", |live| {
             live.desk.settled() && live.shows("ready")
         });
-        live.desk.command(Command::Split, Instant::now());
+        live.desk
+            .command(Command::Split(Toward::Right), Instant::now());
         for _ in 0..smaller {
             live.desk.command(Command::Smaller, Instant::now());
         }
@@ -77,10 +80,154 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
     assert_eq!(sizes, [14.0, 14.0, 13.0, 11.0]);
     live.desk.command(Command::Settings, Instant::now());
     assert_eq!(
-        (live.desk.parts().row().len(), live.desk.sheets().len()),
+        (
+            live.desk.cluster().unwrap().count(),
+            live.desk.sheets().len()
+        ),
         (4, 1)
     );
     assert_cheap(&mut live);
+}
+
+/// So many splits, one after the other in these directions, each with its text.
+fn split_all(live: &mut Live, ways: &[Toward]) {
+    for toward in ways {
+        live.desk.command(Command::Split(*toward), Instant::now());
+        live.run_until("a split", |live| live.desk.settled());
+    }
+}
+
+/// Every terminal there is has its text.
+fn run_until_all_full(live: &mut Live) {
+    // Those that are not seen are copied only when they are drawn: each is looked at once.
+    for number in (1..=u8::MAX).rev() {
+        if live.desk.terminal(number).is_some() {
+            live.desk.select(number);
+            let shows = move |live: &Live| {
+                let one = live.desk.terminal(number).unwrap();
+                one.screen.cells.iter().any(|cell| cell.char == MARK)
+            };
+            live.run_until("the text", shows);
+        }
+    }
+}
+
+const EVERYTHING: &str = "effects = \"full\"\nglow = 3.0\nrain = 1.0\nbackground_opacity = 0.3";
+
+#[test]
+fn nine_places_in_view_and_a_view_that_slides_are_cheap() {
+    use Toward::{Down, Left, Right};
+    // A ninth of the screen each, with the room of the edge around them.
+    let mut live = Live::sized("nine", FULL, EVERYTHING, [1_680, 930]);
+    split_all(
+        &mut live,
+        &[Right, Right, Down, Left, Left, Down, Right, Right],
+    );
+    run_until_all_full(&mut live);
+    let cluster = live.desk.cluster().unwrap();
+    assert_eq!(cluster.places().len(), 9);
+    let [wide, high] = live.desk.layout().window;
+    assert!(
+        wide <= 5_120.0 && high <= 2_880.0 && wide * high > 13_000_000.0,
+        "{wide} {high}"
+    );
+    report("nine places", format!("{wide} x {high}"));
+    assert_cheap(&mut live);
+    // A fourth column has no room: the view slides from one end to the other. The third one stands at the right end.
+    live.desk.select(3);
+    split_all(&mut live, &[Right]);
+    run_until_all_full(&mut live);
+    let rounds: Vec<Duration> = (0..3)
+        .map(|_| middle_and_most(slides(&mut live)).0)
+        .collect();
+    report("a slide, the middle of each round", format!("{rounds:?}"));
+    assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");
+}
+
+/// What the main thread did for each slide from one end of ten places to the other, with the frame that shows it.
+fn slides(live: &mut Live) -> Vec<Duration> {
+    let mut work = Vec::new();
+    for round in 0..30_u8 {
+        let number = if round % 2 == 0 { 1 } else { 10 };
+        live.chip.borrow().wait();
+        let before = live.handed.borrow().len();
+        let start = Instant::now();
+        live.desk.select(number);
+        let selecting = start.elapsed();
+        let turning = live.turn();
+        assert_eq!(live.desk.current(), Some(number));
+        if live.handed.borrow().len() > before {
+            work.push(selecting + turning);
+        }
+    }
+    work
+}
+
+#[test]
+fn the_drum_with_25_small_screens_is_cheap() {
+    use Toward::{Down, Left, Right};
+    let mut live = Live::sized("drum", FULL, EVERYTHING, [1_680, 930]);
+    for terminal in 0..5 {
+        if terminal > 0 {
+            live.desk.command(Command::NewTerminal, Instant::now());
+            live.run_until("a terminal", |live| live.desk.settled());
+        }
+        split_all(&mut live, &[Right, Down, Left, Down]);
+    }
+    run_until_all_full(&mut live);
+    live.desk.command(Command::TurnTerminals, Instant::now());
+    live.run_until("the drum", |live| live.over_handed.borrow().len() > 5);
+    assert_drum_cheap(&mut live, "the drum");
+    let larger = Press {
+        key: Key::Char('+'),
+        typed: "+".to_owned(),
+        mods: Mods::CMD,
+    };
+    for _ in 0..9 {
+        live.desk.key(&larger, Instant::now());
+    }
+    assert_drum_cheap(&mut live, "the largest drum");
+}
+
+fn assert_drum_cheap(live: &mut Live, name: &str) {
+    let rounds: Vec<Duration> = (0..5)
+        .map(|_| middle_and_most(drum_frames(live, 50)).0)
+        .collect();
+    report(
+        &format!("{name}, one frame, the middle of each round"),
+        format!("{rounds:?}"),
+    );
+    *live.over_work.borrow_mut() = Some(Vec::new());
+    while live.over_work.borrow().as_ref().unwrap().len() < 60 {
+        drum_frames(live, 1);
+    }
+    let chip = live.over_work.take().unwrap();
+    report(
+        &format!("{name}, graphics chip, least"),
+        format!("{:?}", least(&chip)),
+    );
+    assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");
+    assert!(least(&chip) <= Duration::from_millis(8), "{chip:?}");
+}
+
+/// What the main thread did for each of so many frames of a drum that turns without rest.
+fn drum_frames(live: &mut Live, count: usize) -> Vec<Duration> {
+    let next = Press {
+        key: Key::Down,
+        typed: String::new(),
+        mods: Mods::CMD,
+    };
+    let mut work = Vec::with_capacity(count);
+    while work.len() < count {
+        let before = live.over_handed.borrow().len();
+        live.desk.key(&next, Instant::now());
+        let took = live.turn();
+        if live.over_handed.borrow().len() > before {
+            live.wait_over();
+            work.push(took);
+        }
+    }
+    work
 }
 
 /// Frames in which everything moves take the main thread and the chip no longer than they may.
@@ -246,8 +393,8 @@ fn the_letters_are_there_within_a_second() {
     live.run_until("the text", |live| live.shows("hello"));
     let took = start.elapsed();
     let picture = live.chip.borrow().read();
-    // Below the edge of 16 points and the strip of 28.
-    let row = picture.height * 44 / 1440 + 10;
+    // Below the edge of 16 points, the bar of 28 and the margin of 12.
+    let row = picture.height * 56 / 1440 + 10;
     assert!(
         (0..200).any(|x| picture.at(x, row)[1] > 200),
         "the letters are on the picture"

@@ -12,7 +12,7 @@ use super::support::table::Table;
 
 const BLUE: Colour = Colour::hex(0x4f_d8_ff);
 /// Where the bar moves in a window that is not split: left, top, width and height.
-const TRACK: [f32; 4] = [813.0, 28.0, 3.0, 480.0];
+const TRACK: [f32; 4] = [813.0, 40.0, 3.0, 480.0];
 
 /// Lets a shell be scrolled back by so many of its rows.
 fn scrolled(table: &mut Table, index: usize, back: usize, held: usize) {
@@ -100,7 +100,7 @@ fn the_bar_is_pulled_to_the_first_and_to_the_last_line() {
 }
 
 #[test]
-fn each_split_has_its_own_bar_beside_the_line_that_is_pulled() {
+fn each_split_has_its_own_bar() {
     let mut table = Table::new("");
     table.split();
     for index in [0, 1] {
@@ -108,23 +108,12 @@ fn each_split_has_its_own_bar_beside_the_line_that_is_pulled() {
     }
     let bars = bars(&mut table);
     let lefts: Vec<f32> = bars.iter().map(|bar| bar[0]).collect();
-    assert_eq!(lefts, [401.0, 813.0]);
+    assert_eq!(lefts, [813.0, 1_637.0]);
     let there = [bars[0][0] + 1.0, 300.0];
     table.click(there);
-    assert_eq!(table.desk.order(), [1, 2], "its terminal is selected");
+    assert_eq!(table.desk.current(), Some(1), "its terminal is selected");
     assert!(matches!(scrolls(&table, 0)[..], [Scroll::To(_)]));
     assert!(scrolls(&table, 1).is_empty());
-    // The line between the two is still pulled.
-    table.point([411.0, 300.0]);
-    table
-        .desk
-        .mouse_pressed(Button::Left, Mods::NONE, table.now);
-    table.point([500.0, 300.0]);
-    table
-        .desk
-        .mouse_released(Button::Left, Mods::NONE, table.now);
-    assert!(scrolls(&table, 0).is_empty());
-    assert!(table.places()[0][2] > 480.0);
 }
 
 #[test]

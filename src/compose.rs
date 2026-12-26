@@ -2,9 +2,15 @@
 
 mod above;
 mod borders;
+mod drum;
+mod map;
 mod monsters;
 mod sheets;
+mod strip;
 mod terminal;
+
+pub use drum::{Pictured, Shape, Shot};
+pub use map::{Dot, Map};
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -27,12 +33,28 @@ use crate::store::{Cut, Face, Full, LetterKey, Pen, Store, Text};
 use crate::theme::Colour;
 use crate::units::{floor, measure, whole};
 
+/// Where a terminal stands among its neighbours, and what of its bar follows from that.
+#[derive(Debug, Clone, Default)]
+pub struct Site {
+    /// Its ground: its place, and the edge on each side where no other one stands.
+    pub grounds: Vec<[f32; 4]>,
+    /// The lines between it and the next one on its right and below.
+    pub lines: Vec<[f32; 4]>,
+    /// Which one is seen here and how many there are, such as "1 of 4".
+    pub count: Option<String>,
+    /// Whether the three buttons of the window stand in its bar.
+    pub has_lights: bool,
+}
+
 /// One terminal as it is at this moment.
+#[derive(Clone)]
 pub struct View<'a> {
     /// Its number.
     pub number: Number,
     /// Where it is, and its cells in there.
     pub room: Room,
+    /// What stands beside it.
+    pub site: Site,
     /// Its letters.
     pub print: Print,
     /// What it shows.
@@ -57,7 +79,7 @@ pub struct View<'a> {
     pub since_key: Duration,
     /// Who its monster was before, and for how long it has been someone else.
     pub before: Option<(Kind, Duration)>,
-    /// What stands in the strip at the top.
+    /// Its name in its bar.
     pub title: &'a str,
     /// Whether an agent in it calls for the operator, who has not come to it yet.
     pub calls: bool,
@@ -72,6 +94,15 @@ pub struct Streak {
     pub faded: f32,
 }
 
+/// What the bar of the selected terminal is lit for: one that calls the operator from where it is not seen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Calling {
+    /// The colour of its letters.
+    pub ink: Colour,
+    /// Where it is, and how many more call.
+    pub says: String,
+}
+
 /// Everything a frame shows.
 pub struct Scene<'a> {
     /// The parameters.
@@ -82,13 +113,13 @@ pub struct Scene<'a> {
     pub now: Instant,
     /// The time since Draken started; what moves by itself follows it.
     pub time: Duration,
-    /// Every terminal, by its number.
+    /// Every terminal that is in the picture, by its number.
     pub views: Vec<View<'a>>,
     /// Which of them are drawn and where: from the back to the front, or the splits from left to right.
     pub places: Vec<Place>,
     /// The one that is selected.
     pub selected: Option<Number>,
-    /// Whether the window is split.
+    /// Whether the terminal in front has splits.
     pub split: bool,
     /// The letters of Draken itself.
     pub own: Print,
@@ -106,8 +137,10 @@ pub struct Scene<'a> {
     pub notice: Option<&'a str>,
     /// The menu, the question and the panel, the topmost last.
     pub sheets: &'a [Sheet],
-    /// The side or the line that is lit, because the mouse can pull it.
+    /// The side of the cluster that is lit, because the mouse can pull it.
     pub near: Option<Near>,
+    /// Those that call the operator from where they are not seen.
+    pub calling: Option<Calling>,
 }
 
 /// Puts the frame together. What the frame held before is gone.
@@ -120,12 +153,24 @@ pub fn compose(
     pen: &mut dyn Pen,
     frame: &mut Frame,
 ) -> Result<(), Full> {
-    frame.quads.clear();
-    frame.halos.clear();
-    frame.layers.clear();
     frame.finish = finish(scene);
     let is_open = |number: &Number| scene.views.iter().any(|view| view.number == *number);
     stock.laid.retain(|number, _| is_open(number));
+    fill(scene, (stock, pen), frame, |composer, layers| {
+        composer.all(layers)
+    })
+}
+
+/// Lets a composer lay out the layers of an empty frame, with the memory of the frame before.
+fn fill(
+    scene: &Scene<'_>,
+    (stock, pen): (&mut Stock, &mut dyn Pen),
+    frame: &mut Frame,
+    lays: impl FnOnce(&mut Composer<'_>, &mut Vec<Layer>) -> Result<(), Full>,
+) -> Result<(), Full> {
+    frame.quads.clear();
+    frame.halos.clear();
+    frame.layers.clear();
     let mut composer = Composer {
         scene,
         store: &mut stock.letters,
@@ -134,10 +179,37 @@ pub fn compose(
         quads: std::mem::take(&mut frame.quads),
         halos: std::mem::take(&mut frame.halos),
     };
-    let done = composer.all(&mut frame.layers);
+    let done = lays(&mut composer, &mut frame.layers);
     frame.quads = composer.quads;
     frame.halos = composer.halos;
     done
+}
+
+/// Puts together what the window over the screen shows: the drum, or the map. What the frame held before is gone.
+///
+/// # Errors
+/// When there is no room for the letters: empty the stock and call again.
+pub fn compose_over(
+    scene: &Scene<'_>,
+    (shots, map): (&[Shot<'_>], Option<&Map>),
+    stock: &mut Stock,
+    pen: &mut dyn Pen,
+    frame: &mut Frame,
+) -> Result<(), Full> {
+    frame.finish = Finish {
+        scale: scene.layout.scale,
+        ..Finish::default()
+    };
+    let is_there = |number: &Number| {
+        let mut views = shots.iter().flat_map(|shot| &shot.shows.views);
+        views.any(|view| view.number == *number)
+    };
+    stock.laid.retain(|number, _| is_there(number));
+    fill(scene, (stock, pen), frame, |composer, layers| match map {
+        _ if !shots.is_empty() => composer.drum(shots, layers),
+        Some(map) => composer.map(map, layers),
+        None => Ok(()),
+    })
 }
 
 /// How bright the letters of a terminal are that is so far behind the front.
@@ -154,8 +226,10 @@ fn finish(scene: &Scene<'_>) -> Finish {
     Finish {
         glow: glow * scene.config.glow,
         tube,
-        bulge,
+        // Several places do not bulge as one.
+        bulge: if scene.split { 0.0 } else { bulge },
         glitch: scene.glitch.0,
+        gaps: if scene.split { 1.0 } else { 0.0 },
         glitch_seed: measure(scene.glitch.1 as usize % 1_000),
         scale: scene.layout.scale,
     }
@@ -202,8 +276,15 @@ impl Composer<'_> {
         self.bars();
         self.lit();
         self.above()?;
+        self.heads()?;
         self.sheets()?;
-        layers.push(Layer {
+        layers.push(self.flat(from));
+        Ok(())
+    }
+
+    /// What was drawn since then as a layer over everything.
+    fn flat(&self, from: usize) -> Layer {
+        Layer {
             quads: span(from, self.quads.len()),
             halos: 0..0,
             at: [0.0, 0.0],
@@ -213,9 +294,9 @@ impl Composer<'_> {
             presence: 1.0,
             cursor_floor: 0.0,
             melt: 0.0,
-            cell: scene.own.cell,
-        });
-        Ok(())
+            cell: self.scene.own.cell,
+            tilt: None,
+        }
     }
 
     fn layer(&self, from: (usize, usize), view: &View<'_>, place: Place) -> Layer {
@@ -236,6 +317,7 @@ impl Composer<'_> {
             },
             melt: place.melt,
             cell: view.room.grid.cell,
+            tilt: None,
         }
     }
 

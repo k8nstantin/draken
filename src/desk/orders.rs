@@ -13,14 +13,22 @@ pub enum Order {
     Blur(bool),
     /// Throw a shadow, or not.
     Shadow(bool),
+    /// Take this place on the screens and this size, all in points, and tell the desk with `framed` what came of it.
+    Frame([f32; 4]),
+    /// The clear window over the screen takes this place, in points, and tells the desk with `over_framed`; with none it
+    /// goes.
+    Over(Option<[f32; 4]>),
+    /// Go into the Dock.
+    PutAway,
     /// Fill the screen, or stop doing so.
     FullScreen,
     /// Hide Draken.
     Hide,
     /// Follow the mouse until its button comes up.
     Drag,
-    /// The mouse holds this part of the window: the window follows it until `LetGo`.
-    Grab(Pull),
+    /// The mouse holds this part of the window: the window follows it until `LetGo`, and gets no smaller than this in
+    /// points.
+    Grab(Pull, [f64; 2]),
     /// The mouse holds the window no longer.
     LetGo,
     /// The pointer shows arrows along this way, in this colour; with none it is the usual one.

@@ -7,6 +7,7 @@ use draken::arrows::Way;
 use draken::desk::Order;
 use draken::frame::{Frame, Paint, Quad};
 use draken::grab::{End, Pull};
+
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
 use draken::outside::Select;
@@ -20,7 +21,7 @@ use super::support::table::Table;
 const INK: Colour = Colour::hex(0x4f_d8_ff);
 /// Longer than a held mouse has to rest. constant: past the 500 ms of grab_hold_ms.
 const LONG: Duration = Duration::from_millis(600);
-/// Inside of the edge, far from every side of a window of 824 x 520.
+/// Inside of the edge, far from every side of a window of 824 x 532.
 const MIDDLE: [f32; 2] = [300.0, 300.0];
 
 /// A window with an edge of 16 points.
@@ -45,7 +46,7 @@ fn told(table: &mut Table) -> Vec<Order> {
     let of_it = |order: &Order| {
         matches!(
             order,
-            Order::Grab(_) | Order::LetGo | Order::Drag | Order::Point(_) | Order::Through(_)
+            Order::Grab(..) | Order::LetGo | Order::Drag | Order::Point(_) | Order::Through(_)
         )
     };
     orders.filter(of_it).collect()
@@ -57,8 +58,11 @@ fn grabs(table: &mut Table) -> Vec<Order> {
         .collect()
 }
 
+/// The least size of the window: 240 points across, and three rows with the bar, the margins and the edge.
+const LEAST: [f64; 2] = [240.0, 144.0];
+
 const fn pull(across: End, down: End) -> Order {
-    Order::Grab(Pull { across, down })
+    Order::Grab(Pull { across, down }, LEAST)
 }
 
 const fn arrows(way: Way) -> Order {
@@ -141,23 +145,23 @@ fn the_side_under_the_mouse_is_lit_and_the_pointer_says_which_way_it_goes() {
     table.point(MIDDLE);
     assert_eq!(told(&mut table), []);
     assert_eq!(lit(&table.frame()), [[0.0; 4]; 0]);
-    let right = [813.3, 5.3, 5.3, 509.3];
-    let bottom = [5.3, 509.3, 813.3, 5.3];
+    let right = [813.3, 5.3, 5.3, 521.3];
+    let bottom = [5.3, 521.3, 813.3, 5.3];
     table.point([815.0, 300.0]);
     assert_eq!(told(&mut table), [arrows(Way::Across)]);
     assert_eq!(lit(&table.frame()), [right]);
     table.point([820.0, 200.0]);
     assert_eq!(told(&mut table), [], "it is still the same side");
-    table.point([815.0, 500.0]);
+    table.point([815.0, 512.0]);
     assert_eq!(told(&mut table), [arrows(Way::Falling)]);
     assert_eq!(lit(&table.frame()), [right, bottom]);
-    table.point([400.0, 510.0]);
+    table.point([400.0, 522.0]);
     assert_eq!(told(&mut table), [arrows(Way::UpDown)]);
     assert_eq!(lit(&table.frame()), [bottom]);
     table.point(MIDDLE);
     assert_eq!(told(&mut table), [Order::Point(None)]);
     assert_eq!(lit(&table.frame()), [[0.0; 4]; 0]);
-    table.point([400.0, 510.0]);
+    table.point([400.0, 522.0]);
     table.desk.mouse_left();
     assert_eq!(
         told(&mut table),
@@ -203,37 +207,41 @@ fn what_is_pulled_stays_lit_until_the_button_comes_up() {
 }
 
 #[test]
-fn the_line_between_two_splits_is_as_wide_and_lit_too() {
+fn only_what_is_outside_can_be_pulled_and_is_lit() {
     let mut table = table();
     table.split();
+    table.press(Key::Down, "", Mods::CMD.with(Mods::SHIFT));
+    table.settle();
     told(&mut table);
-    for x in [405.0, 419.0] {
-        table.point([x, 300.0]);
-        assert_eq!(told(&mut table), [arrows(Way::Across)], "{x}");
-        // From the strip to the edge at the bottom, a third as wide as the edge.
-        assert_eq!(lit(&table.frame()), [[409.3, 49.3, 5.3, 449.3]]);
-        table.point(MIDDLE);
-        assert_eq!(told(&mut table), [Order::Point(None)]);
+    // Two places side by side, a third one below the right one; each is 792 wide and 500 high.
+    for x in [800.0, 808.0, 816.0] {
+        table.point([x, 200.0]);
+        assert_eq!(told(&mut table), [], "between two of them: {x}");
+        assert_eq!(lit(&table.frame()), [[0.0; 4]; 0]);
     }
-    press(&mut table, [406.0, 300.0], Mods::NONE);
-    table.point([500.0, 300.0]);
-    assert_eq!(lit(&table.frame())[0][0], 497.3, "it goes along");
-    release(&mut table);
-    assert_eq!(grabs(&mut table), [], "the window stays");
-    assert_eq!(table.places()[0][2], 500.0);
-    table.point(MIDDLE);
-    table.right_click(MIDDLE);
-    told(&mut table);
-    table.point([500.0, 300.0]);
-    assert_eq!(told(&mut table), [], "a menu lies above it");
+    table.point([1_610.0, 700.0]);
+    assert_eq!(
+        told(&mut table),
+        [arrows(Way::Across)],
+        "right of the third"
+    );
+    table.point([1_000.0, 1_024.0]);
+    assert_eq!(told(&mut table), [arrows(Way::UpDown)], "below the third");
+    // Below the first one nothing stands: that is its own edge.
+    table.point([300.0, 524.0]);
+    assert_eq!(told(&mut table), [], "the same way");
+    assert_eq!(lit(&table.frame()), [[5.3, 521.3, 813.3, 5.3]]);
+    table.point([300.0, 700.0]);
+    assert_eq!(told(&mut table), [Order::Point(None)], "a gap");
 }
 
 #[test]
-fn nothing_but_the_light_is_drawn_on_the_edge_and_the_line_runs_in_its_middle() {
+fn nothing_but_the_light_is_drawn_on_the_edge() {
     let mut table = Table::new("edge_points = 16.0\nrain = 0.0\nmonster_moves = false");
     table.split();
     let frame = table.frame();
-    let own = |quad: &&Quad| quad.paint == Paint::Always as u32;
+    // But for the trace of black, 1 of 255, that tells the glow where a terminal stands.
+    let own = |quad: &&Quad| quad.paint == Paint::Always as u32 && quad.ink[3] > 1;
     let own: Vec<[f32; 4]> = frame
         .quads
         .iter()
@@ -243,23 +251,26 @@ fn nothing_but_the_light_is_drawn_on_the_edge_and_the_line_runs_in_its_middle() 
     assert!(own.len() > 100, "the monsters, the fire and the line");
     for [left, top, wide, high] in &own {
         assert!(*left >= 15.0 && *top >= 16.0, "{left} {top}");
-        assert!(left + wide <= 809.0 && top + high <= 505.0, "{left} {top}");
+        assert!(
+            left + wide <= 1_601.0 && top + high <= 517.0,
+            "{left} {top}"
+        );
     }
-    assert!(own.contains(&[411.5, 44.0, 1.0, 460.0]), "the thin line");
+    assert!(own.contains(&[807.5, 16.0, 1.0, 500.0]), "the thin line");
 }
 
 #[test]
 fn the_text_and_the_sheets_have_no_part_of_the_edge() {
     let mut table = table();
     let size = |table: &Table| table.shell(0).lock().unwrap().size.unwrap();
-    // 824 without twice 16 and twice 12 is 768; 520 without twice 16, the strip and 12 is 448.
+    // 824 without twice 16 and twice 12 is 768; 532 without twice 16, 40 above and 12 below is 448.
     assert_eq!((size(&table).columns, size(&table).rows), (76, 22));
     table.right_click([800.0, 500.0]);
     table.press(Key::Char(','), ",", Mods::CMD);
     for sheet in table.desk.sheets() {
         let [left, top, wide, high] = sheet.place;
         assert!(left >= 16.0 && top >= 16.0, "{:?}", sheet.place);
-        assert!(left + wide <= 808.0 && top + high <= 504.0);
+        assert!(left + wide <= 808.0 && top + high <= 516.0);
     }
 }
 
@@ -322,10 +333,14 @@ fn with_cmd_a_click_on_the_edge_goes_through_the_glass() {
 #[test]
 fn held_near_the_edge_but_not_on_it_the_window_moves() {
     let mut table = table();
-    for at in [[17.0, 300.0], [806.0, 300.0], [400.0, 502.0], [400.0, 46.0]] {
+    for at in [[17.0, 300.0], [806.0, 300.0], [400.0, 514.0], [400.0, 46.0]] {
         press(&mut table, at, Mods::NONE);
         table.pass(LONG);
-        assert_eq!(grabs(&mut table), [Order::Grab(Pull::WHOLE)], "{at:?}");
+        assert_eq!(
+            grabs(&mut table),
+            [Order::Grab(Pull::WHOLE, LEAST)],
+            "{at:?}"
+        );
         release(&mut table);
         table.pass(LONG);
         told(&mut table);
@@ -371,25 +386,6 @@ fn a_move_in_one_window_puts_out_the_light_of_the_others() {
     several.windows.mouse_in(2);
     several.turn();
     assert_eq!(lit(&mut several), [], "it is said once");
-}
-
-#[test]
-fn a_split_needs_only_the_part_of_the_edge_that_it_has() {
-    // Letters of 8 points: ten of them, 24 points of room, and of the edge 24 points at the border and 16 inside. That
-    // is 128 for the first and the last of twelve in 1550 points, and 129 are there.
-    for (edge, most) in [("0.0", 14), ("16.0", 12)] {
-        let mut table = Table::new(&format!("edge_points = {edge}\nfont_size = 12.0"));
-        table.desk.resized([3_100.0, 1_240.0], 2.0, table.now);
-        for _ in 0..19 {
-            table.cmd('d');
-            table.settle();
-        }
-        assert_eq!(table.desk.order().len(), most, "{edge}");
-        for index in 0..most {
-            let columns = table.shell(index).lock().unwrap().size.unwrap().columns;
-            assert!(columns >= 10, "split {index} has {columns}");
-        }
-    }
 }
 
 #[test]

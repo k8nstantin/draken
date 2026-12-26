@@ -38,7 +38,7 @@ stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
 new_look = "start"
 # How wide the fire around the selected split is, in points; 0 makes it a plain line.
 fire_width = 6.0
-# How wide the edge is that resizes a window, and the line between two splits, in points; 0 is none.
+# How wide the edge is that resizes a window, in points; 0 is none.
 edge_points = 16.0
 
 # --- Letters ---
@@ -154,7 +154,7 @@ frame_retry_secs = 1
 frame_retry_max_secs = 30
 # The most windows.
 windows_max = 16
-# The most terminals of one window. (restart)
+# The most terminals of a window, and the most in one of them with its splits, the virtual ones too. (restart)
 stack_max = 32
 # How many terminals of the stack are drawn.
 stack_visible = 3

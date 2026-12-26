@@ -22,13 +22,19 @@ impl Desk {
             return;
         }
         self.close_menu();
+        self.close_drum(now);
         // With no question and no menu, what still covers the terminals is the settings panel.
         if self.covered() {
             self.say("Nothing pasted: the settings are open", now);
             return;
         }
-        if let Some(under) = at.and_then(|at| self.lies(at)) {
-            self.select(under);
+        match at.map(|at| self.lies(at)) {
+            Some(Some(under)) => self.select(under),
+            Some(None) if self.is_split() => {
+                self.say("Nothing pasted: no terminal stands there", now);
+                return;
+            }
+            Some(None) | None => {}
         }
         let Some(front) = self.front_mut() else {
             return;

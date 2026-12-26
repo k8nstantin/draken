@@ -14,13 +14,16 @@ const BARE: &str = "rain = 0.0\nstreak_ms = 0\ndecode_ms = 0\nidle_rain_secs = 0
 const BLUE: [u8; 3] = [0x4f, 0xd8, 0xff];
 const RED: [u8; 3] = [0xff, 0x4a, 0x3d];
 
-/// The quads below the strip that lie on the borders of the splits.
+/// The quads that lie on the borders of the splits: the lines between them, and what is around one below its bar.
 fn borders(table: &mut Table) -> Vec<Quad> {
     let frame = table.frame();
     let above = frame.layers.last().unwrap().quads.clone();
     frame.quads[above.start as usize..above.end as usize]
         .iter()
-        .filter(|quad| quad.paint == Paint::Always as u32 && quad.place[1] >= 28.0)
+        .filter(|quad| {
+            let [_, top, wide, high] = quad.place;
+            quad.paint == Paint::Always as u32 && (top >= 28.0 || (wide <= 1.0 && high > 400.0))
+        })
         .copied()
         .collect()
 }
@@ -52,19 +55,19 @@ fn flames(quads: &[Quad]) -> Vec<Quad> {
 fn the_fire_lies_on_the_four_sides_of_the_selected_split_and_over_no_letter() {
     let mut table = three("");
     for (number, [left, right]) in [
-        ('1', [0.0, 275.0]),
-        ('2', [275.0, 549.0]),
-        ('3', [549.0, 824.0]),
+        ('1', [0.0, 824.0]),
+        ('2', [824.0, 1_648.0]),
+        ('3', [1_648.0, 2_472.0]),
     ] {
         table.cmd(number);
         let all = borders(&mut table);
         let fire = flames(&all);
         assert!(fire.len() > 100, "{number}: {}", fire.len());
-        assert_eq!(around(&fire), [left, 28.0, right, 520.0], "{number}");
+        assert_eq!(around(&fire), [left, 28.0, right, 532.0], "{number}");
         // The letters begin 12 from each side, and the lines are the only borders between the others.
         for quad in &fire {
             let [x, y, w, h] = quad.place;
-            let free = x + w <= left + 12.0 || x >= right - 12.0 || y + h <= 40.0 || y >= 508.0;
+            let free = x + w <= left + 12.0 || x >= right - 12.0 || y + h <= 40.0 || y >= 520.0;
             assert!(free, "{number}: {quad:?}");
         }
         assert_eq!(all.len() - fire.len(), 2, "{number}: two thin lines");
@@ -73,7 +76,7 @@ fn the_fire_lies_on_the_four_sides_of_the_selected_split_and_over_no_letter() {
     table.click([100.0, 200.0]);
     assert_ne!(borders(&mut table), before, "a click moves it");
     table.press(Key::Right, "", Mods::CMD.with(Mods::OPTION));
-    assert_eq!(around(&flames(&borders(&mut table)))[0], 275.0);
+    assert_eq!(around(&flames(&borders(&mut table)))[0], 824.0);
 }
 
 #[test]
@@ -113,9 +116,9 @@ fn each_split_burns_in_its_own_colour_and_a_line_has_that_of_the_left_one() {
     let lines = [[43, 119, 140], [0, 140, 36]];
     for (x, colour) in [
         (100.0, BLUE),
-        (400.0, green),
-        (700.0, amber),
-        (400.0, green),
+        (924.0, green),
+        (1_748.0, amber),
+        (924.0, green),
     ] {
         table.click([x, 200.0]);
         let all = borders(&mut table);
@@ -130,7 +133,7 @@ fn each_split_burns_in_its_own_colour_and_a_line_has_that_of_the_left_one() {
         table.cmd(number);
         (0..colours).for_each(|_| table.cmd('l'));
     }
-    for (x, most) in [(100.0, 2), (400.0, 1), (700.0, 0)] {
+    for (x, most) in [(100.0, 2), (924.0, 1), (1_748.0, 0)] {
         table.click([x, 200.0]);
         let fire = flames(&borders(&mut table));
         assert!(fire.len() > 100, "{x}");
@@ -162,7 +165,7 @@ fn the_fire_is_as_wide_as_it_is_told_and_none_is_a_line() {
     let mut table = three("fire_width = 0");
     let all = borders(&mut table);
     assert_eq!(all.len(), 2 + 4, "two thin lines, and one of four sides");
-    assert_eq!(around(&all[2..]), [549.0, 28.0, 824.0, 520.0]);
+    assert_eq!(around(&all[2..]), [1_648.0, 28.0, 2_472.0, 532.0]);
     assert!(all[2..].iter().all(|quad| quad.ink[..3] == BLUE));
 }
 
@@ -209,7 +212,7 @@ fn a_split_whose_agent_calls_has_a_red_line_until_it_is_selected() {
     let line = red(&mut table);
     assert_eq!(
         (line.len(), around(&line)),
-        (4, [275.0, 28.0, 549.0, 520.0])
+        (4, [824.0, 28.0, 1_648.0, 532.0])
     );
     let light: Vec<u8> = (0..16)
         .map(|_| {

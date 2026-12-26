@@ -24,6 +24,10 @@ struct LayerData {
     presence: f32,
     cursor_floor: f32,
     melt: f32,
+    tilt: [f32; 4],
+    middle: [f32; 2],
+    /// The chip takes four numbers at a time.
+    rest: [f32; 2],
 }
 
 /// How much the belt that carries quads to the chip holds at once. It is used again and again: a new buffer for each
@@ -270,6 +274,10 @@ impl Scene {
         let window = self.size.map(|side| side as f32);
         let mut bytes = Vec::with_capacity(step as usize * layers.len());
         for layer in layers {
+            let (tilt, middle) = layer.tilt.map_or(([0.0, 1.0, 0.0, 0.0], [0.0; 2]), |tilt| {
+                let (sin, cos) = tilt.angle.sin_cos();
+                ([sin, cos, tilt.deep, tilt.eye], tilt.middle)
+            });
             let data = LayerData {
                 window,
                 at: layer.at,
@@ -280,6 +288,9 @@ impl Scene {
                 presence: layer.presence,
                 cursor_floor: layer.cursor_floor,
                 melt: layer.melt,
+                tilt,
+                middle,
+                rest: [0.0; 2],
             };
             bytes.extend_from_slice(bytemuck::bytes_of(&data));
             bytes.resize(bytes.len().next_multiple_of(step as usize), 0);

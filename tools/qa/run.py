@@ -3,6 +3,9 @@
 
   tools/qa/run.py                 everything but full screen
   tools/qa/run.py --full-screen   that too; it takes the whole screen for some seconds
+  tools/qa/run.py --cluster       only the part with the clusters, the drum, the map and the calls; it is no whole QA
+  tools/qa/run.py --cluster glass  of that part only the clicks through the glass
+  tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
 with 1 when one failed, and with 2 when it could not be run.
@@ -24,10 +27,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
-COPY, WINIT, BUILD, REPORT, FAILED = (PLACE / name for name in ("copy", "winit", "build", "last.log", "failed"))
-SCRIPT = Path(__file__).with_name("script.rs")
+COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
+    PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
+SCRIPTS = ("script.rs", "clusters.rs", "features.rs")
 
-LONGEST_SECS = 600
+LONGEST_SECS = 2400
 LOOK_SECS = 0.5
 LEAVE_SECS = 5
 FLOOD_LINES = 400_000
@@ -40,13 +44,15 @@ SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 # The number that the mouse events of the script bear, here and in script.rs.
 BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
 
+# The clipboard of the copy, here and in features.rs: the operator's is neither read nor written.
+CLIPBOARD = "draken_qa"
+
 # What is changed in the copies: the file, the words that stand there once, and the words that take their place.
 CHANGES = [
-    (COPY / "Cargo.toml", 'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow"] }',
-     'features = ["std", "NSApplication", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSWindow", '
-     '"NSGraphicsContext", "NSRunningApplication", "NSView", "NSScreen", "NSButton", "NSControl"] }'),
-    (COPY / "Cargo.toml", 'features = ["std", "NSData", "NSGeometry"] }',
-     'features = ["std", "NSData", "NSGeometry", "NSString", "NSDate", "NSProcessInfo", "NSArray"] }'),
+    (COPY / "Cargo.toml", '"NSEvent", "NSImage", "NSResponder"',
+     '"NSEvent", "NSGraphicsContext", "NSImage", "NSResponder", "NSRunningApplication"'),
+    (COPY / "Cargo.toml", '"NSData", "NSGeometry", "NSString"',
+     '"NSData", "NSDate", "NSGeometry", "NSProcessInfo", "NSString"'),
     (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
@@ -69,20 +75,58 @@ CHANGES = [
      "        .with_activate_ignoring_other_apps(false)\n"),
     (COPY / "src/app.rs", "            .with_transparent(true)\n",
      "            .with_active(false)\n            .with_transparent(true)\n"),
-    (COPY / "src/app.rs", "window.set_minimized(false);\n                window.focus_window();\n",
-     "script::raise(window);\n"),
+    (COPY / "src/shown.rs", "window.set_minimized(false);\n                window.focus_window();\n",
+     "crate::app::script::raise(window);\n"),
+    # So does a click on the drum or the map, which gives the keyboard back to the window.
+    (COPY / "src/app.rs", "            shown.window.focus_window();\n",
+     "            script::raise(&shown.window);\n"),
     (COPY / "src/app.rs", "        self.shown.insert(number, shown);",
-     "        script::raise(&shown.window);\n        self.shown.insert(number, shown);"),
+     "        script::raise(&shown.window);\n        self.shown.insert(number, shown);\n"
+     "        script::in_front(self, number);"),
+    # The keyboard is not at the copy: which window has the keys goes by what the script and Draken bring to the front.
+    (COPY / "src/app.rs", "            shown.covered = covered;\n",
+     "            shown.covered = covered;\n"
+     "            shown.focused = script::has_keys(*number, shown.focused, covered, self.windows.order()[0]);\n"),
+    (COPY / "src/app.rs", "        // A window that closed may have had the mouse on its edge.\n",
+     "        if order == Order::Front {\n            script::in_front(self, number);\n        }\n"
+     "        // A window that closed may have had the mouse on its edge.\n"),
     # The mouse is where the script says.
     (COPY / "src/hand.rs", "fn mouse_on_screen() -> [f64; 2] {\n",
      "fn mouse_on_screen() -> [f64; 2] {\n    if let Some(at) = crate::app::script::mouse() {\n        return at;\n"
      "    }\n"),
     # What the script looks at.
     (COPY / "src/desk/rooms.rs", "    pub(super) fn room(", "    pub fn room("),
+    (COPY / "src/desk/shells.rs", "    pub(super) fn numbers(", "    pub fn numbers("),
+    (COPY / "src/desk/standing.rs", "    pub(super) fn place_at(", "    pub fn place_at("),
+    (COPY / "src/desk/standing.rs", "    pub(super) fn is_in_view(", "    pub fn is_in_view("),
+    (COPY / "src/desk/turning.rs", "    pub(super) fn stage(", "    pub fn stage("),
+    (COPY / "src/desk/calling.rs", "    pub(super) fn caller(", "    pub fn caller("),
+    (COPY / "src/desk/edging.rs", "    fn near(&self)", "    pub(super) fn near(&self)"),
+    (COPY / "src/desk/through.rs", "    pub(super) fn bulge(", "    pub fn bulge("),
+    (COPY / "src/desk/over.rs", "    /// The part of the screen that windows may take, in points; the window itself",
+     "    /// Where a place is on the map, in pixels of its window; none while there is no map.\n"
+     "    pub fn spot_on_map(&self, wanted: crate::cluster::At) -> Option<[f32; 2]> {\n"
+     "        let (map, [wide, high]) = (self.over.map.as_ref()?, self.over.size?);\n"
+     "        let steps = |side: f32| (0..(side / 2.0) as usize).map(|step| step as f32 * 2.0);\n"
+     "        let mut all = steps(high).flat_map(|y| steps(wide).map(move |x| [x, y]));\n"
+     "        let [x, y] = all.find(|at| map.at(*at, self.layout_over([wide, high])) == Some(wanted))?;\n"
+     "        Some([x + 4.0, y + 4.0])\n    }\n\n"
+     "    /// The part of the screen that windows may take, in points; the window itself"),
     (COPY / "src/windows.rs", "    fn behind(\n", "    pub fn behind(\n"),
     (COPY / "src/desk.rs", "    /// Since Draken started.\n",
      "    /// The text that is marked in the selected terminal.\n    pub fn marked(&mut self) -> Option<String> {\n"
-     "        self.front_mut()?.shell()?.selected()\n    }\n\n    /// Since Draken started.\n"),
+     "        self.front_mut()?.shell()?.selected()\n    }\n\n"
+     "    /// Whether a press here means a cell of a terminal, and nothing that lies over it.\n"
+     "    pub fn is_plain(&mut self, at: [f32; 2]) -> bool {\n"
+     "        let was = std::mem::replace(&mut self.pointer.at, at);\n"
+     "        let plain = self.near().is_none() && matches!(self.target(), pointer::Target::Cell(..));\n"
+     "        self.pointer.at = was;\n        plain\n    }\n\n"
+     "    /// The main terminal of every cluster.\n    pub fn roots(&self) -> Vec<Number> {\n"
+     "        self.clusters.keys().copied().collect()\n    }\n\n"
+     "    /// The cluster of a main terminal.\n"
+     "    pub fn cluster_of(&self, root: Number) -> Option<&crate::cluster::Cluster> {\n"
+     "        self.clusters.get(&root).map(|kept| &kept.cluster)\n    }\n\n"
+     "    /// Since Draken started.\n"),
     # Only the mouse of the script is heard, and its button counts as held outside of the window too.
     (WINIT / "src/platform_impl/macos/view.rs", "    fn mouse_motion(&self, event: &NSEvent) {\n",
      f"    fn mouse_motion(&self, event: &NSEvent) {{\n        {BEARS}\n"),
@@ -91,6 +135,8 @@ CHANGES = [
      f"    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {{\n        {BEARS}\n"),
     (WINIT / "src/platform_impl/macos/view.rs",
      "let mouse_buttons_down = unsafe { NSEvent::pressedMouseButtons() };", "let mouse_buttons_down = 1;"),
+    (ARBOARD / "src/platform/osx.rs", "msg_send![NSPasteboard::class(), generalPasteboard]",
+     f'msg_send![NSPasteboard::class(), pasteboardWithName: ns_string!("{CLIPBOARD}")]'),
     # An event made by a script has no button number, but its kind says it.
     (WINIT / "src/platform_impl/macos/view.rs", "    match unsafe { event.buttonNumber() } {\n",
      "    use objc2_app_kit::NSEventType as Kind;\n"
@@ -111,18 +157,20 @@ def said(*command):
 
 
 def sources():
-    """Every file of the two copies as it has to read, before the changes."""
+    """Every file of the copies as it has to read, before the changes."""
     files = {}
     for name in said("git", "ls-files", "-co", "--exclude-standard", "--", "src", "config.example.toml", "Cargo.toml",
                      "Cargo.lock", "tests", "macos").splitlines():
         if (ROOT / name).is_file():
             files[COPY / name] = (ROOT / name).read_bytes()
-    files[COPY / "src/script.rs"] = SCRIPT.read_bytes()
+    for name in SCRIPTS:
+        files[COPY / "src" / name] = Path(__file__).with_name(name).read_bytes()
     packages = json.loads(said("cargo", "metadata", "--locked", "--offline", "--format-version", "1"))["packages"]
-    [winit] = [Path(one["manifest_path"]).parent for one in packages if one["name"] == "winit"]
-    for path in winit.rglob("*"):
-        if path.is_file():
-            files[WINIT / path.relative_to(winit)] = path.read_bytes()
+    for copy in (WINIT, ARBOARD):
+        [library] = [Path(one["manifest_path"]).parent for one in packages if one["name"] == copy.name]
+        for path in library.rglob("*"):
+            if path.is_file():
+                files[copy / path.relative_to(library)] = path.read_bytes()
     return files
 
 
@@ -135,14 +183,16 @@ def changed(files):
                             f"Draken changed there: correct CHANGES in tools/qa/run.py.\n{old}")
         files[path] = text.replace(old, new).encode("utf-8")
     # Each copy stands alone and is no part of the workspace around it.
-    files[COPY / "Cargo.toml"] += f'\n[patch.crates-io]\nwinit = {{ path = "{WINIT}" }}\n\n[workspace]\n'.encode()
-    files[WINIT / "Cargo.toml"] += b"\n[workspace]\n"
+    patches = "".join(f'{copy.name} = {{ path = "{copy}" }}\n' for copy in (WINIT, ARBOARD))
+    files[COPY / "Cargo.toml"] += f"\n[patch.crates-io]\n{patches}\n[workspace]\n".encode()
+    for copy in (WINIT, ARBOARD):
+        files[copy / "Cargo.toml"] += b"\n[workspace]\n"
     return files
 
 
 def lay_out(files):
     """Writes only what differs, so that the next build is short."""
-    for place in (COPY, WINIT):
+    for place in (COPY, WINIT, ARBOARD):
         for path in [p for p in place.rglob("*") if p.is_file() and p not in files]:
             path.unlink()
     for path, content in files.items():
@@ -208,12 +258,13 @@ def below(table, top):
     return found
 
 
-def drive(program, home, full_screen, report, shells):
+def drive(program, home, wanted, report, shells):
     """Runs the copy to its end, and notes in `shells` each program it starts, with its start."""
     user = getpass.getuser()
     given = {"HOME": home, "USER": user, "LOGNAME": user, "SHELL": "/bin/zsh", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
              "TMPDIR": tempfile.gettempdir(), "LANG": "en_US.UTF-8"}
-    given |= {"QA_FULL_SCREEN": "1"} if full_screen else {}
+    given |= {"QA_FULL_SCREEN": "1"} if wanted.full_screen else {}
+    given |= {"QA_ONLY": wanted.only} if wanted.only else {}
     began, most = time.monotonic(), 0
     with (PLACE / "errors.log").open("w") as errors:
         draken = subprocess.Popen([program], env=given, cwd=home, stdout=subprocess.PIPE, stderr=errors, text=True)
@@ -300,6 +351,11 @@ def read_files(home, report):
 def main():
     options = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     options.add_argument("--full-screen", action="store_true", help="try full screen too; it takes the whole screen")
+    only = options.add_mutually_exclusive_group()
+    only.add_argument("--cluster", nargs="?", const="cluster", choices=["cluster", "glass"], dest="only",
+                      help="only the part with the clusters, or only its clicks through the glass")
+    only.add_argument("--features", action="store_const", const="features", dest="only",
+                      help="only the part with every feature that is set by key, menu or panel")
     options = options.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     PLACE.mkdir(parents=True, exist_ok=True)
@@ -314,10 +370,13 @@ def main():
         print("The windows open now. They lie on top, but your keys and your mouse stay yours: do not click on them.",
               flush=True)
         report = Report()
-        drive(program, str(home), options.full_screen, report, shells)
+        drive(program, str(home), options, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
         before = len(report.failed)
-        read_files(home, report)
+        if options.only:
+            report.line("skip  the other parts and the saved files: only in a whole QA")
+        else:
+            read_files(home, report)
         shutil.rmtree(FAILED, ignore_errors=True)
         if len(report.failed) > before:
             shutil.copytree(home / "draken", FAILED)
