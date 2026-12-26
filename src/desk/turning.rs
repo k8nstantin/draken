@@ -7,7 +7,7 @@ use tracing::info;
 
 use super::pointer::Holding;
 use super::wheel::REST;
-use super::{Desk, Order};
+use super::{Desk, Order, Others};
 use crate::cluster::{At, Cluster, Place};
 use crate::commands::{Command, command};
 use crate::compose::{Pictured, Shape, Shot, View, called};
@@ -43,7 +43,7 @@ impl Desk {
     /// All that a drum goes through, as it is now.
     fn ring(&self, through: Through) -> Vec<Number> {
         match through {
-            Through::Terminals => self.clusters.keys().copied().collect(),
+            Through::Terminals => self.all_in_order(),
             Through::Place(at) => {
                 let place = self.cluster().and_then(|one| one.place(at));
                 place.map_or_else(Vec::new, |place| place.ring().to_vec())
@@ -51,13 +51,23 @@ impl Desk {
         }
     }
 
-    /// Opens the drum at a place of the cluster in front, and turns it by so many: with the terminals of the window at
-    /// the main place, else with all that run at that place.
-    fn open_drum(&mut self, through: Through, (hold, by): (Hold, i32), now: Instant) {
+    /// Opens the drum with all terminals in the middle of the screen, for an operator who called for it. False when there
+    /// is only one.
+    pub(super) fn open_drum_of_all(&mut self, now: Instant) -> bool {
+        self.start_drum(Through::Terminals, (Hold::Open, 0), now);
+        self.over.drum.is_some()
+    }
+
+    /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
+    /// else with all that run at that place.
+    fn open_drum(&mut self, through: Through, how: (Hold, i32), now: Instant) {
         self.close_menu();
-        if self.covered() || self.pointer.holding != Holding::Nothing {
-            return;
+        if !self.covered() && self.pointer.holding == Holding::Nothing {
+            self.start_drum(through, how, now);
         }
+    }
+
+    fn start_drum(&mut self, through: Through, (hold, by): (Hold, i32), now: Instant) {
         let on = match through {
             Through::Terminals => self.stack.front(),
             Through::Place(at) => self
@@ -86,8 +96,12 @@ impl Desk {
     }
 
     /// Where the middle of the drum is wanted: at the place it goes through, and with terminals halfway down the screen.
+    /// While nothing is shown it is the middle of the screen.
     fn middle_of(&self, through: Through) -> [f32; 2] {
         let [left, top, wide, high] = self.screen();
+        if self.is_away() {
+            return [left + wide / 2.0, top + high / 2.0];
+        }
         let at = match through {
             Through::Terminals => At::ROOT,
             Through::Place(at) => at,
@@ -113,7 +127,7 @@ impl Desk {
         }
     }
 
-    /// The drum with the terminals of the window by key, from any split.
+    /// The drum with all terminals by key, from any split.
     pub(super) fn turn_terminals(&mut self, now: Instant) {
         self.open_drum(Through::Terminals, (Hold::Held, 1), now);
     }
@@ -196,7 +210,11 @@ impl Desk {
             self.close_drum(now);
         } else {
             let through = open.drum.through();
-            self.size_drum(through, press);
+            match command(press) {
+                Some(Command::NewWindow) => self.take_beside(now),
+                Some(Command::NewTerminal) if self.is_away() => self.open_after_away(now),
+                Some(_) | None => self.size_drum(through, press),
+            }
         }
         self.over.changed = true;
         true
@@ -258,18 +276,13 @@ impl Desk {
         }
     }
 
-    /// Brings one: a terminal with its cluster as that was left, or a split that is seen at its place from now on.
+    /// Brings one: a terminal with its cluster as that was left, wherever it is, or a split that is seen at its place from
+    /// now on.
     fn take(&mut self, through: Through, number: Number, now: Instant) {
         self.last_input = now;
-        let left = match through {
-            Through::Terminals => self
-                .clusters
-                .get(&number)
-                .and_then(|kept| kept.cluster.selected()),
-            Through::Place(_) => Some(number),
-        };
-        if let Some(number) = left {
-            self.select(number);
+        match through {
+            Through::Terminals => self.take_root(number),
+            Through::Place(_) => self.select(number),
         }
     }
 
@@ -293,7 +306,8 @@ impl Desk {
             return;
         }
         let ring = self.ring(drum.through());
-        let is_asked = !self.asked.is_empty();
+        // While nothing is shown no question is seen: it comes with the terminal.
+        let is_asked = !self.asked.is_empty() && !self.is_away();
         if let Some(open) = &mut self.over.drum
             && (!open.drum.go_on_with(&ring, now) || is_asked)
         {
@@ -314,18 +328,30 @@ impl Desk {
         }
     }
 
-    /// Every terminal in the pictures that are seen now.
-    pub(super) fn pictured(&self, now: Instant) -> Vec<Number> {
+    /// Every terminal in the pictures that are seen now, those of the other windows too.
+    pub(super) fn pictured(&self, others: Others<'_>, now: Instant) -> Vec<Number> {
         let Some(drum) = self.drum() else {
             return Vec::new();
         };
         let through = drum.through();
         let cards = drum.cards(&self.stage(), now).into_iter();
         let shown = cards.flat_map(|card| match through {
-            Through::Terminals => self.seen_of(card.number),
+            Through::Terminals => self
+                .owner_of(card.number, others)
+                .map_or_else(Vec::new, |desk| desk.seen_of(card.number)),
             Through::Place(_) => vec![card.number],
         });
         shown.collect()
+    }
+
+    /// The window that has a main terminal: this one, or another one.
+    fn owner_of<'a>(&'a self, root: Number, others: Others<'a>) -> Option<&'a Self> {
+        let mut all = others.iter().copied();
+        if self.has(root) {
+            Some(self)
+        } else {
+            all.find(|desk| desk.has(root))
+        }
     }
 
     /// The ones that are seen at the places of a cluster.
@@ -339,7 +365,7 @@ impl Desk {
 
     /// The pictures as they are drawn now, the nearest last. Only so many small screens have their text: beginning with
     /// the nearest picture.
-    pub(super) fn shots(&self, now: Instant) -> Vec<Shot<'_>> {
+    pub(super) fn shots<'a>(&'a self, others: Others<'a>, now: Instant) -> Vec<Shot<'a>> {
         let Some(drum) = self.drum() else {
             return Vec::new();
         };
@@ -347,7 +373,9 @@ impl Desk {
         let cards = drum.cards(&stage, now).into_iter();
         let shot = |card: crate::turn::Card| {
             let shows = match drum.through() {
-                Through::Terminals => self.picture_of(card.number, now),
+                Through::Terminals => self
+                    .owner_of(card.number, others)
+                    .and_then(|desk| desk.picture_of(card.number, now)),
                 Through::Place(at) => self.picture_at(at, card, now),
             };
             Some(Shot {
@@ -357,7 +385,7 @@ impl Desk {
                 texts: 0,
             })
         };
-        let mut shots: Vec<Shot<'_>> = cards.filter_map(shot).collect();
+        let mut shots: Vec<Shot<'a>> = cards.filter_map(shot).collect();
         let mut left = SCREENS;
         for shot in shots.iter_mut().rev() {
             shot.texts = shot.shows.views.len().min(left);
@@ -376,7 +404,7 @@ impl Desk {
     /// The picture of a terminal: its whole cluster as it stands.
     fn picture_of(&self, root: Number, now: Instant) -> Option<Pictured<'_>> {
         let cluster = &self.clusters.get(&root)?.cluster;
-        let [wide, high] = self.standing.place;
+        let [wide, high] = self.place_of(root);
         let view = |place: &Place| {
             let [left, top] = [places(place.at.across) * wide, places(place.at.down) * high];
             self.small_view(place.number()?, [left, top, wide, high], now)
@@ -394,7 +422,7 @@ impl Desk {
             shape: Shape::Cluster(cluster.reach(), [wide, high]),
             views: cluster.places().iter().filter_map(view).collect(),
             name: self.name_of(root)?,
-            says,
+            says: format!("{says}, {}", self.place_in_words(root)),
             calls: cluster.numbers().any(|one| self.is_calling(one)),
         })
     }
@@ -447,7 +475,7 @@ impl Desk {
     }
 }
 
-/// What the drum of a place goes through: at the main one the terminals of the window.
+/// What the drum of a place goes through: at the main one all terminals.
 fn through(at: At) -> Through {
     if at == At::ROOT {
         Through::Terminals

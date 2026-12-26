@@ -264,7 +264,7 @@ impl Desk {
     fn press_light(&mut self, light: Light, now: Instant) {
         match light {
             Light::Close => self.close_front(now),
-            Light::PutAway => self.orders.push(Order::PutAway),
+            Light::PutAway => self.put_away(now),
             Light::Fill => self.orders.push(Order::FullScreen),
         }
     }

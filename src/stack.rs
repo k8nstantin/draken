@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::units::{measure, share};
 
-/// A terminal, by the number it keeps as long as it is open: 1 to 8.
+/// A terminal, by the number it keeps as long as it is open: 1 to 255 in all windows together.
 pub type Number = u8;
 
 /// How far the front one is dissolved.
@@ -75,6 +75,12 @@ impl Stack {
         self.order.retain(|other| *other != number);
         self.order.insert(0, number);
         true
+    }
+
+    /// Puts a terminal behind all others.
+    pub fn put_last(&mut self, number: Number) {
+        self.order.retain(|other| *other != number);
+        self.order.push(number);
     }
 
     /// Takes a terminal out.

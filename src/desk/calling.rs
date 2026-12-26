@@ -36,6 +36,7 @@ impl Desk {
 
     /// Another terminal is in front.
     pub(super) fn front_changed(&mut self) {
+        self.note_front();
         self.pacing.changed = true;
         self.close_menu_of_another();
         self.looked_at();

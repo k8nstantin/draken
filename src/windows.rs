@@ -6,7 +6,7 @@ use std::time::Instant;
 use tracing::info;
 
 use crate::config::{NAME, NewLook};
-use crate::desk::{Desk, Order, Showing, Ways};
+use crate::desk::{Cargo, Comes, Desk, Order, Showing, Ways};
 use crate::layout::Layout;
 use crate::look::Theme;
 use crate::pace::{Seen, sooner};
@@ -39,7 +39,12 @@ pub struct Windows {
     /// The numbers in the order in which the windows opened.
     ages: Vec<WindowNumber>,
     fonts: Option<Box<dyn Fonts>>,
+    /// The terminals that stand in the pictures of another window.
+    lends: Vec<Number>,
 }
+
+/// So many rounds of orders are carried out in one turn. constant: a trade takes two, and one more never hurts.
+const ROUNDS: usize = 3;
 
 impl Windows {
     /// The first window. It is ordered as soon as the settings are known.
@@ -50,6 +55,7 @@ impl Windows {
             order: vec![window(1, desk)],
             ages: vec![1],
             fonts: None,
+            lends: Vec::new(),
         }
     }
 
@@ -157,23 +163,172 @@ impl Windows {
     /// One turn of every window. Answers what the app has to do, and in which window.
     pub fn turn(&mut self, now: Instant) -> Vec<(WindowNumber, Order)> {
         for number in self.order() {
-            let shared = self.desk_mut(number).and_then(|desk| {
-                desk.turn(now);
-                desk.take_shared()
-            });
-            if let Some(shared) = shared {
-                let others = self.order.iter_mut().filter(|one| one.number != number);
-                others.for_each(|one| one.desk.follow(&shared, now));
-            }
+            self.turn_one(number, now);
         }
         let mut left = Vec::new();
-        for number in self.order() {
-            let orders = self.desk_mut(number).map(Desk::take_orders);
-            for order in orders.into_iter().flatten() {
-                self.carry_out(number, order, &mut left, now);
+        // What one window orders may let another one order something: a trade gives both a new frame.
+        for _ in 0..ROUNDS {
+            for number in self.order() {
+                let orders = self.desk_mut(number).map(Desk::take_orders);
+                for order in orders.into_iter().flatten() {
+                    self.carry_out(number, order, &mut left, now);
+                }
             }
+            self.tell_of_each_other();
         }
         left
+    }
+
+    /// The turn of one window. It looks at the terminals of the others while that lasts.
+    fn turn_one(&mut self, number: WindowNumber, now: Instant) {
+        let Some(at) = self.order.iter().position(|one| one.number == number) else {
+            return;
+        };
+        let mut own = self.order.remove(at);
+        let others: Vec<&Desk> = self.order.iter().map(|one| &one.desk).collect();
+        own.desk.turn_among(&others, now);
+        let (borrowed, is_awaited) = own.desk.borrows(&others, now);
+        let shared = own.desk.take_shared();
+        for one in &mut self.order {
+            if let Some(shared) = &shared {
+                one.desk.follow(shared, now);
+            }
+        }
+        if own.desk.drum().is_some() || !self.lends.is_empty() {
+            for one in &mut self.order {
+                one.desk.lend((&borrowed, is_awaited), now);
+                if one.desk.take_news() {
+                    own.desk.has_news();
+                }
+            }
+            self.lends = borrowed;
+        }
+        self.order.insert(at, own);
+    }
+
+    /// Tells each window which terminals the others have, and whether it has the lowest one: then what its keys change is
+    /// remembered. As long as there is no terminal that is the oldest window.
+    fn tell_of_each_other(&mut self) {
+        let lowest = |one: &Window| Some((one.desk.roots().min()?, one.number));
+        let first = self.order.iter().filter_map(lowest).min();
+        let first = first
+            .map(|(_, number)| number)
+            .or_else(|| self.ages.first().copied());
+        let all: Vec<(WindowNumber, Vec<Number>)> = self
+            .order
+            .iter()
+            .map(|one| (one.number, one.desk.roots().collect()))
+            .collect();
+        for one in &mut self.order {
+            let others = all.iter().filter(|(number, _)| *number != one.number);
+            let elsewhere = others.flat_map(|(_, roots)| roots.iter().copied());
+            one.desk.know_of(elsewhere.collect());
+            one.desk.set_first(Some(one.number) == first);
+        }
+    }
+
+    /// Brings a main terminal to a window from the one that has it. When that shows it, the two trade places: it gets the
+    /// one that this window showed.
+    fn fetch(&mut self, to: WindowNumber, root: Number, now: Instant) {
+        let from = self.order.iter().find(|one| one.desk.has(root));
+        let Some((from, is_shown)) =
+            from.map(|one| (one.number, one.desk.shows_root() == Some(root)))
+        else {
+            return;
+        };
+        let Some(coming) = self.hand_over(from, root) else {
+            self.say(to, "It starts or closes just now: try again", now);
+            return;
+        };
+        if is_shown {
+            let shown = self.desk(to).and_then(Desk::shows_root);
+            let Some(going) = shown.and_then(|shown| self.hand_over(to, shown)) else {
+                self.receive(from, coming, Comes::InFront);
+                self.say(to, "The one here starts or closes just now: try again", now);
+                return;
+            };
+            self.receive(from, going, Comes::InFront);
+        }
+        info!(
+            from,
+            to, root, is_shown, "a terminal comes to another window"
+        );
+        self.receive(to, coming, Comes::InFront);
+    }
+
+    /// Shows a hidden main terminal in a window of its own.
+    fn show_beside(
+        &mut self,
+        number: WindowNumber,
+        root: Number,
+        left: &mut Vec<(WindowNumber, Order)>,
+        now: Instant,
+    ) {
+        let from = self.order.iter().find(|one| one.desk.has(root));
+        let Some((from, is_shown)) =
+            from.map(|one| (one.number, one.desk.shows_root() == Some(root)))
+        else {
+            return;
+        };
+        if is_shown {
+            self.say(number, "It is displayed already", now);
+            return;
+        }
+        let Some(cargo) = self.hand_over(from, root) else {
+            self.say(number, "It starts or closes just now: try again", now);
+            return;
+        };
+        let Some((new, mut desk)) = self.another(number, now) else {
+            self.receive(from, cargo, Comes::Hidden);
+            return;
+        };
+        desk.receive(cargo, Comes::InFront);
+        self.add(new, desk, left);
+    }
+
+    /// Hides what a window shows. Another window keeps all its terminals, and this one goes; the last one stays, empty.
+    fn put_away(&mut self, number: WindowNumber, now: Instant) {
+        let other = self.order.iter().find(|one| one.number != number);
+        let Some(other) = other.map(|one| one.number) else {
+            if let Some(desk) = self.desk_mut(number) {
+                desk.go_away(now);
+            }
+            return;
+        };
+        let roots: Vec<Number> = self
+            .desk(number)
+            .map_or_else(Vec::new, |desk| desk.order().to_vec());
+        for root in roots {
+            if let Some(cargo) = self.hand_over(number, root) {
+                self.receive(other, cargo, Comes::Hidden);
+            }
+        }
+        let is_empty = self
+            .desk(number)
+            .is_some_and(|desk| desk.order().is_empty());
+        if is_empty {
+            if let Some(desk) = self.desk_mut(number) {
+                desk.quit(now);
+            }
+        } else {
+            self.say(number, "One starts or closes just now: try again", now);
+        }
+    }
+
+    fn hand_over(&mut self, number: WindowNumber, root: Number) -> Option<Cargo> {
+        self.desk_mut(number)?.hand_over(root)
+    }
+
+    fn receive(&mut self, number: WindowNumber, cargo: Cargo, comes: Comes) {
+        if let Some(desk) = self.desk_mut(number) {
+            desk.receive(cargo, comes);
+        }
+    }
+
+    fn say(&mut self, number: WindowNumber, text: &str, now: Instant) {
+        if let Some(desk) = self.desk_mut(number) {
+            desk.say(text, now);
+        }
     }
 
     /// Does what concerns more than one window; the rest is left to the app.
@@ -185,7 +340,14 @@ impl Windows {
         now: Instant,
     ) {
         match order {
-            Order::NewWindow => self.open(number, left, now),
+            Order::NewWindow => {
+                if let Some((new, desk)) = self.another(number, now) {
+                    self.add(new, desk, left);
+                }
+            }
+            Order::Fetch(root) => self.fetch(number, root, now),
+            Order::Beside(root) => self.show_beside(number, root, left, now),
+            Order::PutAway => self.put_away(number, now),
             Order::NextWindow => {
                 // The one that was in front the longest time ago, so that all of them come in turn.
                 if let Some(last) = self.order.last().map(|one| one.number)
@@ -216,7 +378,7 @@ impl Windows {
                 info!(number, "window closed");
                 self.order.retain(|one| one.number != number);
                 self.ages.retain(|other| *other != number);
-                self.tell_places();
+                self.tell_of_each_other();
                 left.push((number, Order::Exit));
             }
             Order::Open(_)
@@ -224,7 +386,7 @@ impl Windows {
             | Order::Shadow(_)
             | Order::Frame(_)
             | Order::Over(_)
-            | Order::PutAway
+            | Order::Away
             | Order::FullScreen
             | Order::Hide
             | Order::Drag
@@ -236,17 +398,16 @@ impl Windows {
         }
     }
 
-    /// Opens another window, as `new_look` says: like the start, or with the next colour and monster.
-    fn open(&mut self, from: WindowNumber, left: &mut Vec<(WindowNumber, Order)>, now: Instant) {
-        let free = (1..).find(|number| !self.ages.contains(number));
+    /// What is in another window, as `new_look` says: like the start, or with the next colour and monster. None, and said
+    /// so, when there are as many as there may be.
+    fn another(&mut self, from: WindowNumber, now: Instant) -> Option<(WindowNumber, Desk)> {
+        let number = (1..).find(|number| !self.ages.contains(number))?;
         let count = self.order.len();
-        let (Some(desk), Some(number)) = (self.desk_mut(from), free) else {
-            return;
-        };
+        let desk = self.desk_mut(from)?;
         let config = desk.config();
         if count >= config.windows_max {
             desk.say(format!("{count} windows are the most"), now);
-            return;
+            return None;
         }
         let (colours, monsters) = (&config.stack_colours, &config.stack_monsters);
         // The first window has the start theme, so the second one has the first of the lists.
@@ -264,21 +425,16 @@ impl Windows {
         if let Some(fonts) = &self.fonts {
             desk.take_fonts(fonts.another(), now);
         }
+        Some((number, desk))
+    }
+
+    /// Adds a window in front of all others.
+    fn add(&mut self, number: WindowNumber, mut desk: Desk, left: &mut Vec<(WindowNumber, Order)>) {
         info!(number, "new window");
         left.extend(desk.take_orders().into_iter().map(|order| (number, order)));
         self.order.insert(0, window(number, desk));
         self.ages.push(number);
-        self.tell_places();
-    }
-
-    /// Tells each window whether it is the oldest one, and its number when there are others.
-    fn tell_places(&mut self) {
-        let first = self.ages.first().copied();
-        let several = self.order.len() > 1;
-        for one in &mut self.order {
-            one.desk.set_first(Some(one.number) == first);
-            one.desk.name(several.then_some(one.number));
-        }
+        self.tell_of_each_other();
     }
 
     fn close_all(&mut self, save: bool, now: Instant) {

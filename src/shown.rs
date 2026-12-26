@@ -255,7 +255,7 @@ impl Shown {
             Order::Grab(pull, least) => {
                 self.hand = Hand::take(window, (pull, least), &self.pointer);
             }
-            Order::PutAway => window.set_minimized(true),
+            Order::Away => events.hide_application(),
             Order::LetGo => {
                 if self.hand.take().is_some() {
                     self.pointer.give(window);
@@ -279,6 +279,9 @@ impl Shown {
             | Order::Exit
             | Order::NewWindow
             | Order::NextWindow
+            | Order::PutAway
+            | Order::Fetch(_)
+            | Order::Beside(_)
             | Order::Through(_)
             | Order::Quit
             | Order::CloseAll(_) => {}

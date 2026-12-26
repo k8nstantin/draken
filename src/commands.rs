@@ -70,6 +70,8 @@ pub enum Command {
     Close,
     /// End Draken.
     Quit,
+    /// Hide this terminal with all its splits.
+    PutAway,
     /// Hide Draken, as every Mac app does.
     Hide,
     /// A new window.
@@ -137,6 +139,7 @@ fn with_shift(char: char) -> Option<Command> {
         'f' => Command::NextFont,
         'l' => Command::NextBackgroundColour,
         'j' => Command::TurnTerminals,
+        'm' => Command::PutAway,
         '=' | '+' => Command::Larger,
         _ => return None,
     })
@@ -208,7 +211,7 @@ mod tests {
             ('0', Command::ResetLook, None),
             ('e', Command::NextEffects, None),
             ('r', Command::FlipRain, None),
-            ('m', Command::NextMonster, None),
+            ('m', Command::NextMonster, Some(Command::PutAway)),
             ('c', Command::Copy, None),
             ('v', Command::Paste, None),
             ('k', Command::ClearScrollback, None),

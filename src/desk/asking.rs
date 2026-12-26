@@ -17,8 +17,6 @@ use crate::stack::Number;
 pub(super) enum Closes {
     /// The terminal of this shell, and with it all its splits when it is a main one.
     One(Ticket),
-    /// This window with all its terminals.
-    Window,
     /// Every window.
     All,
 }
@@ -49,13 +47,26 @@ impl Desk {
         self.config.ask_save && self.terminals.values().any(|one| one.used)
     }
 
+    /// Whether a terminal is about to close: it is asked about, or its text is being saved.
+    pub(super) fn is_closing(&self, ticket: Ticket) -> bool {
+        let is_in = |what: &Closes| match what {
+            Closes::One(root) => {
+                let one = self.by_ticket(ticket);
+                *root == ticket || one.is_some_and(|(it, _)| self.with_splits(*root).contains(&it))
+            }
+            Closes::All => true,
+        };
+        let closing = self.closing.as_ref().map(|one| &one.what);
+        self.asked.iter().chain(closing).any(is_in)
+    }
+
     /// Asks once for all terminals of all windows.
     pub fn ask_about_all(&mut self, now: Instant) {
         self.ask(Closes::All, now);
     }
 
     /// Closes the main terminal in front with all its splits, as the red button does.
-    pub(super) fn close_front(&mut self, now: Instant) {
+    pub fn close_front(&mut self, now: Instant) {
         let root = self
             .stack
             .front()
@@ -65,15 +76,10 @@ impl Desk {
         }
     }
 
-    /// Closes this window with all its terminals, once it is answered whether their text is saved.
-    pub fn close_window(&mut self, now: Instant) {
-        self.ask(Closes::Window, now);
-    }
-
     /// Closes this window with all its terminals; saves their text before, if that is wanted.
     pub fn close_all(&mut self, save: bool, now: Instant) {
         self.asked.clear();
-        self.begin_closing(Closes::Window, save, now);
+        self.begin_closing(Closes::All, save, now);
     }
 
     /// Asks whether the text is saved before something closes. Where there is nothing to ask it closes at once.
@@ -86,7 +92,6 @@ impl Desk {
             // More than one closes only after a question.
             Closes::One(ticket) if self.with_splits(ticket).len() > 1 => true,
             Closes::One(ticket) => self.config.ask_save && one(ticket),
-            Closes::Window => self.worth_asking(),
             Closes::All => true,
         };
         if worth {
@@ -117,9 +122,7 @@ impl Desk {
     #[must_use]
     pub fn question(&self) -> Option<String> {
         Some(match self.asked.first()? {
-            Closes::Window | Closes::All => {
-                "Save the text of all terminals before they close?".to_owned()
-            }
+            Closes::All => "Save the text of all terminals before they close?".to_owned(),
             Closes::One(ticket) => match self.by_ticket(*ticket) {
                 Some((number, _)) if self.with_splits(*ticket).len() > 1 => {
                     let count = self.with_splits(*ticket).len();
@@ -167,7 +170,7 @@ impl Desk {
     fn begin_closing(&mut self, what: Closes, save: bool, now: Instant) {
         let own = match what {
             Closes::One(ticket) => self.with_splits(ticket),
-            Closes::Window | Closes::All => self.numbers(),
+            Closes::All => self.numbers(),
         };
         let all = self.terminals.iter();
         let left = all
@@ -206,7 +209,7 @@ impl Desk {
                     self.close(number, now);
                 }
             }
-            Closes::Window | Closes::All => self.quit(now),
+            Closes::All => self.quit(now),
         }
     }
 

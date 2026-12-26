@@ -2,6 +2,7 @@
 
 use crate::arrows::Way;
 use crate::grab::Pull;
+use crate::stack::Number;
 use crate::theme::Colour;
 
 /// Something the window has to do.
@@ -18,8 +19,14 @@ pub enum Order {
     /// The clear window over the screen takes this place, in points, and tells the desk with `over_framed`; with none it
     /// goes.
     Over(Option<[f32; 4]>),
-    /// Go into the Dock.
+    /// Hide the terminals of this window: it closes, and another one keeps them. The last window stays, with nothing in it.
     PutAway,
+    /// Everything is hidden: take Draken out of sight until the operator calls it.
+    Away,
+    /// Bring this main terminal from another window. When that one shows it, the two trade places.
+    Fetch(Number),
+    /// Show this main terminal in a window of its own.
+    Beside(Number),
     /// Fill the screen, or stop doing so.
     FullScreen,
     /// Hide Draken.

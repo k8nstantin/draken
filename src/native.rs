@@ -4,7 +4,7 @@
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSApplication, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowButton,
+    NSApplication, NSEvent, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowButton,
     NSWindowCollectionBehavior,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
@@ -147,6 +147,46 @@ impl Native {
                 .setIgnoresMouseEvents(wanted == Mouse::LetThrough);
         }
     }
+}
+
+/// Whether the Mac has Draken hidden now.
+#[must_use]
+pub fn is_hidden() -> bool {
+    MainThreadMarker::new().is_some_and(|main| NSApplication::sharedApplication(main).isHidden())
+}
+
+/// Brings Draken back in front of the other apps.
+pub fn come_forward() {
+    if let Some(main) = MainThreadMarker::new() {
+        let app = NSApplication::sharedApplication(main);
+        app.unhide(None);
+        #[expect(
+            deprecated,
+            reason = "the newer call waits for the other app to give way, and none does here"
+        )]
+        app.activateIgnoringOtherApps(true);
+    }
+}
+
+/// The rooms of all screens that windows may take, in the order in which the Mac counts them, and which of them the mouse
+/// is on.
+#[must_use]
+pub fn rooms() -> (Vec<[f32; 4]>, Option<usize>) {
+    let (Some(main), Some(high)) = (MainThreadMarker::new(), main_height()) else {
+        return (Vec::new(), None);
+    };
+    let mouse = NSEvent::mouseLocation();
+    let all: Vec<(NSRect, NSRect)> = NSScreen::screens(main)
+        .iter()
+        .map(|screen| (screen.frame(), screen.visibleFrame()))
+        .collect();
+    let has_mouse = |(NSRect { origin, size }, _): &(NSRect, NSRect)| {
+        (origin.x..=origin.x + size.width).contains(&mouse.x)
+            && (origin.y..=origin.y + size.height).contains(&mouse.y)
+    };
+    let at = all.iter().position(has_mouse);
+    let rooms = all.iter().filter_map(|(_, room)| from_top(*room, high));
+    (rooms.collect(), at)
 }
 
 /// How high the main screen is, from whose bottom the Mac counts.

@@ -50,7 +50,11 @@ fn each_window_has_its_own_terminals_and_keys() {
     several.cmd('t');
     assert_eq!(several.sent(), ["a", "b", "c", ""]);
     assert_eq!(several.desk(1).order(), [1]);
-    assert_eq!(several.desk(2).order(), [3, 1]);
+    assert_eq!(
+        several.desk(2).order(),
+        [4, 2],
+        "no two have the same number"
+    );
     assert!(several.desk(1).cluster().unwrap().count() == 1);
     // The window behind takes no key and draws nothing until its program prints.
     several.pass(SECOND);
@@ -96,7 +100,7 @@ fn windows_close_one_by_one_and_the_last_one_ends_draken() {
     let notice = several.desk(3).notice().map(str::to_owned);
     assert_eq!(notice.as_deref(), Some("3 windows are the most"));
     let now = several.now;
-    several.desk(2).close_window(now);
+    several.desk(2).close_front(now);
     several.settle();
     assert_eq!(several.windows.order(), [3, 1]);
     let stopped = |several: &Several| {
@@ -229,12 +233,12 @@ fn what_is_remembered_holds_in_every_window() {
 }
 
 #[test]
-fn the_oldest_window_is_the_one_whose_keys_are_remembered() {
+fn the_window_with_the_lowest_terminal_is_the_one_whose_keys_are_remembered() {
     let mut several = Several::new("");
     several.cmd('n');
     several.cmd('n');
     let now = several.now;
-    several.desk(1).close_window(now);
+    several.desk(1).close_front(now);
     several.settle();
     several.cmd('l');
     assert_eq!(
@@ -247,6 +251,13 @@ fn the_oldest_window_is_the_one_whose_keys_are_remembered() {
     several.cmd('l');
     let amber = Some("\"#ffb000\"");
     assert_eq!(remembered(&mut several, "letters").as_deref(), amber);
+    // Terminal 2 takes that with it to the other window.
+    several.cmd('3');
+    assert_eq!(several.desk(3).order(), [2]);
+    several.keys_go_to(3);
+    several.cmd('l');
+    let green = remembered(&mut several, "letters");
+    assert!(green.is_some() && green.as_deref() != amber);
 }
 
 #[test]
@@ -265,7 +276,7 @@ fn the_settings_file_is_read_by_the_window_with_the_keys_and_holds_in_all() {
 }
 
 #[test]
-fn an_agent_in_another_window_calls_with_the_number_of_both() {
+fn an_agent_in_another_window_calls_with_its_number() {
     let mut several = Several::new("");
     several.cmd('n');
     several.cmd('t');
@@ -281,7 +292,7 @@ fn an_agent_in_another_window_calls_with_the_number_of_both() {
     several.pass(SECOND);
     let notices = several.world.state.lock().unwrap().notices.clone();
     assert_eq!(notices.len(), 1);
-    assert!(notices[0].contains("Window 2, terminal 2"), "{notices:?}");
+    assert!(notices[0].contains("Terminal 3 needs you"), "{notices:?}");
     assert!(several.orders.contains(&(2, Order::Attention)));
 }
 

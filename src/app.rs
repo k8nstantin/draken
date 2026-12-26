@@ -7,20 +7,20 @@ use std::time::Instant;
 
 use tracing::{info, warn};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
+use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS};
 use winit::window::{Window, WindowId};
 
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
-use crate::gaps::Watch;
+use crate::gaps::{Call, Watch};
 use crate::grab::{End, LEAST, Pull};
 use crate::hand::{mouse_in, put};
-use crate::input::{button, press};
+use crate::happened::{happened, happened_over, pixels, scale};
 use crate::keys::Mods;
 use crate::log::Log;
-use crate::native::{Mouse, Native};
+use crate::native::{Mouse, Native, come_forward, is_hidden, rooms};
 use crate::outside::{Outside, Wake};
 use crate::pace::Seen;
 use crate::pointer::{Pointer, settle};
@@ -44,6 +44,8 @@ struct App {
     woken: Arc<AtomicBool>,
     /// Hears of the mouse beyond the windows of Draken.
     watch: Watch,
+    /// Hears the call for the terminals while all are hidden.
+    call: Call,
     log: Log,
 }
 
@@ -77,6 +79,7 @@ pub fn run(
         }
     });
     let watch = Watch::new(Arc::clone(&wake));
+    let call = Call::new(Arc::clone(&wake));
     let ways = Ways {
         outside,
         wake,
@@ -88,6 +91,7 @@ pub fn run(
         shown: BTreeMap::new(),
         woken,
         watch,
+        call,
         log,
     };
     events.run_app(&mut app)
@@ -261,6 +265,24 @@ impl App {
         }
     }
 
+    /// While all terminals are hidden, the right button with Cmd calls for them anywhere on the screen.
+    fn mind_call(&mut self) {
+        let is_called = self.call.take();
+        let is_away = |number: &WindowNumber| self.windows.desk(*number).is_some_and(Desk::is_away);
+        let away = self.shown.keys().copied().find(is_away);
+        self.call.want(away.is_some());
+        let Some(number) = away.filter(|_| is_called) else {
+            return;
+        };
+        if let Some(desk) = self.windows.desk_mut(number) {
+            called_from(desk);
+        }
+        come_forward();
+        if let Some(shown) = self.shown.get(&number) {
+            shown.window.focus_window();
+        }
+    }
+
     /// Lets the windows do their turn and sleeps until one wants the next.
     fn turn(&mut self, events: &ActiveEventLoop) {
         self.woken.store(false, Ordering::Release);
@@ -275,6 +297,7 @@ impl App {
             }
         }
         self.mind_gaps();
+        self.mind_call();
         events.set_control_flow(match self.windows.next(now) {
             Some(at) => ControlFlow::WaitUntil(at),
             None => ControlFlow::Wait,
@@ -290,7 +313,18 @@ fn stands(windows: &mut Windows, number: WindowNumber, shown: &Shown) {
     let room = shown.native.as_ref().and_then(Native::room);
     if let (Some(room), Some(desk)) = (room, windows.desk_mut(number)) {
         desk.stands_on(room);
+        desk.know_screens(rooms().0);
     }
+}
+
+/// All terminals are hidden, and the operator has called for them: the drum opens on the screen where the mouse is.
+fn called_from(desk: &mut Desk) {
+    let (rooms, at) = rooms();
+    if let Some(room) = at.and_then(|at| rooms.get(at)) {
+        desk.stands_on(*room);
+    }
+    desk.know_screens(rooms);
+    desk.called();
 }
 
 /// The left top of a window of this size that opens a step beside another one, on a screen with this left, top, width
@@ -315,37 +349,6 @@ fn stepped(
     beside
         .or_else(|| steps([left, top]).find(is_free))
         .unwrap_or(from)
-}
-
-fn wheel(desk: &mut Desk, mods: Mods, delta: MouseScrollDelta, phase: TouchPhase) {
-    let now = Instant::now();
-    let pixels = match delta {
-        MouseScrollDelta::LineDelta(_, lines) => lines * desk.wheel_line(mods),
-        MouseScrollDelta::PixelDelta(PhysicalPosition { y, .. }) => crate::units::narrow(y),
-    };
-    if pixels != 0.0 {
-        desk.wheel(pixels, mods, now);
-    }
-    if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
-        desk.let_go(now);
-    }
-}
-
-fn mouse(desk: &mut Desk, mods: Mods, which: MouseButton, state: ElementState) {
-    let Some(button) = button(which) else { return };
-    let now = Instant::now();
-    match state {
-        ElementState::Pressed => desk.mouse_pressed(button, mods, now),
-        ElementState::Released => desk.mouse_released(button, mods, now),
-    }
-}
-
-fn pixels(size: PhysicalSize<u32>) -> [f32; 2] {
-    [size.width, size.height].map(|side| crate::units::measure(side as usize))
-}
-
-fn scale(window: &Window) -> f32 {
-    crate::units::narrow(window.scale_factor())
 }
 
 impl ApplicationHandler<News> for App {
@@ -378,6 +381,10 @@ impl ApplicationHandler<News> for App {
             }
         } else if let WindowEvent::Focused(focused) = event {
             shown.focused = focused;
+            let desk = self.windows.desk_mut(*number);
+            if let Some(desk) = desk.filter(|desk| focused && desk.is_away() && is_hidden()) {
+                called_from(desk);
+            }
             if shown.seen() == Seen::InFront {
                 shown.told = Seen::InFront;
                 self.windows.seen(*number, Seen::InFront, now);
@@ -404,90 +411,6 @@ impl ApplicationHandler<News> for App {
     fn exiting(&mut self, _: &ActiveEventLoop) {
         // The Mac ends Draken on its own too, from the Dock or when it shuts down.
         self.windows.finish();
-    }
-}
-
-/// Tells a desk what happened in its window over the screen: the keys and the wheel mean the same there.
-fn happened_over(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant) {
-    let Some(over) = &mut shown.over else { return };
-    if let WindowEvent::Focused(focused) = event {
-        over.focused = focused;
-    } else if matches!(
-        event,
-        WindowEvent::Occluded(false) | WindowEvent::RedrawRequested
-    ) {
-        desk.over_spoiled();
-    } else if let WindowEvent::CursorMoved { position, .. } = event {
-        over.at = [position.x, position.y].map(crate::units::narrow);
-    } else if let WindowEvent::MouseInput { state, button, .. } = event {
-        if let (ElementState::Pressed, Some(button)) = (state, crate::input::button(button)) {
-            desk.over_pressed(over.at, button, now);
-            shown.window.focus_window();
-        }
-    } else if matches!(
-        event,
-        WindowEvent::ModifiersChanged(_) | WindowEvent::KeyboardInput { .. }
-    ) || (matches!(event, WindowEvent::MouseWheel { .. }) && desk.drum().is_some())
-    {
-        happened(shown, desk, event, now);
-    }
-}
-
-/// Tells a desk what happened in its window.
-fn happened(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant) {
-    match event {
-        // The size it has by now: when it changed twice the news of the first change is old.
-        WindowEvent::Resized(_) => {
-            if let Some(native) = &shown.native {
-                native.scaled(shown.window.scale_factor());
-            }
-            desk.resized(pixels(shown.window.inner_size()), scale(&shown.window), now);
-        }
-        WindowEvent::RedrawRequested => desk.spoiled(),
-        WindowEvent::CloseRequested => desk.close_window(now),
-        WindowEvent::ModifiersChanged(held) => shown.mods_changed(&held, desk),
-        WindowEvent::KeyboardInput {
-            event,
-            is_synthetic: false,
-            ..
-        } if event.state.is_pressed() => {
-            if let Some(press) = press(&event, shown.mods) {
-                desk.key(&press, now);
-            }
-        }
-        WindowEvent::Ime(Ime::Commit(text)) => desk.text(&text, now),
-        // The event does not say where, so the Mac is asked for the mouse.
-        WindowEvent::DroppedFile(path) => desk.dropped(&path, mouse_in(&shown.window), now),
-        WindowEvent::CursorMoved { position, .. } => {
-            if let Some(hand) = &shown.hand {
-                hand.follow(&shown.window, shown.native.as_ref(), &shown.pointer);
-            }
-            let at = [position.x, position.y].map(crate::units::narrow);
-            desk.mouse_moved(at, shown.mods, now);
-        }
-        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),
-        WindowEvent::CursorLeft { .. } => desk.mouse_left(),
-        WindowEvent::MouseWheel { delta, phase, .. } => wheel(desk, shown.mods, delta, phase),
-        // These ask nothing of a terminal, or were taken before; a new scale comes with a new size.
-        WindowEvent::Focused(_)
-        | WindowEvent::Occluded(_)
-        | WindowEvent::ActivationTokenDone { .. }
-        | WindowEvent::Moved(_)
-        | WindowEvent::Destroyed
-        | WindowEvent::HoveredFile(_)
-        | WindowEvent::HoveredFileCancelled
-        | WindowEvent::KeyboardInput { .. }
-        | WindowEvent::Ime(_)
-        | WindowEvent::CursorEntered { .. }
-        | WindowEvent::PinchGesture { .. }
-        | WindowEvent::PanGesture { .. }
-        | WindowEvent::DoubleTapGesture { .. }
-        | WindowEvent::RotationGesture { .. }
-        | WindowEvent::TouchpadPressure { .. }
-        | WindowEvent::AxisMotion { .. }
-        | WindowEvent::Touch(_)
-        | WindowEvent::ScaleFactorChanged { .. }
-        | WindowEvent::ThemeChanged(_) => {}
     }
 }
 

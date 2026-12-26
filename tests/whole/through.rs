@@ -183,7 +183,11 @@ fn a_window_brings_the_terminal_and_the_split_that_was_clicked() {
     several.keys_go_to(2);
     several.click(at);
     assert_eq!(several.front(), 1);
-    assert_eq!(several.desk(1).current(), Some(2));
+    assert_eq!(
+        several.desk(1).current(),
+        Some(3),
+        "2 is in the other window"
+    );
 }
 
 #[test]
@@ -412,7 +416,7 @@ fn a_window_in_front_that_closes_during_the_click_brings_nothing() {
 
 #[test]
 fn a_split_window_comes_whole_with_the_split_that_was_clicked() {
-    for (x, part) in [(100.0, 1), (924.0, 2), (1_748.0, 3), (100.0, 1)] {
+    for (x, part) in [(100.0, 1), (924.0, 3), (1_748.0, 4), (100.0, 1)] {
         let mut several = clear("");
         several.keys_go_to(1);
         several.cmd('d');

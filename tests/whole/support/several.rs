@@ -13,7 +13,9 @@ use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
-use super::table::{Blocks, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, with_edge};
+use super::table::{
+    Blocks, OTHER_SCREEN, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, with_edge,
+};
 use super::text::screen;
 use super::world::{Strings, World};
 
@@ -27,6 +29,8 @@ pub struct Several {
     pub orders: Vec<(WindowNumber, Order)>,
     /// The last frame each window was given on the screen, in points.
     pub places: BTreeMap<WindowNumber, [f32; 4]>,
+    /// What the window over the screen of each window shows, once it was there.
+    pub over: BTreeMap<WindowNumber, Arc<Mutex<Shown>>>,
     /// Whether the last window has closed.
     pub ended: bool,
     woken: Receiver<()>,
@@ -54,6 +58,7 @@ impl Several {
             now,
             orders: Vec::new(),
             places: BTreeMap::new(),
+            over: BTreeMap::new(),
             ended: false,
             woken,
         };
@@ -71,14 +76,19 @@ impl Several {
     /// One turn, as the app does it: windows open with 80 x 24 cells and take the keys, and close.
     pub fn turn(&mut self) {
         for (number, order) in self.windows.turn(self.now) {
-            if matches!(order, Order::Open(_)) {
+            if let Order::Open(size) = order {
                 let shown = Arc::new(Mutex::new(Shown::default()));
                 self.shown.insert(number, Arc::clone(&shown));
                 let now = self.now;
                 let desk = self.desk(number);
                 desk.stands_on(SCREEN);
-                desk.take_canvas(Box::new(Paper(shown)), [PLACE[2], PLACE[3]], 1.0, now);
-                self.windows.moved(number, [PLACE[0], PLACE[1]]);
+                desk.know_screens(vec![SCREEN, OTHER_SCREEN]);
+                // One that opens for a terminal that runs already has the size of that.
+                let [left, top, wide, high] = PLACE;
+                let size = desk.roots().next().map_or([wide, high], |_| size);
+                desk.take_canvas(Box::new(Paper(shown)), size, 1.0, now);
+                self.places.insert(number, [left, top, size[0], size[1]]);
+                self.windows.moved(number, [left, top]);
                 self.keys_go_to(number);
             } else if let Order::Frame(frame) = order {
                 // The Mac gives the window what is asked for.
@@ -86,6 +96,8 @@ impl Several {
                 self.places.insert(number, frame);
                 self.windows.moved(number, [frame[0], frame[1]]);
                 self.desk(number).framed(frame, now);
+            } else if let Order::Over(over) = order {
+                self.stand_over(number, over);
             } else if order == Order::Exit {
                 self.shown.remove(&number);
                 self.ended = self.windows.order().is_empty();
@@ -99,6 +111,21 @@ impl Several {
                 self.orders.push((number, order));
             }
         }
+    }
+
+    /// The window over the screen of a window stands where it is wanted, or goes.
+    fn stand_over(&mut self, number: WindowNumber, wanted: Option<[f32; 4]>) {
+        let Some([_, _, wide, high]) = wanted else {
+            return;
+        };
+        let now = self.now;
+        if !self.over.contains_key(&number) {
+            let shown = Arc::default();
+            let paper = Box::new(Paper(Arc::clone(&shown)));
+            self.desk(number).take_over(paper);
+            self.over.insert(number, shown);
+        }
+        self.desk(number).over_framed([wide, high], now);
     }
 
     /// The Mac gives the keys to a window: the others hear that they do not have them.

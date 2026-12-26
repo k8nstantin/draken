@@ -323,18 +323,19 @@ fn a_program_that_ends_by_itself_leaves_the_drum_as_it_is() {
 #[test]
 fn the_pictures_are_live_and_stand_on_a_cylinder() {
     let mut table = terminals(5);
-    table.show(0, &["one"]);
+    // The one before the last is one step down.
+    table.show(3, &["one"]);
     table.cmd_wheel(MAIN, -1.0);
     table.pass(SECOND);
     let frame = table.over_frame();
     let stands: Vec<f32> = cards(&frame).iter().map(|(at, _)| *at).collect();
-    assert_eq!(stands, [2.0, -2.0, 1.0, -1.0, 0.0], "the nearest last");
+    assert_eq!(stands, [-2.0, 2.0, -1.0, 1.0, 0.0], "the nearest last");
     let count = |frame: &Frame| {
         let cards = cards(frame);
         letters(quads(frame, cards.last().unwrap().1))
     };
     let before = count(&frame);
-    table.show(0, &["one and more"]);
+    table.show(3, &["one and more"]);
     table.pass(SECOND);
     assert_eq!(count(&table.over_frame()), before + 7, "7 letters more");
 }

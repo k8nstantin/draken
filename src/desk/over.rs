@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use tracing::warn;
 
-use super::Desk;
 use super::turning::Open;
+use super::{Desk, Others};
 use crate::compose::{Dot, Map, Scene, compose_over};
 use crate::frame::{Canvas, Frame};
 use crate::layout::Layout;
@@ -130,8 +130,7 @@ impl Desk {
         self.over.stock = Stock::new(self.config.letter_store_max);
     }
 
-    /// The window over the screen has the frame that was ordered, with this size in pixels. It is drawn at once, so that
-    /// it never shows what was there before.
+    /// The window over the screen has the frame that was ordered, with this size in pixels.
     pub fn over_framed(&mut self, size: [f32; 2], now: Instant) {
         if self.over.ordered.is_none() {
             return;
@@ -141,7 +140,12 @@ impl Desk {
             let [width, height] = size.map(crate::units::whole);
             canvas.resize(width, height);
         }
-        self.paint_over(now);
+        // Without the other windows at hand their pictures would be missing: then the next turn draws it.
+        if self.is_alone() {
+            self.paint_over(&[], now);
+        } else {
+            self.over.changed = true;
+        }
     }
 
     /// The window over the screen is seen again, or has to be drawn again.
@@ -197,19 +201,19 @@ impl Desk {
     }
 
     /// Draws a frame of the window over the screen.
-    pub(super) fn paint_over(&mut self, now: Instant) {
+    pub(super) fn paint_over(&mut self, others: Others<'_>, now: Instant) {
         let Some(size) = self.over.size else {
             return;
         };
         self.over.last = Some(now);
         self.over.changed = false;
         self.over.under_way = self.drum().is_some_and(|drum| drum.moves(now));
-        for number in self.pictured(now) {
+        for number in self.pictured(others, now) {
             if let Some(terminal) = self.terminals.get_mut(&number) {
                 terminal.refresh(now, &self.config);
             }
         }
-        let empty = self.compose_over(size, now);
+        let empty = self.compose_over(size, others, now);
         self.note_empty(empty);
         let frame = std::mem::take(&mut self.over.frame);
         self.show_over(&frame);
@@ -217,14 +221,14 @@ impl Desk {
     }
 
     /// Lays out the frame. Answers how many small screens have no text in it.
-    fn compose_over(&mut self, size: [f32; 2], now: Instant) -> usize {
+    fn compose_over(&mut self, size: [f32; 2], others: Others<'_>, now: Instant) -> usize {
         // Both are given back below: the pictures point at the terminals meanwhile.
         let Some(mut fonts) = self.fonts.take() else {
             return 0;
         };
         let mut stock = std::mem::replace(&mut self.over.stock, Stock::new(0));
         let mut frame = std::mem::take(&mut self.over.frame);
-        let shots = self.shots(now);
+        let shots = self.shots(others, now);
         let scene = Scene {
             config: &self.config,
             layout: self.layout_over(size),

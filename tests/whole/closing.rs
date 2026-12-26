@@ -208,10 +208,15 @@ fn ending_asks_once_for_all_and_saves_what_was_used() {
 }
 
 #[test]
-fn the_red_button_asks_about_its_window() {
+fn the_red_button_closes_the_terminal_that_is_seen_and_then_the_one_behind_it() {
     let mut table = two("");
-    table.desk.close_window(table.now);
+    table.desk.close_front(table.now);
     assert!(table.desk.question().is_some());
+    table.press(Key::Char('N'), "N", Mods::SHIFT);
+    table.settle();
+    assert_eq!(table.desk.order(), [1]);
+    assert!(!table.orders.contains(&Order::Exit));
+    table.desk.close_front(table.now);
     table.press(Key::Char('N'), "N", Mods::SHIFT);
     table.settle();
     assert_eq!(texts(&table), Vec::<String>::new());

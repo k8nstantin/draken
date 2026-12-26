@@ -33,14 +33,14 @@ pub(super) struct Like {
 impl Desk {
     /// Opens the first terminal, once: when the settings, the window and the fonts are all there.
     pub(super) fn open_first(&mut self, now: Instant) {
-        if self.opened && self.ready() && self.tickets == 0 && self.due.exit.is_none() {
+        if self.opened && self.ready() && !self.among.began && self.due.exit.is_none() {
             self.open_terminal(now);
         }
     }
 
     /// The number of a new terminal; says so when there is none left.
     pub(super) fn free_number(&mut self, now: Instant) -> Option<Number> {
-        let free = (1..=Number::MAX).find(|number| !self.terminals.contains_key(number));
+        let free = self.among.numbers.free();
         if free.is_none() {
             self.say(format!("{} terminals are the most", Number::MAX), now);
         }
@@ -59,11 +59,6 @@ impl Desk {
 
     /// Opens a terminal in front of the others. It takes everything over from the selected one.
     pub(super) fn open_terminal(&mut self, now: Instant) {
-        let most = self.config.stack_max;
-        if self.clusters.len() >= most {
-            self.say(format!("{most} terminals are the most"), now);
-            return;
-        }
         let Some(number) = self.free_number(now) else {
             return;
         };
@@ -78,6 +73,7 @@ impl Desk {
         let kept = Kept::new(Cluster::new(number), self.zoom());
         self.clusters.insert(number, kept);
         self.stack.bring(number);
+        self.among.began = true;
         self.open(number, like, now);
     }
 
@@ -92,17 +88,17 @@ impl Desk {
         let look = (like.look, like.print);
         let terminal = Terminal::new((session, 0), String::new(), look, size, now);
         self.terminals.insert(number, terminal);
+        self.among.numbers.note(number, true);
         self.filled = false;
-        self.fit();
         self.arrange();
+        self.fit();
         self.start_shell(number, like.folder, now);
         self.front_changed();
     }
 
     /// Orders a shell for a terminal, in a folder or where Draken was started.
     pub(super) fn start_shell(&mut self, number: Number, folder: Option<String>, now: Instant) {
-        self.tickets += 1;
-        let ticket = self.tickets;
+        let ticket = self.among.numbers.ticket();
         let token = format!("{:016x}{:016x}", (self.ways.chance)(), (self.ways.chance)());
         let keeps = self.keeps();
         let Some(terminal) = self.terminals.get_mut(&number) else {
@@ -153,7 +149,7 @@ impl Desk {
 
     pub(super) fn hear_shells(&mut self, now: Instant) {
         let drawn: Vec<Number> = self.drawn(now).iter().map(|place| place.number).collect();
-        let pictured = self.pictured(now);
+        let pictured = self.pictured(&[], now);
         for number in self.numbers() {
             // One turn takes only so many, so that a program that floods does not keep the window waiting.
             for _ in 0..self.config.events_max {
@@ -165,12 +161,14 @@ impl Desk {
                 let Some(event) = event else { break };
                 self.hear(number, event, now);
             }
+            let is_lent = self.is_lent(number);
             let Some(terminal) = self.terminals.get_mut(&number) else {
                 continue;
             };
             // Output that no frame waits for is left where it is: until it is asked for, it wakes nobody again.
             let (drawn, pictured) = (drawn.contains(&number), pictured.contains(&number));
-            let is_awaited = (drawn && !self.pacing.changed) || (pictured && !self.over.changed);
+            let is_awaited =
+                (drawn && !self.pacing.changed) || (pictured && !self.over.changed) || is_lent;
             if terminal.stale && !is_awaited {
                 continue;
             }
@@ -178,6 +176,9 @@ impl Desk {
                 terminal.heard();
                 self.pacing.changed |= drawn;
                 self.over.changed |= pictured;
+                if is_lent {
+                    self.copy_lent(number, now);
+                }
             }
         }
     }
@@ -306,10 +307,7 @@ impl Desk {
         info!(number, "an agent needs the operator");
         self.orders.push(Order::Attention);
         if self.config.notify {
-            let text = match self.named {
-                Some(window) => format!("Window {window}, terminal {number} {ASKS}."),
-                None => format!("Terminal {number} {ASKS}."),
-            };
+            let text = format!("Terminal {number} {ASKS}.");
             self.give(
                 Job::ShowNotice {
                     title: NAME.to_owned(),
@@ -349,20 +347,26 @@ impl Desk {
         self.terminals.keys().copied().collect()
     }
 
-    /// Closes a terminal, the main one with all its splits; Draken ends with the last one.
+    /// Closes a terminal, the main one with all its splits. The one that was here before comes up, when it is hidden;
+    /// without one the window goes, and with the last terminal Draken ends.
     pub(super) fn close(&mut self, number: Number, now: Instant) {
+        let front = self.stack.front();
         self.let_go_of(number, now);
+        let is_gone = self.stack.front() != front;
         if self.terminals.is_empty() {
             self.quit(now);
+        } else if is_gone && !self.has_next() {
+            self.orders.push(Order::PutAway);
         } else {
-            self.fit();
             self.arrange();
+            self.fit();
             self.front_changed();
         }
     }
 
     pub(super) fn let_go_of(&mut self, number: Number, now: Instant) {
         for gone in self.leave(number) {
+            self.among.numbers.note(gone, false);
             if let Some(terminal) = self.terminals.remove(&gone) {
                 self.see_out(terminal.life, now);
             }

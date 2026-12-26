@@ -622,7 +622,7 @@ fn a_window_behind_comes_to_the_front_with_its_menu() {
     assert_eq!(several.desk(1).sheets().len(), 1);
     several.choose(&Act::Command(RIGHT));
     assert_eq!(several.desk(1).cluster().unwrap().count(), 2);
-    assert_eq!(several.desk(2).order(), [1]);
+    assert_eq!(several.desk(2).order(), [2]);
 }
 
 #[test]

@@ -25,6 +25,8 @@ mod logging;
 #[cfg(test)]
 mod menu;
 #[cfg(test)]
+mod moving;
+#[cfg(test)]
 mod naming;
 #[cfg(test)]
 mod old_lines;

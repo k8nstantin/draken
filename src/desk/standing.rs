@@ -6,6 +6,7 @@ use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Reach};
 use crate::grab::LEAST;
 use crate::layout::{Ground, holds, places};
+use crate::stack::Number;
 use crate::turn::Zoom;
 
 /// The fewest columns and rows that a pulled edge leaves a terminal. constant: with fewer nothing can be read.
@@ -18,6 +19,10 @@ pub(super) struct Kept {
     slid: [f32; 2],
     /// How large the drum is that is opened from here.
     zoom: Zoom,
+    /// How large its places are, in pixels. It keeps that wherever it goes; none before its window has a size.
+    pub(super) place: Option<[f32; 2]>,
+    /// Where the main one stood when it was hidden, in points.
+    pub(super) stood: Option<[f32; 2]>,
 }
 
 impl Kept {
@@ -26,7 +31,22 @@ impl Kept {
             cluster,
             slid: [0.0, 0.0],
             zoom,
+            place: None,
+            stood: None,
         }
+    }
+
+    /// Goes to another window: it has not slid there yet. `place` is what it has when it never got a size of its own.
+    pub(super) fn stay_on_the_way(&mut self, place: [f32; 2]) {
+        self.slid = [0.0, 0.0];
+        self.place = self.place.or(Some(place));
+    }
+
+    /// A point has so many times as many pixels from now on.
+    pub(super) fn scale_by(&mut self, by: f32) {
+        self.place = self
+            .place
+            .map(|place| place.map(|long| (long * by).round().max(1.0)));
     }
 }
 
@@ -47,8 +67,17 @@ pub(super) struct Standing {
     pub(super) screen: Option<[f32; 4]>,
     /// The window waits for the frame that was ordered; until then nothing is drawn.
     pub(super) waits: bool,
-    /// The window has just stopped filling the screen.
+    /// The window has just stopped filling the screen, or opens for a cluster that has its size already.
     shrinks: bool,
+    /// The cluster in front has other places than the one before it.
+    is_new: bool,
+}
+
+impl Standing {
+    /// The window takes the shape of its cluster as soon as it has its first size.
+    pub(super) const fn takes_shape(&mut self) {
+        self.shrinks = true;
+    }
 }
 
 impl Default for Standing {
@@ -62,6 +91,7 @@ impl Default for Standing {
             screen: None,
             waits: false,
             shrinks: false,
+            is_new: false,
         }
     }
 }
@@ -77,6 +107,10 @@ impl Desk {
         self.clusters.get(&self.stack.front()?)
     }
 
+    fn kept_mut(&mut self) -> Option<&mut Kept> {
+        self.clusters.get_mut(&self.stack.front()?)
+    }
+
     /// The cluster in front.
     #[must_use]
     pub fn cluster(&self) -> Option<&Cluster> {
@@ -84,8 +118,7 @@ impl Desk {
     }
 
     pub(super) fn cluster_mut(&mut self) -> Option<&mut Cluster> {
-        let front = self.stack.front()?;
-        self.clusters.get_mut(&front).map(|kept| &mut kept.cluster)
+        self.kept_mut().map(|kept| &mut kept.cluster)
     }
 
     /// How large the drum of the cluster in front is; as at first while there is none.
@@ -95,8 +128,7 @@ impl Desk {
 
     /// Keeps that with the cluster in front.
     pub(super) fn keep_zoom(&mut self, zoom: Zoom) {
-        let front = self.stack.front();
-        if let Some(kept) = front.and_then(|front| self.clusters.get_mut(&front)) {
+        if let Some(kept) = self.kept_mut() {
             kept.zoom = zoom;
         }
     }
@@ -146,12 +178,88 @@ impl Desk {
         self.layout.edge = self.layout.edge_of(wanted, about);
         let edges = 2.0 * self.layout.edge;
         // A hundredth of a pixel more, that a place is not one smaller for the way numbers are kept.
-        self.standing.place = both(self.layout.window, shown, |long, shown| {
+        let place = both(self.layout.window, shown, |long, shown| {
             ((long - edges) / shown + 0.01).floor().max(1.0)
         });
+        let own = self.place_of_front().filter(|_| self.standing.shrinks);
+        self.standing.is_new |= own.is_some();
+        self.standing.place = own.unwrap_or(place);
+        if !self.pointer.filling {
+            let place = self.standing.place;
+            if let Some(kept) = self.kept_mut() {
+                kept.place = Some(place);
+            }
+        }
         self.find_home();
         self.pacing.changed = true;
         self.fit();
+    }
+
+    /// How large the places of the cluster in front are when it does not fill the screen.
+    pub(super) fn place_of_front(&self) -> Option<[f32; 2]> {
+        self.kept()?.place
+    }
+
+    /// How large the places of a cluster are now: the one in front fills a full screen.
+    pub(super) fn place_of(&self, root: Number) -> [f32; 2] {
+        let own = self.clusters.get(&root).and_then(|kept| kept.place);
+        let is_front = self.stack.front() == Some(root);
+        own.filter(|_| !is_front).unwrap_or(self.standing.place)
+    }
+
+    /// The window has the places of the cluster that is in front now. On a full screen that takes those of the screen.
+    fn take_up_places(&mut self) {
+        if self.pointer.filling {
+            return;
+        }
+        let now = self.standing.place;
+        let Some(kept) = self.kept_mut() else {
+            return;
+        };
+        let own = *kept.place.get_or_insert(now);
+        let is_other = own.iter().zip(&now).any(|(own, now)| own != now);
+        self.standing.is_new |= is_other;
+        self.standing.place = own;
+    }
+
+    /// A point has so many times as many pixels from now on: the window is on another screen. The one in front follows
+    /// the window.
+    pub(super) fn scale_places_by(&mut self, by: f32) {
+        for kept in self.clusters.values_mut() {
+            kept.scale_by(by);
+        }
+    }
+
+    /// Notes where the main one of the cluster in front stands, for when it comes back. Those hidden behind it come back
+    /// there too, unless they stood elsewhere last.
+    pub(super) fn note_where_it_stood(&mut self) {
+        let root = self.on_screen(self.place_of_root());
+        for kept in self.clusters.values_mut() {
+            kept.stood.get_or_insert(root);
+        }
+        if let Some(kept) = self.kept_mut() {
+            kept.stood = Some(root);
+        }
+    }
+
+    /// Lets the main one of a cluster stand at a point of the screen.
+    pub(super) fn stand_at(&mut self, root: Number, at: [f32; 2]) {
+        self.standing.home = at;
+        self.standing.is_new = true;
+        if let Some(kept) = self.clusters.get_mut(&root) {
+            kept.slid = [0.0, 0.0];
+        }
+    }
+
+    /// Lets the main one of a cluster stand in the middle of the screen.
+    pub(super) fn stand_in_the_middle(&mut self, root: Number) {
+        let [left, top, wide, high] = self.screen();
+        let place = self.place_of(root).map(|side| side / self.layout.scale);
+        let at = [
+            left + (wide - place[0]) / 2.0,
+            top + (high - place[1]) / 2.0,
+        ];
+        self.stand_at(root, at.map(f32::round));
     }
 
     /// Where a point of the window in pixels is on the screen, in points.
@@ -202,7 +310,9 @@ impl Desk {
         let Some(front) = self.stack.front() else {
             return;
         };
-        let is_alone = !self.is_split() && self.standing.shown == [1.0, 1.0];
+        self.take_up_places();
+        let is_new = std::mem::take(&mut self.standing.is_new);
+        let is_alone = !self.is_split() && self.standing.shown == [1.0, 1.0] && !is_new;
         let (corner, scale) = (self.standing.corner, self.layout.scale);
         let [wide, high] = self.layout.window.map(|side| side / scale);
         let now = [corner[0], corner[1], wide, high];
@@ -260,7 +370,8 @@ impl Desk {
     #[must_use]
     pub fn least(&self) -> [f64; 2] {
         let mut least = [1.0, 1.0];
-        for one in self.terminals.values() {
+        let own = self.cluster().into_iter().flat_map(Cluster::numbers);
+        for one in own.filter_map(|number| self.terminals.get(&number)) {
             let [columns, rows] = FEWEST;
             least = both(
                 least,

@@ -13,11 +13,7 @@ use crate::paste;
 use crate::prompt::without_monster;
 use crate::settings::short;
 use crate::shape::OneOf;
-use crate::stack::Number;
 use crate::terminal::Terminal;
-
-/// The terminal whose look is remembered. constant: the one a window starts with.
-pub(super) const FIRST: Number = 1;
 
 impl Desk {
     /// Does what a command asks for.
@@ -54,7 +50,8 @@ impl Desk {
             Command::TurnPlace => self.turn_place(now),
             Command::TurnTerminals => self.turn_terminals(now),
             Command::Fill => self.flip_filled(),
-            Command::Bring(number) => self.select(number),
+            Command::Bring(number) if self.terminals.contains_key(&number) => self.select(number),
+            Command::Bring(number) => self.take_root(number),
             Command::Copy => self.copy(now),
             Command::Paste => self.read_clipboard(now),
             Command::ClearScrollback => {
@@ -70,6 +67,7 @@ impl Desk {
                 }
             }
             Command::Quit => self.orders.push(Order::Quit),
+            Command::PutAway => self.put_away(now),
             Command::Hide => self.orders.push(Order::Hide),
             Command::NewWindow => self.orders.push(Order::NewWindow),
             Command::NextWindow => self.orders.push(Order::NextWindow),
@@ -122,7 +120,7 @@ impl Desk {
         let size = (terminal.print.points + by).clamp(self.config.size_min, self.config.size_max);
         self.set_size(front, size);
         self.fit();
-        if front == FIRST {
+        if self.is_first(front) {
             self.change("font_size", short(size), now);
         }
         self.say(format!("{size} pt"), now);

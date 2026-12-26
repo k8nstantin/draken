@@ -35,7 +35,8 @@ impl Desk {
             return self.in_view().into_iter().map(place).collect();
         }
         let melt = self.stack.melt(now, self.config.dissolve_settle_ms);
-        let mut places = self.stack.places(melt, self.config.stack_visible);
+        let visible = self.config.stack_visible.min(self.count_behind());
+        let mut places = self.stack.places(melt, visible);
         let solid = |place: &Place| {
             let level = self
                 .terminals
@@ -69,11 +70,14 @@ impl Desk {
         }
     }
 
-    /// Which one is seen at the place of a terminal and how many there are; for a main one, those of the window.
+    /// Which one is seen at the place of a terminal and how many there are; for a main one, all of Draken.
     pub(super) fn count(&self, number: Number) -> Option<String> {
         let (at, all) = if self.clusters.contains_key(&number) {
-            let at = self.clusters.keys().position(|root| *root == number)?;
-            (at, self.clusters.len())
+            let all = self.all_in_order();
+            (
+                all.iter().filter(|other| **other < number).count(),
+                all.len(),
+            )
         } else {
             let place = self.cluster()?.place_of(number)?;
             (place.count_of(number)?, place.ring().len())
@@ -100,8 +104,12 @@ impl Desk {
             }
         }
         self.rain.advance(passed, fresh);
-        self.throw_shadow(&places, now);
-        self.compose(places, now);
+        if self.is_away() {
+            self.paint_nothing();
+        } else {
+            self.throw_shadow(&places, now);
+            self.compose(places, now);
+        }
         let Some(canvas) = &mut self.canvas else {
             return;
         };

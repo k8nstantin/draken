@@ -139,6 +139,8 @@ pub fn with_edge(settings: &str) -> String {
 
 /// The screen of the test, without the menu bar and the Dock, in points.
 pub const SCREEN: [f32; 4] = [0.0, 30.0, 2_560.0, 1_700.0];
+/// Another one, right of it.
+pub const OTHER_SCREEN: [f32; 4] = [2_560.0, 30.0, 1_920.0, 1_000.0];
 /// Where the window opens on it, and how large it is.
 pub const PLACE: [f32; 4] = [860.0, 600.0, 824.0, 532.0];
 

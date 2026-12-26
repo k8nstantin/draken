@@ -11,6 +11,7 @@ mod edging;
 mod ending;
 mod grabbing;
 mod keyboard;
+mod moving;
 mod orders;
 mod over;
 mod painting;
@@ -49,6 +50,8 @@ use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
 use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
+use moving::Among;
+pub use moving::{Cargo, Comes, Others};
 pub use orders::Order;
 use over::Over;
 use pointer::Pointer;
@@ -123,8 +126,6 @@ pub struct Desk {
     trouble: Option<String>,
     /// Whether the other windows have to hear of the settings.
     shares: bool,
-    /// The number of the window, while there are others.
-    named: Option<usize>,
     ways: Ways,
     lanes: Lanes,
     canvas: Option<Box<dyn Canvas>>,
@@ -143,7 +144,7 @@ pub struct Desk {
     /// Whether the selected split fills the window.
     filled: bool,
     leaving: Vec<Leaving>,
-    tickets: u64,
+    among: Among,
     seen: Seen,
     orders: Vec<Order>,
     notice: Option<(String, Instant)>,
@@ -194,6 +195,7 @@ impl Desk {
         config.adopt(&settings.config().0);
         let mut desk = Self::with(self.ways.clone(), settings, config, now);
         desk.known = self.known;
+        desk.among.numbers = self.among.numbers.clone();
         desk.due.check = Some(now + desk.config.config_check_secs);
         desk.order_window();
         desk
@@ -206,7 +208,6 @@ impl Desk {
             opened: false,
             trouble: None,
             shares: false,
-            named: None,
             lanes: start_lanes(&ways, &config),
             ways,
             canvas: None,
@@ -229,7 +230,7 @@ impl Desk {
             standing: Standing::default(),
             filled: false,
             leaving: Vec::new(),
-            tickets: 0,
+            among: Among::default(),
             seen: Seen::InFront,
             orders: Vec::new(),
             notice: None,
@@ -250,11 +251,6 @@ impl Desk {
             cursor: None,
             config,
         }
-    }
-
-    /// Takes the number of its window, or `None` while there is no other.
-    pub const fn name(&mut self, number: Option<usize>) {
-        self.named = number;
     }
 
     /// The measures of the window.
@@ -299,6 +295,7 @@ impl Desk {
     /// The window has another size.
     pub fn resized(&mut self, size: [f32; 2], scale: f32, now: Instant) {
         let same_letters = (self.layout.scale - scale).abs() < f32::EPSILON;
+        self.scale_places_by(scale / self.layout.scale);
         self.layout.scale = scale;
         self.set_window(size);
         if !same_letters {
@@ -330,17 +327,23 @@ impl Desk {
 
     /// One turn: takes what came, does what is due, and draws if it is time.
     pub fn turn(&mut self, now: Instant) {
+        self.turn_among(&[], now);
+    }
+
+    /// One turn beside other windows, whose terminals the drum shows too.
+    pub fn turn_among(&mut self, others: Others<'_>, now: Instant) {
         self.refused = 0;
         self.take_answers(now);
         self.hear_shells(now);
         self.do_what_is_due(now);
         self.keep_light();
+        self.mind_away(now);
         self.mind_over(now);
         if !self.standing.waits && self.frame_at(now).is_some_and(|at| at <= now) {
             self.paint(now);
         }
         if self.over_at(now).is_some_and(|at| at <= now) {
-            self.paint_over(now);
+            self.paint_over(others, now);
         }
     }
 
@@ -429,7 +432,7 @@ impl Desk {
         self.notice.as_ref().map(|(text, _)| text.as_str())
     }
 
-    /// The main terminals from the front to the back.
+    /// The main terminals of this window from the front to the back.
     #[must_use]
     pub fn order(&self) -> &[Number] {
         self.stack.order()

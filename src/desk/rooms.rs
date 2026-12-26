@@ -48,7 +48,10 @@ impl Desk {
             let own = all.find(|place| place.number() == Some(number))?;
             self.place_at(own.at)
         } else {
-            self.place_at(crate::cluster::At::ROOT)
+            // One behind another keeps its own size.
+            let [left, top, ..] = self.place_at(crate::cluster::At::ROOT);
+            let [wide, high] = self.place_of(self.root_of(number)?);
+            [left, top, wide, high]
         };
         Some(self.layout.room(place, cell))
     }
@@ -80,20 +83,26 @@ impl Desk {
         one.map_or(self.own.cell[1], |one| one.print.cell[1])
     }
 
-    /// Gives every terminal the size of a place, seen or not; one that fills the window has the size of that.
+    /// Gives every terminal the size of a place of its cluster, seen or not; one that fills the window has the size of
+    /// that.
     pub(super) fn fit(&mut self) {
         if !self.ready() {
             return;
         }
-        let [wide, high] = self.standing.place;
         let filled = self.current().filter(|_| self.filled);
-        for (number, terminal) in &mut self.terminals {
-            let place = if filled == Some(*number) {
-                self.layout.inside()
-            } else {
-                [0.0, 0.0, wide, high]
-            };
-            terminal.resize(size(&self.layout.room(place, terminal.print.cell)));
+        for root in self.clusters.keys() {
+            let [wide, high] = self.place_of(*root);
+            let own = self.clusters.get(root).into_iter();
+            for number in own.flat_map(|kept| kept.cluster.numbers()) {
+                let place = if filled == Some(number) {
+                    self.layout.inside()
+                } else {
+                    [0.0, 0.0, wide, high]
+                };
+                if let Some(terminal) = self.terminals.get_mut(&number) {
+                    terminal.resize(size(&self.layout.room(place, terminal.print.cell)));
+                }
+            }
         }
         self.pacing.changed = true;
     }
@@ -111,11 +120,11 @@ impl Desk {
             cluster.select(number);
         }
         self.filled = false;
-        self.fit();
         let at = self.cluster().map(Cluster::selected_at);
         if is_other || at.is_some_and(|at| !self.is_in_view(at)) {
             self.arrange();
         }
+        self.fit();
         self.front_changed();
     }
 

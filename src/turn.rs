@@ -42,7 +42,7 @@ const ASIDE: f32 = 1.25; // constant: see `STEP`
 /// What a drum goes through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Through {
-    /// The terminals of the window, each with its splits.
+    /// All terminals of Draken, each with its splits.
     Terminals,
     /// Those at one place of the terminal in front.
     Place(At),
@@ -93,6 +93,8 @@ pub enum Hold {
     Held,
     /// It does not: that one is taken when the drum has rested for a while.
     Free,
+    /// Nothing does, and nothing is taken by itself: the operator called for the drum, and may look around.
+    Open,
 }
 
 /// A picture on the drum.
@@ -198,7 +200,9 @@ impl Drum {
 
     /// Cmd is held from now on, or not.
     pub const fn hold(&mut self, hold: Hold) {
-        self.hold = hold;
+        if !matches!(self.hold, Hold::Open) {
+            self.hold = hold;
+        }
     }
 
     /// Whether letting go of Cmd takes the one in the middle.
@@ -210,7 +214,7 @@ impl Drum {
     /// When it takes the one in the middle by itself.
     #[must_use]
     pub fn takes_at(&self) -> Option<Instant> {
-        (!self.is_held()).then(|| self.since + RESTS)
+        (self.hold == Hold::Free).then(|| self.since + RESTS)
     }
 
     /// Whether it is still on its way.
@@ -294,7 +298,10 @@ impl Drum {
             })
         };
         let mut cards: Vec<Card> = self.ring.iter().enumerate().filter_map(card).collect();
-        cards.sort_by(|one, other| other.away.abs().total_cmp(&one.away.abs()));
+        cards.sort_by(|one, other| {
+            let nearer = other.away.abs().total_cmp(&one.away.abs());
+            nearer.then(one.away.total_cmp(&other.away))
+        });
         cards
     }
 

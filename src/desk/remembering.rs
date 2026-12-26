@@ -5,7 +5,6 @@ use std::time::Instant;
 use toml::Value;
 use tracing::info;
 
-use super::commands::FIRST;
 use super::{Desk, Order};
 use crate::config::Config;
 use crate::lanes::{Job, Known};
@@ -45,11 +44,19 @@ impl Desk {
         self.after_change(&old, now);
     }
 
+    /// Whether the look of a terminal is remembered: that of the first one in the window.
+    pub(super) fn is_first(&self, number: Number) -> bool {
+        self.clusters.keys().next() == Some(&number)
+    }
+
     /// The look of a terminal was changed: its program hears the colours, and that of the first terminal is kept.
     pub(super) fn keep_look(&mut self, number: Number, now: Instant) {
         self.pacing.changed = true;
         self.tell_colours(number);
-        let first = self.terminals.get(&number).filter(|_| number == FIRST);
+        let first = self
+            .terminals
+            .get(&number)
+            .filter(|_| self.is_first(number));
         let Some(look) = first.map(|first| first.look) else {
             return;
         };
@@ -75,7 +82,7 @@ impl Desk {
         self.take_config(&config, now);
     }
 
-    /// Whether what the keys change in this window is remembered: so it is in the oldest one.
+    /// Whether what the keys change in this window is remembered: so it is in the one that has the lowest terminal.
     pub const fn set_first(&mut self, first: bool) {
         self.settings.first = first;
     }
