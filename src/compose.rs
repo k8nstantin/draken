@@ -153,12 +153,24 @@ pub fn compose(
     pen: &mut dyn Pen,
     frame: &mut Frame,
 ) -> Result<(), Full> {
-    frame.quads.clear();
-    frame.halos.clear();
-    frame.layers.clear();
     frame.finish = finish(scene);
     let is_open = |number: &Number| scene.views.iter().any(|view| view.number == *number);
     stock.laid.retain(|number, _| is_open(number));
+    fill(scene, (stock, pen), frame, |composer, layers| {
+        composer.all(layers)
+    })
+}
+
+/// Lets a composer lay out the layers of an empty frame, with the memory of the frame before.
+fn fill(
+    scene: &Scene<'_>,
+    (stock, pen): (&mut Stock, &mut dyn Pen),
+    frame: &mut Frame,
+    lays: impl FnOnce(&mut Composer<'_>, &mut Vec<Layer>) -> Result<(), Full>,
+) -> Result<(), Full> {
+    frame.quads.clear();
+    frame.halos.clear();
+    frame.layers.clear();
     let mut composer = Composer {
         scene,
         store: &mut stock.letters,
@@ -167,7 +179,7 @@ pub fn compose(
         quads: std::mem::take(&mut frame.quads),
         halos: std::mem::take(&mut frame.halos),
     };
-    let done = composer.all(&mut frame.layers);
+    let done = lays(&mut composer, &mut frame.layers);
     frame.quads = composer.quads;
     frame.halos = composer.halos;
     done
@@ -184,9 +196,6 @@ pub fn compose_over(
     pen: &mut dyn Pen,
     frame: &mut Frame,
 ) -> Result<(), Full> {
-    frame.quads.clear();
-    frame.halos.clear();
-    frame.layers.clear();
     frame.finish = Finish {
         scale: scene.layout.scale,
         ..Finish::default()
@@ -196,21 +205,11 @@ pub fn compose_over(
         views.any(|view| view.number == *number)
     };
     stock.laid.retain(|number, _| is_there(number));
-    let mut composer = Composer {
-        scene,
-        store: &mut stock.letters,
-        laid: &mut stock.laid,
-        pen,
-        quads: std::mem::take(&mut frame.quads),
-        halos: Vec::new(),
-    };
-    let done = if shots.is_empty() {
-        map.map_or(Ok(()), |map| composer.map(map, &mut frame.layers))
-    } else {
-        composer.drum(shots, &mut frame.layers)
-    };
-    frame.quads = composer.quads;
-    done
+    fill(scene, (stock, pen), frame, |composer, layers| match map {
+        _ if !shots.is_empty() => composer.drum(shots, layers),
+        Some(map) => composer.map(map, layers),
+        None => Ok(()),
+    })
 }
 
 /// How bright the letters of a terminal are that is so far behind the front.

@@ -35,22 +35,25 @@ impl At {
     /// Where the root stands.
     pub const ROOT: Self = Self { across: 0, down: 0 };
 
-    /// So many places further across and down.
+    /// As much further as another place is from the root.
     #[must_use]
-    pub const fn moved(self, across: i32, down: i32) -> Self {
+    pub const fn moved(self, Self { across, down }: Self) -> Self {
         Self {
             across: self.across + across,
             down: self.down + down,
         }
     }
 
-    const fn next(self, toward: Toward) -> Self {
-        match toward {
-            Toward::Up => self.moved(0, -1),
-            Toward::Down => self.moved(0, 1),
-            Toward::Left => self.moved(-1, 0),
-            Toward::Right => self.moved(1, 0),
-        }
+    /// The place next to it.
+    #[must_use]
+    pub const fn next(self, toward: Toward) -> Self {
+        let (across, down) = match toward {
+            Toward::Up => (0, -1),
+            Toward::Down => (0, 1),
+            Toward::Left => (-1, 0),
+            Toward::Right => (1, 0),
+        };
+        self.moved(Self { across, down })
     }
 
     /// How far another place lies in a direction, when it lies straight that way.
@@ -233,10 +236,10 @@ impl Cluster {
         false
     }
 
-    /// Whether a terminal stands so many places across and down from a place.
+    /// Whether a terminal stands as far from a place as `by` is from the root.
     #[must_use]
-    pub fn stands_from(&self, at: At, across: i32, down: i32) -> bool {
-        self.place(at.moved(across, down)).is_some()
+    pub fn stands_from(&self, at: At, by: At) -> bool {
+        self.place(at.moved(by)).is_some()
     }
 
     /// Whether a terminal stands next to the selected one in this direction.

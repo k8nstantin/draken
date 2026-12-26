@@ -56,9 +56,9 @@ impl Desk {
     fn site(&self, number: Number, room: &Room) -> Site {
         let cluster = self.cluster().filter(|_| self.is_split() && !self.filled);
         let at = cluster.and_then(|one| Some(one.place_of(number)?.at));
-        let stands = |across: i32, down: i32| {
+        let stands = |by: crate::cluster::At| {
             let both = cluster.zip(at);
-            both.is_some_and(|(one, at)| one.stands_from(at, across, down))
+            both.is_some_and(|(one, at)| one.stands_from(at, by))
         };
         Site {
             grounds: self.layout.grounds(room.place, stands),

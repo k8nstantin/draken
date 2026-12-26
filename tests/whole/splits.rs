@@ -716,7 +716,7 @@ fn a_dissolve_leads_to_the_next_terminal_but_not_out_of_a_split_one() {
     assert_eq!(table.desk.order(), [1, 3]);
     assert_eq!(
         table.desk.cluster().unwrap().selected_at(),
-        At::ROOT.moved(1, 0)
+        At::ROOT.next(Toward::Right)
     );
 }
 

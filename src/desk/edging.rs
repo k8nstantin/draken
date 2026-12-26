@@ -35,7 +35,7 @@ impl Desk {
         }
         let cluster = self.cluster()?;
         if self.filled {
-            return self.layout.near(self.layout.inside(), [x, y], |_, _| false);
+            return self.layout.near(self.layout.inside(), [x, y], |_| false);
         }
         let mut all = cluster.places().iter().map(|place| place.at);
         // A place beside the edge of another one takes the mouse itself.
@@ -43,7 +43,7 @@ impl Desk {
             return None;
         }
         all.find_map(|at| {
-            let stands = |across, down| cluster.stands_from(at, across, down);
+            let stands = |by| cluster.stands_from(at, by);
             self.layout.near(self.place_at(at), [x, y], stands)
         })
     }

@@ -109,7 +109,7 @@ CHANGES = [
      "        let (map, [wide, high]) = (self.over.map.as_ref()?, self.over.size?);\n"
      "        let steps = |side: f32| (0..(side / 2.0) as usize).map(|step| step as f32 * 2.0);\n"
      "        let mut all = steps(high).flat_map(|y| steps(wide).map(move |x| [x, y]));\n"
-     "        let [x, y] = all.find(|at| map.at(*at, wide, self.layout.scale) == Some(wanted))?;\n"
+     "        let [x, y] = all.find(|at| map.at(*at, self.layout_over([wide, high])) == Some(wanted))?;\n"
      "        Some([x + 4.0, y + 4.0])\n    }\n\n"
      "    /// The part of the screen that windows may take, in points; the window itself"),
     (COPY / "src/windows.rs", "    fn behind(\n", "    pub fn behind(\n"),

@@ -4,7 +4,7 @@ use super::Composer;
 use crate::cluster::{At, Reach};
 use crate::fire::outline;
 use crate::frame::{Layer, Paint, Quad};
-use crate::layout::{grown, holds, places};
+use crate::layout::{Layout, grown, holds, places};
 use crate::store::Full;
 use crate::theme::Colour;
 use crate::units::measure;
@@ -59,11 +59,11 @@ impl Map {
     }
 
     /// Where a place is on it, in pixels: in the middle of its width.
-    fn place(&self, at: At, wide: f32, scale: f32) -> [f32; 4] {
+    fn place(&self, at: At, Layout { window, scale, .. }: Layout) -> [f32; 4] {
         let Reach { first, last } = self.reach;
         let [one, high] = PLACE;
         let all = places(last.across - first.across + 1) * (one + BETWEEN) - BETWEEN;
-        let left = wide / scale / 2.0 - all / 2.0;
+        let left = window[0] / scale / 2.0 - all / 2.0;
         [
             left + places(at.across - first.across) * (one + BETWEEN),
             AROUND + places(at.down - first.down) * (high + BETWEEN),
@@ -75,8 +75,8 @@ impl Map {
 
     /// The place at a point of it, in pixels.
     #[must_use]
-    pub fn at(&self, point: [f32; 2], wide: f32, scale: f32) -> Option<At> {
-        let near = |at| grown(self.place(at, wide, scale), BETWEEN / 2.0 * scale);
+    pub fn at(&self, point: [f32; 2], layout: Layout) -> Option<At> {
+        let near = |at| grown(self.place(at, layout), BETWEEN / 2.0 * layout.scale);
         let mut all = self.dots.iter().map(|dot| dot.at);
         all.find(|at| holds(near(*at), point))
     }
@@ -94,7 +94,7 @@ impl Composer<'_> {
         self.quads.push(ground);
         outline(whole, scale, main, 140, &mut self.quads);
         for dot in &map.dots {
-            let place = map.place(dot.at, wide, scale);
+            let place = map.place(dot.at, layout);
             // One that is in view is filled a little, the selected one wholly; one out of view is a line alone.
             let is_selected = dot.at == map.selected;
             let solid = match (is_selected, dot.in_view) {
@@ -152,7 +152,12 @@ mod tests {
 
     #[test]
     fn a_point_leads_to_the_place_there_and_to_none_beside_them() {
-        let at = |point| map().at(point, 106.0, 1.0);
+        let layout = Layout {
+            window: [106.0, 71.0],
+            scale: 1.0,
+            edge: 0.0,
+        };
+        let at = |point| map().at(point, layout);
         assert_eq!(
             at([15.0, 15.0]),
             Some(At {

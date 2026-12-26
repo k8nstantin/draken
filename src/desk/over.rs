@@ -156,10 +156,10 @@ impl Desk {
             self.press_on_drum(at, button, now);
             return;
         }
-        let (Some(map), Some([wide, _])) = (&self.over.map, self.over.size) else {
+        let (Some(map), Some(size)) = (&self.over.map, self.over.size) else {
             return;
         };
-        let place = map.at(at, wide, self.layout.scale);
+        let place = map.at(at, self.layout_over(size));
         let cluster = self.cluster();
         let one = place.and_then(|at| cluster?.place(at)?.number());
         if let Some(number) = one.filter(|_| button == Button::Left) {
@@ -185,6 +185,15 @@ impl Desk {
         };
         let after = wait(state, &self.config)?;
         Some(self.over.last.map_or(now, |last| last + after))
+    }
+
+    /// The measures of the window over the screen, when it has this size in pixels.
+    const fn layout_over(&self, size: [f32; 2]) -> Layout {
+        Layout {
+            window: size,
+            scale: self.layout.scale,
+            edge: 0.0,
+        }
     }
 
     /// Draws a frame of the window over the screen.
@@ -218,11 +227,7 @@ impl Desk {
         let shots = self.shots(now);
         let scene = Scene {
             config: &self.config,
-            layout: Layout {
-                window: size,
-                scale: self.layout.scale,
-                edge: 0.0,
-            },
+            layout: self.layout_over(size),
             now,
             time: self.time(now),
             views: Vec::new(),

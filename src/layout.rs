@@ -2,7 +2,7 @@
 
 use crate::bar::Bar;
 use crate::cells::Grid;
-use crate::cluster::{At, Cluster};
+use crate::cluster::{At, Cluster, Toward};
 use crate::curve::seen_at;
 use crate::grab::{End, Near, Pull, edge_at};
 use crate::outside::Spot;
@@ -297,7 +297,7 @@ impl Layout {
         &self,
         place: [f32; 4],
         [x, y]: [f32; 2],
-        stands: impl Fn(i32, i32) -> bool,
+        stands: impl Fn(At) -> bool,
     ) -> Option<Near> {
         let [left, top, width, height] = grown(place, self.edge);
         let at = [x - left, y - top];
@@ -308,9 +308,10 @@ impl Layout {
             End::Last if side[1] => End::Neither,
             End::First | End::Neither | End::Last => end,
         };
+        let is_beside = |toward| stands(At::ROOT.next(toward));
         let pull = Pull {
-            across: free(across, [stands(-1, 0), stands(1, 0)]),
-            down: free(down, [stands(0, -1), stands(0, 1)]),
+            across: free(across, [Toward::Left, Toward::Right].map(is_beside)),
+            down: free(down, [Toward::Up, Toward::Down].map(is_beside)),
         };
         (pull != Pull::WHOLE).then_some(Near { pull, of: place })
     }
@@ -345,13 +346,13 @@ impl Layout {
 
     /// What a terminal at a place has as its ground: the place, and the edge on each side where no other one stands.
     /// Nothing of it lies on the ground of another one, as a clear ground would be darker there. `stands` answers
-    /// whether one stands so many places across and down from it.
+    /// whether one stands as far from it as a place is from the root.
     #[must_use]
-    pub fn grounds(&self, place: [f32; 4], stands: impl Fn(i32, i32) -> bool) -> Vec<[f32; 4]> {
+    pub fn grounds(&self, place: [f32; 4], stands: impl Fn(At) -> bool) -> Vec<[f32; 4]> {
         let ([left, top, width, height], edge) = (place, self.edge);
-        let around = [-1, 0, 1].map(|across| [-1, 0, 1].map(|down| (across, down)));
-        let mut around = around.into_iter().flatten().filter(|one| *one != (0, 0));
-        if !around.any(|(across, down)| stands(across, down)) {
+        let around = [-1, 0, 1].map(|across| [-1, 0, 1].map(|down| At { across, down }));
+        let mut around = around.into_iter().flatten().filter(|by| *by != At::ROOT);
+        if !around.any(&stands) {
             return vec![grown(place, edge)];
         }
         let mut all = vec![place];
@@ -359,22 +360,25 @@ impl Layout {
             return all;
         }
         let (right, bottom) = (left + width, top + height);
-        for (side, from) in [(-1, left - edge), (1, right)] {
-            if !stands(side, 0) {
+        for (side, from) in [(Toward::Left, left - edge), (Toward::Right, right)] {
+            if !stands(At::ROOT.next(side)) {
                 all.push([from, top, edge, height]);
             }
         }
-        for (side, from) in [(-1, top - edge), (1, bottom)] {
-            if stands(0, side) {
+        for (side, from) in [(Toward::Up, top - edge), (Toward::Down, bottom)] {
+            if stands(At::ROOT.next(side)) {
                 continue;
             }
             // Where one stands across the corner its own side lies there; where none does the corner belongs to this one.
-            let end = |across: i32| match (stands(across, side), stands(across, 0)) {
+            let end = |aside: Toward| match (
+                stands(At::ROOT.next(aside).next(side)),
+                stands(At::ROOT.next(aside)),
+            ) {
                 (true, _) => -edge,
                 (false, true) => 0.0,
                 (false, false) => edge,
             };
-            let (first, last) = (end(-1), end(1));
+            let (first, last) = (end(Toward::Left), end(Toward::Right));
             all.push([left - first, from, width + first + last, edge]);
         }
         all
@@ -382,13 +386,13 @@ impl Layout {
 
     /// The thin lines between a place and the next one on its right and below, where one stands.
     #[must_use]
-    pub fn lines(&self, place: [f32; 4], stands: impl Fn(i32, i32) -> bool) -> Vec<[f32; 4]> {
+    pub fn lines(&self, place: [f32; 4], stands: impl Fn(At) -> bool) -> Vec<[f32; 4]> {
         let ([left, top, width, height], thin) = (place, self.scale);
         let on_right = [left + width - thin / 2.0, top, thin, height];
         let below = [left, top + height - thin / 2.0, width, thin];
         let mut all = Vec::with_capacity(2);
-        all.extend(stands(1, 0).then_some(on_right));
-        all.extend(stands(0, 1).then_some(below));
+        all.extend(stands(At::ROOT.next(Toward::Right)).then_some(on_right));
+        all.extend(stands(At::ROOT.next(Toward::Down)).then_some(below));
         all
     }
 
@@ -437,7 +441,7 @@ mod tests {
     }
 
     /// No other one stands beside it.
-    const ALONE: fn(i32, i32) -> bool = |_, _| false;
+    const ALONE: fn(At) -> bool = |_| false;
 
     #[test]
     fn a_window_made_for_so_many_letters_holds_them() {
@@ -507,8 +511,7 @@ mod tests {
     fn only_an_outer_side_is_an_edge() {
         use End::{First, Last, Neither};
         let of = [200.0, 100.0, 400.0, 300.0];
-        let near =
-            |at, stands: fn(i32, i32) -> bool| EDGED.near(of, at, stands).map(|one| one.pull);
+        let near = |at, stands: fn(At) -> bool| EDGED.near(of, at, stands).map(|one| one.pull);
         let pull = |across, down| Some(Pull { across, down });
         // Just beside it on the left, below it, and at the corner on the right at the bottom.
         let (left, below, corner) = ([170.0, 250.0], [400.0, 420.0], [610.0, 410.0]);
@@ -518,7 +521,7 @@ mod tests {
         assert_eq!(near([300.0, 200.0], ALONE), None, "in the place");
         assert_eq!(near([100.0, 200.0], ALONE), None, "far from it");
         // One stands on the right of it.
-        let with_right = |across, down| (across, down) == (1, 0);
+        let with_right = |by| by == At::ROOT.next(Toward::Right);
         assert_eq!(near([610.0, 250.0], with_right), None);
         assert_eq!(near(corner, with_right), pull(Neither, Last));
         assert_eq!(near(left, with_right), pull(First, Neither));
@@ -538,7 +541,7 @@ mod tests {
         let grounds: Vec<_> = ats
             .iter()
             .flat_map(|(across, down)| {
-                let stands = |x, y| ats.contains(&(across + x, down + y));
+                let stands = |by: At| ats.contains(&(across + by.across, down + by.down));
                 EDGED.grounds(place((*across, *down)), stands)
             })
             .collect();
@@ -580,9 +583,9 @@ mod tests {
     #[test]
     fn a_line_lies_where_two_meet() {
         let place = [100.0, 100.0, 200.0, 100.0];
-        let on_right = |across, down| (across, down) == (1, 0);
+        let on_right = |by| by == At::ROOT.next(Toward::Right);
         assert_eq!(EDGED.lines(place, on_right), [[299.0, 100.0, 2.0, 100.0]]);
-        let below = |across, down| (across, down) == (0, 1);
+        let below = |by| by == At::ROOT.next(Toward::Down);
         assert_eq!(EDGED.lines(place, below), [[100.0, 199.0, 200.0, 2.0]]);
         assert!(EDGED.lines(place, ALONE).is_empty());
     }
