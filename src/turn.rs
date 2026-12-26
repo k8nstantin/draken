@@ -364,9 +364,9 @@ mod tests {
     #[test]
     fn the_smallest_drum_of_splits_leaves_that_of_the_terminals_as_it_is() {
         let place = Through::Place(At::ROOT);
-        let small = Zoom::default().smaller(Through::Terminals);
-        assert_eq!(small, Zoom(-1));
-        assert_eq!(small.smaller(place), Zoom(-1), "smaller makes none larger");
+        let small = Zoom(-1).smaller(Through::Terminals);
+        assert_eq!(small, Zoom(-2));
+        assert_eq!(small.smaller(place), Zoom(-2), "smaller makes none larger");
         assert_eq!(small.larger(place), Zoom(1), "the first step is seen");
     }
 
