@@ -5,6 +5,7 @@ use super::{Composer, View};
 use crate::frame::{Paint, Quad};
 use crate::lights;
 use crate::monster::{Spot, draw};
+use crate::mood::ASKS;
 use crate::sheet::shortened;
 use crate::sprites::{HIGH, WIDE};
 use crate::store::Full;
@@ -68,7 +69,7 @@ impl Composer<'_> {
             let calling = scene.calling.as_ref();
             calling.map(|one| (one.ink, one.says.clone()))
         } else {
-            let says = || format!("{}  {}: needs you", view.number, view.title);
+            let says = || format!("{}  {}: {ASKS}", view.number, view.title);
             view.calls.then(|| (view.letters, says()))
         };
         if let Some((ink, says)) = light {

@@ -4,6 +4,9 @@ use std::time::Instant;
 
 use crate::config::Config;
 
+/// What is said of a terminal whose agent asks for the operator.
+pub const ASKS: &str = "needs you";
+
 /// How the monster feels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mood {

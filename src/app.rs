@@ -20,7 +20,7 @@ use crate::hand::{mouse_in, put};
 use crate::input::{button, press};
 use crate::keys::Mods;
 use crate::log::Log;
-use crate::native::Native;
+use crate::native::{Mouse, Native};
 use crate::outside::{Outside, Wake};
 use crate::pace::Seen;
 use crate::pointer::{Pointer, settle};
@@ -193,7 +193,11 @@ impl App {
                     at.is_some_and(|at| !desk.takes(at))
                 });
             if let Some(native) = &mut shown.native {
-                native.let_go_of_mouse(is_over_gap);
+                native.set_mouse(if is_over_gap {
+                    Mouse::LetThrough
+                } else {
+                    Mouse::Taken
+                });
             }
         }
     }

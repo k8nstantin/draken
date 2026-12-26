@@ -246,16 +246,7 @@ impl Desk {
             calling: None,
         };
         let shows = (shots.as_slice(), self.over.map.as_ref());
-        // A full store is emptied, and then it holds what this frame needs, and no more.
-        if compose_over(&scene, shows, &mut stock, &mut *fonts, &mut frame).is_err() {
-            stock.empty();
-            if compose_over(&scene, shows, &mut stock, &mut *fonts, &mut frame).is_err() {
-                warn!(
-                    next = "letters are missing",
-                    "more different letters than letter_store_max"
-                );
-            }
-        }
+        stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));
         let empty = shots.iter().map(|shot| shot.shows.views.len() - shot.texts);
         let empty = empty.sum();
         self.over.stock = stock;

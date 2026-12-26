@@ -3,11 +3,13 @@
 
 use std::collections::HashMap;
 
+use tracing::warn;
+
 use crate::cells::{Cells, Colours, Grid};
 use crate::prompt::Apart;
 use crate::screen::Edition;
 use crate::stack::Number;
-use crate::store::{Cut, Store};
+use crate::store::{Cut, Full, Store};
 
 /// Everything that the quads of a screen follow from.
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +86,21 @@ impl Stock {
         Self {
             letters: Store::new(most),
             laid: HashMap::new(),
+        }
+    }
+
+    /// Composes a frame with what is kept. When it is full it is emptied, and then it holds what this frame needs, and
+    /// no more.
+    pub fn hold(&mut self, mut composes: impl FnMut(&mut Self) -> Result<(), Full>) {
+        if composes(self).is_ok() {
+            return;
+        }
+        self.empty();
+        if composes(self).is_err() {
+            warn!(
+                next = "letters are missing",
+                "more different letters than letter_store_max"
+            );
         }
     }
 

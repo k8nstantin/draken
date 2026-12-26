@@ -9,6 +9,7 @@ use crate::frame::{Layer, Paint, Quad};
 use crate::layout::{Room, grown, places};
 use crate::look::Print;
 use crate::monster::{Spot, draw};
+use crate::mood::ASKS;
 use crate::prompt::live_mark;
 use crate::screen::{Cell, Cursor, Screen};
 use crate::sheet::shortened;
@@ -174,7 +175,7 @@ impl Composer<'_> {
         let to = left + wide - cell[0];
         let row = top + ((high - cell[1]) / 2.0).round();
         let (says, ink) = if shows.calls {
-            ("needs you", Colour::ALARM)
+            (ASKS, Colour::ALARM)
         } else {
             (shows.says.as_str(), view.letters)
         };

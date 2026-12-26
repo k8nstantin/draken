@@ -13,7 +13,7 @@ use crate::config::{MonsterChanges, NAME};
 use crate::kept::bytes;
 use crate::lanes::Job;
 use crate::look::{Level, Look, Print};
-use crate::mood::{Mark, Title, read_title};
+use crate::mood::{ASKS, Mark, Title, read_title};
 use crate::outside::{Gone, Keeps, Shell, ShellEvent, ShellOrder, Size, ToldColours};
 use crate::pace::Seen;
 use crate::shape::OneOf;
@@ -307,8 +307,8 @@ impl Desk {
         self.orders.push(Order::Attention);
         if self.config.notify {
             let text = match self.named {
-                Some(window) => format!("Window {window}, terminal {number} needs you."),
-                None => format!("Terminal {number} needs you."),
+                Some(window) => format!("Window {window}, terminal {number} {ASKS}."),
+                None => format!("Terminal {number} {ASKS}."),
             };
             self.give(
                 Job::ShowNotice {

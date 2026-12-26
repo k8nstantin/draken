@@ -5,6 +5,7 @@ use std::time::Instant;
 use super::Desk;
 use crate::cluster::At;
 use crate::compose::Calling;
+use crate::mood::ASKS;
 use crate::pace::Seen;
 use crate::stack::Number;
 use crate::terminal::Call;
@@ -92,7 +93,7 @@ impl Desk {
         }
         Some(Calling {
             ink: self.terminals.get(&first)?.look.letters,
-            says: format!("{says}: needs you{more}"),
+            says: format!("{says}: {ASKS}{more}"),
         })
     }
 }

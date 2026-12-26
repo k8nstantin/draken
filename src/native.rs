@@ -20,14 +20,30 @@ const BUTTONS: [NSWindowButton; 3] = [
     NSWindowButton::ZoomButton,
 ];
 
+/// Whether the Mac's own buttons are there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Buttons {
+    /// They are, on a full screen: the bar that comes down from the top has them.
+    Shown,
+    /// They are not: Draken paints its own.
+    Hidden,
+}
+
+/// Who gets the mouse over a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mouse {
+    /// The window.
+    Taken,
+    /// What is behind it, the wheel too.
+    LetThrough,
+}
+
 /// A window of the Mac with the layer that its picture is shown on.
 pub struct Native {
     window: Retained<NSWindow>,
     layer: Retained<CAMetalLayer>,
-    /// Whether the mouse goes to what is behind.
-    lets_go: bool,
-    /// Whether the Mac's own buttons are there.
-    has_buttons: bool,
+    mouse: Mouse,
+    buttons: Buttons,
 }
 
 impl Native {
@@ -54,22 +70,22 @@ impl Native {
         let mut native = Self {
             window,
             layer,
-            lets_go: false,
-            has_buttons: true,
+            mouse: Mouse::Taken,
+            buttons: Buttons::Shown,
         };
-        native.show_buttons(false);
+        native.set_buttons(Buttons::Hidden);
         Some(native)
     }
 
-    /// The Mac's own buttons are there on a full screen only, where the bar that comes down from the top has them.
-    pub fn show_buttons(&mut self, shown: bool) {
-        if self.has_buttons == shown {
+    /// Shows or hides the Mac's own buttons.
+    pub fn set_buttons(&mut self, wanted: Buttons) {
+        if self.buttons == wanted {
             return;
         }
-        self.has_buttons = shown;
+        self.buttons = wanted;
         for button in BUTTONS {
             if let Some(button) = self.window.standardWindowButton(button) {
-                button.setHidden(!shown);
+                button.setHidden(wanted == Buttons::Hidden);
             }
         }
     }
@@ -123,11 +139,12 @@ impl Native {
         self.layer.setContentsScale(scale);
     }
 
-    /// Lets go of the mouse, so that clicks and the wheel go to what is behind, or takes it again.
-    pub fn let_go_of_mouse(&mut self, lets_go: bool) {
-        if self.lets_go != lets_go {
-            self.lets_go = lets_go;
-            self.window.setIgnoresMouseEvents(lets_go);
+    /// Lets the mouse through to what is behind, or takes it again.
+    pub fn set_mouse(&mut self, wanted: Mouse) {
+        if self.mouse != wanted {
+            self.mouse = wanted;
+            self.window
+                .setIgnoresMouseEvents(wanted == Mouse::LetThrough);
         }
     }
 }

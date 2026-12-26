@@ -17,7 +17,7 @@ use crate::gpu::window::WindowCanvas;
 use crate::grab::{End, Pull};
 use crate::hand::{Hand, put};
 use crate::keys::Mods;
-use crate::native::Native;
+use crate::native::{Buttons, Mouse, Native};
 use crate::pace::Seen;
 use crate::pointer::Pointer;
 
@@ -73,7 +73,7 @@ impl Overlay {
             // A dot without a colour, which lets the mouse through. Hidden windows are not painted: when it came back its
             // first picture was 50 ms late.
             if let (Some(native), Some([left, top, ..])) = (&mut self.native, self.stands.take()) {
-                native.let_go_of_mouse(true);
+                native.set_mouse(Mouse::LetThrough);
                 native.pull([left, top, 1.0, 1.0]);
             } else {
                 self.window.set_visible(false);
@@ -87,7 +87,7 @@ impl Overlay {
             desk.over_framed(size, Instant::now());
         };
         if let Some(native) = &mut self.native {
-            native.let_go_of_mouse(false);
+            native.set_mouse(Mouse::Taken);
             native.scaled(self.window.scale_factor());
             native.frame(wanted, &mut paints);
             native.show();
@@ -172,7 +172,11 @@ impl Shown {
         let fills = self.window.fullscreen().is_some();
         desk.fills_screen(fills);
         if let Some(native) = &mut self.native {
-            native.show_buttons(fills);
+            native.set_buttons(if fills {
+                Buttons::Shown
+            } else {
+                Buttons::Hidden
+            });
         }
         let wanted = desk.config().option_as_alt;
         if self.option_as_alt != Some(wanted) {

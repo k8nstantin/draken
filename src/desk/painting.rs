@@ -211,16 +211,9 @@ impl Desk {
             near: self.pointer.near,
             calling,
         };
-        // A full store is emptied, and then it holds what this frame needs, and no more.
-        if compose(&scene, &mut self.stock, &mut **fonts, &mut self.frame).is_err() {
-            self.stock.empty();
-            if compose(&scene, &mut self.stock, &mut **fonts, &mut self.frame).is_err() {
-                warn!(
-                    next = "letters are missing",
-                    "more different letters than letter_store_max"
-                );
-            }
-        }
+        let frame = &mut self.frame;
+        self.stock
+            .hold(|stock| compose(&scene, stock, &mut **fonts, frame));
     }
 }
 
