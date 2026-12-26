@@ -9,6 +9,7 @@ pub mod bar;
 pub mod boxes;
 pub mod cells;
 pub mod choices;
+pub mod cluster;
 pub mod commands;
 pub mod compose;
 pub mod config;
