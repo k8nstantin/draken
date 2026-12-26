@@ -80,6 +80,7 @@
     <file>src/windows.rs</file>
     <file>src/hand.rs</file>
     <file>src/gaps.rs</file>
+    <file>src/happened.rs</file>
     <file>src/native.rs</file>
     <file>src/shown.rs</file>
     <file>src/lights.rs</file>
