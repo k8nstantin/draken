@@ -78,6 +78,10 @@
     <file>config.example.toml</file>
     <file>src/stack.rs</file>
     <file>src/stock.rs</file>
+    <file>src/frame.rs</file>
+    <file>src/look.rs</file>
+    <file>src/mood.rs</file>
+    <file>src/terminal.rs</file>
     <file>src/screen.rs</file>
     <file>src/view.rs</file>
     <file>src/lib.rs</file>
