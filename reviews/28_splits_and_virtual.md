@@ -3,7 +3,7 @@
 file: Cargo.lock 4590a24323951aeb2116b5c5ccf130ebf5f2860571ea3af6ebcdf2c39379ec85
 file: Cargo.toml 8bf0de4e1fd6035319b8e623af80746e5fc6c5c390f6d964b71186523d16403b
 file: config.example.toml 82658b599728f239dc2e199482e1f0d0cfea40a50401301fd09613fa79b23803
-file: src/app.rs a67bb9b4dab0ed7e0697db7a8061e2d260661ece15e0b0a89c9ca812a1442fff
+file: src/app.rs 6a4d8ec6793de29acca451766bf8d0af536714c804e4d0bf2d4d16f9458a5e5a
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/cluster.rs 937b8e4f80cbcd7b2c6e850ead5c9b003f8c9d5f69d5ea3a0eb0066eee94b3e0
 file: src/commands.rs 00d9a53459073d7e9f19f9f7f81efd141a3abcbc39b2f2f2e9248e26fee4c9ba
@@ -43,7 +43,7 @@ file: src/desk/timing.rs bbd87d39930f363cb1ed5732a7590805f452fb2d460a1e56c7efef1
 file: src/desk/turning.rs 03db4815c6ae54a3a70b306ed60bc2548b751bb74e066c3e5d524d792d259b6a
 file: src/desk/wheel.rs bf1a3860960c63ef7cd65a9fe94e1ac2adb6e948f1e09ae1406decebe7d66cc0
 file: src/frame.rs 169f41e55e908268686dcac77df0ef1466b682f7113f960f015f55e5ce24e96f
-file: src/gaps.rs c20ac60630fcce547e6e4fe7667737484f10ccc00733b7778a7469baba26b33c
+file: src/gaps.rs 91d55151686bcc8371db6e40285c14ef50be1811b297492483f372655d64ed17
 file: src/gpu/mod.rs 037ecf7c0ac818430238f4a7c701158507dd915bd0efc7660d7ccefd52829b5d
 file: src/gpu/painter.rs f92a3e1be01504ece372cf6e8c5b49c5021bfa21f9718d255f198b1e4a8e8330
 file: src/gpu/picture.rs 6b2b27787177f82fad63b27ccd3c0c41c5f847d4c8d244cdd48f3cb9f5f8704e
@@ -62,7 +62,7 @@ file: src/look.rs 1af3334bd7c7f76ab7e17194c04f6152a4954651568e90f53183a573a925dc
 file: src/mac.rs 9dd13ebda11b9e2d5748e29c4c78985387f633de43f04c5a386f929d3e9b0294
 file: src/menu.rs 9cca4190e126deeb358aa7ecb3d3f8d2eb26d514874061c4a0984e63e801946c
 file: src/mood.rs 931849d4f2a9d099c04678356e7a3e7bf1fa875a10805f2d136e01365c78acbb
-file: src/native.rs 0e235b27be5e7c46a6dead789f8273dd7b1481ac3f92571b7dfabef957f80b61
+file: src/native.rs d566ffa71cb476cb18ee1a90909de42e9d46d756abf9392aca442da496812303
 file: src/outside.rs 7145910174c2b47ba6c578e8589096554d21a78534b7485d53fd46538d68b433
 file: src/pace.rs 3aac608f6331a09c8c4fdfaeefe6dcc07e0b41bf8695e01e76413daf2b6cd13d
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
@@ -123,10 +123,10 @@ file: tools/qa/script.rs a77647d2e1510a0422779137e5d9f5e3834b58efc694cc3eaf04042
 
 - [ok] one-job-per-file: src/cluster.rs:1 the places of a cluster, src/turn.rs:1 the drum as plain numbers, src/desk/over.rs:1 the window over the screen on the desk, src/desk/turning.rs:1 the drum on the desk, src/desk/calling.rs:1 who calls from where nobody looks, src/lights.rs:1 the three buttons, src/gaps.rs:1 the mouse beyond the windows, src/list.rs:1 the numbers and the order of all terminals, src/desk/moving.rs:1 clusters that go from window to window or out of sight, src/happened.rs:1 what the Mac tells of a window, taken out of src/app.rs when that passed the limit, src/native.rs:1 a window as the Mac has it.
 - [ok] decisions-are-pure: src/cluster.rs:327 who steps in, src/layout.rs:102 where the window stands and how far the view slides, src/turn.rs:216 when the drum takes by itself, and src/turn.rs:272 where each picture stands and src/list.rs:53 which one comes first are functions of plain values, each called by a test.
-- [ok] every-effect-behind-a-seam: src/desk/over.rs:262 no database and no network. The window of the Mac gets orders and answers with frames, and the picture goes to a Canvas that tests replace; the calls to the Mac itself stand in src/native.rs:102 and src/gaps.rs:47 and src/native.rs:159 and are tried by hand and by the QA only.
+- [ok] every-effect-behind-a-seam: src/desk/over.rs:262 no database and no network. The window of the Mac gets orders and answers with frames, and the picture goes to a Canvas that tests replace; the calls to the Mac itself stand in src/native.rs:102 and src/gaps.rs:46 and src/native.rs:154 and are tried by hand and by the QA only.
 - [ok] dependencies-point-one-way: src/desk/turning.rs:19 the desk uses the drum, the cluster and the composer; src/cluster.rs:3 the cluster uses only the number of a terminal. A search over all use lines of src found no two modules at the top that use each other.
 - [ok] names-say-what-it-is: src/cluster.rs:327 step_in, src/cluster.rs:9 Toward, src/turn.rs:63 Zoom and src/native.rs:38 Mouse::LetThrough, src/desk/moving.rs:57 Cargo, src/desk/moving.rs:67 Comes and src/desk/orders.rs:29 Order::Beside say it where they are used.
-- [ok] types-say-what-it-is: src/native.rs:34 breach found and fixed: the calls to the Mac's window took a bare true or false, now Mouse and Buttons; src/cluster.rs:251 whether what comes is shown or hidden is src/desk/moving.rs:67 Comes and not a flag; offsets were two numbers side by side, now an At. close_all(false) in src/windows.rs:376 was there before.
+- [ok] types-say-what-it-is: src/native.rs:34 breach found and fixed: the calls to the Mac's window took a bare true or false, now Mouse and Buttons; src/cluster.rs:251 whether what comes is shown or hidden is src/desk/moving.rs:67 Comes and not a flag; offsets were two numbers side by side, now an At. close_all(false) in src/windows.rs:376 was there before. The one bare true that went to the Mac itself, to bring Draken forward, went out with the call by the right button.
 - [ok] no-second-copy: src/compose.rs:174 and src/stock.rs:94 breaches found and fixed: both composers filled a frame, and both windows emptied a full store, in copies. A search for six equal lines in a row finds only two argument lists now.
 - [ok] written-once: src/mood.rs:8 breach found and fixed: the words for a terminal that calls stood in four files. The keys and lines of the menu stand once, src/menu.rs:32.
 - [ok] units-in-the-name: src/turn.rs:16 times are Duration; src/cluster.rs:29 the new integers count places, steps and pictures, and points and pixels are named in the line above each.
@@ -134,12 +134,12 @@ file: tools/qa/script.rs a77647d2e1510a0422779137e5d9f5e3834b58efc694cc3eaf04042
 - [ok] the-release-is-built-for-speed: Cargo.toml:32 fat, one codegen unit, unwind and overflow checks are as before.
 - [ok] errors-are-typed: src/cluster.rs:262 what cannot be done is an Option or an enum; src/desk/over.rs:275 the one error is the Error of the canvas, never compared by its text.
 - [ok] nothing-is-dropped-in-silence: src/desk/turning.rs:462 small screens beyond 25 are drawn without text and counted in the log; src/windows.rs:240 a terminal that cannot move now stays and it is said; src/desk/dropping.rs:34 a drop on a gap, a taken place, the limits and a place with nothing behind it are said on the screen.
-- [ok] secrets-stay-out-of-the-code: src/gaps.rs:47 the change holds no secret; the Mac is asked only for moves of the mouse and, while all are hidden, for the right button, not for keys.
+- [ok] secrets-stay-out-of-the-code: src/gaps.rs:46 the change holds no secret; the Mac is asked only for moves of the mouse, not for its buttons and not for keys.
 - [ok] use-what-the-workspace-holds: Cargo.toml:19 the Mac is called through objc2, which winit brings already; block2 is new by name only and was in the lock file before.
 - [ok] public-names-only: src/native.rs:6 only public calls of objc2, winit and wgpu; no code was copied from another crate.
 - [ok] borrow-before-clone: src/turn.rs:245 the ring is copied only when it changed; src/compose/drum.rs:229 a view is references and numbers; src/compose/drum.rs:322 the cells of a small screen are copied only when it is laid out anew.
 - [ok] a-log-answers-what-happened: src/desk/turning.rs:463 says how many and of how many. src/windows.rs:254 a move names both windows and the terminal, src/desk/moving.rs:283 hiding all is logged. Turning and splitting are gestures of the operator and are not logged, as clicks are not; the shell of a split logs as before.
-- [ok] a-failure-log-says-what-next: src/desk/over.rs:275 the picture, src/shown.rs:52 the window, src/native.rs:61 its Mac side and src/gaps.rs:59 the mouse and src/gaps.rs:117 the call each name the thing and what comes next, and the cause where the Mac gives one.
+- [ok] a-failure-log-says-what-next: src/desk/over.rs:275 the picture, src/shown.rs:52 the window, src/native.rs:61 its Mac side and src/gaps.rs:58 the mouse each name the thing and what comes next, and the cause where the Mac gives one.
 - [ok] logs-hold-no-content: src/desk/turning.rs:463 the fields are counts and errors; no name, folder or text of a terminal is logged.
 - [ok] a-test-for-every-behaviour: tests/whole/splits.rs:61 items 1 and 3, tests/whole/splits.rs:97 2, tests/whole/splits.rs:124 4, tests/whole/splits.rs:144 5 and 6, tests/whole/drum.rs:74 7, tests/whole/drum.rs:110 8, tests/whole/drum.rs:324 9 with its size in tests/whole/drum.rs:173, tests/whole/splits.rs:182 10, tests/whole/drum.rs:433 11, tests/whole/rightclick.rs:171 12, tests/whole/menu.rs:60 13, tests/whole/splits.rs:287 14, tests/whole/drum.rs:375 15, tests/whole/splits.rs:439 16, tests/whole/splits.rs:495 17, tests/whole/splits.rs:369 18, tests/whole/splits.rs:679 19, tests/whole/splits.rs:233 20, tests/whole/splits.rs:248 22, src/lights.rs:80 23, tests/whole/drum.rs:141 24, tests/whole/rightclick.rs:528 25. For the one list: tests/whole/moving.rs:96 26 and 28, tests/whole/moving.rs:205 27, tests/whole/moving.rs:184 the words of 8, tests/whole/moving.rs:159 29, src/turn.rs:453 30, tests/whole/moving.rs:226 31, tests/whole/moving.rs:305 32, tests/whole/moving.rs:337 what comes up after closing. Item 21 is the QA, tools/qa/clusters.rs, which is built and was not run.
 - [ok] a-test-can-fail: tests/whole/drum.rs:173 the code was broken in eleven places in throwaway copies: nine made a test fail at once; the smallest drum and the emptied store did not, so src/turn.rs:381 was corrected and src/stock.rs:119 was written, and both fail now when broken.
@@ -147,7 +147,7 @@ file: tools/qa/script.rs a77647d2e1510a0422779137e5d9f5e3834b58efc694cc3eaf04042
 - [ok] tests-touch-nothing-real: tests/whole/splits.rs:65 the paths under /tmp are only text that a made-up terminal says and are never opened; every shell, window and clock of these tests is made up.
 - [ok] tests-clean-up-after-themselves: tests/whole/drum.rs:21 the new tests make no file, folder or process; the speed tests use the shell of the live tests, which ends with them.
 - [ok] no-test-is-weakened: tests/whole/splits.rs:61 40 tests went or have another name, most of them because the operator changed what they described: splits that share the width and the line between them, monsters in the menu, the menu under a monster, small monsters in the strip. The pull request names each. For the one list the limit of 8 terminals in a window went, as the spec says, the red button closes one terminal, and numbers count through all windows: tests/whole/stack.rs:64. No limit of a speed test was loosened.
-- [ok] say-what-was-tested-and-what-was-not: specs/28_splits_and_virtual.xml:135 the pull request has a part Checked and a part Not checked: the QA was not run, and full screen, a real wheel and a click in a gap were not tried by hand; nor was the call by the Dock and by the right button with Cmd, which only the operator can see.
+- [ok] say-what-was-tested-and-what-was-not: specs/28_splits_and_virtual.xml:135 the pull request has a part Checked and a part Not checked: the QA was not run, and full screen and a click in a gap were not tried by hand. On 2026-12-26 trading places with Cmd and the wheel, hiding and the call by the Dock were tried with real keys and clicks sent by a program, and passed; the operator has not looked at them yet. The call by the right button with Cmd failed in that trial, the Finder's own menu kept the keys, and it is taken out.
 - [ok] done-is-proved: src/list.rs:85 after the last change to the code: patterns 0, format 0, lints 0, tests 0 with 547 passed, and the ten speed tests of the release build 0 with the eleventh, tests/budgets/speed.rs:149, which took 2.7 ms of the 16.6 it may. The ten ran before three small changes: the place in a notice, the call after a click in the drum, and the words of a setting. The advisories were checked before this part, and no library changed since.
 - [ok] nothing-left-behind-in-the-code: src/desk/turning.rs:1 no TODO, debug print or dead code in the diff; every changed path belongs to an item of the spec.
 - [ok] nothing-left-behind-on-the-machine: specs/28_splits_and_virtual.xml:1 left: pictures, logs and scripts in the scratch folder of the session, which the system clears, and the QA copy with its build in target/qa, which git ignores and the QA builds anew. The broken copies are removed.
