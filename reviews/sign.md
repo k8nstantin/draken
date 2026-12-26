@@ -1,7 +1,7 @@
 # Review of sign
 
 file: config.example.toml 82658b599728f239dc2e199482e1f0d0cfea40a50401301fd09613fa79b23803
-file: src/app.rs a67bb9b4dab0ed7e0697db7a8061e2d260661ece15e0b0a89c9ca812a1442fff
+file: src/app.rs 6a4d8ec6793de29acca451766bf8d0af536714c804e4d0bf2d4d16f9458a5e5a
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -53,7 +53,7 @@ file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe79
 file: src/fire.rs ab999aafe6233892eec14d93dabfc9003d7c690d8514f44d84a5a9ed97173ea8
 file: src/frame.rs 169f41e55e908268686dcac77df0ef1466b682f7113f960f015f55e5ce24e96f
 file: src/free.rs e87bc59279677f8b3e6f270195600f766ac237ab40b0f4d2ff0755ad755ab355
-file: src/gaps.rs c20ac60630fcce547e6e4fe7667737484f10ccc00733b7778a7469baba26b33c
+file: src/gaps.rs 91d55151686bcc8371db6e40285c14ef50be1811b297492483f372655d64ed17
 file: src/grab.rs 8dd3302f8b4306b3f16504a7de29590c68662ef454a20c6ec76ea3d6aa340d70
 file: src/halo.rs c2a347cc0f0fe46d0e96d8e8ae4160b8ae620e573a7804d85d78beb463eb122e
 file: src/hand.rs f9d0c9ba4734dc21239690c23e247fc20bf063fdf4ef0fa67d8ab5cb2e72932d
@@ -76,7 +76,7 @@ file: src/menu.rs 9cca4190e126deeb358aa7ecb3d3f8d2eb26d514874061c4a0984e63e80194
 file: src/monster.rs 2d50e895e55694aefaef69a8d14a03d7d7352d7eb727ea100bca3c971f689056
 file: src/mood.rs 931849d4f2a9d099c04678356e7a3e7bf1fa875a10805f2d136e01365c78acbb
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
-file: src/native.rs 0e235b27be5e7c46a6dead789f8273dd7b1481ac3f92571b7dfabef957f80b61
+file: src/native.rs d566ffa71cb476cb18ee1a90909de42e9d46d756abf9392aca442da496812303
 file: src/outside.rs 7145910174c2b47ba6c578e8589096554d21a78534b7485d53fd46538d68b433
 file: src/pace.rs 3aac608f6331a09c8c4fdfaeefe6dcc07e0b41bf8695e01e76413daf2b6cd13d
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
@@ -165,13 +165,13 @@ file: tests/whole/windows.rs 47c04da9755e9836dd06a8316ed1bda027c384a15994a4c5de2
 - [ok] units-in-the-name: src/sign.rs:14 the stays of a letter end in _MS, the step between letters is a Duration, the glow has no unit: it is a multiple; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] errors-are-typed: src/compose/monsters.rs:54 the only error is the existing Full of the letter store, handed on; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] nothing-is-dropped-in-silence: src/cells.rs:339 arrows are left out only when all three are there, and something is drawn in their place; anything else stays letters, by test; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [not here] secrets-stay-out-of-the-code: the change reads, holds and logs no secret; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
+- [not here] secrets-stay-out-of-the-code: the change reads, holds and logs no secret; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only and holds no secret
 - [ok] use-what-the-workspace-holds: src/sign.rs:9 turns, shares, the letters of the rain and the red of a failure are the ones kterm already had; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [not here] public-names-only: no library is newly used, and no code was copied from one; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
+- [not here] public-names-only: no library is newly used, and no code was copied from one; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only: no library is newly used and nothing was copied
 - [ok] borrow-before-clone: src/compose/monsters.rs:140 a sign is an array of three on the stack; the list of arrows is kept with the laid-out screen and filled again; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-log-answers-what-happened: src/desk/remembering.rs:23 the settings in force, glow and sign among them, are logged at the start as before; a frame and a look key write nothing; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [not here] a-failure-log-says-what-next: the change adds no warn and no error line; a script read all 26 warn and error calls again: each has a next; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [not here] logs-hold-no-content: the change adds no log line; issue 22 added three info lines, about the pointer and the edge, without content; issue 11 added none; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
+- [not here] a-failure-log-says-what-next: the change adds no warn and no error line; a script read all 26 warn and error calls again: each has a next; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed one warn line and added none, and a script read all 30 warn and error calls of src on that day: each has a next
+- [not here] logs-hold-no-content: the change adds no log line; issue 22 added three info lines, about the pointer and the edge, without content; issue 11 added none; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 added no log line
 - [ok] a-test-for-every-behaviour: tests/whole/signs.rs:1 tests 1-3 of the spec: src/sign.rs and here; 4, 6-11 here; 5 in tests/whole/typing.rs; 12 in tests/whole/picture.rs; 13 in tests/budgets/speed.rs; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-test-can-fail: tests/whole/signs.rs:144 ten things were broken on purpose in a copy, one at a time, and the tests caught all ten; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] the-failures-are-tested: tests/whole/signs.rs:221 there is no new read or call; a wrong setting is the only thing from outside that can fail here; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md

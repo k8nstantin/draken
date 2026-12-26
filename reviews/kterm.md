@@ -8,7 +8,7 @@ file: macos/Info.plist 41693c068831ddf789284793b20472754bc37964595d766a34ae0a4ed
 file: macos/bundle.sh 2a5a7cd22d5052537f0576603fd4637c833117712ece0bdf6ffe5bdc3976c30e
 file: macos/icon.py 3eaf8d3808d03866f4f509d3486346269a3b473b38a0b67b048b30033b317b65
 file: rust-toolchain.toml 5ab0dff3df2e95ad697f5ab7c81197327abf43e24b416e929ea4a21fd8de839b
-file: src/app.rs a67bb9b4dab0ed7e0697db7a8061e2d260661ece15e0b0a89c9ca812a1442fff
+file: src/app.rs 6a4d8ec6793de29acca451766bf8d0af536714c804e4d0bf2d4d16f9458a5e5a
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -60,7 +60,7 @@ file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe79
 file: src/fire.rs ab999aafe6233892eec14d93dabfc9003d7c690d8514f44d84a5a9ed97173ea8
 file: src/frame.rs 169f41e55e908268686dcac77df0ef1466b682f7113f960f015f55e5ce24e96f
 file: src/free.rs e87bc59279677f8b3e6f270195600f766ac237ab40b0f4d2ff0755ad755ab355
-file: src/gaps.rs c20ac60630fcce547e6e4fe7667737484f10ccc00733b7778a7469baba26b33c
+file: src/gaps.rs 91d55151686bcc8371db6e40285c14ef50be1811b297492483f372655d64ed17
 file: src/gpu/mod.rs 037ecf7c0ac818430238f4a7c701158507dd915bd0efc7660d7ccefd52829b5d
 file: src/gpu/painter.rs f92a3e1be01504ece372cf6e8c5b49c5021bfa21f9718d255f198b1e4a8e8330
 file: src/gpu/picture.rs 6b2b27787177f82fad63b27ccd3c0c41c5f847d4c8d244cdd48f3cb9f5f8704e
@@ -89,7 +89,7 @@ file: src/menu.rs 9cca4190e126deeb358aa7ecb3d3f8d2eb26d514874061c4a0984e63e80194
 file: src/monster.rs 2d50e895e55694aefaef69a8d14a03d7d7352d7eb727ea100bca3c971f689056
 file: src/mood.rs 931849d4f2a9d099c04678356e7a3e7bf1fa875a10805f2d136e01365c78acbb
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
-file: src/native.rs 0e235b27be5e7c46a6dead789f8273dd7b1481ac3f92571b7dfabef957f80b61
+file: src/native.rs d566ffa71cb476cb18ee1a90909de42e9d46d756abf9392aca442da496812303
 file: src/outside.rs 7145910174c2b47ba6c578e8589096554d21a78534b7485d53fd46538d68b433
 file: src/pace.rs 3aac608f6331a09c8c4fdfaeefe6dcc07e0b41bf8695e01e76413daf2b6cd13d
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
@@ -182,7 +182,7 @@ file: tests/whole/windows.rs 47c04da9755e9836dd06a8316ed1bda027c384a15994a4c5de2
 - [ok] every-loop-has-a-bound: src/desk/ending.rs:30 this one ends at the exit time that stop_secs sets; the others end with the quads, cells, layers or open jobs they walk; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] every-wait-has-a-limit: src/lanes.rs:280 no async code; every wait on a file, the clipboard or a shell is made by a helper and given up after helper_timeout_secs, the end after stop_secs; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] batches-not-rows-not-everything: src/desk/shells.rs:119 one turn takes at most events_max events of a terminal, the keeper writes at most 1,000 rows at a time, and a paste is one piece of at most paste_max_bytes; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data; the fixes of issue 11 add no stored data; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
+- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data; the fixes of issue 11 add no stored data; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only and stores nothing
 - [ok] nothing-blocks-the-runtime: src/lanes.rs:200 there is no async code; what stands for it here is the main thread, and every call that may block is done on these helper threads; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] no-lock-across-a-wait: src/engine.rs:269 there is no await; the locks are the terminal's and those of its old lines, always taken in one order, and the main thread holds them only while a screen is copied or scrolled; a script found no await, no tokio and no RwLock in src again; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] faster-is-measured: tests/budgets/speed.rs:37 same tests before and after: main thread 11.8-13.5 ms to 0.7-3.9, key to frame 21-23 ms to 11-13; with all old lines kept 100 MiB take 3.2 s on a calm Mac, against 1.4 s when only 10,000 lines were kept; issues 20, 22 and 11 changed nothing for speed; with issue 11 the 100 MiB took 2.8 s in each of three rounds; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md

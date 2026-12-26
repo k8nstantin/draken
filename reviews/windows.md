@@ -1,7 +1,7 @@
 # Review of windows
 
 file: config.example.toml 82658b599728f239dc2e199482e1f0d0cfea40a50401301fd09613fa79b23803
-file: src/app.rs a67bb9b4dab0ed7e0697db7a8061e2d260661ece15e0b0a89c9ca812a1442fff
+file: src/app.rs 6a4d8ec6793de29acca451766bf8d0af536714c804e4d0bf2d4d16f9458a5e5a
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -53,7 +53,7 @@ file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe79
 file: src/fire.rs ab999aafe6233892eec14d93dabfc9003d7c690d8514f44d84a5a9ed97173ea8
 file: src/frame.rs 169f41e55e908268686dcac77df0ef1466b682f7113f960f015f55e5ce24e96f
 file: src/free.rs e87bc59279677f8b3e6f270195600f766ac237ab40b0f4d2ff0755ad755ab355
-file: src/gaps.rs c20ac60630fcce547e6e4fe7667737484f10ccc00733b7778a7469baba26b33c
+file: src/gaps.rs 91d55151686bcc8371db6e40285c14ef50be1811b297492483f372655d64ed17
 file: src/gpu/mod.rs 037ecf7c0ac818430238f4a7c701158507dd915bd0efc7660d7ccefd52829b5d
 file: src/gpu/painter.rs f92a3e1be01504ece372cf6e8c5b49c5021bfa21f9718d255f198b1e4a8e8330
 file: src/gpu/picture.rs 6b2b27787177f82fad63b27ccd3c0c41c5f847d4c8d244cdd48f3cb9f5f8704e
@@ -82,7 +82,7 @@ file: src/menu.rs 9cca4190e126deeb358aa7ecb3d3f8d2eb26d514874061c4a0984e63e80194
 file: src/monster.rs 2d50e895e55694aefaef69a8d14a03d7d7352d7eb727ea100bca3c971f689056
 file: src/mood.rs 931849d4f2a9d099c04678356e7a3e7bf1fa875a10805f2d136e01365c78acbb
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
-file: src/native.rs 0e235b27be5e7c46a6dead789f8273dd7b1481ac3f92571b7dfabef957f80b61
+file: src/native.rs d566ffa71cb476cb18ee1a90909de42e9d46d756abf9392aca442da496812303
 file: src/outside.rs 7145910174c2b47ba6c578e8589096554d21a78534b7485d53fd46538d68b433
 file: src/pace.rs 3aac608f6331a09c8c4fdfaeefe6dcc07e0b41bf8695e01e76413daf2b6cd13d
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
@@ -176,7 +176,7 @@ file: tests/whole/windows.rs 47c04da9755e9836dd06a8316ed1bda027c384a15994a4c5de2
 - [ok] public-names-only: src/keeper.rs:391 only public functions of alacritty_terminal and cosmic-text are used, nothing is copied from them; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] borrow-before-clone: src/keeper.rs:223 the keeper uses its rows and its text again with every bite; making new rows had cost half of the engine's time and was measured away; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-log-answers-what-happened: src/windows.rs:434 windows and shells that open and close, saves, reasons for lost lines and the parameters in force are logged; frames and keys are not; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
-- [ok] a-failure-log-says-what-next: src/app.rs:129 a script read all 26 warn and error calls: each has a next; three in src/free.rs had none and got one; a script read all 26 warn and error calls again: each has a next; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
+- [ok] a-failure-log-says-what-next: src/app.rs:125 a script read all 26 warn and error calls: each has a next; three in src/free.rs had none and got one; a script read all 26 warn and error calls again: each has a next; the fixes of issue 11 add no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed one warn line and added none, and a script read all 30 warn and error calls of src on that day: each has a next
 - [ok] logs-hold-no-content: src/mac.rs:92 folders, titles, texts and saved names are not logged; tests/whole/logging.rs looks for a word that was typed, shown, pasted and saved; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-test-for-every-behaviour: tests/whole/windows.rs:1 tests 1-2 of the spec: tests/shells/marks.rs and src/mood.rs; 3-6, 9, 27: splits.rs, with the theme of each split as specs/rightclick.md has it; 7, 23: glass.rs; 8, 28: fire.rs; 10: menu.rs; 11-13: closing.rs and src/saving.rs; 14-17: tests/shells/old_lines.rs, src/past.rs and old_lines.rs; 18, 19, 22: windows.rs; 20: through.rs; 21: src/config.rs; 24: src/theme.rs; 25, 26: panel.rs; 29: tests/budgets; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-test-can-fail: tests/whole/through.rs:194 twelve things were broken on purpose in a copy, one at a time: the tests caught nine, three tests were made stronger, and then all twelve were caught; the tests issue 5 added to that file are answered in reviews/5_click_through.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
