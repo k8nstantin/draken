@@ -9,6 +9,7 @@ use draken::mouse::Button;
 use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::theme::Colour;
+use draken::turn::Shows;
 
 use super::support::table::{SCREEN, Table};
 
@@ -45,7 +46,8 @@ fn terminals(count: usize) -> Table {
 }
 
 fn chosen(table: &Table) -> Option<u8> {
-    table.desk.drum().and_then(|drum| drum.chosen())
+    let chosen = table.desk.drum().and_then(|drum| drum.chosen());
+    chosen.and_then(Shows::number)
 }
 
 /// The pictures of a frame: its tilted layers from the back to the front, each with its angle in pictures.

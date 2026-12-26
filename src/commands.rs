@@ -32,6 +32,8 @@ pub enum Command {
     TurnPlace,
     /// Turn through the terminals of the window.
     TurnTerminals,
+    /// Call for the drum of Draken: its front and every terminal of the list.
+    CallDrum,
     /// Let the selected split fill the window, or put it back.
     Fill,
     /// A new terminal in front.
@@ -139,6 +141,7 @@ fn with_shift(char: char) -> Option<Command> {
         'f' => Command::NextFont,
         'l' => Command::NextBackgroundColour,
         'j' => Command::TurnTerminals,
+        'd' => Command::CallDrum,
         'm' => Command::PutAway,
         '=' | '+' => Command::Larger,
         _ => return None,
@@ -200,7 +203,7 @@ mod tests {
                 Some(Command::NextBackgroundColour),
             ),
             ('t', Command::NewTerminal, None),
-            ('d', Command::Split(Toward::Right), None),
+            ('d', Command::Split(Toward::Right), Some(Command::CallDrum)),
             ('b', Command::NewVirtual, None),
             ('j', Command::TurnPlace, Some(Command::TurnTerminals)),
             ('s', Command::Save, None),

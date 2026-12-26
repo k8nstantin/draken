@@ -51,7 +51,12 @@ pub struct Arrows {
 /// with words in letters of this cell. All in pixels. Where the screen has no room beside the picture they stand at its
 /// edge.
 #[must_use]
-pub fn arrows(middle: [f32; 2], [wide, high]: [f32; 2], cell: [f32; 2], across: f32) -> [Arrows; 2] {
+pub fn arrows(
+    middle: [f32; 2],
+    [wide, high]: [f32; 2],
+    cell: [f32; 2],
+    across: f32,
+) -> [Arrows; 2] {
     let side = (ARROW * high).round();
     let words = measure(width(WORDS)) * cell[0];
     let column = side.max(words);

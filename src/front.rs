@@ -225,11 +225,7 @@ mod tests {
     }
 
     fn longest() -> &'static str {
-        PHRASES
-            .iter()
-            .copied()
-            .max_by_key(|one| one.len())
-            .unwrap()
+        PHRASES.iter().copied().max_by_key(|one| one.len()).unwrap()
     }
 
     #[test]
@@ -284,7 +280,10 @@ mod tests {
 
     #[test]
     fn a_chinese_letter_takes_two_cells() {
-        assert_eq!(["A", "大", "师", "孙", " ", "·"].map(width), [1, 2, 2, 2, 1, 1]);
+        assert_eq!(
+            ["A", "大", "师", "孙", " ", "·"].map(width),
+            [1, 2, 2, 2, 1, 1]
+        );
         assert_eq!((width(MASTER), width(SAGE)), (7, 12));
     }
 
@@ -299,7 +298,14 @@ mod tests {
 
     #[test]
     fn the_lines_stand_in_this_order_with_the_phrase_at_half_the_names() {
-        let laid = lay(&says("In war, speed comes first.", "1 terminal · 0 splits · 0 hidden"), [1_750.0, 1_000.0], ASPECT);
+        let laid = lay(
+            &says(
+                "In war, speed comes first.",
+                "1 terminal · 0 splits · 0 hidden",
+            ),
+            [1_750.0, 1_000.0],
+            ASPECT,
+        );
         let lines: Vec<(&str, f32, [f32; 2])> = laid
             .lines
             .iter()
@@ -330,7 +336,11 @@ mod tests {
         for high in [270.0, 360.0, 702.0, 1_143.0] {
             let wide = high * 1.75;
             for text in PHRASES {
-                let laid = lay(&says(text, "255 terminals · 254 splits · 255 hidden"), [wide, high], ASPECT);
+                let laid = lay(
+                    &says(text, "255 terminals · 254 splits · 255 hidden"),
+                    [wide, high],
+                    ASPECT,
+                );
                 let mut last = 0.0;
                 for line in &laid.lines {
                     let [left, top] = line.at;
@@ -352,7 +362,10 @@ mod tests {
     #[test]
     fn the_longest_phrase_takes_two_lines() {
         let laid = lay(&says(longest(), "none"), [630.0, 360.0], ASPECT);
-        let phrase: Vec<&str> = laid.lines[3..5].iter().map(|line| line.text.as_str()).collect();
+        let phrase: Vec<&str> = laid.lines[3..5]
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
         assert_eq!(
             phrase,
             [

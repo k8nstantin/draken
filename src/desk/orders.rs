@@ -27,6 +27,9 @@ pub enum Order {
     Fetch(Number),
     /// Show this main terminal in a window of its own.
     Beside(Number),
+    /// Show this main terminal and hide no other: its window comes to the front when it is displayed, else it gets a
+    /// window of its own where it stood.
+    Show(Number),
     /// Fill the screen, or stop doing so.
     FullScreen,
     /// Hide Draken.

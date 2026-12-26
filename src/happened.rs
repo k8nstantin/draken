@@ -24,10 +24,15 @@ pub fn happened_over(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now
         desk.over_spoiled();
     } else if let WindowEvent::CursorMoved { position, .. } = event {
         over.at = [position.x, position.y].map(crate::units::narrow);
+        desk.over_moved(over.at);
     } else if let WindowEvent::MouseInput { state, button, .. } = event {
-        if let (ElementState::Pressed, Some(button)) = (state, crate::input::button(button)) {
-            desk.over_pressed(over.at, button, now);
-            shown.window.focus_window();
+        match (state, crate::input::button(button)) {
+            (ElementState::Pressed, Some(button)) => {
+                desk.over_pressed(over.at, button, now);
+                shown.window.focus_window();
+            }
+            (ElementState::Released, Some(button)) => desk.over_released(button, now),
+            (ElementState::Pressed | ElementState::Released, None) => {}
         }
     } else if matches!(
         event,

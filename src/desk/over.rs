@@ -228,7 +228,7 @@ impl Desk {
         };
         let mut stock = std::mem::replace(&mut self.over.stock, Stock::new(0));
         let mut frame = std::mem::take(&mut self.over.frame);
-        let shots = self.shots(others, now);
+        let turned = self.turned_drum(others, now);
         let scene = Scene {
             config: &self.config,
             layout: self.layout_over(size),
@@ -249,9 +249,10 @@ impl Desk {
             near: None,
             calling: None,
         };
-        let shows = (shots.as_slice(), self.over.map.as_ref());
+        let shows = (&turned, self.over.map.as_ref());
         stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));
-        let empty = shots.iter().map(|shot| shot.shows.views.len() - shot.texts);
+        let shots = turned.shots.iter();
+        let empty = shots.map(|shot| shot.shows.views().len() - shot.texts);
         let empty = empty.sum();
         self.over.stock = stock;
         self.over.frame = frame;

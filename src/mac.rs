@@ -18,6 +18,9 @@ use crate::prompt::ZSH_PART;
 use crate::saving;
 use crate::shape::OneOf;
 
+/// How many seconds a day has. constant: the calendar.
+const DAY_SECS: u64 = 86_400;
+
 /// The uuid of a new session, of version 7: it begins with the time, and in one run of Draken each is greater than the
 /// one before.
 #[must_use]
@@ -171,6 +174,11 @@ fn write(path: &Path, text: &str) -> Result<(), Error> {
 }
 
 impl Outside for Mac {
+    fn day(&self) -> u64 {
+        let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        since.map_or(0, |since| since.as_secs() / DAY_SECS)
+    }
+
     fn settings_stamp(&self) -> Result<Option<SystemTime>, Error> {
         let path = &self.places.settings;
         match fs::metadata(path).and_then(|about| about.modified()) {

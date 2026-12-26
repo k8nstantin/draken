@@ -7,6 +7,7 @@ use draken::frame::{Frame, Paint};
 use draken::keys::{Key, Mods};
 use draken::outside::Size;
 use draken::pace::Seen;
+use draken::turn::Shows;
 
 use super::support::several::Several;
 use super::support::table::{OTHER_SCREEN, PLACE, SCREEN};
@@ -39,7 +40,11 @@ fn order(several: &mut Several) -> Vec<u8> {
     several.press(Key::Up, "", Mods::CMD);
     let front = several.front();
     let mut all = Vec::new();
-    while let Some(next) = several.desk(front).drum().and_then(|drum| drum.chosen()) {
+    let chosen = |several: &mut Several| {
+        let chosen = several.desk(front).drum().and_then(|drum| drum.chosen());
+        chosen.and_then(Shows::number)
+    };
+    while let Some(next) = chosen(several) {
         if all.contains(&next) {
             break;
         }
@@ -242,16 +247,26 @@ fn with_all_hidden_the_call_opens_the_drum_and_the_taken_one_stands_where_it_sto
     let chosen = |several: &mut Several| several.desk(1).drum().and_then(|drum| drum.chosen());
     assert_eq!(
         chosen(&mut several),
-        Some(2),
-        "the one used last is in the middle"
+        Some(Shows::Front),
+        "the front is in the middle"
     );
     several.pass(5 * SECOND);
-    assert_eq!(chosen(&mut several), Some(2), "nothing is taken by itself");
+    assert_eq!(
+        chosen(&mut several),
+        Some(Shows::Front),
+        "nothing is taken by itself"
+    );
     // None is taken: all stay hidden, and Draken goes again.
     several.press(Key::Escape, "", Mods::NONE);
     assert_eq!(several.orders, [(1, Order::Away)]);
     assert_eq!(shown(&mut several), []);
     call(&mut several);
+    several.press(Key::Down, "", Mods::NONE);
+    assert_eq!(
+        chosen(&mut several),
+        Some(Shows::Terminal(2)),
+        "the one used last comes after the front"
+    );
     several.press(Key::Down, "", Mods::NONE);
     several.press(Key::Return, "", Mods::NONE);
     assert_eq!(shown(&mut several), [(1, 1)]);
@@ -263,15 +278,23 @@ fn with_all_hidden_the_call_opens_the_drum_and_the_taken_one_stands_where_it_sto
 }
 
 #[test]
-fn the_only_one_comes_back_with_the_call_alone() {
+fn the_call_brings_the_drum_for_one_alone_too_and_the_keys_alone_are_no_call() {
     let mut several = Several::new("");
     hide(&mut several);
     assert_eq!(shown(&mut several), []);
     several.windows.seen(1, Seen::Behind, several.now);
     several.keys_go_to(1);
     several.settle();
-    assert_eq!(shown(&mut several), [], "the keys alone are no call");
+    assert!(
+        several.desk(1).drum().is_none(),
+        "the keys alone are no call"
+    );
     call(&mut several);
+    assert_eq!(shown(&mut several), [], "the front is no terminal");
+    let chosen = several.desk(1).drum().and_then(|drum| drum.chosen());
+    assert_eq!(chosen, Some(Shows::Front));
+    several.press(Key::Down, "", Mods::NONE);
+    several.press(Key::Return, "", Mods::NONE);
     assert_eq!(shown(&mut several), [(1, 1)]);
 }
 
@@ -285,6 +308,8 @@ fn one_whose_screen_is_gone_comes_on_the_screen_of_the_mouse() {
     desk.know_screens(vec![SCREEN]);
     desk.stands_on(SCREEN);
     call(&mut several);
+    several.press(Key::Down, "", Mods::NONE);
+    several.press(Key::Return, "", Mods::NONE);
     let [_, _, wide, high] = PLACE;
     let middle = [(2_560.0 - wide) / 2.0, 30.0 + (1_700.0 - high) / 2.0];
     assert_eq!(several.places[&1], [middle[0], middle[1], wide, high]);

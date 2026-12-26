@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
+use draken::keys::{Key, Mods};
 use draken::log::Log;
 use draken::outside::ShellEvent;
 
@@ -47,6 +48,9 @@ fn nothing_the_operator_types_or_sees_is_in_the_log() {
     let book = Book::new("private", 1_000_000);
     let kept = tracing::subscriber::set_default(book.log.subscriber());
     let mut table = Table::new("letters = \"hunter2\"\nhunter2 = = 1");
+    // Nothing of these settings is taken, so Draken begins with the called drum: Return on its front makes a terminal.
+    table.press(Key::Return, "\r", Mods::NONE);
+    table.settle();
     table.type_text("hunter2");
     table.world.state.lock().unwrap().clipboard = Some("hunter2".to_owned());
     table.cmd('v');

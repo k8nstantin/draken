@@ -50,8 +50,7 @@ fn entry(config: &Config, name: &str) -> Entry {
 }
 
 /// Another value than the one it starts with, that this parameter may have.
-fn another(name: &str, control: &Control) -> Value {
-    let start = entry(&Config::default(), name).value;
+fn another(name: &str, control: &Control, start: &str) -> Value {
     match control {
         // These hold each other, and the size of the letters between them.
         _ if name == "size_min" => Value::Float(7.0),
@@ -76,7 +75,7 @@ fn another(name: &str, control: &Control) -> Value {
                 typed(control, &written)
             });
             let [low, high] = ends;
-            if Some(&low) == read(&start).as_ref() {
+            if Some(&low) == read(start).as_ref() {
                 high
             } else {
                 low
@@ -133,8 +132,9 @@ fn every_parameter_can_be_changed_and_put_back_and_refuses_what_it_may_not_be() 
         let name = about.name;
         let mut table = open("edge_points = 16.0");
         table.choose(&Act::Tab(about.tab));
-        let start = entry(&Config::default(), name).value;
-        let wanted = another(name, &about.control);
+        // What is in force is the fallback, but for how Draken starts: the tests begin with a terminal.
+        let start = in_force(&table, name);
+        let wanted = another(name, &about.control, &start);
         change(&mut table, &about, &wanted);
         // It is in force now, or the panel says that it waits.
         let now = in_force(&table, name);

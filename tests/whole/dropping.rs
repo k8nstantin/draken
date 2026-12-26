@@ -195,6 +195,7 @@ fn a_terminal_without_a_running_program_says_so() {
     said(&table, "has ended");
 
     let world = Arc::new(World::default());
+    world.edit("");
     world.goes("start_shell", Goes::Nowhere);
     let mut table = Table::in_world(Arc::clone(&world));
     table.open();

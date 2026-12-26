@@ -117,7 +117,7 @@ impl Live {
         fs::write(
             &places.settings,
             format!(
-                "font_size = 14\nshell = \"{}\"\n{settings}",
+                "font_size = 14\nstart = \"terminal\"\nshell = \"{}\"\n{settings}",
                 program.display()
             ),
         )

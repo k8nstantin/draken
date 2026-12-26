@@ -6,10 +6,11 @@ use std::time::Instant;
 use tracing::{debug, info, warn};
 
 use super::asking::Closes;
+use super::moving::Began;
 use super::standing::Kept;
 use super::{Desk, Leaving, Order};
 use crate::cluster::Cluster;
-use crate::config::{MonsterChanges, NAME};
+use crate::config::{MonsterChanges, NAME, Start};
 use crate::kept::bytes;
 use crate::lanes::Job;
 use crate::look::{Level, Look, Print};
@@ -31,10 +32,18 @@ pub(super) struct Like {
 }
 
 impl Desk {
-    /// Opens the first terminal, once: when the settings, the window and the fonts are all there.
+    /// Begins, once: when the settings, the window and the fonts are all there. The first window of Draken begins as the
+    /// parameter `start` says, with the called drum or with a terminal; a further one with a terminal.
     pub(super) fn open_first(&mut self, now: Instant) {
-        if self.opened && self.ready() && !self.among.began && self.due.exit.is_none() {
-            self.open_terminal(now);
+        if !self.opened || !self.ready() || self.due.exit.is_some() {
+            return;
+        }
+        match (self.among.began, self.config.start) {
+            (Began::Yes, Start::Drum | Start::Terminal) => {}
+            (Began::First, Start::Drum) => self.begin_with_drum(now),
+            (Began::First, Start::Terminal) | (Began::Further, Start::Drum | Start::Terminal) => {
+                self.open_terminal(now);
+            }
         }
     }
 
@@ -73,7 +82,7 @@ impl Desk {
         let kept = Kept::new(Cluster::new(number), self.zoom());
         self.clusters.insert(number, kept);
         self.stack.bring(number);
-        self.among.began = true;
+        self.among.began = Began::Yes;
         self.open(number, like, now);
     }
 

@@ -6,6 +6,7 @@ use crate::cells::{Cells, Colours, Grid, Painter};
 use crate::cluster::Reach;
 use crate::fire::outline;
 use crate::frame::{Layer, Paint, Quad};
+use crate::front::Says;
 use crate::layout::{Room, grown, places};
 use crate::look::Print;
 use crate::monster::{Spot, draw};
@@ -13,6 +14,7 @@ use crate::mood::ASKS;
 use crate::prompt::live_mark;
 use crate::screen::{Cell, Cursor, Screen};
 use crate::sheet::shortened;
+use crate::spin::Arrows;
 use crate::sprites::{HIGH, WIDE};
 use crate::stock::{Laid, Source};
 use crate::store::{Cut, Full};
@@ -57,6 +59,35 @@ pub struct Pictured<'a> {
     pub calls: bool,
 }
 
+/// One side of the drum.
+pub enum Side<'a> {
+    /// Draken itself: the front of the called drum.
+    Front(Says),
+    /// A terminal with its splits, or one alone.
+    Terminal(Pictured<'a>),
+}
+
+impl<'a> Side<'a> {
+    /// The terminals whose screens it shows.
+    #[must_use]
+    pub fn views(&self) -> &[View<'a>] {
+        match self {
+            Self::Front(_) => &[],
+            Self::Terminal(pictured) => &pictured.views,
+        }
+    }
+}
+
+/// The drum as a frame shows it.
+pub struct Turned<'a> {
+    /// Its pictures, the nearest last.
+    pub shots: Vec<Shot<'a>>,
+    /// How far it has come on its flight, from 0 to 1: so dark is the screen behind it.
+    pub come: f32,
+    /// The arrows beside it, when it has them.
+    pub arrows: Option<[Arrows; 2]>,
+}
+
 /// A picture and where it stands.
 pub struct Shot<'a> {
     /// Its place on the cylinder.
@@ -64,48 +95,68 @@ pub struct Shot<'a> {
     /// Its width and height in pixels.
     pub size: [f32; 2],
     /// What it shows.
-    pub shows: Pictured<'a>,
+    pub shows: Side<'a>,
     /// How many of its small screens are drawn with their text; the others are empty.
     pub texts: usize,
 }
 
 impl Composer<'_> {
-    /// The pictures over the darkened screen, the nearest last.
-    pub(super) fn drum(&mut self, shots: &[Shot<'_>], layers: &mut Vec<Layer>) -> Result<(), Full> {
+    /// The pictures over the darkened screen, the nearest last, and the arrows beside them. A picture in flight is laid
+    /// out where it rests, and its layer is shrunk and moved as a whole.
+    pub(super) fn drum(
+        &mut self,
+        turned: &Turned<'_>,
+        layers: &mut Vec<Layer>,
+    ) -> Result<(), Full> {
         let from = self.quads.len();
         let [wide, high] = self.scene.layout.window;
         let (dark, solid) = VEIL;
+        let solid = u8::try_from(whole(f32::from(solid) * turned.come)).unwrap_or(solid);
         let veil = Quad::plain([0.0, 0.0, wide, high], dark, solid, Paint::Always);
         self.quads.push(veil);
         layers.push(self.flat(from));
-        for shot in shots {
+        for shot in &turned.shots {
             let from = self.quads.len();
             self.shot(shot)?;
             let solid = shot.card.solid;
+            let (at, scale, tilt) = shot.card.seen();
             layers.push(Layer {
+                at,
+                scale,
                 letters: solid,
                 presence: solid,
-                tilt: Some(shot.card.tilt),
+                tilt: Some(tilt),
                 ..self.flat(from)
             });
+        }
+        if let Some(arrows) = &turned.arrows {
+            let from = self.quads.len();
+            self.arrows(arrows)?;
+            layers.push(self.flat(from));
         }
         Ok(())
     }
 
+    /// The colour of a picture's frame, and that of its letters: the front has the colour of Draken.
+    fn inks(&self, shows: &Side<'_>) -> Option<(Colour, Colour)> {
+        match shows {
+            Side::Front(_) => Some((self.scene.config.letters, self.scene.config.letters)),
+            Side::Terminal(shows) => {
+                let letters = shows.views.first()?.letters;
+                let ink = if shows.calls { Colour::ALARM } else { letters };
+                Some((ink, letters))
+            }
+        }
+    }
+
     fn shot(&mut self, shot: &Shot<'_>) -> Result<(), Full> {
-        let (shows, scale) = (&shot.shows, self.scene.layout.scale);
-        let Some(first) = shows.views.first() else {
+        let scale = self.scene.layout.scale;
+        let Some((ink, letters)) = self.inks(&shot.shows) else {
             return Ok(());
         };
         let [wide, high] = shot.size;
         let [x, y] = shot.card.tilt.middle;
         let place = [x - wide / 2.0, y - high / 2.0, wide, high].map(f32::round);
-        let [left, top, ..] = place;
-        let ink = if shows.calls {
-            Colour::ALARM
-        } else {
-            first.letters
-        };
         let away = shot.card.away.abs();
         let is_middle = away < 0.5;
         if is_middle {
@@ -116,12 +167,36 @@ impl Composer<'_> {
                 outline(around, thick * scale, ink, light, &mut self.quads);
             }
         }
-        let ground = first.letters.hollow();
+        let ground = letters.hollow();
         self.quads
             .push(Quad::plain(place, ground, 255, Paint::Always));
-        let above = (self.scene.own.cell[1] * HEAD).round();
         let [thick, thin] = FRAME;
-        let free = thick * scale;
+        match &shot.shows {
+            Side::Front(says) => self.front(says, place)?,
+            Side::Terminal(shows) => self.screens(shows, place, shot.texts)?,
+        }
+        let shade = u8::try_from(whole(255.0 * dark(away))).unwrap_or(u8::MAX);
+        if shade > 0 {
+            self.quads
+                .push(Quad::plain(place, Colour::BLACK, shade, Paint::Always));
+        }
+        let line = if is_middle { thick } else { thin } * scale;
+        outline(place, line, ink, 255, &mut self.quads);
+        Ok(())
+    }
+
+    /// The small screens of a terminal in the place of its picture, under their head. Only so many have their text.
+    fn screens(
+        &mut self,
+        shows: &Pictured<'_>,
+        [left, top, wide, high]: [f32; 4],
+        texts: usize,
+    ) -> Result<(), Full> {
+        let Some(first) = shows.views.first() else {
+            return Ok(());
+        };
+        let above = (self.scene.own.cell[1] * HEAD).round();
+        let free = FRAME[0] * self.scene.layout.scale;
         let inner = [
             left + free,
             top + above,
@@ -135,17 +210,9 @@ impl Composer<'_> {
                 }
                 Shape::Alone => last_rows(view, inner),
             };
-            self.small_screen(&small, (index < shot.texts).then_some(rows))?;
+            self.small_screen(&small, (index < texts).then_some(rows))?;
         }
-        self.card_head(shows, first, [left, top, wide, above])?;
-        let shade = u8::try_from(whole(255.0 * dark(away))).unwrap_or(u8::MAX);
-        if shade > 0 {
-            self.quads
-                .push(Quad::plain(place, Colour::BLACK, shade, Paint::Always));
-        }
-        let line = if is_middle { thick } else { thin } * scale;
-        outline(place, line, ink, 255, &mut self.quads);
-        Ok(())
+        self.card_head(shows, first, [left, top, wide, above])
     }
 
     /// The monster, the name, and what is said of it.

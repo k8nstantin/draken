@@ -14,7 +14,7 @@ use crate::list::{Numbers, order};
 use crate::pace::Seen;
 use crate::stack::Number;
 use crate::terminal::{Life, Terminal};
-use crate::turn::Through;
+use crate::turn::{Shows, Through};
 
 /// The other windows, to look at what they have.
 pub type Others<'a> = &'a [&'a Desk];
@@ -31,12 +31,24 @@ pub(super) enum Away {
     Called,
 }
 
+/// How far a window has come since it opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Began {
+    /// It is the first window of Draken, and nothing was in it yet.
+    #[default]
+    First,
+    /// It is a further window, and nothing was in it yet.
+    Further,
+    /// A terminal was here, or the called drum.
+    Yes,
+}
+
 /// What a window has in common with the others, and what it knows of them.
 #[derive(Default)]
 pub(super) struct Among {
     pub(super) numbers: Numbers,
-    /// Whether a terminal was ever here.
-    pub(super) began: bool,
+    /// Whether something was ever here, and which window it is until then.
+    pub(super) began: Began,
     /// The main terminals that were in front here, the last one first.
     before: Vec<Number>,
     /// The main terminals of the other windows.
@@ -211,8 +223,22 @@ impl Desk {
         })
     }
 
+    /// Where a hidden main terminal of this window stood, when that place is still on a screen.
+    #[must_use]
+    pub fn stood(&self, root: Number) -> Option<[f32; 2]> {
+        let at = self.clusters.get(&root)?.stood?;
+        let mut screens = self.among.screens.iter();
+        screens.any(|screen| holds(*screen, at)).then_some(at)
+    }
+
     /// Takes in a main terminal with all its splits, as it was.
     pub fn receive(&mut self, cargo: Cargo, comes: Comes) {
+        self.receive_at(cargo, comes, None);
+    }
+
+    /// Takes in a main terminal with all its splits, as it was. One that is shown stands at that point of the screens,
+    /// when one is given.
+    pub fn receive_at(&mut self, cargo: Cargo, comes: Comes, at: Option<[f32; 2]>) {
         let Cargo {
             root,
             mut kept,
@@ -228,7 +254,7 @@ impl Desk {
         if comes == Comes::InFront {
             kept.stood = None;
         }
-        self.among.began = true;
+        self.among.began = Began::Yes;
         self.clusters.insert(root, kept);
         for (number, mut terminal) in terminals {
             if (self.layout.scale - scale).abs() > f32::EPSILON {
@@ -243,6 +269,9 @@ impl Desk {
         self.filled = false;
         self.stack.bring(root);
         self.open_as_large();
+        if let Some(at) = at {
+            self.stand_at(root, at);
+        }
         self.arrange();
         self.fit();
         self.front_changed();
@@ -310,17 +339,14 @@ impl Desk {
         }
     }
 
-    /// What is due while all are hidden: the drum when Draken is called, and out of sight again when none was taken.
+    /// What is due while all are hidden: the called drum when Draken is called, and out of sight again when none was
+    /// taken.
     pub(super) fn mind_away(&mut self, now: Instant) {
         let is_called = self.among.is_called && self.seen == Seen::InFront;
         match self.among.away {
             Away::Hidden if is_called && self.ready() => {
                 self.among.away = Away::Called;
-                if !self.open_drum_of_all(now)
-                    && let Some(only) = self.stack.front()
-                {
-                    self.come_back(only);
-                }
+                self.call_drum(now);
             }
             Away::Called if self.over.drum.is_none() => {
                 self.among.away = Away::Hidden;
@@ -383,7 +409,7 @@ impl Desk {
     pub(super) fn take_beside(&mut self, now: Instant) {
         let chosen = self.drum().and_then(|drum| {
             let is_root = drum.through() == Through::Terminals;
-            drum.chosen().filter(|_| is_root)
+            drum.chosen().and_then(Shows::number).filter(|_| is_root)
         });
         let Some(root) = chosen else { return };
         self.close_drum(now);

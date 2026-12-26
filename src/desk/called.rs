@@ -1,0 +1,166 @@
+//! The drum that the operator calls for, on the desk: what opens it, the mouse on it, and what is taken from it.
+
+use std::time::Instant;
+
+use super::moving::{Away, Began};
+use super::pointer::Holding;
+use super::turning::Open;
+use super::{Desk, Order};
+use crate::flight::Begins;
+use crate::front::NOT_A_TERMINAL;
+use crate::mouse::Button;
+use crate::spin::{Arrows, arrows, hit};
+use crate::stack::Number;
+use crate::turn::{Drum, Hold, Shows, Through};
+
+/// How far the mouse moves before it drags the drum, in points. constant: a hand that clicks moves less.
+const DRAGS: f32 = 4.0;
+
+/// The mouse while its button is down on a picture of the called drum.
+pub(super) struct Pressed {
+    /// What it went down on.
+    on: Shows,
+    /// Where the drum was moved to last, in pixels: where the button went down, until the drum is dragged.
+    last: [f32; 2],
+    /// Whether it has moved far enough to drag the drum.
+    drags: bool,
+}
+
+impl Desk {
+    /// Opens the called drum: the front in the middle, every terminal of the list after it, flying in to the middle of
+    /// the screen from a place that chance picks.
+    pub(super) fn call_drum(&mut self, now: Instant) {
+        let ring = (Through::Terminals, self.ring(Through::Terminals, true));
+        let Some(mut drum) = Drum::open(ring, Shows::Front, Hold::Open, now) else {
+            return;
+        };
+        drum.fly(Begins::by((self.ways.chance)()), now);
+        self.mouse_left();
+        self.over.changed = true;
+        self.over.drum = Some(Open::new(drum, self.middle_of_screen()));
+    }
+
+    /// The called drum by its key. Not while something covers the terminals or the mouse holds something.
+    pub(super) fn call_drum_by_key(&mut self, now: Instant) {
+        self.close_menu();
+        if !self.covered() && self.pointer.holding == Holding::Nothing {
+            self.call_drum(now);
+        }
+    }
+
+    /// Draken begins with the called drum and no terminal: the window shows nothing until one is asked for.
+    pub(super) fn begin_with_drum(&mut self, now: Instant) {
+        self.among.began = Began::Yes;
+        self.among.away = Away::Called;
+        self.call_drum(now);
+    }
+
+    /// The middle of the screen, in points.
+    pub(super) fn middle_of_screen(&self) -> [f32; 2] {
+        let [left, top, wide, high] = self.screen();
+        [left + wide / 2.0, top + high / 2.0]
+    }
+
+    /// The arrows beside the called drum once it has flown in, in pixels of the window over the screen.
+    pub(super) fn arrows(&self, now: Instant) -> Option<[Arrows; 2]> {
+        let drum = self.drum()?;
+        let stage = self.stage();
+        let rests = drum.is_called() && !drum.flies(now);
+        rests.then(|| {
+            let size = drum.size(&stage);
+            arrows(drum.rests(&stage), size, self.own.cell, stage.screen[0])
+        })
+    }
+
+    /// The left button went down on the called drum, at a point in pixels: an arrow turns it, a picture is held for a
+    /// click or a drag, and beside them it closes.
+    pub(super) fn press_on_called(&mut self, at: [f32; 2], button: Button, now: Instant) {
+        let (stage, both) = (self.stage(), self.arrows(now));
+        let Some(open) = &mut self.over.drum else {
+            return;
+        };
+        let spin = both.and_then(|both| hit(&both, at));
+        let on = open.drum.at(at, &stage, now);
+        match (spin, on) {
+            (Some(_), _) | (None, Some(_)) if button != Button::Left => {}
+            (Some(spin), _) => {
+                open.drum.step(spin.by(), now);
+                self.last_input = now;
+                self.over.changed = true;
+            }
+            (None, Some(on)) => {
+                open.pressed = Some(Pressed {
+                    on,
+                    last: at,
+                    drags: false,
+                });
+            }
+            (None, None) => self.close_drum(now),
+        }
+    }
+
+    /// The mouse moved in the window over the screen, to a point in pixels: with the button down on a picture and more
+    /// than a few points away, it drags the called drum.
+    pub fn over_moved(&mut self, at: [f32; 2]) {
+        let scale = self.layout.scale;
+        let [left, top, wide, high] = self.screen();
+        let Some(open) = &mut self.over.drum else {
+            return;
+        };
+        let Some(pressed) = &mut open.pressed else {
+            return;
+        };
+        let moved = [at[0] - pressed.last[0], at[1] - pressed.last[1]].map(|far| far / scale);
+        pressed.drags |= moved[0].hypot(moved[1]) > DRAGS;
+        if pressed.drags {
+            pressed.last = at;
+            open.middle = [
+                (open.middle[0] + moved[0]).clamp(left, left + wide),
+                (open.middle[1] + moved[1]).clamp(top, top + high),
+            ];
+            self.over.changed = true;
+        }
+    }
+
+    /// The left button came up in the window over the screen: a picture of the called drum that was not dragged is
+    /// taken.
+    pub fn over_released(&mut self, button: Button, now: Instant) {
+        if button != Button::Left {
+            return;
+        }
+        let open = self.over.drum.as_mut();
+        let pressed = open.and_then(|open| open.pressed.take());
+        if let Some(Pressed {
+            on, drags: false, ..
+        }) = pressed
+        {
+            self.take_called(on, now);
+        }
+    }
+
+    /// Takes what a picture of the called drum shows. The front is no terminal: it makes one when the list has none, and
+    /// else stays where it is.
+    pub(super) fn take_called(&mut self, shows: Shows, now: Instant) {
+        self.last_input = now;
+        match shows {
+            Shows::Front if self.clusters.is_empty() && self.is_alone() => {
+                self.open_after_away(now);
+            }
+            Shows::Front => self.say(NOT_A_TERMINAL, now),
+            Shows::Terminal(root) => {
+                self.close_drum(now);
+                self.show_root(root);
+            }
+        }
+    }
+
+    /// Shows a main terminal of the list and hides no other one: here when all are hidden or it is the one of this
+    /// window, else wherever it is, or in a window of its own.
+    fn show_root(&mut self, root: Number) {
+        if self.is_away() || self.shows_root() == Some(root) {
+            self.take_root(root);
+        } else {
+            self.orders.push(Order::Show(root));
+        }
+    }
+}
