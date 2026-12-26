@@ -1,7 +1,7 @@
 //! The bar at the top of each terminal: the three buttons, the small monster, the name and the count.
 
 use super::monsters::Shown;
-use super::{Composer, View};
+use super::{Composer, View, called};
 use crate::frame::{Paint, Quad};
 use crate::lights;
 use crate::monster::{Spot, draw};
@@ -69,7 +69,13 @@ impl Composer<'_> {
             let calling = scene.calling.as_ref();
             calling.map(|one| (one.ink, one.says.clone()))
         } else {
-            let says = || format!("{}  {}: {ASKS}", view.number, view.title);
+            let says = || {
+                format!(
+                    "{}  {}: {ASKS}",
+                    called(view.site.is_split, view.number),
+                    view.title
+                )
+            };
             view.calls.then(|| (view.letters, says()))
         };
         if let Some((ink, says)) = light {

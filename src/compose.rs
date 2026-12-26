@@ -44,6 +44,15 @@ pub struct Site {
     pub count: Option<String>,
     /// Whether the three buttons of the window stand in its bar.
     pub has_lights: bool,
+    /// Whether it is a split; else it is the main one.
+    pub is_split: bool,
+}
+
+/// What a bar calls a terminal: "terminal 1" or "split 2".
+#[must_use]
+pub fn called(is_split: bool, number: Number) -> String {
+    let word = if is_split { "split" } else { "terminal" };
+    format!("{word} {number}")
 }
 
 /// One terminal as it is at this moment.

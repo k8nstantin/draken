@@ -232,7 +232,7 @@ fn a_click_on_a_picture_takes_it_and_one_beside_them_takes_none() {
     table.pass(SECOND);
     table.desk.let_go_of_cmd();
     table.click_over([middle[0], middle[1] + 330.0]);
-    assert_eq!(table.desk.current(), Some(2), "the one that was clicked");
+    assert_eq!(table.desk.current(), Some(3), "the one that was clicked");
     // The right button takes nothing.
     table.cmd('j');
     table.desk.over_pressed(middle, Button::Right, table.now);
@@ -328,7 +328,7 @@ fn the_pictures_are_live_and_stand_on_a_cylinder() {
     table.pass(SECOND);
     let frame = table.over_frame();
     let stands: Vec<f32> = cards(&frame).iter().map(|(at, _)| *at).collect();
-    assert_eq!(stands, [-2.0, 2.0, -1.0, 1.0, 0.0], "the nearest last");
+    assert_eq!(stands, [2.0, -2.0, 1.0, -1.0, 0.0], "the nearest last");
     let count = |frame: &Frame| {
         let cards = cards(frame);
         letters(quads(frame, cards.last().unwrap().1))
@@ -349,10 +349,10 @@ fn the_picture_of_a_terminal_is_its_cluster_with_its_words() {
     table.pass(SECOND);
     let frame = table.over_frame();
     let cards = cards(&frame);
-    // Two terminals: the other one stands above and below.
+    // Two terminals: the other one stands there once.
     assert_eq!(
         cards.iter().map(|(at, _)| *at).collect::<Vec<_>>(),
-        [-1.0, 1.0, 0.0]
+        [-1.0, 0.0]
     );
     let middle = quads(&frame, cards.last().unwrap().1);
     let dark = table.desk.terminal(1).unwrap().look.background;
@@ -402,7 +402,7 @@ fn one_that_calls_says_so_in_its_picture_and_in_the_bar_of_the_selected_one() {
     let frame = table.over_frame();
     let is_red =
         |(_, layer): &&(f32, &Layer)| quads(&frame, layer).iter().any(|quad| quad.ink == alarm);
-    assert_eq!(cards(&frame).iter().filter(is_red).count(), 3);
+    assert_eq!(cards(&frame).iter().filter(is_red).count(), 2, "both call");
     table.press(Key::Escape, "", Mods::CMD);
     // The click on the bar of the selected one brings the one that called.
     table.click([400.0, 14.0]);

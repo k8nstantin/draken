@@ -47,7 +47,7 @@
     <item id="27">Hiding a terminal hides its whole cluster. The yellow button and Cmd Shift M do it, instead of putting the window into the Dock: the window goes, all runs on, and the list keeps the cluster. All of them may be hidden: then no window is there and Draken runs on.</item>
     <item id="28">The one that is taken comes to the window where the operator is, and the one that was there goes where the other came from. When it was displayed in another window, the two trade places: each main one stands where the other stood. When it was hidden, the one that was there is hidden.</item>
     <item id="29">The drum begins with the one that is there. One step down is the one that was there before, then the one before that; after those come all others in the order in which they were made. Each window remembers its own order, and each place of a cluster that of its splits. So the way back is always one step, and doing it again goes there again.</item>
-    <item id="30">The drum shows each one exactly once, however few there are. With an even number the one farthest away stands on the side towards which the drum was turned last, below at first.</item>
+    <item id="30">The drum shows each one exactly once, however few there are. With an even number the one farthest away stands where it went in the last turn, above or below, and below at first.</item>
     <item id="31">While no cluster is displayed, a click on the icon of Draken in the Dock opens the drum of the whole list on the screen where the mouse is, the one used last in the middle. The one that is taken is displayed where it was before it was hidden, or on that screen when its old one is gone. Bringing Draken to the front with Cmd Tab does the same. While any is displayed a click there brings Draken to the front, as with every app. Esc leaves all hidden.</item>
     <item id="32">While the drum of the list is open, Cmd N displays the one in the middle in a window of its own beside, when it is hidden. So several can be displayed without making a new one. For one that is displayed already Draken says where it is.</item>
   </wanted>
@@ -185,7 +185,7 @@
     <case>The letters of one split are made larger: its place keeps its size and has fewer columns, as before. A split made from it has the same.</case>
     <case>The letters are made so large that a place has fewer than 10 columns: as before, at least 2 columns and 1 row are drawn.</case>
     <case>The wheel is turned fast: the drum goes on step by step, and the window gets one new frame at the end, when one is taken.</case>
-    <case>There are fewer than seven to go through: each stands there once. With two the other one stands below, or above when the drum was turned up.</case>
+    <case>There are fewer than seven to go through: each stands there once. With two the other one stands where it went in the last turn.</case>
     <case>The wheel goes on by itself after Cmd was let go: until it rests it scrolls nothing, as text would run away under the mouse.</case>
     <case>One closes while the drum shows it: it leaves the drum, the next one is in the middle when it was that one, and with one left the drum closes.</case>
     <case>Cmd is let go while another app is in front, so that Draken does not hear of it: the drum has closed when the window lost the keys, and nothing was taken.</case>

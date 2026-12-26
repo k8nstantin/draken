@@ -10,7 +10,8 @@ use super::wheel::REST;
 use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Place};
 use crate::commands::{Command, command};
-use crate::compose::{Pictured, Shape, Shot, View};
+use crate::compose::{Pictured, Shape, Shot, View, called};
+use crate::config::NAME;
 use crate::keys::{Key, Mods, Press};
 use crate::layout::{Room, places};
 use crate::mouse::Button;
@@ -401,23 +402,25 @@ impl Desk {
     /// The picture of one split.
     fn picture_at(&self, at: At, card: crate::turn::Card, now: Instant) -> Option<Pictured<'_>> {
         let [wide, high] = self.standing.place;
-        let count = self.cluster()?.place(at)?.ring().len();
+        let place = self.cluster()?.place(at)?;
         let view = self.small_view(card.number, [0.0, 0.0, wide, high], now)?;
         Some(Pictured {
             shape: Shape::Alone,
             views: vec![view],
             name: self.name_of(card.number)?,
-            says: format!("{} of {count}", card.index + 1),
+            says: format!(
+                "{} of {}",
+                place.count_of(card.number)? + 1,
+                place.ring().len()
+            ),
             calls: self.is_calling(card.number),
         })
     }
 
     fn name_of(&self, number: Number) -> Option<String> {
         let title = self.terminals.get(&number)?.title.as_deref();
-        Some(format!(
-            "{number}  {}",
-            title.unwrap_or(crate::config::NAME)
-        ))
+        let called = called(!self.clusters.contains_key(&number), number);
+        Some(format!("{called}  {}", title.unwrap_or(NAME)))
     }
 
     /// Notes how many small screens are left empty in a frame, and says so in the log when that changed.

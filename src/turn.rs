@@ -100,8 +100,6 @@ pub enum Hold {
 pub struct Card {
     /// The terminal it shows.
     pub number: Number,
-    /// Which one of the ring that is, counted from 0.
-    pub index: usize,
     /// How far it is from the middle, in pictures; above zero is below it.
     pub away: f32,
     /// How solid it is: one more at each end comes and goes while the drum turns.
@@ -128,6 +126,9 @@ pub struct Drum {
     ring: Vec<Number>,
     /// The one in the middle, counted without an end in both directions.
     at: i32,
+    /// Whether the pictures went up last. With an even number the farthest one is as far above as below: it stands where it
+    /// went, and below at first.
+    is_up: bool,
     /// From where it turns there, and since when.
     from: f32,
     since: Instant,
@@ -151,6 +152,7 @@ impl Drum {
             through,
             ring,
             at,
+            is_up: false,
             from: places(at),
             since: now,
             turned: 0.0,
@@ -181,6 +183,7 @@ impl Drum {
         // The way there begins where the drum is now, also in the middle of another one.
         self.from = self.stands(now);
         self.at = self.at.saturating_add(by);
+        self.is_up = by > 0;
         self.since = now;
         self.turned = 0.0;
     }
@@ -248,6 +251,18 @@ impl Drum {
         [(high * WIDE).round(), high.round()]
     }
 
+    /// How far one of the ring is from where the drum stands, in pictures, the shorter way around: so each is there once.
+    fn away(&self, index: usize, stands: f32) -> f32 {
+        let count = measure(self.ring.len());
+        let away = (measure(index) - stands).rem_euclid(count);
+        let is_halfway = (away - count / 2.0).abs() < 0.001; // constant: far less than a pixel
+        if away > count / 2.0 + 0.001 || (is_halfway && self.is_up) {
+            away - count
+        } else {
+            away
+        }
+    }
+
     /// The pictures that can be seen, the one in the middle last: it is the nearest.
     #[must_use]
     pub fn cards(&self, stage: &Stage, now: Instant) -> Vec<Card> {
@@ -260,13 +275,10 @@ impl Drum {
             y.clamp(aside, down - aside),
         ]
         .map(f32::round);
-        // With two of them the other one stands above and below.
-        let beside = self.ring.len().saturating_sub(1).div_ceil(2).min(MOST);
-        let reach = i32::try_from(beside).unwrap_or(0) + 1;
+        let beside = (self.ring.len() / 2).min(MOST);
         let stands = self.stands(now);
-        let from = self.at - reach;
-        let card = |at: i32| {
-            let away = places(at) - stands;
+        let card = |(index, number): (usize, &Number)| {
+            let away = self.away(index, stands);
             let solid = (measure(beside) + 1.0 - away.abs()).clamp(0.0, 1.0);
             let tilt = Tilt {
                 middle,
@@ -274,17 +286,14 @@ impl Drum {
                 deep: high / 2.0 / (ANGLE / 2.0).tan() * 1.03,
                 eye: high * EYE,
             };
-            let index = self.index(at);
-            let number = *self.ring.get(index)?;
             (solid > 0.0 && tilt.is_facing()).then_some(Card {
-                number,
-                index,
+                number: *number,
                 away,
                 solid,
                 tilt,
             })
         };
-        let mut cards: Vec<Card> = (from..=self.at + reach).filter_map(card).collect();
+        let mut cards: Vec<Card> = self.ring.iter().enumerate().filter_map(card).collect();
         cards.sort_by(|one, other| other.away.abs().total_cmp(&one.away.abs()));
         cards
     }
@@ -419,11 +428,11 @@ mod tests {
     }
 
     #[test]
-    fn as_many_stand_on_each_side_as_there_are_others_and_those_behind_are_not_seen() {
+    fn half_of_the_others_stand_on_each_side_and_those_behind_are_not_seen() {
         for (count, wanted) in [
-            (2, vec![1, 2, 1]),
+            (2, vec![2, 1]),
             (3, vec![1, 2, 3]),
-            (4, vec![4, 1, 2, 3, 4]),
+            (4, vec![1, 2, 3, 4]),
             (5, vec![5, 1, 2, 3, 4]),
             (9, vec![9, 1, 2, 3, 4]),
         ] {
@@ -431,6 +440,41 @@ mod tests {
             let (drum, now) = drum(&ring, 2).unwrap();
             assert_eq!(seen(&drum, now), wanted, "{count}");
         }
+    }
+
+    #[test]
+    fn each_one_is_there_exactly_once_while_it_turns() {
+        for count in 1..=9 {
+            let ring: Vec<Number> = (0..=count).collect();
+            for by in [1, -1, 1, -4] {
+                let (mut drum, now) = drum(&ring, 1).unwrap();
+                drum.step(by, now);
+                for ms in (0..300).step_by(7) {
+                    let cards = drum.cards(&STAGE, now + Duration::from_millis(ms));
+                    let mut numbers: Vec<Number> = cards.iter().map(|card| card.number).collect();
+                    numbers.sort_unstable();
+                    let all = numbers.len();
+                    numbers.dedup();
+                    assert_eq!(numbers.len(), all, "{count} {by} {ms}");
+                    assert!(
+                        ring.len() > 4 || all == ring.len(),
+                        "{count} {by} {ms}: {numbers:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_farthest_of_an_even_number_stands_where_the_drum_was_turned_to() {
+        let (mut drum, now) = drum(&[1, 2], 1).unwrap();
+        assert_eq!(seen(&drum, now), [1, 2], "below at first");
+        drum.step(1, now);
+        assert_eq!(seen(&drum, now), [1, 2], "the one before has gone up");
+        assert_eq!(drum.chosen(), Some(2));
+        drum.step(-1, now);
+        assert_eq!(seen(&drum, now), [1, 2], "and comes down again");
+        assert_eq!(drum.chosen(), Some(1));
     }
 
     #[test]

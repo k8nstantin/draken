@@ -1,6 +1,6 @@
 //! One terminal of a frame: its background, rain, cells, streak and title.
 
-use super::{Composer, Shower, Streak, View};
+use super::{Composer, Shower, Streak, View, called};
 use crate::cells::{Colours, Flicker, Painter};
 use crate::frame::{Paint, Quad};
 use crate::prompt::live_mark;
@@ -121,9 +121,10 @@ impl Composer<'_> {
         let [left, top, wide, high] = self.words(view);
         let size = format!("  {} x {}", view.room.columns, view.room.rows);
         let most = floor(wide / cell_width);
-        // The name gives way to the size, which is short.
-        let for_name = most.saturating_sub(size.len());
-        let name = shortened(format!("{}  {}", view.number, view.title), for_name);
+        // The name gives way to the size, which is short, and the size to the word that says what it is.
+        let word = called(view.site.is_split, view.number);
+        let for_name = most.saturating_sub(size.len()).max(word.len());
+        let name = shortened(format!("{word}  {}", view.title), for_name);
         let text = shortened(name + &size, most);
         self.line(
             &text,

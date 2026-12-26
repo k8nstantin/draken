@@ -65,6 +65,7 @@ impl Desk {
             lines: self.layout.lines(room.place, stands),
             count: self.count(number),
             has_lights: self.has_lights(number),
+            is_split: !self.clusters.contains_key(&number),
         }
     }
 
@@ -75,7 +76,7 @@ impl Desk {
             (at, self.clusters.len())
         } else {
             let place = self.cluster()?.place_of(number)?;
-            (place.seen(), place.ring().len())
+            (place.count_of(number)?, place.ring().len())
         };
         (all > 1).then(|| format!("{} of {all}", at + 1))
     }

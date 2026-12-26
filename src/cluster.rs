@@ -83,10 +83,10 @@ struct Branch {
 pub struct Place {
     /// Where it lies.
     pub at: At,
-    /// All that run here. After the last comes the first.
+    /// All that run here: the one that is seen, then the one that was seen before it, and so on.
     ring: Vec<Number>,
-    /// Which of them is seen.
-    seen: usize,
+    /// The same in the order in which they came here.
+    made: Vec<Number>,
     /// None for the root.
     branch: Option<Branch>,
 }
@@ -95,19 +95,30 @@ impl Place {
     /// The terminal that is seen here.
     #[must_use]
     pub fn number(&self) -> Option<Number> {
-        self.ring.get(self.seen).copied()
+        self.ring.first().copied()
     }
 
-    /// All that run here, in the order in which they are turned through.
+    /// All that run here, in the order in which they are turned through: the one that is seen, then the one that was
+    /// seen last before it, and so on.
     #[must_use]
     pub fn ring(&self) -> &[Number] {
         &self.ring
     }
 
-    /// Which one of the ring is seen, counted from 0.
+    /// Which one that is of all that run here, counted from 0 in the order in which they came. It stays the same, however
+    /// they are turned.
     #[must_use]
-    pub const fn seen(&self) -> usize {
-        self.seen
+    pub fn count_of(&self, number: Number) -> Option<usize> {
+        self.made.iter().position(|other| *other == number)
+    }
+
+    /// Puts one of them in front of the others, a new one too.
+    fn show(&mut self, number: Number) {
+        if !self.made.contains(&number) {
+            self.made.push(number);
+        }
+        self.ring.retain(|other| *other != number);
+        self.ring.insert(0, number);
     }
 }
 
@@ -138,7 +149,7 @@ impl Cluster {
             places: vec![Place {
                 at: At::ROOT,
                 ring: vec![root],
-                seen: 0,
+                made: vec![root],
                 branch: None,
             }],
             selected: At::ROOT,
@@ -226,14 +237,13 @@ impl Cluster {
 
     /// Selects a terminal; a virtual one is seen from now on. False when it is not in here.
     pub fn select(&mut self, number: Number) -> bool {
-        for place in &mut self.places {
-            if let Some(seen) = place.ring.iter().position(|other| *other == number) {
-                place.seen = seen;
-                self.selected = place.at;
-                return true;
-            }
-        }
-        false
+        let mut all = self.places.iter_mut();
+        let Some(place) = all.find(|place| place.ring.contains(&number)) else {
+            return false;
+        };
+        place.show(number);
+        self.selected = place.at;
+        true
     }
 
     /// Whether a terminal stands as far from a place as `by` is from the root.
@@ -259,7 +269,7 @@ impl Cluster {
         self.places.push(Place {
             at: self.selected,
             ring: vec![new],
-            seen: 0,
+            made: vec![new],
             branch: Some(Branch {
                 from,
                 toward,
@@ -277,7 +287,7 @@ impl Cluster {
         let Some(place) = splits.find(|one| one.at == at) else {
             return false;
         };
-        place.ring.insert(place.seen, new);
+        place.show(new);
         true
     }
 
@@ -297,12 +307,9 @@ impl Cluster {
         let Some(place) = splits.find(|one| one.ring.contains(&number)) else {
             return false;
         };
-        let seen = place.number();
         place.ring.retain(|other| *other != number);
+        place.made.retain(|other| *other != number);
         if !place.ring.is_empty() {
-            // One that was not seen leaves what is seen as it is.
-            let still = seen.and_then(|seen| place.ring.iter().position(|other| *other == seen));
-            place.seen = still.unwrap_or(place.seen % place.ring.len());
             return true;
         }
         let (at, from) = (place.at, place.branch.map(|branch| branch.from));
@@ -323,9 +330,12 @@ impl Cluster {
             let Some(from) = self.places.iter_mut().find(|place| place.at == next) else {
                 break;
             };
-            let (ring, seen) = (std::mem::take(&mut from.ring), from.seen);
+            let (ring, made) = (
+                std::mem::take(&mut from.ring),
+                std::mem::take(&mut from.made),
+            );
             if let Some(place) = self.places.iter_mut().find(|place| place.at == hole) {
-                (place.ring, place.seen) = (ring, seen);
+                (place.ring, place.made) = (ring, made);
             }
             hole = next;
         }
@@ -426,14 +436,16 @@ mod tests {
         assert!(cluster.cover(3));
         assert!(cluster.cover(4));
         let place = cluster.place(at(1, 0)).unwrap();
-        assert_eq!((place.ring(), place.seen()), (&[4, 3, 2][..], 0));
+        assert_eq!(place.ring(), [4, 3, 2]);
+        let counts = [2, 3, 4, 9].map(|number| place.count_of(number));
+        assert_eq!(counts, [Some(0), Some(1), Some(2), None], "as they came");
         assert_eq!(cluster.selected(), Some(4));
         assert!(cluster.select(2), "a virtual one that is selected is seen");
         assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 2)]);
         cluster.select(1);
         assert!(!cluster.cover(9), "the root has none behind it");
         assert!(!cluster.select(9));
-        assert_eq!(cluster.numbers().collect::<Vec<_>>(), [1, 4, 3, 2]);
+        assert_eq!(cluster.numbers().collect::<Vec<_>>(), [1, 2, 4, 3]);
     }
 
     #[test]
@@ -466,13 +478,19 @@ mod tests {
     }
 
     #[test]
-    fn after_the_last_virtual_one_comes_the_first() {
+    fn the_one_that_was_seen_before_is_next_and_steps_in() {
         let mut cluster = made(&[(1, Right, 2)]);
         cluster.cover(3);
         cluster.cover(4);
+        let ring = |cluster: &Cluster| cluster.place(at(1, 0)).unwrap().ring().to_vec();
         cluster.select(2);
-        assert!(cluster.remove(2));
-        assert_eq!(cluster.selected(), Some(4));
+        assert_eq!(ring(&cluster), [2, 4, 3]);
+        cluster.select(4);
+        assert_eq!(ring(&cluster), [4, 2, 3], "one step there and one back");
+        assert_eq!(cluster.place(at(1, 0)).unwrap().count_of(2), Some(0));
+        assert!(cluster.remove(4));
+        assert_eq!(cluster.selected(), Some(2));
+        assert_eq!(cluster.place(at(1, 0)).unwrap().count_of(3), Some(1));
     }
 
     #[test]
