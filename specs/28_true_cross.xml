@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="28" name="28_true_cross" branch="28_true_cross">
+  <title>Splits as a true cross: each as large as its terminal, in every direction, with virtual ones behind, and the wheel to turn through them</title>
+
+  <source>GitHub issue 28 of k8nstantin/draken, written anew on 2026-12-26 after the operator had tried the first version by hand, rejected it and had it taken out of main with pull request 30. The design was agreed in the talk of 2026-12-26 and is shown in a clickable mock-up. The building waits for the operator's approval of the issue. Where this file and the issue differ, the issue holds. The first version and its spec, 28_split_four_sides, stay in the history of main at ebb3235.</source>
+
+  <words>
+    <word name="terminal">What Cmd T opens. It stands in the middle of its cross.</word>
+    <word name="split">What is attached to a terminal or to another split.</word>
+    <word name="place">Where one of them stands, counted from the terminal: so many across and so many down. The terminal has the place 0, 0. All places of a window are equally large.</word>
+    <word name="virtual">A split that runs behind the one that is seen at its place.</word>
+    <word name="cross">A terminal with all its places.</word>
+    <word name="view">The part of the cross that the window shows.</word>
+  </words>
+
+  <wanted>
+    <item id="1">A terminal and every split can be split up, down, left and right. The new one stands at the next place in that direction, is selected and gets the keys.</item>
+    <item id="2">A new split has the columns and rows, the size of the letters, the colours and the folder of the one it was made from. Its monster is that of item 13.</item>
+    <item id="3">Adding a split changes the size of nothing that is there: no program is told a new size. The window grows by one place in that direction, and what was there stays where it was on the screen as long as the screen has room.</item>
+    <item id="4">A place is one place, whichever way it is reached: above the right one is right of the upper one. A direction whose place is taken is faint in the menu, and its key adds nothing and says that the place is taken and that Cmd B adds a virtual one there.</item>
+    <item id="5">"New virtual split" and Cmd B put a new split at the place of the selected split. The one that was seen there is the next one behind it, runs on and keeps its size. Nothing else moves. At the terminal the line is faint, and the key says that Cmd T makes a new terminal.</item>
+    <item id="6">A place with virtual splits shows at its top right which one is seen and how many there are, such as "1 of 4". A click on it turns to the next one. The terminal shows the same for the terminals of the window when there is more than one.</item>
+    <item id="7">Cmd and the wheel over a split turn through those of its place, and select it. After the last comes the first, in both directions. No other place changes.</item>
+    <item id="8">Cmd and the wheel over the terminal turn through the terminals of the window, around in both directions. Each comes with its cross, its virtual ones, its selected split and its view as they were left, and the window takes the size of that cross. As long as Cmd is held it goes on with what it began with, whatever comes to lie under the mouse. Cmd J turns the place of the selected one, Cmd Shift J the terminals.</item>
+    <item id="9">While it turns, a row of small live pictures stands at the bottom of the window: those of the place, or the terminals in the shape of their crosses. The one that is seen is marked. A click takes one. The row goes 1.5 seconds after the last turn, and stays while the mouse is on it.</item>
+    <item id="10">Where the screen has no room for the whole cross the window ends at the edge of the screen, and shows a view of it. Selecting a place that is not wholly in view slides the view until it is. No size changes by it.</item>
+    <item id="11">While a place is out of view a small map stands at the top right of the window, with all places, the selected one marked, and how many are out of view. A click in it selects that place.</item>
+    <item id="12">The menu has Split up, Split down, Split left, Split right and New virtual split, in this order and each with its key, instead of "Split screen" and its monsters. Cmd Shift and an arrow split in that direction, Cmd D splits to the right.</item>
+    <item id="13">A setting says which monster a new split gets: the next one each time, the same as the one it is made from, or a certain one. It stands in the settings panel with the monsters as pictures.</item>
+    <item id="14">Cmd Option and an arrow select the next place in that direction, past places that are empty. At a terminal without splits Cmd Option Down dissolves to the next terminal, as before.</item>
+    <item id="15">When one that is not selected calls, the strip lights up in its colour and says the terminal, the place, whether it is virtual, and that it needs the operator. Several: the one that called first, and how many more. A click brings the terminal, turns the place to it, slides the view and selects it. Until the click nothing moves and the selection stays.</item>
+    <item id="16">Closing a split brings the next one behind it forward and selects it. When there is none the place is empty, the nearest place toward the terminal is selected, and all others stay where they are. The window gets smaller when a whole outer row or column is empty.</item>
+    <item id="17">Closing a terminal closes its splits, virtual ones too. When it has any, Draken asks first, with the question and the saving of the texts that closing a window has. A program that ends by itself in a terminal with splits closes nothing: it stays and says so.</item>
+    <item id="18">When the operator pulls the edge of the window, or lets it fill the screen, all places change in the same proportion, those that are not seen too, and stay equally large. None gets smaller than 10 columns and 3 rows of the letters in it. The lines between places cannot be pulled.</item>
+    <item id="19">stack_max counts a terminal with its splits, virtual ones too. A window holds 255 of them in all, as many as there are numbers. At either end Draken says so and adds nothing.</item>
+    <item id="20">A window whose terminals have no splits looks and works as before, but for the menu, the count at the terminal, and Cmd with the wheel.</item>
+    <item id="21">The QA gets a part for this, and gets back the part with every other feature that went out with pull request 30. The old parts stay as they are.</item>
+  </wanted>
+
+  <left-out>
+    <item>The preview of the first version, with pictures one above the other: turning in place and the row of small pictures come instead.</item>
+    <item>Terminals of other windows in the turning.</item>
+    <item>Dragging a split to another place: issue 19.</item>
+    <item>The three lines of the bar, and what an agent asks: issue 23.</item>
+    <item>Opening the cross again after a restart: issue 14.</item>
+    <item>The pictures of the README: they show the old menu until they are drawn anew.</item>
+    <item>Running the QA: it runs when the operator orders it.</item>
+  </left-out>
+
+  <files>
+    <file>src/cross.rs</file>
+    <file>src/turn.rs</file>
+    <file>src/parts.rs</file>
+    <file>src/layout.rs</file>
+    <file>src/grab.rs</file>
+    <file>src/arrows.rs</file>
+    <file>src/commands.rs</file>
+    <file>src/menu.rs</file>
+    <file>src/sheet.rs</file>
+    <file>src/panel.rs</file>
+    <file>src/page.rs</file>
+    <file>src/strips.rs</file>
+    <file>src/windows.rs</file>
+    <file>src/hand.rs</file>
+    <file>src/mac.rs</file>
+    <file>src/config.rs</file>
+    <file>config.example.toml</file>
+    <file>src/stack.rs</file>
+    <file>src/stock.rs</file>
+    <file>src/screen.rs</file>
+    <file>src/view.rs</file>
+    <file>src/lib.rs</file>
+    <file>src/app.rs</file>
+    <file>src/input.rs</file>
+    <file>src/compose.rs</file>
+    <file>src/compose/*.rs</file>
+    <file>src/desk.rs</file>
+    <file>src/desk/*.rs</file>
+    <file>Cargo.toml</file>
+    <file>Cargo.lock</file>
+    <file>tests/whole/*.rs</file>
+    <file>tests/whole/support/*.rs</file>
+    <file>tests/budgets/*.rs</file>
+    <file>tools/qa/*.rs</file>
+    <file>tools/qa/run.py</file>
+    <file>specs/qa.xml</file>
+    <file>README.md</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always speed spec</when>
+
+  <how>
+    <step id="1">First the risk: the frame of the window is set in one call, place and size together, through NSWindow in src/mac.rs. src/hand.rs sets the size and the place in two calls today, and the size comes later as an event, so a window that grows to the left or upward would show one frame in the wrong place. It is tried in a real window, with the operator's word for opening it, before the rest is built. When it flickers, the building stops and the operator is told.</step>
+    <step id="2">src/cross.rs, a new file, with no window at hand: the places of a terminal, what stands at each from the front to the back, and which is selected. It answers what is added, added as virtual, turned, closed and selected in a direction, and the outermost places on each side. It replaces the row of src/parts.rs, which goes.</step>
+    <step id="3">src/layout.rs: the size of a place belongs to the window and is no longer worked out from the size of the window. The edge lies outside of the places, and the margins around the letters are the same in each place, so that a new neighbour takes no column and no row. The window for a cross is its places, the lines between them, the edge and the strip. Today a terminal alone has less room above its letters than a split has: when the first split comes the window grows by that too, upward, and the letters stay.</step>
+    <step id="4">src/layout.rs, view: from the frame of the window, the room of the screen without the menu bar and the Dock, the cross and the selected place it answers the new frame and how far the view has slid. It moves what is there only when there is no room on the side of the new split, and then as little as is needed.</step>
+    <step id="5">src/desk/rooms.rs adds, selects, closes and turns with src/cross.rs. fit tells a program a new size only when the size of the places or its letters changed. An order to the app carries the wanted frame; src/desk.rs resized knows by it whether a new size came from Draken, which changes no place, or from the operator, which changes all in proportion.</step>
+    <step id="6">src/turn.rs, a new file, with no window at hand: what the wheel turns, how far it has turned, and when the row of pictures goes. src/desk/wheel.rs asks it when Cmd is held alone.</step>
+    <step id="7">src/compose: the places that are in view, moved by the view and cut at the edge, the lines, the counts, the row of small pictures, the map and the lit strip. The small screens and their store in src/stock.rs, and the words of the strip, are taken from the first version at ebb3235.</step>
+    <step id="8">src/desk/pointer.rs, src/desk/dropping.rs and src/desk/through.rs find what lies under the mouse through the view.</step>
+    <step id="9">src/commands.rs: Split and Select have a direction; NewVirtual, TurnPlace and TurnTerminals are new. src/menu.rs: the five lines, and the monsters beside a line go. src/config.rs and src/panel.rs: split_monster.</step>
+    <step id="10">tools/qa: features.rs comes back from ebb3235, and a part for the cross is added. README.md: the cross, the wheel and the keys.</step>
+    <step id="11">In this order: 1; then 2 to 5 and 8, so that splits stand and the window grows; then 6 and 7; then 9 and 10. After the pull request the operator tries it by hand, before the QA and before it is merged.</step>
+  </how>
+
+  <volume>Measured on 2026-12-26: the operator's screen has 2560 x 1440 points, 2560 x 1330 of them without the menu bar and the Dock, at two pixels a point. A new window has 110 columns and 32 rows of 15 point letters, which is about 1050 x 650 points with its edge. So two places fit side by side and two one above the other, and a third slides the view. Three by three fit with about 85 columns and 20 rows. At worst a window holds 255 terminals and splits, 64 of them in one cross. Drawn are the places in view and the row of pictures: as many pictures as fit, with 25 small screens in all at most; beyond that a small screen is an empty place in its colour, which is counted in the log. One that is not seen draws nothing, and reads its program as before. The window changes its size once for each step of the wheel over the terminal, and never while it rests.</volume>
+
+  <checked>
+    <check id="1" of="1 2 3">A split in each of the four directions, from the terminal and from a split, by menu and by key: its place, columns, rows, letters, colours and folder as plain values. No other program is told a size. What was there has the same pixels on the screen.</check>
+    <check id="2" of="3 10">The frame of the window for each direction: with room, with room only on the other side, with none. Growing left and upward. A screen that does not begin at 0, 0. The Dock at the side.</check>
+    <check id="3" of="4">Above the right one and right of the upper one are one place. Taken directions are faint, their keys add nothing and say so.</check>
+    <check id="4" of="5 6">A virtual split: the old one still gets its output and keeps its size, nothing else moves, the counts are right, the click on a count. At the terminal it is faint.</check>
+    <check id="5" of="7 8">The wheel over a split and over the terminal, around in both directions, little by little and by lines. Every other place stays. The terminal comes back with its cross, its turned places, its selection and its view. The wheel goes on with the terminals when another cross lies under the mouse. A place with one split, and a window with one terminal, stay and say so. The wheel alone scrolls.</check>
+    <check id="6" of="9">The row of pictures for a place and for terminals, with new text while it is open; a click in it; it goes with the time that is given to it, and stays under the mouse.</check>
+    <check id="7" of="10 11">A cross larger than the screen: selecting by click, key, map and call slides the view so that the place is wholly seen, and tells no program a size. The map is there only while something is out of view.</check>
+    <check id="8" of="12 13">The lines of the menu and their keys. Each choice of split_monster, a wrong one, and a change without a restart.</check>
+    <check id="9" of="14">Each arrow from each place, across an empty place, and at the end. Cmd Option Down with and without splits.</check>
+    <check id="10" of="15">A call from a split in sight, a virtual one, one out of view, one at another terminal, and two at once: the words, the selection and the view stay, a key goes where it went. The click brings it. The call ends by itself: the light goes out.</check>
+    <check id="11" of="16 17">Closing with and without a virtual one behind, in the middle of a row, and the last one of an outer row. Closing a terminal with splits, with each answer. A program that ends by itself in both.</check>
+    <check id="12" of="18">The edge is pulled larger, smaller and to the least, with a whole cross and with a view, and back again: all places are equally large, and the columns are those from before. The same for the full screen and back.</check>
+    <check id="13" of="19">stack_max and 255 reached, by splits and by virtual ones.</check>
+    <check id="14" of="1 10">A click, a selection, a program with the mouse, a dropped file and the click through the glass reach what is under the mouse, also when the view has slid, and nothing at an empty place.</check>
+    <check id="15" of="20">The tests of today for one terminal, the stack, the edge, the mouse and the glass keep what they expect. Those of splits side by side that share the width, and of the pulled line between them, are changed because the operator changed the behaviour, each named in the pull request.</check>
+    <check id="16" of="3 9 10">Speed: a frame with nine places in view, a sliding view, and the row with 25 small screens stay inside the budget of a frame.</check>
+    <check id="17" of="21">The copy that the QA runs is built with both parts in it, and no window is opened for that.</check>
+  </checked>
+
+  <walked>
+    <case>The Mac gives the window another size than was asked for: what it gave is taken as the view, and no place changes.</case>
+    <case>The operator pulls the edge while the answer to an order of Draken is still to come: the hand wins, and the order is forgotten.</case>
+    <case>The window stands on two screens: the one that holds most of it counts, as the Mac says.</case>
+    <case>The window is dragged to a smaller screen, or the screen is taken away: at the next selection or split the frame is worked out anew; until then the Mac decides, and no place changes.</case>
+    <case>The window fills the screen and a split is added: the place is as large as the screen, so the view slides to the new one.</case>
+    <case>One split fills the window with Cmd Shift Return: it is told that size, as before. Turning, splitting or selecting puts it back first, and it gets the size of its place.</case>
+    <case>The letters of one split are made larger: its place keeps its size and has fewer columns, as before. A split made from it has the same.</case>
+    <case>The letters are made so large that a place has fewer than 10 columns: as before, at least 2 columns and 1 row are drawn.</case>
+    <case>The wheel is turned fast over terminals with crosses of different sizes: each step sets the frame once, and a step that was overtaken by the next sets none.</case>
+    <case>The wheel goes on by itself after Cmd was let go: until it rests it scrolls nothing, as text would run away under the mouse.</case>
+    <case>A split closes while the row of pictures shows it: it leaves the row, and with one left the row goes.</case>
+    <case>A split between two others is closed: the outer one stays where it is, and the arrows go across the gap.</case>
+    <case>The one that calls is closed, or selected in another way than by the strip: its call is over, as before.</case>
+    <case>The glass is clear: behind a terminal without splits the others are seen, as before. A cross shows none behind it, and an empty place shows what is behind the window.</case>
+    <case>The shell of a new split does not start: it stays and says so, as before.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">cross, turn, layout, commands and menu are core and know nothing of the window. cross knows neither layout nor turn. The desk uses all of them, and compose draws what the desk gives. app and mac are the edge: they carry out the frame that the desk orders, and tell it the room of the screen.</answer>
+    <answer rule="policy-is-a-parameter">One is added: split_monster, fallback "next", one of "next", "same" or the name of a monster; which monster a new split gets. How many splits there may be is stack_max, which exists. The 10 columns and 3 rows, the 1.5 seconds of the row, the time of a slide, the size of the small pictures and the 25 small screens are the look and bounds of the drawing: constants with their reason.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">split_monster is read from the settings in memory once for each new split, and a change counts from the next one, without a restart.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="speed-has-a-budget">The budgets of today hold, and check 16 adds the cross, the slide and the row to them. The first version was measured on 2026-12-25 with 25 small screens in its preview: 4.0 to 4.2 ms where 4 are allowed. The row here has smaller pictures, and it has to stay inside the 4 ms; when it does not, fewer small screens are drawn.</answer>
+    <answer rule="a-cache-has-a-limit-and-an-end">The small screens laid out for the last frame, in src/stock.rs, as in the first version: 25 at most. One goes when its screen, place, rows or colours change, when it is not drawn any more, when the row goes and when the letters go.</answer>
+    <answer rule="a-test-for-every-behaviour">The numbered checks, each with the items it proves.</answer>
+    <answer rule="no-code-before-an-approved-spec">The parts wanted, left-out, files and when. No code is written before the operator approves issue 28 as it reads now. The word "build" of 2026-12-25 was for the first version and does not count for this one.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked. Looked up in the code at 6d47018: a new split takes an equal share of the width (src/desk/rooms.rs split, src/parts.rs with); the edge takes room inside a split, half of it at a line (src/layout.rs taken); a split has more room above its letters than a terminal alone (src/layout.rs whole and split); size and place of a window are set in two calls (src/hand.rs follow); every new size of the window reaches the desk the same way (src/desk.rs resized); the monsters stand beside the line of the split (src/menu.rs monsters).</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here and not yet confirmed by the operator, and listed in the issue under "Please look at these": what closing does, that pulling the edge changes all places alike and the lines cannot be pulled, that a new split gets the next monster, that the wheel stays in its window, that the terminal has no virtual ones, that an empty place is glass, the limits and the new keys. Decided here only: the arrows go across empty places; the row goes after 1.5 seconds; a click on the count turns to the next; the nearest place toward the terminal is selected when a place gets empty.</answer>
+  </answers>
+</spec>
