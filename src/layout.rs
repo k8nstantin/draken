@@ -2,6 +2,7 @@
 
 use crate::bar::Bar;
 use crate::cells::Grid;
+use crate::cluster::{At, Cluster};
 use crate::curve::seen_at;
 use crate::grab::{End, Pull, edge_at};
 use crate::outside::Spot;
@@ -51,6 +52,113 @@ pub struct Room {
     pub columns: usize,
     /// How many rows fit, at least 1.
     pub rows: usize,
+}
+
+/// Where a cluster stands on the screen, in points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stand {
+    /// The left top of the place of the root, without the edge. It may lie beyond the window.
+    pub root: [f32; 2],
+    /// The window: left, top, width and height.
+    pub window: [f32; 4],
+}
+
+/// The screen a cluster stands on, and how large its places are, in points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ground {
+    /// The part of the screen that windows may take: left, top, width and height.
+    pub screen: [f32; 4],
+    /// The width and the height of every place.
+    pub place: [f32; 2],
+    /// How wide the edge around the places is.
+    pub edge: f32,
+}
+
+/// One direction of a stand: across or down.
+struct Along {
+    /// Where the screen begins, and how long it is.
+    screen: [f32; 2],
+    place: f32,
+    edge: f32,
+    /// The first place, the last one and the selected one, counted from the root.
+    first: f32,
+    last: f32,
+    selected: f32,
+}
+
+impl Along {
+    /// Where the root goes, where the window begins and how long it is, when the root stands there now.
+    fn stand(&self, root: f32) -> [f32; 3] {
+        let [from, long] = self.screen;
+        let whole = (self.last - self.first + 1.0) * self.place + 2.0 * self.edge;
+        // The least and the most the root may have, so that these places and their edge lie on the screen.
+        let least = |first: f32| from + self.edge - first * self.place;
+        let most = |last: f32| from + long - self.edge - (last + 1.0) * self.place;
+        if whole <= long {
+            let root = root.min(most(self.last)).max(least(self.first));
+            return [root, root + self.first * self.place - self.edge, whole];
+        }
+        // More than the screen holds: it is full from end to end, and the selected one is wholly in view.
+        let full = root.min(least(self.first)).max(most(self.last));
+        let seen = full.min(most(self.selected)).max(least(self.selected));
+        [seen, from, long]
+    }
+}
+
+impl Ground {
+    /// Where the window of a cluster goes, whose root stands there now. What is there moves only when the screen has no
+    /// room for it, and then as little as is needed.
+    #[must_use]
+    pub fn stand(&self, cluster: &Cluster, root: [f32; 2]) -> Stand {
+        let (reach, selected) = (cluster.reach(), cluster.selected_at());
+        let [left, top, width, height] = self.screen;
+        let across = Along {
+            screen: [left, width],
+            place: self.place[0],
+            edge: self.edge,
+            first: places(reach.first.across),
+            last: places(reach.last.across),
+            selected: places(selected.across),
+        };
+        let down = Along {
+            screen: [top, height],
+            place: self.place[1],
+            edge: self.edge,
+            first: places(reach.first.down),
+            last: places(reach.last.down),
+            selected: places(selected.down),
+        };
+        let ([x, left, wide], [y, top, high]) = (across.stand(root[0]), down.stand(root[1]));
+        Stand {
+            root: [x, y],
+            window: [left, top, wide, high],
+        }
+    }
+
+    /// Where a place lies in the window: left, top, width and height without the edge.
+    #[must_use]
+    pub fn place_in(&self, stand: &Stand, at: At) -> [f32; 4] {
+        let [wide, high] = self.place;
+        [
+            stand.root[0] - stand.window[0] + places(at.across) * wide,
+            stand.root[1] - stand.window[1] + places(at.down) * high,
+            wide,
+            high,
+        ]
+    }
+
+    /// Whether a place lies wholly in the window.
+    #[must_use]
+    pub fn is_in_view(&self, stand: &Stand, at: At) -> bool {
+        let [left, top, wide, high] = self.place_in(stand, at);
+        let [_, _, width, height] = stand.window;
+        left >= 0.0 && top >= 0.0 && left + wide <= width && top + high <= height
+    }
+}
+
+/// So many places as a number to measure with. A window holds at most 255 terminals, so none is lost.
+fn places(count: i32) -> f32 {
+    f32::from(i16::try_from(count).unwrap_or(i16::MAX))
 }
 
 /// What is under the mouse.
@@ -327,6 +435,7 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cluster::Toward::{self, Down, Left, Right, Up};
 
     const LAYOUT: Layout = Layout {
         window: [1_000.0, 600.0],
@@ -495,5 +604,96 @@ mod tests {
             assert!(first[0] >= 164.0 - 0.01, "{count}: {first:?}");
         }
         assert_eq!(LAYOUT.small_monster(2, 3)[2], 72.0);
+    }
+
+    /// A screen that begins beside the Dock and below the menu bar.
+    const GROUND: Ground = Ground {
+        screen: [50.0, 25.0, 1_000.0, 800.0],
+        place: [300.0, 200.0],
+        edge: 10.0,
+    };
+
+    fn split(cluster: &mut Cluster, toward: Toward) {
+        let new = u8::try_from(cluster.count() + 1).unwrap();
+        assert!(cluster.split(toward, new));
+    }
+
+    #[test]
+    fn a_window_grows_on_the_side_of_the_new_split_and_the_root_stays() {
+        let root = [400.0, 300.0];
+        let window = |toward| {
+            let mut cluster = Cluster::new(1);
+            split(&mut cluster, toward);
+            let stand = GROUND.stand(&cluster, root);
+            assert_eq!(stand.root, root, "{toward:?}");
+            stand.window
+        };
+        let alone = GROUND.stand(&Cluster::new(1), root);
+        assert_eq!(alone.window, [390.0, 290.0, 320.0, 220.0]);
+        assert_eq!(window(Right), [390.0, 290.0, 620.0, 220.0]);
+        assert_eq!(window(Left), [90.0, 290.0, 620.0, 220.0]);
+        assert_eq!(window(Down), [390.0, 290.0, 320.0, 420.0]);
+        assert_eq!(window(Up), [390.0, 90.0, 320.0, 420.0]);
+    }
+
+    #[test]
+    fn without_room_on_that_side_it_moves_as_little_as_is_needed() {
+        let mut cluster = Cluster::new(1);
+        split(&mut cluster, Right);
+        let stand = GROUND.stand(&cluster, [700.0, 300.0]);
+        assert_eq!(stand.root, [440.0, 300.0]);
+        assert_eq!(stand.window, [430.0, 290.0, 620.0, 220.0]);
+        let mut cluster = Cluster::new(1);
+        split(&mut cluster, Up);
+        let stand = GROUND.stand(&cluster, [400.0, 100.0]);
+        assert_eq!(stand.root, [400.0, 235.0]);
+        assert_eq!(stand.window, [390.0, 25.0, 320.0, 420.0]);
+    }
+
+    #[test]
+    fn a_full_screen_shows_a_view_that_slides_to_the_selected_one() {
+        let mut cluster = Cluster::new(1);
+        for _ in 0..4 {
+            split(&mut cluster, Right);
+        }
+        let last = GROUND.stand(&cluster, [400.0, 300.0]);
+        assert_eq!(
+            last.window,
+            [50.0, 290.0, 1_000.0, 220.0],
+            "from end to end"
+        );
+        assert_eq!(last.root, [-460.0, 300.0]);
+        let at = |across| At { across, down: 0 };
+        assert_eq!(GROUND.place_in(&last, at(4)), [690.0, 10.0, 300.0, 200.0]);
+        let seen =
+            |stand: &Stand| [0, 1, 2, 3, 4].map(|across| GROUND.is_in_view(stand, at(across)));
+        assert_eq!(seen(&last), [false, false, true, true, true]);
+        // One that is in view already moves nothing.
+        cluster.select(3);
+        assert_eq!(GROUND.stand(&cluster, last.root), last);
+        cluster.select(2);
+        let second = GROUND.stand(&cluster, last.root);
+        assert_eq!(second.root, [-240.0, 300.0]);
+        assert_eq!(GROUND.place_in(&second, at(1)), [10.0, 10.0, 300.0, 200.0]);
+        cluster.select(1);
+        let first = GROUND.stand(&cluster, second.root);
+        assert_eq!(first.root, [60.0, 300.0]);
+        assert_eq!(seen(&first), [true, true, true, false, false]);
+    }
+
+    #[test]
+    fn a_place_as_large_as_the_screen_is_seen_from_its_beginning() {
+        let ground = Ground {
+            place: [1_200.0, 900.0],
+            ..GROUND
+        };
+        let mut cluster = Cluster::new(1);
+        split(&mut cluster, Right);
+        let stand = ground.stand(&cluster, [60.0, 35.0]);
+        assert_eq!(stand.window, GROUND.screen);
+        assert_eq!(
+            ground.place_in(&stand, cluster.selected_at())[..2],
+            [10.0, 10.0]
+        );
     }
 }
