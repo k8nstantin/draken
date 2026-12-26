@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use draken::cluster::Toward;
 use draken::commands::Command;
+use draken::desk::Comes;
 use draken::keys::{Key, Mods, Press};
 use draken::prompt::MARK;
 
@@ -142,6 +143,49 @@ fn nine_places_in_view_and_a_view_that_slides_are_cheap() {
         .collect();
     report("a slide, the middle of each round", format!("{rounds:?}"));
     assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");
+}
+
+#[test]
+fn a_trade_of_two_clusters_of_nine_places_is_there_within_a_frame() {
+    use Toward::{Down, Left, Right};
+    let mut one = Live::sized("trade", FULL, EVERYTHING, [1_680, 930]);
+    let mut other = one.another();
+    for live in [&mut one, &mut other] {
+        live.run_until("the first one", |live| live.desk.settled());
+        split_all(live, &[Right, Right, Down, Left, Left, Down, Right, Right]);
+        run_until_all_full(live);
+        assert_eq!(live.desk.cluster().unwrap().places().len(), 9);
+    }
+    let mut took = Vec::new();
+    for _ in 0..30 {
+        for live in [&one, &other] {
+            live.chip.borrow().wait();
+        }
+        let before = [&one, &other].map(|live| live.handed.borrow().len());
+        let start = Instant::now();
+        let mut hand_over = |live: &mut Live| {
+            let root = live.desk.shows_root().unwrap();
+            live.desk.hand_over(root).unwrap()
+        };
+        let (going, coming) = (hand_over(&mut one), hand_over(&mut other));
+        one.desk.receive(coming, Comes::InFront);
+        other.desk.receive(going, Comes::InFront);
+        let trading = start.elapsed();
+        let turning = one.turn() + other.turn();
+        let after = [&one, &other].map(|live| live.handed.borrow().len());
+        if after
+            .iter()
+            .zip(before)
+            .all(|(after, before)| *after > before)
+        {
+            took.push(trading + turning);
+        }
+    }
+    assert!(took.len() >= 10, "{} trades with both pictures", took.len());
+    let (middle, most) = middle_and_most(took);
+    report("a trade, middle and most", format!("{middle:?} {most:?}"));
+    // constant: one frame of a screen with 60 a second, for both windows together
+    assert!(middle <= Duration::from_micros(16_600), "{middle:?}");
 }
 
 /// What the main thread did for each slide from one end of ten places to the other, with the frame that shows it.

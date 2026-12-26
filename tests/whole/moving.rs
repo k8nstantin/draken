@@ -191,6 +191,14 @@ fn the_pictures_of_another_window_are_live_and_say_where_they_are() {
     let before = count(&several);
     several.show(1, &["one and more"]);
     assert_eq!(count(&several), before + 7, "7 letters more");
+    // Every picture says where its terminal is.
+    let place = |several: &mut Several, window, root| several.desk(window).place_in_words(root);
+    assert_eq!(place(&mut several, 1, 1), "screen 1");
+    several.desk(2).stands_on(OTHER_SCREEN);
+    assert_eq!(place(&mut several, 2, 2), "screen 2");
+    several.press(Key::Escape, "", Mods::NONE);
+    several.cmd('t');
+    assert_eq!(place(&mut several, 1, 1), "virtual");
 }
 
 #[test]
@@ -313,7 +321,10 @@ fn cmd_n_on_the_drum_displays_a_hidden_one_in_a_window_of_its_own() {
     several.cmd('n');
     assert_eq!(shown(&mut several), [(1, 3), (2, 1)]);
     let notice = several.desk(2).notice().map(str::to_owned);
-    assert_eq!(notice.as_deref(), Some("It is displayed already"));
+    assert_eq!(
+        notice.as_deref(),
+        Some("It is displayed already, on screen 1")
+    );
     // No window more than the settings allow.
     several.cmd('t');
     several.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));

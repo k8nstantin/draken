@@ -270,8 +270,9 @@ impl Windows {
         else {
             return;
         };
-        if is_shown {
-            self.say(number, "It is displayed already", now);
+        let shown = self.desk(from).filter(|_| is_shown);
+        if let Some(place) = shown.map(|desk| desk.place_in_words(root)) {
+            self.say(number, &format!("It is displayed already, on {place}"), now);
             return;
         }
         let Some(cargo) = self.hand_over(from, root) else {

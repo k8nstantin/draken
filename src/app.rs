@@ -377,6 +377,11 @@ impl ApplicationHandler<News> for App {
                 self.windows.mouse_in(*number);
             }
             if let Some(desk) = self.windows.desk_mut(*number) {
+                // The Mac gives the keys back to the window that had them last, and after a click in the drum it is this one.
+                if event == WindowEvent::Focused(true) && desk.is_away() && is_hidden() {
+                    called_from(desk);
+                    shown.window.focus_window();
+                }
                 happened_over(shown, desk, event, now);
             }
         } else if let WindowEvent::Focused(focused) = event {

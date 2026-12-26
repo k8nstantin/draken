@@ -134,7 +134,8 @@ impl Desk {
     }
 
     /// Where a main terminal of this window is, in words.
-    pub(super) fn place_in_words(&self, root: Number) -> String {
+    #[must_use]
+    pub fn place_in_words(&self, root: Number) -> String {
         if self.shows_root() != Some(root) {
             return "virtual".to_owned();
         }

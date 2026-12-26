@@ -38,11 +38,12 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 - **A terminal and its splits are a cluster of work.** Split up, down, left or right with `⌘ ⇧` and an arrow. The new split is as large as the one it comes from, starts in the same folder and has the same look, and nothing that is there gets smaller. Where no terminal stands there is nothing: you see and click what is behind.
 - **Virtual splits.** `⌘ B` puts a new terminal in front of a split. The one that was there runs on behind it, and the bar says `1 of 2`.
-- **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are your terminals, each with its whole cluster. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open, and the cluster keeps that.
+- **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are all your terminals, on every screen and hidden ones too, each with its whole cluster. The last one comes first, so one step is the way back. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open, and the cluster keeps that.
 - **Larger than the screen.** Then the view slides to the split you select, and a small map in the corner shows the rest. Click in it to go there.
 - **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
-- **Stack terminals** behind each other in one window with `⌘ T`, and open as many windows as you need with `⌘ N`.
+- **Show one terminal, or several on all your screens.** `⌘ T` makes a new one here, `⌘ N` in a window of its own. Take one in the drum that another window shows, and the two trade places.
+- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. When all are hidden, click the Draken icon in the Dock, or hold `⌘` and right click anywhere, and the drum brings them back.
 - **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. All terminals of a cluster change alike, so that they stay equally large. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
@@ -97,7 +98,10 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ B` | new virtual split in front of this one |
 | `⌘` wheel | the drum: turn through what runs under the mouse |
 | `⌘ J` | the drum at this split; press `J` again to go on |
-| `⌘ ⇧ J` | the drum of all terminals in this window |
+| `⌘ ⇧ J` | the drum of all terminals, on every screen and hidden |
+| `⌘ N` in the drum | show that terminal in a window of its own |
+| `⌘ ⇧ M` | hide this terminal with its splits |
+| click on the Dock icon, or `⌘` right click anywhere | while all are hidden: the drum brings them back |
 | `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |
