@@ -14,13 +14,13 @@ use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS}
 use winit::window::{Window, WindowId};
 
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
-use crate::gaps::{Call, Watch};
+use crate::gaps::Watch;
 use crate::grab::{End, LEAST, Pull};
 use crate::hand::{mouse_in, put};
 use crate::happened::{happened, happened_over, pixels, scale};
 use crate::keys::Mods;
 use crate::log::Log;
-use crate::native::{Mouse, Native, come_forward, is_hidden, rooms};
+use crate::native::{Mouse, Native, is_hidden, rooms};
 use crate::outside::{Outside, Wake};
 use crate::pace::Seen;
 use crate::pointer::{Pointer, settle};
@@ -44,8 +44,6 @@ struct App {
     woken: Arc<AtomicBool>,
     /// Hears of the mouse beyond the windows of Draken.
     watch: Watch,
-    /// Hears the call for the terminals while all are hidden.
-    call: Call,
     log: Log,
 }
 
@@ -79,7 +77,6 @@ pub fn run(
         }
     });
     let watch = Watch::new(Arc::clone(&wake));
-    let call = Call::new(Arc::clone(&wake));
     let ways = Ways {
         outside,
         wake,
@@ -91,7 +88,6 @@ pub fn run(
         shown: BTreeMap::new(),
         woken,
         watch,
-        call,
         log,
     };
     events.run_app(&mut app)
@@ -265,24 +261,6 @@ impl App {
         }
     }
 
-    /// While all terminals are hidden, the right button with Cmd calls for them anywhere on the screen.
-    fn mind_call(&mut self) {
-        let is_called = self.call.take();
-        let is_away = |number: &WindowNumber| self.windows.desk(*number).is_some_and(Desk::is_away);
-        let away = self.shown.keys().copied().find(is_away);
-        self.call.want(away.is_some());
-        let Some(number) = away.filter(|_| is_called) else {
-            return;
-        };
-        if let Some(desk) = self.windows.desk_mut(number) {
-            called_from(desk);
-        }
-        come_forward();
-        if let Some(shown) = self.shown.get(&number) {
-            shown.window.focus_window();
-        }
-    }
-
     /// Lets the windows do their turn and sleeps until one wants the next.
     fn turn(&mut self, events: &ActiveEventLoop) {
         self.woken.store(false, Ordering::Release);
@@ -297,7 +275,6 @@ impl App {
             }
         }
         self.mind_gaps();
-        self.mind_call();
         events.set_control_flow(match self.windows.next(now) {
             Some(at) => ControlFlow::WaitUntil(at),
             None => ControlFlow::Wait,

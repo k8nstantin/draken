@@ -43,7 +43,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
 - **Show one terminal, or several on all your screens.** `⌘ T` makes a new one here, `⌘ N` in a window of its own. Take one in the drum that another window shows, and the two trade places.
-- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. When all are hidden, click the Draken icon in the Dock, or hold `⌘` and right click anywhere, and the drum brings them back.
+- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. When all are hidden, click the Draken icon in the Dock, and the drum brings them back.
 - **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. All terminals of a cluster change alike, so that they stay equally large. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
@@ -101,7 +101,7 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ ⇧ J` | the drum of all terminals, on every screen and hidden |
 | `⌘ N` in the drum | show that terminal in a window of its own |
 | `⌘ ⇧ M` | hide this terminal with its splits |
-| click on the Dock icon, or `⌘` right click anywhere | while all are hidden: the drum brings them back |
+| click on the Dock icon | while all are hidden: the drum brings them back |
 | `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |

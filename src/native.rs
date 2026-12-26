@@ -155,19 +155,6 @@ pub fn is_hidden() -> bool {
     MainThreadMarker::new().is_some_and(|main| NSApplication::sharedApplication(main).isHidden())
 }
 
-/// Brings Draken back in front of the other apps.
-pub fn come_forward() {
-    if let Some(main) = MainThreadMarker::new() {
-        let app = NSApplication::sharedApplication(main);
-        app.unhide(None);
-        #[expect(
-            deprecated,
-            reason = "the newer call waits for the other app to give way, and none does here"
-        )]
-        app.activateIgnoringOtherApps(true);
-    }
-}
-
 /// The rooms of all screens that windows may take, in the order in which the Mac counts them, and which of them the mouse
 /// is on.
 #[must_use]
