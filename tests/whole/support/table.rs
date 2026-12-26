@@ -137,12 +137,21 @@ pub fn with_edge(settings: &str) -> String {
     }
 }
 
+/// The screen of the test, without the menu bar and the Dock, in points.
+pub const SCREEN: [f32; 4] = [0.0, 30.0, 2_560.0, 1_700.0];
+/// Where the window opens on it, and how large it is.
+pub const PLACE: [f32; 4] = [860.0, 600.0, 824.0, 532.0];
+
 pub struct Table {
     pub desk: Desk,
     pub world: Arc<World>,
     pub shown: Arc<Mutex<Shown>>,
     pub now: Instant,
     pub orders: Vec<Order>,
+    /// The left top and the size of the window in points, as the Mac has them.
+    pub frame: [f32; 4],
+    /// Every frame the desk has ordered.
+    pub frames_ordered: Vec<[f32; 4]>,
     woken: Receiver<()>,
 }
 
@@ -176,6 +185,8 @@ impl Table {
             shown: Arc::default(),
             now,
             orders: Vec::new(),
+            frame: PLACE,
+            frames_ordered: Vec::new(),
             woken,
         }
     }
@@ -197,14 +208,26 @@ impl Table {
         let names = ["Andale Mono", "Menlo", "Monaco"]
             .map(str::to_owned)
             .to_vec();
-        self.desk.take_canvas(canvas, [824.0, 520.0], 1.0, self.now);
+        self.desk.stands_on(SCREEN);
+        self.desk.moved([PLACE[0], PLACE[1]]);
+        self.desk
+            .take_canvas(canvas, [PLACE[2], PLACE[3]], 1.0, self.now);
         self.desk.take_fonts(Box::new(Blocks(names)), self.now);
     }
 
     /// One turn at this moment.
     pub fn turn(&mut self) {
         self.desk.turn(self.now);
-        self.orders.extend(self.desk.take_orders());
+        for order in self.desk.take_orders() {
+            // The Mac gives the window what is asked for.
+            if let Order::Frame(frame) = order {
+                self.frame = frame;
+                self.frames_ordered.push(frame);
+                self.desk.framed(frame, self.now);
+            } else {
+                self.orders.push(order);
+            }
+        }
     }
 
     /// Turns, without moving the clock, until this is so.
@@ -366,10 +389,10 @@ impl Table {
         grounds.map(|quad| quad.place).collect()
     }
 
-    /// The terminals in the splits from left to right.
-    pub fn row(&self) -> Vec<u8> {
-        let row = self.desk.parts().row();
-        row.iter().map(|part| part.number).collect()
+    /// The terminals that are seen in the cluster in front, the main one first and then as they were made.
+    pub fn seen(&self) -> Vec<u8> {
+        let places = self.desk.cluster().unwrap().places().iter();
+        places.filter_map(|place| place.number()).collect()
     }
 
     /// A Command key.

@@ -21,7 +21,7 @@ impl Desk {
             self.pull(pixels, now);
             return;
         }
-        if self.wake_from_rain(now) {
+        if self.wake_from_rain(now) || self.turned_drum(pixels, mods, now) {
             return;
         }
         self.pointer.wheel += pixels / self.row_height();
@@ -90,7 +90,7 @@ impl Desk {
             .ignored
             .is_none_or(|since| now.saturating_duration_since(since) >= REST);
         // In a split window nothing of the same window lies behind.
-        if !resting || self.stack.settling() || self.parts.split() {
+        if !resting || self.stack.settling() || self.is_split() {
             self.pointer.ignored = Some(now);
             return;
         }

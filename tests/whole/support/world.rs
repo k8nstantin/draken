@@ -33,6 +33,8 @@ pub struct Puppet {
     pub output: bool,
     pub events: VecDeque<ShellEvent>,
     pub size: Option<Size>,
+    /// How often it was told a size after its start.
+    pub resizes: usize,
     pub copies: usize,
     pub scrolled: Vec<Scroll>,
     pub keeps: Option<Keeps>,
@@ -73,7 +75,9 @@ impl Shell for PuppetShell {
     }
 
     fn resize(&mut self, size: Size) {
-        self.0.lock().unwrap().size = Some(size);
+        let mut puppet = self.0.lock().unwrap();
+        puppet.resizes += 1;
+        puppet.size = Some(size);
     }
 
     fn copy(&self, into: &mut Screen) {

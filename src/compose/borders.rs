@@ -6,8 +6,7 @@ use std::time::Duration;
 use super::{Composer, View};
 use crate::fire::{Hearth, fire, outline};
 use crate::frame::{Paint, Quad};
-use crate::grab::Near;
-use crate::menu::grown;
+use crate::layout::grown;
 use crate::theme::Colour;
 use crate::units::{wave, whole};
 
@@ -28,21 +27,18 @@ impl Composer<'_> {
         if !scene.split {
             return;
         }
-        let views: Vec<&View<'_>> = scene
-            .places
-            .iter()
-            .filter_map(|place| scene.views.iter().find(|view| view.number == place.number))
-            .collect();
+        // The least there is of black, so that the glow knows also under a clear background where a terminal stands.
+        let grounds = scene.views.iter().flat_map(|view| &view.site.grounds);
+        self.quads
+            .extend(grounds.map(|one| Quad::plain(*one, Colour::BLACK, 1, Paint::Always)));
         let [in_front, behind] = DARK;
         let dark = if scene.in_front { in_front } else { behind };
-        for view in views.iter().take(views.len().saturating_sub(1)) {
-            let [left, top, width, height] = scene.layout.between(&view.room);
-            let thin = scene.layout.scale;
-            let line = [left + (width - thin) / 2.0, top, thin, height];
+        for view in &scene.views {
             let ink = view.letters.toward(Colour::BLACK, dark);
-            self.quads.push(Quad::plain(line, ink, 255, Paint::Always));
+            let line = |place| Quad::plain(place, ink, 255, Paint::Always);
+            self.quads.extend(view.site.lines.iter().copied().map(line));
         }
-        for view in &views {
+        for view in &scene.views {
             if view.calls {
                 self.call(view);
             } else if scene.selected == Some(view.number) && scene.in_front {
@@ -64,23 +60,17 @@ impl Composer<'_> {
         }
     }
 
-    /// The side, the corner or the line that the mouse can pull where it is.
+    /// The side or the corner of the cluster that the mouse can pull where it is.
     pub(super) fn lit(&mut self) {
         let scene = self.scene;
-        let view = |number| scene.views.iter().find(|view| view.number == number);
-        let (Some(near), Some(front)) = (scene.near, scene.selected.and_then(view)) else {
+        let mut views = scene.views.iter();
+        let front = views.find(|view| scene.selected == Some(view.number));
+        let (Some(near), Some(front)) = (scene.near, front) else {
             return;
-        };
-        let parts = match near {
-            Near::Side(pull) => scene.layout.sides(pull),
-            Near::Line(line) => {
-                let left = scene.places.get(line).and_then(|place| view(place.number));
-                [left.map(|left| scene.layout.between(&left.room)), None]
-            }
         };
         // The bar takes the middle third, and keeps as far from the ends as from the sides.
         let free = scene.layout.edge / 3.0;
-        for place in parts.into_iter().flatten() {
+        for place in scene.layout.sides(near).into_iter().flatten() {
             let [ground, bar] = LIT;
             let ground = Quad::plain(place, front.letters, ground, Paint::Always);
             let inner = grown(place, -free);

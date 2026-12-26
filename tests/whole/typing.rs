@@ -144,7 +144,7 @@ fn the_mouse_selects_letters_words_and_rows() {
     let at = |column: u8, row: u8| {
         [
             12.0 + 10.0 * f32::from(column) + 2.0,
-            28.0 + 20.0 * f32::from(row) + 5.0,
+            40.0 + 20.0 * f32::from(row) + 5.0,
         ]
     };
     table.desk.mouse_moved(at(3, 2), Mods::NONE, table.now);

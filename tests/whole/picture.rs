@@ -6,7 +6,6 @@ use draken::compose::{Scene, View, compose};
 use draken::config::{Config, Effects, Kind};
 use draken::decode::Decode;
 use draken::frame::{Canvas, Frame};
-use draken::layout::Under;
 use draken::mood::Mood;
 use draken::rain::Clock;
 use draken::screen::{Cell, Cursor, CursorForm, Screen};
@@ -16,12 +15,12 @@ use draken::store::Fonts;
 use draken::theme::{Colour, Ink};
 
 use super::support::chip::{Chip, Picture};
-use super::support::page::{LAYOUT, PRINT};
+use super::support::page::{LAYOUT, PRINT, room, site};
 use super::support::table::Blocks;
 use super::support::text::screen;
 
 const GREEN: Colour = Colour::hex(0x00_ff_41);
-const SIZE: [u32; 2] = [424, 280];
+const SIZE: [u32; 2] = [424, 292];
 
 /// One terminal of a test picture: its screen, its letters and background, and how solid they are.
 struct One<'a> {
@@ -42,7 +41,8 @@ impl<'a> One<'a> {
     fn view(&self, index: usize, decode: &'a Decode) -> View<'a> {
         View {
             number: u8::try_from(index + 1).unwrap(),
-            room: LAYOUT.whole(PRINT.cell),
+            room: room(),
+            site: site(),
             print: PRINT,
             calls: false,
             screen: self.screen,
@@ -143,7 +143,7 @@ const fn front(number: u8) -> Place {
 
 /// The middle of a cell in pixels.
 const fn middle(column: usize, row: usize) -> (usize, usize) {
-    (12 + column * 10 + 5, 28 + row * 20 + 10)
+    (12 + column * 10 + 5, 40 + row * 20 + 10)
 }
 
 fn at(picture: &Picture, column: usize, row: usize) -> [u8; 4] {
@@ -283,11 +283,8 @@ fn the_cell_under_the_mouse_is_the_one_that_is_drawn_there() {
             mean(lit.iter().map(|(x, _)| *x).collect()),
             mean(lit.iter().map(|(_, y)| *y).collect()),
         ];
-        let under = LAYOUT.under(mouse, draken::curve::BULGE, 1);
-        let Under::Below(place) = under else {
-            panic!("{column} {row}: {under:?}");
-        };
-        let spot = LAYOUT.whole(PRINT.cell).spot(place);
+        let place = LAYOUT.seen(mouse, draken::curve::BULGE);
+        let spot = room().spot(place);
         assert_eq!((spot.column, spot.row), (column, row));
     }
 }
@@ -316,7 +313,7 @@ fn a_glow_is_light_around_the_letters_and_clean_is_none() {
     painting.config.glow = 0.0;
     let none = painting.one(&shown, 1.0, 1.0);
     for x in 0..424 {
-        assert_eq!(none.at(x, 98), clean.at(x, 98), "{x}: no glow is clean");
+        assert_eq!(none.at(x, 110), clean.at(x, 110), "{x}: no glow is clean");
     }
     painting.config.glow = 1.0;
     painting.config.effects = Effects::Full;

@@ -71,7 +71,7 @@ fn several_files_come_in_order_and_one_that_is_refused_stops_none() {
 fn drop_at(table: &mut Table, at: Option<[f32; 2]>) -> (String, String, u8) {
     table.desk.dropped(Path::new("/tmp/a.png"), at, table.now);
     table.turn();
-    (table.sent(0), table.sent(1), table.desk.order()[0])
+    (table.sent(0), table.sent(1), table.desk.current().unwrap())
 }
 
 #[test]
@@ -81,13 +81,12 @@ fn the_split_under_the_mouse_gets_it_and_is_selected() {
     table.split();
     let [wide, high] = table.desk.layout().window;
     let (left, right) = ([wide * 0.25, high * 0.5], [wide * 0.75, high * 0.5]);
-    assert_eq!(table.desk.order()[0], 2);
+    assert_eq!(table.desk.current().unwrap(), 2);
     assert_eq!(drop_at(&mut table, Some(left)), (path(), String::new(), 1));
     assert_eq!(drop_at(&mut table, Some(right)), (String::new(), path(), 2));
     let on_none = [
         None,
-        Some([wide * 0.5, high * 0.5]), // the line between them
-        Some([wide * 0.25, 12.0]),      // the strip at the top
+        Some([wide * 0.75, 12.0]), // its bar
     ];
     for at in on_none {
         assert_eq!(
@@ -96,6 +95,10 @@ fn the_split_under_the_mouse_gets_it_and_is_selected() {
             "{at:?}"
         );
     }
+    let on_the_bar_of_the_left = Some([wide * 0.25, 12.0]);
+    let wanted = (path(), String::new(), 1);
+    assert_eq!(drop_at(&mut table, on_the_bar_of_the_left), wanted);
+    table.cmd('2');
     table.cmd('w');
     assert_eq!(table.desk.sheets().len(), 1, "the question");
     let nothing = (String::new(), String::new(), 2);

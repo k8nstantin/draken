@@ -107,7 +107,7 @@ impl Desk {
 
     /// The operator gave one parameter of the look a value: the selected terminal takes it, and no other.
     pub(super) fn wear_in_front(&mut self, name: &str, now: Instant) {
-        if let Some(front) = self.stack.front() {
+        if let Some(front) = self.current() {
             self.wear(name, &[front], now);
         }
     }
@@ -145,7 +145,7 @@ impl Desk {
         let waiting = self.config.adopt(new);
         let (before, after) = (old.entries(), self.config.entries());
         let changed = before.iter().zip(&after).filter(|(old, new)| old != new);
-        let all = self.stack.order().to_vec();
+        let all = self.numbers();
         for (_, entry) in changed {
             self.wear(entry.name, &all, now);
         }
@@ -175,7 +175,7 @@ impl Desk {
             let shells = self.terminals.values_mut().filter_map(Terminal::shell);
             shells.for_each(|shell| shell.keep(keeps));
         }
-        for number in self.stack.order().to_vec() {
+        for number in self.numbers() {
             self.tell_colours(number);
         }
         self.pacing.changed = true;

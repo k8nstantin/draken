@@ -115,32 +115,6 @@ pub struct Theme {
     pub monster: Kind,
 }
 
-/// The themes a split can begin with: one for each colour. The last monster goes with the first colour, and from the
-/// second colour on the monsters begin with the first one.
-#[must_use]
-pub fn themes(colours: &[Colour], monsters: &[Kind]) -> Vec<Theme> {
-    let monsters = monsters.last().into_iter().chain(monsters.iter().cycle());
-    let pairs = colours.iter().zip(monsters);
-    pairs
-        .map(|(letters, monster)| Theme {
-            letters: *letters,
-            monster: *monster,
-        })
-        .collect()
-}
-
-impl Look {
-    /// This look with the colour and the monster of a theme.
-    #[must_use]
-    pub const fn with(self, theme: Theme) -> Self {
-        Self {
-            letters: theme.letters,
-            monster: theme.monster,
-            ..self
-        }
-    }
-}
-
 /// The letters of a terminal, or those of Draken itself.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Print {
@@ -233,27 +207,5 @@ mod tests {
         assert_eq!(after(&[1, 2, 3], 3), 1);
         assert_eq!(after(&[1, 2, 3], 9), 1);
         assert_eq!(after(&[], 9), 9);
-    }
-
-    #[test]
-    fn each_colour_makes_a_theme_and_the_last_monster_goes_with_the_first() {
-        let colours = [1, 2, 3, 4].map(Colour::hex);
-        let monsters = [Kind::Slime, Kind::Fang, Kind::Squid];
-        let pairs = |monsters: &[Kind]| {
-            let all = themes(&colours, monsters).into_iter();
-            all.map(|theme| (theme.letters, theme.monster))
-                .collect::<Vec<_>>()
-        };
-        let [one, two, three, four] = colours;
-        assert_eq!(
-            pairs(&monsters),
-            [
-                (one, Kind::Squid),
-                (two, Kind::Slime),
-                (three, Kind::Fang),
-                (four, Kind::Squid)
-            ]
-        );
-        assert_eq!(pairs(&[]), []);
     }
 }

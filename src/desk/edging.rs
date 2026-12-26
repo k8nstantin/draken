@@ -5,54 +5,47 @@ use super::{Desk, Order};
 use crate::arrows::Way;
 use crate::grab::Near;
 use crate::keys::Mods;
-use crate::layout::Under;
+use crate::layout::holds;
 use crate::mouse::Button;
-use crate::parts::Across;
 
 impl Desk {
     /// Says whether the window fills the screen. There it has no edge and cannot be grabbed.
     pub fn fills_screen(&mut self, filling: bool) {
         if self.pointer.filling != filling {
             self.pointer.filling = filling;
+            self.note_filling(filling);
             self.lay_edge();
         }
     }
 
     /// Gives the edge the width it has now, and the terminals the room that is left.
     pub(super) fn lay_edge(&mut self) {
-        let wanted = if self.pointer.filling {
-            0.0
-        } else {
-            self.config.edge_points
-        };
-        self.layout.edge = self.layout.edge_of(wanted);
-        self.pacing.changed = true;
-        self.fit();
+        self.lay_places();
         // What is lit may lie elsewhere now. Before the mouse was in the window nothing is.
         if self.pointer.near.is_some() && self.pointer.holding == Holding::Nothing {
             self.look_at_edge();
         }
     }
 
-    /// The side or the line between two splits where the mouse is, if it is on one. Beyond the window it is on none.
+    /// The outer side of the cluster where the mouse is, if it is on one. Beyond the window it is on none.
     fn near(&self) -> Option<Near> {
         let ([x, y], [width, height]) = (self.pointer.at, self.layout.window);
-        if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
+        if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) || self.layout.edge <= 0.0 {
             return None;
         }
-        let under = self
-            .layout
-            .under([x, y], self.bulge(), self.terminals.len());
-        match under {
-            Under::Edge(pull) => Some(Near::Side(pull)),
-            Under::Below([x, _]) if self.layout.edge > 0.0 && !self.covered() => {
-                match self.parts.at(x, &self.layout) {
-                    Some(Across::Line(line)) => Some(Near::Line(line)),
-                    Some(Across::Split(_)) | None => None,
-                }
-            }
-            Under::Below(_) | Under::SmallMonster(_) | Under::Strip => None,
+        let cluster = self.cluster()?;
+        if self.filled {
+            return self.layout.near(self.layout.inside(), [x, y], |_, _| false);
         }
+        let mut all = cluster.places().iter().map(|place| place.at);
+        // A place beside the edge of another one takes the mouse itself.
+        if all.clone().any(|at| holds(self.place_at(at), [x, y])) {
+            return None;
+        }
+        all.find_map(|at| {
+            let stands = |across, down| cluster.stands_from(at, across, down);
+            self.layout.near(self.place_at(at), [x, y], stands)
+        })
     }
 
     /// Lights what the mouse is near, and lets the pointer show which way it goes.
@@ -66,12 +59,11 @@ impl Desk {
     }
 
     fn light(&mut self, near: Option<Near>) {
-        let front = self
-            .stack
-            .front()
-            .and_then(|front| self.terminals.get(&front));
+        let front = self.current().and_then(|front| self.terminals.get(&front));
         let ink = front.map_or(self.config.letters, |front| front.look.letters);
-        let shown = near.and_then(Way::of).map(|way| (way, ink));
+        let shown = near
+            .and_then(|near| Way::of(near.pull))
+            .map(|way| (way, ink));
         if self.pointer.shown != shown {
             self.pointer.shown = shown;
             self.orders.push(Order::Point(shown));
@@ -89,7 +81,7 @@ impl Desk {
             return false;
         }
         self.look_at_edge();
-        matches!(self.pointer.near, Some(Near::Side(_))) && !self.covered()
+        self.pointer.near.is_some() && !self.covered()
     }
 
     /// A button went down. Answers whether the edge took it: the left one does, and then the window follows the mouse at
@@ -99,12 +91,12 @@ impl Desk {
             return false;
         }
         self.look_at_edge();
-        let Some(Near::Side(pull)) = self.pointer.near else {
+        let Some(Near { pull, .. }) = self.pointer.near else {
             return false;
         };
         self.pointer.click = None;
         self.pointer.holding = Holding::Grabbed;
-        self.orders.push(Order::Grab(pull));
+        self.orders.push(Order::Grab(pull, self.least()));
         true
     }
 

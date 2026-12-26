@@ -17,6 +17,11 @@ pub enum Toward {
     Right,
 }
 
+impl Toward {
+    /// Every direction, in the order of the menu.
+    pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::Left, Self::Right];
+}
+
 /// Where a place lies, counted from the root: above zero is to the right and further down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct At {
@@ -30,25 +35,21 @@ impl At {
     /// Where the root stands.
     pub const ROOT: Self = Self { across: 0, down: 0 };
 
+    /// So many places further across and down.
+    #[must_use]
+    pub const fn moved(self, across: i32, down: i32) -> Self {
+        Self {
+            across: self.across + across,
+            down: self.down + down,
+        }
+    }
+
     const fn next(self, toward: Toward) -> Self {
-        let Self { across, down } = self;
         match toward {
-            Toward::Up => Self {
-                across,
-                down: down - 1,
-            },
-            Toward::Down => Self {
-                across,
-                down: down + 1,
-            },
-            Toward::Left => Self {
-                across: across - 1,
-                down,
-            },
-            Toward::Right => Self {
-                across: across + 1,
-                down,
-            },
+            Toward::Up => self.moved(0, -1),
+            Toward::Down => self.moved(0, 1),
+            Toward::Left => self.moved(-1, 0),
+            Toward::Right => self.moved(1, 0),
         }
     }
 
@@ -230,6 +231,12 @@ impl Cluster {
             }
         }
         false
+    }
+
+    /// Whether a terminal stands so many places across and down from a place.
+    #[must_use]
+    pub fn stands_from(&self, at: At, across: i32, down: i32) -> bool {
+        self.place(at.moved(across, down)).is_some()
     }
 
     /// Whether a terminal stands next to the selected one in this direction.

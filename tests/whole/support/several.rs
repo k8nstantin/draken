@@ -13,7 +13,7 @@ use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
-use super::table::{Blocks, Paper, Shown, chance, place_of, sessions, with_edge};
+use super::table::{Blocks, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, with_edge};
 use super::text::screen;
 use super::world::{Strings, World};
 
@@ -25,6 +25,8 @@ pub struct Several {
     pub now: Instant,
     /// What the app was told to do since this was last asked, but for opening and closing.
     pub orders: Vec<(WindowNumber, Order)>,
+    /// The last frame each window was given on the screen, in points.
+    pub places: BTreeMap<WindowNumber, [f32; 4]>,
     /// Whether the last window has closed.
     pub ended: bool,
     woken: Receiver<()>,
@@ -51,6 +53,7 @@ impl Several {
             shown: BTreeMap::new(),
             now,
             orders: Vec::new(),
+            places: BTreeMap::new(),
             ended: false,
             woken,
         };
@@ -73,8 +76,16 @@ impl Several {
                 self.shown.insert(number, Arc::clone(&shown));
                 let now = self.now;
                 let desk = self.desk(number);
-                desk.take_canvas(Box::new(Paper(shown)), [824.0, 520.0], 1.0, now);
+                desk.stands_on(SCREEN);
+                desk.take_canvas(Box::new(Paper(shown)), [PLACE[2], PLACE[3]], 1.0, now);
+                self.windows.moved(number, [PLACE[0], PLACE[1]]);
                 self.keys_go_to(number);
+            } else if let Order::Frame(frame) = order {
+                // The Mac gives the window what is asked for.
+                let now = self.now;
+                self.places.insert(number, frame);
+                self.windows.moved(number, [frame[0], frame[1]]);
+                self.desk(number).framed(frame, now);
             } else if order == Order::Exit {
                 self.shown.remove(&number);
                 self.ended = self.windows.order().is_empty();
@@ -172,6 +183,17 @@ impl Several {
 
     pub fn click(&mut self, at: [f32; 2]) {
         self.drag(at, at, Mods::NONE);
+    }
+
+    /// The right button goes down and comes up at a place of the window with the keys.
+    pub fn right_click(&mut self, at: [f32; 2]) {
+        let now = self.now;
+        let front = self.front();
+        let desk = self.desk(front);
+        desk.mouse_moved(at, Mods::NONE, now);
+        desk.mouse_pressed(Button::Right, Mods::NONE, now);
+        desk.mouse_released(Button::Right, Mods::NONE, now);
+        self.settle();
     }
 
     /// Clicks what the topmost sheet of the window with the keys has for this.

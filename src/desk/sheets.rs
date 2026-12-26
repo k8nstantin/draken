@@ -5,13 +5,13 @@ use std::time::Instant;
 use toml::Value;
 
 use super::{Desk, Order};
+use crate::cluster::Toward;
 use crate::commands::{Command, command};
 use crate::config::Config;
 use crate::control::typed;
 use crate::keys::{Key, Mods, Press};
 use crate::lanes::{Job, Ticket};
-use crate::look::themes;
-use crate::menu::{Ground, Menu, Offer, Way, lights_up, menu, question, step};
+use crate::menu::{Ground, Offer, Way, Whose, lights_up, menu, question, step};
 use crate::mouse::Button;
 use crate::pace::Seen;
 use crate::panel::{Facts, Panel};
@@ -29,7 +29,7 @@ struct Opened {
     /// The terminal it belongs to, which is the selected one.
     of: Number,
     /// Where it opened.
-    at: Menu,
+    at: [f32; 2],
     /// Whether text of that terminal was selected then.
     has_text: bool,
 }
@@ -52,13 +52,10 @@ impl Desk {
     }
 
     fn ground(&self) -> Ground {
-        let front = self
-            .stack
-            .front()
-            .and_then(|front| self.terminals.get(&front));
+        let front = self.current().and_then(|front| self.terminals.get(&front));
         Ground {
             inside: self.layout.inside(),
-            strip: self.layout.strip(),
+            strip: self.layout.edge + self.layout.strip(),
             scale: self.layout.scale,
             cell: self.own.cell,
             ink: front.map_or(self.config.letters, |front| front.look.letters),
@@ -68,10 +65,7 @@ impl Desk {
     /// The parameters with the look of the selected terminal, as the panel shows them.
     fn in_front(&self) -> Config {
         let (mut config, _) = self.settings.config();
-        let front = self
-            .stack
-            .front()
-            .and_then(|front| self.terminals.get(&front));
+        let front = self.current().and_then(|front| self.terminals.get(&front));
         if let Some(front) = front {
             config.letters = front.look.letters;
             config.background = front.look.background;
@@ -118,21 +112,37 @@ impl Desk {
         sheets
     }
 
+    /// The directions in which a split stands next to the selected one.
+    fn taken(&self) -> Vec<Toward> {
+        let all = Toward::ALL.into_iter();
+        all.filter(|toward| self.cluster().is_some_and(|one| one.is_taken(*toward)))
+            .collect()
+    }
+
+    /// What the selected one is in its cluster.
+    fn whose(&self) -> Whose {
+        match self.cluster() {
+            Some(cluster) if cluster.selected() != cluster.root() => Whose::Split,
+            Some(cluster) if cluster.count() > 1 => Whose::Main,
+            Some(_) | None => Whose::Alone,
+        }
+    }
+
     /// What the open menu offers.
     fn offer(&self, open: Opened) -> Offer<'_> {
         let colours = &self.config.letter_colours;
         Offer {
             colours,
-            themes: themes(colours, &self.config.stack_monsters),
             has_text: open.has_text,
-            split: self.parts.split(),
+            whose: self.whose(),
+            taken: self.taken(),
             click_through: self.config.click_through,
         }
     }
 
     /// Selects a terminal and opens its menu. A window behind comes to the front, as with every other click: only
     /// there the keys reach the menu.
-    pub(super) fn open_menu(&mut self, number: Number, at: Menu) {
+    pub(super) fn open_menu(&mut self, number: Number, at: [f32; 2]) {
         self.select(number);
         let shell = self.front_mut().and_then(Terminal::shell);
         let has_text = shell.is_some_and(|shell| shell.selected().is_some());
@@ -148,20 +158,6 @@ impl Desk {
         }
     }
 
-    /// A press on a small monster selects its terminal. On that of the selected one, and with the right button on each,
-    /// it opens the menu under it.
-    pub(super) fn press_small_monster(&mut self, index: usize, button: Button) {
-        let Some(number) = self.terminals.keys().nth(index).copied() else {
-            return;
-        };
-        if button == Button::Right || self.stack.front() == Some(number) {
-            let [left, top, _, high] = self.layout.small_monster(index, self.terminals.len());
-            self.open_menu(number, Menu::Under([left, top + high]));
-        } else {
-            self.select(number);
-        }
-    }
-
     pub(super) fn close_menu(&mut self) {
         self.sheets.menu = None;
         self.sheets.lit = None;
@@ -170,7 +166,7 @@ impl Desk {
 
     /// The menu of a terminal that is not the selected one any more closes: no line of it may reach another one.
     pub(super) fn close_menu_of_another(&mut self) {
-        let front = self.stack.front();
+        let front = self.current();
         if self.sheets.menu.is_some_and(|open| Some(open.of) != front) {
             self.close_menu();
         }
@@ -233,7 +229,7 @@ impl Desk {
             if !held {
                 self.close_menu();
             }
-        } else if !held && at[1] < self.layout.strip() {
+        } else if !held && at[1] < self.layout.edge + self.layout.strip() {
             // Beside the panel the strip stays in use: the window can be moved, and another terminal selected.
             return false;
         } else {
@@ -373,12 +369,7 @@ impl Desk {
                 self.close_menu();
                 self.command(command, now);
             }
-            Act::Split(theme) => {
-                self.close_menu();
-                self.split(Some(theme), now);
-            }
             Act::Letters(colour) => self.dress(|look| look.letters = colour, now),
-            Act::Monster(kind) => self.dress(|look| look.monster = kind, now),
             Act::Answer(reply) => self.reply(reply, now),
             Act::Tab(tab) => {
                 self.with_panel(|panel, _| panel.show(tab));

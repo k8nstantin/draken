@@ -29,7 +29,7 @@ impl Desk {
             return;
         };
         if matches!(front.life, Life::Ended { .. }) {
-            if let (Key::Return, Some(number)) = (&press.key, self.stack.front()) {
+            if let (Key::Return, Some(number)) = (&press.key, self.current()) {
                 self.start_shell(number, None, now);
                 self.pacing.changed = true;
             }
@@ -64,7 +64,7 @@ impl Desk {
 
     /// Sends bytes to the program of the selected terminal.
     fn send(&mut self, bytes: Vec<u8>, now: Instant) {
-        if let Some(front) = self.stack.front() {
+        if let Some(front) = self.current() {
             self.send_to(front, bytes, now);
         }
     }

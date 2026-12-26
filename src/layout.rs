@@ -4,7 +4,7 @@ use crate::bar::Bar;
 use crate::cells::Grid;
 use crate::cluster::{At, Cluster};
 use crate::curve::seen_at;
-use crate::grab::{End, Pull, edge_at};
+use crate::grab::{End, Near, Pull, edge_at};
 use crate::outside::Spot;
 use crate::units::{floor, measure};
 
@@ -12,16 +12,6 @@ use crate::units::{floor, measure};
 const STRIP: f32 = 28.0; // constant: the height of a Mac title bar
 /// The room left and right of the letters and below them, in points. constant: the look of the window.
 const ROOM: f32 = 12.0;
-/// The room of one small monster in points. constant: the look of the strip.
-const SMALL: f32 = 36.0;
-/// The room of the window buttons in points. constant: where a Mac window has them.
-const BUTTONS: f32 = 82.0;
-/// How far from a line between two splits the mouse still takes it, in points. constant: easy to hit.
-const GRIP: f32 = 5.0;
-
-/// Where the three buttons of the Mac lie: left, top, right and bottom, in points. constant: the Mac puts them there.
-const LIGHTS: [f32; 4] = [6.0, 5.0, 62.0, 23.0];
-
 /// The most of the shorter side of a window that its edge takes. constant: a small window keeps room for text.
 const EDGE_SHARE: f32 = 0.125;
 
@@ -41,10 +31,10 @@ pub struct Layout {
     pub edge: f32,
 }
 
-/// The room of one terminal: the whole window, or a split of it.
+/// The room of one terminal, at its place in the window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Room {
-    /// Left, top, width and height in pixels, with the edge that lies on it.
+    /// Left, top, width and height in pixels, without the edge that lies around it.
     pub place: [f32; 4],
     /// Where its cells are.
     pub grid: Grid,
@@ -157,21 +147,9 @@ impl Ground {
 }
 
 /// So many places as a number to measure with. A window holds at most 255 terminals, so none is lost.
-fn places(count: i32) -> f32 {
+#[must_use]
+pub fn places(count: i32) -> f32 {
     f32::from(i16::try_from(count).unwrap_or(i16::MAX))
-}
-
-/// What is under the mouse.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Under {
-    /// The edge of the window: what a press there pulls.
-    Edge(Pull),
-    /// The small monster with this place in the row, counted from the left.
-    SmallMonster(usize),
-    /// The rest of the strip at the top.
-    Strip,
-    /// Below it: this place in pixels, seen through the glass.
-    Below([f32; 2]),
 }
 
 impl Room {
@@ -214,14 +192,13 @@ impl Layout {
     ) -> [f32; 2] {
         [
             measure(columns) * cell_in_points[0] + 2.0 * (ROOM + edge_points),
-            measure(rows) * cell_in_points[1] + STRIP + ROOM + 2.0 * edge_points,
+            measure(rows) * cell_in_points[1] + STRIP + 2.0 * (ROOM + edge_points),
         ]
     }
 
-    /// How wide an edge of so many points is in this window, in whole pixels.
+    /// How wide an edge of so many points is around a place of this size in pixels, in whole pixels.
     #[must_use]
-    pub fn edge_of(&self, points: f32) -> f32 {
-        let [width, height] = self.window;
+    pub fn edge_of(&self, points: f32, [width, height]: [f32; 2]) -> f32 {
         (points * self.scale)
             .min(width.min(height) * EDGE_SHARE)
             .round()
@@ -235,47 +212,32 @@ impl Layout {
         [self.edge, self.edge, width - both, height - both]
     }
 
-    /// What the edge takes of a split from one pixel to another, at its left and at its right: all of it at the border
-    /// of the window, and half of it at a line between two splits.
-    fn taken(&self, [from, to]: [f32; 2]) -> [f32; 2] {
-        let half = (self.edge / 2.0).round();
-        [
-            if from <= 0.0 { self.edge } else { half },
-            if to >= self.window[0] {
-                self.edge
-            } else {
-                half
-            },
-        ]
-    }
-
-    /// The room of a terminal that has the whole window, for cells of this size in pixels.
+    /// The room of a terminal at a place, for cells of this size in pixels. It is the same at every place, with and
+    /// without neighbours, so that a new one takes no column and no row.
     #[must_use]
-    pub fn whole(&self, cell: [f32; 2]) -> Room {
-        self.room([0.0, self.window[0]], STRIP, cell)
-    }
-
-    /// The room of a split from one pixel to another. There is the same room around the letters of each, so that
-    /// nothing moves when the fire goes to another one.
-    #[must_use]
-    pub fn split(&self, span: [f32; 2], cell: [f32; 2]) -> Room {
-        self.room(span, STRIP + ROOM, cell)
-    }
-
-    fn room(&self, [from, to]: [f32; 2], above: f32, cell: [f32; 2]) -> Room {
-        let [_, height] = self.window;
-        let room = ROOM * self.scale;
-        let above = self.edge + (above * self.scale).round();
-        let [left, right] = self.taken([from, to]);
+    pub fn room(&self, place: [f32; 4], cell: [f32; 2]) -> Room {
+        let [left, top, width, height] = place;
+        let room = self.margin();
+        let above = self.strip() + room;
         Room {
-            place: [from, 0.0, to - from, height],
+            place,
             grid: Grid {
-                origin: [from + left + room.round(), above],
+                origin: [left + room, top + above],
                 cell,
             },
-            columns: floor((to - from - left - right - 2.0 * room) / cell[0]).max(2),
-            rows: floor((height - self.edge - above - room) / cell[1]).max(1),
+            columns: floor((width - 2.0 * room) / cell[0]).max(2),
+            rows: floor((height - above - room) / cell[1]).max(1),
         }
+    }
+
+    /// The least size of a place for so many columns and rows of these cells, in pixels.
+    #[must_use]
+    pub fn least(&self, columns: usize, rows: usize, cell: [f32; 2]) -> [f32; 2] {
+        let room = 2.0 * self.margin();
+        [
+            measure(columns) * cell[0] + room,
+            measure(rows) * cell[1] + self.strip() + room,
+        ]
     }
 
     /// Where a terminal is drawn that is so far behind the front, in terminals: its left top, and how large it is.
@@ -287,27 +249,21 @@ impl Layout {
         (at, scale)
     }
 
-    /// The part of a split that the fire encloses: all of it but the edge and the strip at the top.
+    /// The part of a place that the fire encloses: all of it but its bar at the top.
     #[must_use]
     pub fn hearth(&self, room: &Room) -> [f32; 4] {
-        let [from, _, width, height] = room.place;
-        let [left, right] = self.taken([from, from + width]);
-        let top = self.strip();
-        [
-            from + left,
-            top,
-            (width - left - right).max(0.0),
-            (height - self.edge - top).max(0.0),
-        ]
+        let [left, top, width, height] = room.place;
+        let strip = self.strip();
+        [left, top + strip, width, (height - strip).max(0.0)]
     }
 
-    /// Where the strip at the top ends, in pixels from the top of the window.
+    /// How high the bar at the top of a place is, in pixels.
     #[must_use]
     pub fn strip(&self) -> f32 {
-        self.edge + (STRIP * self.scale).round()
+        (STRIP * self.scale).round()
     }
 
-    /// The room between the edge of a split and its letters, in pixels.
+    /// The room between the border of a place and its letters, in pixels.
     #[must_use]
     pub fn margin(&self) -> f32 {
         (ROOM * self.scale).round()
@@ -335,68 +291,105 @@ impl Layout {
         (left + width - self.margin()..left + width).contains(&x)
     }
 
-    /// The width a split needs for so many columns, in pixels, where it stands from one pixel to another.
+    /// What the edge around a place takes there, when a point lies on it. A side where another place stands is no edge.
     #[must_use]
-    pub fn width_for(&self, columns: usize, cell: [f32; 2], span: [f32; 2]) -> f32 {
-        let [left, right] = self.taken(span);
-        measure(columns) * cell[0] + 2.0 * ROOM * self.scale + left + right
+    pub fn near(
+        &self,
+        place: [f32; 4],
+        [x, y]: [f32; 2],
+        stands: impl Fn(i32, i32) -> bool,
+    ) -> Option<Near> {
+        let [left, top, width, height] = grown(place, self.edge);
+        let at = [x - left, y - top];
+        let is_on = holds([0.0, 0.0, width, height], at);
+        let Pull { across, down } = edge_at([width, height], self.edge, at).filter(|_| is_on)?;
+        let free = |end: End, side: [bool; 2]| match end {
+            End::First if side[0] => End::Neither,
+            End::Last if side[1] => End::Neither,
+            End::First | End::Neither | End::Last => end,
+        };
+        let pull = Pull {
+            across: free(across, [stands(-1, 0), stands(1, 0)]),
+            down: free(down, [stands(0, -1), stands(0, 1)]),
+        };
+        (pull != Pull::WHOLE).then_some(Near { pull, of: place })
     }
 
-    /// The room of a small monster: left, top, width and height. Many of them stand closer together.
+    /// The bar at the top of a place: left, top, width and height in pixels.
     #[must_use]
-    pub fn small_monster(&self, index: usize, count: usize) -> [f32; 4] {
-        let edge = self.edge + ROOM * 0.5 * self.scale;
-        let there = (self.window[0] - BUTTONS * self.scale - edge) / measure(count.max(1));
-        let wide = (SMALL * self.scale).min(there.max(self.scale));
-        let from_right = measure(count.saturating_sub(index)) * wide;
-        [
-            self.window[0] - from_right - edge,
-            self.edge,
-            wide,
-            STRIP * self.scale,
-        ]
+    pub fn head(&self, [left, top, width, _]: [f32; 4]) -> [f32; 4] {
+        [left, top, width, self.strip()]
     }
 
-    /// Where the title starts, right of the window buttons, and the middle of its height.
+    /// Where so many letters with this cell stand at the right end of a bar, with half a letter on each side.
     #[must_use]
-    pub fn title(&self) -> [f32; 2] {
-        [BUTTONS * self.scale, self.edge + STRIP * 0.5 * self.scale]
-    }
-
-    /// Whether the mouse is on the buttons of the Mac, which no glass bends.
-    fn on_lights(&self, mouse: [f32; 2]) -> bool {
-        let [left, top, right, bottom] = LIGHTS.map(|side| side * self.scale);
-        (left..right).contains(&mouse[0]) && (top..bottom).contains(&mouse[1])
+    pub fn at_end(&self, [left, top, wide, high]: [f32; 4], letters: usize, cell: f32) -> [f32; 4] {
+        let long = (measure(letters) + 1.0) * cell;
+        [left + (wide - long).max(0.0), top, long.min(wide), high]
     }
 
     /// The part of the edge that a side takes, or the two of a corner.
     #[must_use]
-    pub fn sides(&self, Pull { across, down }: Pull) -> [Option<[f32; 4]>; 2] {
-        let [width, height] = self.window;
-        let start = |end: End, long: f32| match end {
-            End::First => Some(0.0),
+    pub fn sides(&self, Near { pull, of }: Near) -> [Option<[f32; 4]>; 2] {
+        let [left, top, width, height] = grown(of, self.edge);
+        let start = |end: End, from: f32, long: f32| match end {
+            End::First => Some(from),
             End::Neither => None,
-            End::Last => Some(long - self.edge),
+            End::Last => Some(from + long - self.edge),
         };
         [
-            start(across, width).map(|left| [left, 0.0, self.edge, height]),
-            start(down, height).map(|top| [0.0, top, width, self.edge]),
+            start(pull.across, left, width).map(|left| [left, top, self.edge, height]),
+            start(pull.down, top, height).map(|top| [left, top, width, self.edge]),
         ]
     }
 
-    /// The part of the edge that lies between a split and the next one on its right.
+    /// What a terminal at a place has as its ground: the place, and the edge on each side where no other one stands.
+    /// Nothing of it lies on the ground of another one, as a clear ground would be darker there. `stands` answers
+    /// whether one stands so many places across and down from it.
     #[must_use]
-    pub fn between(&self, room: &Room) -> [f32; 4] {
-        let [left, _, width, _] = room.place;
-        let [_, top, _, high] = self.hearth(room);
-        [left + width - self.edge / 2.0, top, self.edge, high]
+    pub fn grounds(&self, place: [f32; 4], stands: impl Fn(i32, i32) -> bool) -> Vec<[f32; 4]> {
+        let ([left, top, width, height], edge) = (place, self.edge);
+        let around = [-1, 0, 1].map(|across| [-1, 0, 1].map(|down| (across, down)));
+        let mut around = around.into_iter().flatten().filter(|one| *one != (0, 0));
+        if !around.any(|(across, down)| stands(across, down)) {
+            return vec![grown(place, edge)];
+        }
+        let mut all = vec![place];
+        if edge <= 0.0 {
+            return all;
+        }
+        let (right, bottom) = (left + width, top + height);
+        for (side, from) in [(-1, left - edge), (1, right)] {
+            if !stands(side, 0) {
+                all.push([from, top, edge, height]);
+            }
+        }
+        for (side, from) in [(-1, top - edge), (1, bottom)] {
+            if stands(0, side) {
+                continue;
+            }
+            // Where one stands across the corner its own side lies there; where none does the corner belongs to this one.
+            let end = |across: i32| match (stands(across, side), stands(across, 0)) {
+                (true, _) => -edge,
+                (false, true) => 0.0,
+                (false, false) => edge,
+            };
+            let (first, last) = (end(-1), end(1));
+            all.push([left - first, from, width + first + last, edge]);
+        }
+        all
     }
 
-    /// Which of the lines between splits is at a place, when the splits lie so.
-    pub fn line_at(&self, x: f32, spans: impl IntoIterator<Item = [f32; 2]>) -> Option<usize> {
-        let grip = (GRIP * self.scale).max(self.edge / 2.0);
-        let near = |[_, to]: [f32; 2]| (to - x).abs() <= grip && to < self.window[0];
-        spans.into_iter().position(near)
+    /// The thin lines between a place and the next one on its right and below, where one stands.
+    #[must_use]
+    pub fn lines(&self, place: [f32; 4], stands: impl Fn(i32, i32) -> bool) -> Vec<[f32; 4]> {
+        let ([left, top, width, height], thin) = (place, self.scale);
+        let on_right = [left + width - thin / 2.0, top, thin, height];
+        let below = [left, top + height - thin / 2.0, width, thin];
+        let mut all = Vec::with_capacity(2);
+        all.extend(stands(1, 0).then_some(on_right));
+        all.extend(stands(0, 1).then_some(below));
+        all
     }
 
     /// The place in the flat picture that is seen under the mouse, through glass that bulges.
@@ -407,29 +400,18 @@ impl Layout {
         let [x, y] = seen_at(part, bulge);
         [x * width, y * height]
     }
+}
 
-    /// What is under the mouse, seen through glass that bulges.
-    #[must_use]
-    pub fn under(&self, mouse: [f32; 2], bulge: f32, monsters: usize) -> Under {
-        let [x, y] = self.seen(mouse, bulge);
-        if self.on_lights(mouse) {
-            return Under::Strip;
-        }
-        if let Some(pull) = edge_at(self.window, self.edge, [x, y]) {
-            return Under::Edge(pull);
-        }
-        for index in 0..monsters {
-            let [left, top, wide, high] = self.small_monster(index, monsters);
-            if (left..left + wide).contains(&x) && (top..top + high).contains(&y) {
-                return Under::SmallMonster(index);
-            }
-        }
-        if y < self.strip() {
-            Under::Strip
-        } else {
-            Under::Below([x, y])
-        }
-    }
+/// Whether a place, which has a left, a top, a width and a height, holds a point.
+#[must_use]
+pub fn holds([left, top, wide, high]: [f32; 4], [x, y]: [f32; 2]) -> bool {
+    (left..left + wide).contains(&x) && (top..top + high).contains(&y)
+}
+
+/// A place grown on all sides.
+#[must_use]
+pub fn grown([left, top, wide, high]: [f32; 4], by: f32) -> [f32; 4] {
+    [left - by, top - by, wide + 2.0 * by, high + 2.0 * by]
 }
 
 #[cfg(test)]
@@ -449,6 +431,14 @@ mod tests {
     };
     const CELL: [f32; 2] = [18.0, 36.0];
 
+    /// The room of a terminal that has all of a window.
+    fn whole(layout: Layout) -> Room {
+        layout.room(layout.inside(), CELL)
+    }
+
+    /// No other one stands beside it.
+    const ALONE: fn(i32, i32) -> bool = |_, _| false;
+
     #[test]
     fn a_window_made_for_so_many_letters_holds_them() {
         let [width, height] = Layout::window_for(110, 32, [9.0, 18.0], 0.0);
@@ -456,7 +446,7 @@ mod tests {
             window: [width * 2.0, height * 2.0],
             ..LAYOUT
         };
-        let room = layout.whole(CELL);
+        let room = whole(layout);
         assert_eq!((room.columns, room.rows), (110, 32));
         let [wider, higher] = Layout::window_for(110, 32, [9.0, 18.0], 16.0);
         assert_eq!([wider - width, higher - height], [32.0, 32.0]);
@@ -464,23 +454,21 @@ mod tests {
             window: [wider * 2.0, higher * 2.0],
             ..EDGED
         };
-        let room = layout.whole(CELL);
+        let room = whole(layout);
         assert_eq!((room.columns, room.rows), (110, 32), "with an edge");
     }
 
     #[test]
-    fn everything_lies_inside_of_the_edge() {
+    fn everything_of_a_terminal_lies_in_its_place() {
         assert_eq!(EDGED.inside(), [32.0, 32.0, 936.0, 536.0]);
-        let first = EDGED.split([0.0, 500.0], CELL);
-        let last = EDGED.split([500.0, 1_000.0], CELL);
-        // All of the edge at the border of the window, half of it at the line between them.
-        assert_eq!(EDGED.hearth(&first), [32.0, 88.0, 452.0, 480.0]);
-        assert_eq!(EDGED.hearth(&last), [516.0, 88.0, 452.0, 480.0]);
-        for room in [first, last, EDGED.whole(CELL)] {
+        for place in [EDGED.inside(), [200.0, -100.0, 400.0, 300.0]] {
+            let room = EDGED.room(place, CELL);
             let [x, y, width, height] = EDGED.hearth(&room);
+            assert_eq!([x, y], [place[0], place[1] + 56.0]);
+            assert_eq!([width, height], [place[2], place[3] - 56.0]);
             let bar = EDGED.bar(&room, 1_000).place(0);
             let end = room.grid.at(room.columns, room.rows);
-            assert!(room.grid.origin[0] >= x && room.grid.origin[1] >= y);
+            assert_eq!(room.grid.origin, [x + 24.0, y + 24.0]);
             assert!(end[0] <= x + width && end[1] <= y + height, "{room:?}");
             assert!(bar[0] >= end[0] && bar[0] + bar[2] <= x + width, "{bar:?}");
             assert!(bar[1] + bar[3] <= y + height, "{bar:?}");
@@ -488,26 +476,25 @@ mod tests {
     }
 
     #[test]
-    fn the_small_monsters_the_title_and_the_line_keep_to_the_edge() {
-        let [left, top, wide, _] = EDGED.inside();
-        let first = EDGED.split([0.0, 500.0], CELL);
-        for index in 0..3 {
-            let [x, y, width, height] = EDGED.small_monster(index, 3);
-            assert!(x >= left && x + width <= left + wide && y >= top);
-            assert_eq!(y + height, EDGED.strip());
+    fn every_place_has_the_same_columns_and_rows_wherever_it_lies() {
+        let room = |left, top| EDGED.room([left, top, 500.0, 300.0], CELL);
+        // 500 without twice 24 is 452, and 25 letters are 450; 300 without 56 and twice 24 is 196, and 5 rows are 180.
+        for (left, top) in [(32.0, 32.0), (532.0, 32.0), (-468.0, 332.0)] {
+            let room = room(left, top);
+            assert_eq!((room.columns, room.rows), (25, 5));
+            assert_eq!(room.grid.origin, [left + 24.0, top + 80.0]);
         }
-        let spans = [[0.0, 500.0], [500.0, 1_000.0]];
-        assert_eq!(EDGED.between(&first), [484.0, 88.0, 32.0, 480.0]);
-        assert_eq!(EDGED.title(), [164.0, 60.0], "in the strip");
-        let at = |x| EDGED.line_at(x, spans);
-        assert_eq!([at(484.0), at(516.0)], [Some(0), Some(0)]);
-        assert_eq!([at(483.0), at(517.0)], [None, None]);
+        assert_eq!(EDGED.least(25, 5, CELL), [498.0, 284.0]);
     }
 
     #[test]
     fn a_side_lights_its_own_part_of_the_edge_and_a_corner_both() {
         use End::{First, Last, Neither};
-        let lit = |across, down| EDGED.sides(Pull { across, down });
+        let of = EDGED.inside();
+        let lit = |across, down| {
+            let pull = Pull { across, down };
+            EDGED.sides(Near { pull, of })
+        };
         let (left, right) = ([0.0, 0.0, 32.0, 600.0], [968.0, 0.0, 32.0, 600.0]);
         let (top, bottom) = ([0.0, 0.0, 1_000.0, 32.0], [0.0, 568.0, 1_000.0, 32.0]);
         assert_eq!(lit(First, Neither), [Some(left), None]);
@@ -517,15 +504,102 @@ mod tests {
     }
 
     #[test]
-    fn a_small_window_has_a_narrower_edge() {
-        assert_eq!(LAYOUT.edge_of(16.0), 32.0);
-        assert_eq!(LAYOUT.edge_of(0.0), 0.0);
-        let small = Layout {
-            window: [240.0, 120.0],
-            scale: 1.0,
-            edge: 0.0,
+    fn only_an_outer_side_is_an_edge() {
+        use End::{First, Last, Neither};
+        let of = [200.0, 100.0, 400.0, 300.0];
+        let near =
+            |at, stands: fn(i32, i32) -> bool| EDGED.near(of, at, stands).map(|one| one.pull);
+        let pull = |across, down| Some(Pull { across, down });
+        // Just beside it on the left, below it, and at the corner on the right at the bottom.
+        let (left, below, corner) = ([170.0, 250.0], [400.0, 420.0], [610.0, 410.0]);
+        assert_eq!(near(left, ALONE), pull(First, Neither));
+        assert_eq!(near(below, ALONE), pull(Neither, Last));
+        assert_eq!(near(corner, ALONE), pull(Last, Last));
+        assert_eq!(near([300.0, 200.0], ALONE), None, "in the place");
+        assert_eq!(near([100.0, 200.0], ALONE), None, "far from it");
+        // One stands on the right of it.
+        let with_right = |across, down| (across, down) == (1, 0);
+        assert_eq!(near([610.0, 250.0], with_right), None);
+        assert_eq!(near(corner, with_right), pull(Neither, Last));
+        assert_eq!(near(left, with_right), pull(First, Neither));
+    }
+
+    /// Whether each point of a coarse net lies on as many grounds of these places as it should: on one where a place or
+    /// the edge around one is, and on none elsewhere.
+    fn assert_covered_once(ats: &[(i32, i32)]) {
+        let place = |(across, down): (i32, i32)| {
+            [
+                100.0 + 200.0 * places(across),
+                100.0 + 100.0 * places(down),
+                200.0,
+                100.0,
+            ]
         };
-        assert_eq!(small.edge_of(60.0), 15.0);
+        let grounds: Vec<_> = ats
+            .iter()
+            .flat_map(|(across, down)| {
+                let stands = |x, y| ats.contains(&(across + x, down + y));
+                EDGED.grounds(place((*across, *down)), stands)
+            })
+            .collect();
+        for x in (0..900_i16).step_by(7) {
+            for y in (0..500_i16).step_by(7) {
+                let at = [f32::from(x) + 0.5, f32::from(y) + 0.5];
+                let on = grounds.iter().filter(|ground| holds(**ground, at)).count();
+                let mut all = ats.iter();
+                let wanted = all.any(|one| holds(grown(place(*one), 32.0), at));
+                assert_eq!(on, usize::from(wanted), "{ats:?} at {at:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_grounds_leave_nothing_out_and_nothing_twice() {
+        assert_covered_once(&[(0, 0)]);
+        assert_covered_once(&[(0, 0), (1, 0)]);
+        assert_covered_once(&[(0, 0), (0, 1)]);
+        assert_covered_once(&[(0, 0), (1, 0), (1, 1)]);
+        assert_covered_once(&[(0, 0), (1, 0), (0, 1)]);
+        assert_covered_once(&[(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)]);
+        assert_covered_once(&[
+            (0, 0),
+            (1, 0),
+            (2, 0),
+            (0, 1),
+            (2, 1),
+            (0, 2),
+            (1, 2),
+            (2, 2),
+        ]);
+        assert_eq!(
+            EDGED.grounds(EDGED.inside(), ALONE),
+            [[0.0, 0.0, 1_000.0, 600.0]]
+        );
+    }
+
+    #[test]
+    fn a_line_lies_where_two_meet() {
+        let place = [100.0, 100.0, 200.0, 100.0];
+        let on_right = |across, down| (across, down) == (1, 0);
+        assert_eq!(EDGED.lines(place, on_right), [[299.0, 100.0, 2.0, 100.0]]);
+        let below = |across, down| (across, down) == (0, 1);
+        assert_eq!(EDGED.lines(place, below), [[100.0, 199.0, 200.0, 2.0]]);
+        assert!(EDGED.lines(place, ALONE).is_empty());
+    }
+
+    #[test]
+    fn the_count_stands_at_the_end_of_the_bar() {
+        let bar = EDGED.head([100.0, 50.0, 400.0, 300.0]);
+        assert_eq!(bar, [100.0, 50.0, 400.0, 56.0]);
+        assert_eq!(EDGED.at_end(bar, 6, 20.0), [360.0, 50.0, 140.0, 56.0]);
+        assert_eq!(EDGED.at_end(bar, 60, 20.0), bar, "never wider than that");
+    }
+
+    #[test]
+    fn a_small_place_has_a_narrower_edge() {
+        assert_eq!(LAYOUT.edge_of(16.0, LAYOUT.window), 32.0);
+        assert_eq!(LAYOUT.edge_of(0.0, LAYOUT.window), 0.0);
+        assert_eq!(LAYOUT.edge_of(60.0, [240.0, 120.0]), 15.0);
     }
 
     #[test]
@@ -534,76 +608,26 @@ mod tests {
             window: [10.0, 10.0],
             ..LAYOUT
         };
-        let room = layout.whole(CELL);
+        let room = whole(layout);
         assert_eq!((room.columns, room.rows), (2, 1));
     }
 
     #[test]
-    fn the_mouse_finds_the_edge_but_not_under_the_buttons_of_the_mac() {
-        let at = |x, y| EDGED.under([x, y], 0.0, 3);
-        assert!(matches!(at(500.0, 31.0), Under::Edge(_)));
-        assert_eq!(at(500.0, 32.0), Under::Strip);
-        // The red button and the green one of the Mac, and just above, beside and right of them.
-        assert_eq!([at(28.0, 26.0), at(108.0, 26.0)], [Under::Strip; 2]);
-        for on_edge in [at(28.0, 8.0), at(8.0, 26.0), at(130.0, 26.0)] {
-            assert!(matches!(on_edge, Under::Edge(_)), "{on_edge:?}");
-        }
-        assert!(matches!(at(500.0, 568.0), Under::Edge(_)));
-    }
-
-    #[test]
     fn the_mouse_finds_the_cell_it_is_on() {
-        let room = LAYOUT.whole(CELL);
+        let room = whole(LAYOUT);
         let spot = |column, row, right_half| Spot {
             column,
             row,
             right_half,
         };
-        assert_eq!(room.spot([24.0, 56.0]), spot(0, 0, false));
-        let inside = [24.0 + 18.0 * 3.0 + 10.0, 56.0 + 36.0 * 2.0 + 1.0];
+        assert_eq!(room.spot([24.0, 80.0]), spot(0, 0, false));
+        let inside = [24.0 + 18.0 * 3.0 + 10.0, 80.0 + 36.0 * 2.0 + 1.0];
         assert_eq!(room.spot(inside), spot(3, 2, true));
         assert_eq!(
             room.spot([0.0, 599.0]),
-            spot(0, 13, false),
+            spot(0, 12, false),
             "beside them: the nearest"
         );
-        let at = |x, y| LAYOUT.under([x, y], 0.0, 3);
-        assert_eq!(at(500.0, 300.0), Under::Below([500.0, 300.0]));
-        assert_eq!(at(300.0, 10.0), Under::Strip);
-        assert_eq!(at(990.0, 10.0), Under::Strip);
-        assert_eq!(at(980.0, 10.0), Under::SmallMonster(2));
-        assert_eq!(at(780.0, 40.0), Under::SmallMonster(0));
-        assert!(matches!(at(500.0, 89.0), Under::Below(_)));
-    }
-
-    #[test]
-    fn a_split_counts_its_columns_from_its_own_edge() {
-        let room = LAYOUT.split([500.0, 1_000.0], CELL);
-        assert_eq!((room.columns, room.rows), (25, 13));
-        assert_eq!(room.spot([524.0, 80.0]).column, 0);
-        assert_eq!(room.spot([100.0, 80.0]).column, 0, "left of it: its first");
-        assert_eq!(LAYOUT.hearth(&room), [500.0, 56.0, 500.0, 544.0]);
-        assert_eq!(LAYOUT.width_for(25, CELL, [0.0, 500.0]), 498.0);
-        // All of the edge at the border of the window, and half of it at a line.
-        assert_eq!(EDGED.width_for(25, CELL, [0.0, 500.0]), 546.0);
-        assert_eq!(EDGED.width_for(25, CELL, [300.0, 800.0]), 530.0);
-        let spans = [[0.0, 500.0], [500.0, 1_000.0]];
-        assert_eq!(LAYOUT.line_at(508.0, spans), Some(0));
-        assert_eq!(LAYOUT.line_at(480.0, spans), None);
-        assert_eq!(
-            LAYOUT.line_at(999.0, spans),
-            None,
-            "the edge of the window is no line"
-        );
-    }
-
-    #[test]
-    fn many_small_monsters_stand_closer_and_leave_the_window_buttons_free() {
-        for count in [1, 3, 12, 64] {
-            let first = LAYOUT.small_monster(0, count);
-            assert!(first[0] >= 164.0 - 0.01, "{count}: {first:?}");
-        }
-        assert_eq!(LAYOUT.small_monster(2, 3)[2], 72.0);
     }
 
     /// A screen that begins beside the Dock and below the menu bar.

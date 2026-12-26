@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use draken::cluster::Toward;
 use draken::commands::Command;
 use draken::prompt::MARK;
 
@@ -63,7 +64,8 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
         live.run_until("the text", |live| {
             live.desk.settled() && live.shows("ready")
         });
-        live.desk.command(Command::Split, Instant::now());
+        live.desk
+            .command(Command::Split(Toward::Right), Instant::now());
         for _ in 0..smaller {
             live.desk.command(Command::Smaller, Instant::now());
         }
@@ -77,7 +79,10 @@ fn a_frame_of_four_splits_with_rain_fire_and_the_panel_is_cheap() {
     assert_eq!(sizes, [14.0, 14.0, 13.0, 11.0]);
     live.desk.command(Command::Settings, Instant::now());
     assert_eq!(
-        (live.desk.parts().row().len(), live.desk.sheets().len()),
+        (
+            live.desk.cluster().unwrap().count(),
+            live.desk.sheets().len()
+        ),
         (4, 1)
     );
     assert_cheap(&mut live);

@@ -9,7 +9,6 @@ use crate::commands::Command;
 use crate::config::{Config, Effects, GLOW_MOST};
 use crate::lanes::Job;
 use crate::look::{Look, after};
-use crate::parts::Side;
 use crate::paste;
 use crate::prompt::without_monster;
 use crate::settings::short;
@@ -49,17 +48,13 @@ impl Desk {
                 self.remember("click_through", !self.config.click_through, now);
             }
             Command::NewTerminal => self.open_terminal(now),
-            Command::Split => self.split(None, now),
-            Command::SelectLeft => self.select_beside(Side::Left),
-            Command::SelectRight => self.select_beside(Side::Right),
+            Command::Split(toward) => self.split(toward, now),
+            Command::NewVirtual => self.split_virtual(now),
+            Command::Select(toward) => self.select_beside(toward, now),
+            Command::TurnPlace => self.turn_place(now),
+            Command::TurnTerminals => self.turn_terminals(now),
             Command::Fill => self.flip_filled(),
             Command::Bring(number) => self.select(number),
-            // In a split window nothing of the same window lies behind.
-            Command::Dissolve if self.parts.split() => {}
-            Command::Dissolve => {
-                self.stack.dissolve(now, self.config.dissolve_settle_ms);
-                self.pacing.changed = true;
-            }
             Command::Copy => self.copy(now),
             Command::Paste => self.read_clipboard(now),
             Command::ClearScrollback => {
@@ -102,7 +97,7 @@ impl Desk {
 
     /// Changes the look of the selected terminal, and of no other. A monster that becomes another one shape-shifts.
     pub(super) fn dress(&mut self, change: impl FnOnce(&mut Look), now: Instant) {
-        let Some(number) = self.stack.front() else {
+        let Some(number) = self.current() else {
             return;
         };
         let Some(terminal) = self.terminals.get_mut(&number) else {
@@ -118,7 +113,7 @@ impl Desk {
 
     /// The letters of the selected terminal larger or smaller; those of the first one are remembered.
     fn resize_letters(&mut self, by: f32, now: Instant) {
-        let Some(front) = self.stack.front() else {
+        let Some(front) = self.current() else {
             return;
         };
         let Some(terminal) = self.terminals.get(&front) else {

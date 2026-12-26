@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use draken::keys::{Key, Mods};
-use draken::mouse::Button;
 
 use super::support::table::Table;
 use super::support::world::Goes;
@@ -119,19 +118,6 @@ fn a_key_dissolves_too_and_the_last_one_alone_cannot() {
     table.press(Key::Down, "", BOTH);
     table.pass(SECOND);
     assert_eq!(table.desk.order(), [1]);
-}
-
-#[test]
-fn a_click_on_a_small_monster_brings_its_terminal() {
-    let mut table = three();
-    // Three monsters of 36 points, from the right edge less 6.
-    table
-        .desk
-        .mouse_moved([824.0 - 6.0 - 36.0 * 2.5, 14.0], Mods::NONE, table.now);
-    table
-        .desk
-        .mouse_pressed(Button::Left, Mods::NONE, table.now);
-    assert_eq!(table.desk.order(), [1, 3, 2]);
 }
 
 #[test]

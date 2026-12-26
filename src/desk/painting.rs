@@ -1,11 +1,12 @@
 //! Drawing one frame.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
 use super::{Desk, Order};
-use crate::compose::{Scene, Streak, View, compose};
+use crate::compose::{Scene, Site, Streak, View, compose};
 use crate::config::{Config, NAME};
 use crate::error::Error;
 use crate::frame::{Frame, Layer, Paint, Quad};
@@ -21,17 +22,17 @@ use crate::units::share;
 const TAKE_OVER: Duration = Duration::from_millis(1_500); // constant: the look of the effect
 
 impl Desk {
-    /// The terminals that are drawn: the splits from left to right, or all from the back to the front. Behind a solid
-    /// one nothing is.
+    /// The terminals that are drawn: the splits in view, or all from the back to the front. Behind a solid one nothing
+    /// is.
     pub(super) fn drawn(&self, now: Instant) -> Vec<Place> {
-        if self.parts.split() {
-            let place = |(number, _)| Place {
+        if self.is_split() {
+            let place = |number| Place {
                 number,
                 depth: 0.0,
                 melt: 0.0,
                 presence: 1.0,
             };
-            return self.rooms().into_iter().map(place).collect();
+            return self.in_view().into_iter().map(place).collect();
         }
         let melt = self.stack.melt(now, self.config.dissolve_settle_ms);
         let mut places = self.stack.places(melt, self.config.stack_visible);
@@ -49,6 +50,34 @@ impl Desk {
             places.drain(..cover);
         }
         places
+    }
+
+    /// What stands beside a terminal in the picture, and what of its bar follows from that.
+    fn site(&self, number: Number, room: &Room) -> Site {
+        let cluster = self.cluster().filter(|_| self.is_split() && !self.filled);
+        let at = cluster.and_then(|one| Some(one.place_of(number)?.at));
+        let stands = |across: i32, down: i32| {
+            let both = cluster.zip(at);
+            both.is_some_and(|(one, at)| one.stands_from(at, across, down))
+        };
+        Site {
+            grounds: self.layout.grounds(room.place, stands),
+            lines: self.layout.lines(room.place, stands),
+            count: self.count(number),
+            has_lights: self.has_lights(number),
+        }
+    }
+
+    /// Which one is seen at the place of a terminal and how many there are; for a main one, those of the window.
+    pub(super) fn count(&self, number: Number) -> Option<String> {
+        let (at, all) = if self.clusters.contains_key(&number) {
+            let at = self.clusters.keys().position(|root| *root == number)?;
+            (at, self.clusters.len())
+        } else {
+            let place = self.cluster()?.place_of(number)?;
+            (place.seen(), place.ring().len())
+        };
+        (all > 1).then(|| format!("{} of {all}", at + 1))
     }
 
     /// Draws a frame, or notes that it failed; the next try comes later each time.
@@ -118,7 +147,7 @@ impl Desk {
         };
         let solid = |place: &Place| level(place).is_some_and(|level| level.now(now, fade) >= 1.0);
         // One behind another is not asked: what is in front of it decides. Splits have nothing in front of them.
-        let front = if self.parts.split() {
+        let front = if self.is_split() {
             places
         } else {
             places.last().map(std::slice::from_ref).unwrap_or(&[])
@@ -133,22 +162,22 @@ impl Desk {
     fn compose(&mut self, places: Vec<Place>, now: Instant) {
         let still = self.seen != Seen::InFront;
         let time = self.time(now);
-        let (split, rooms, sheets) = (self.parts.split(), self.rooms(), self.sheets());
+        let (split, sheets, current) = (self.is_split(), self.sheets(), self.current());
+        let seen: Vec<(Number, Room, Site)> = places
+            .iter()
+            .filter_map(|place| {
+                let room = self.room(place.number)?;
+                Some((place.number, room, self.site(place.number, &room)))
+            })
+            .collect();
         let Some(fonts) = &mut self.fonts else {
             self.frame = opening(self.layout, self.own, &self.config);
             return;
         };
         let config = &self.config;
-        let whole = |one: &Terminal| self.layout.whole(one.print.cell);
-        let all = self.terminals.iter().map(|(number, one)| {
-            let own = rooms.iter().find(|(other, _)| other == number);
-            // One that has no room shows its small monster only.
-            let room = own.map_or_else(|| whole(one), |(_, room)| *room);
-            view((*number, room), one, config, now, still)
-        });
-        let views = all.collect();
+        let views = views(seen, &self.terminals, config, now, still);
         let selected = if split {
-            self.stack.front()
+            current
         } else {
             // One that has melted away wholly has left the front to the next.
             places.last().map(|place| place.number)
@@ -160,10 +189,6 @@ impl Desk {
         let jolt = self
             .jolt
             .map_or(1.0, |then| share(since(then), config.glitch_ms));
-        let ended = front.and_then(|front| match &front.life {
-            Life::Ended { how, .. } => Some(how.as_str()),
-            Life::Starting | Life::Running(_) => None,
-        });
         let said = self.notice.as_ref().map(|(text, _)| text.as_str());
         let scene = Scene {
             config,
@@ -180,7 +205,7 @@ impl Desk {
             idle: self.idle.map_or(0.0, |then| share(since(then), TAKE_OVER)),
             glitch: (if still { 0.0 } else { 1.0 - jolt }, self.jolts),
             in_front: !still,
-            notice: said.or(ended),
+            notice: said.or_else(|| front.and_then(how_it_ended)),
             sheets: &sheets,
             near: self.pointer.near,
         };
@@ -225,9 +250,37 @@ fn opening(layout: Layout, own: Print, config: &Config) -> Frame {
     }
 }
 
+/// How the program of a terminal ended, when it has.
+fn how_it_ended(one: &Terminal) -> Option<&str> {
+    match &one.life {
+        Life::Ended { how, .. } => Some(how),
+        Life::Starting | Life::Running(_) => None,
+    }
+}
+
+/// The terminals as the frame shows them, each once: one that dissolves is there twice, as it goes, and as it comes back
+/// behind the others.
+fn views<'a>(
+    seen: Vec<(Number, Room, Site)>,
+    terminals: &'a BTreeMap<Number, Terminal>,
+    config: &'a Config,
+    now: Instant,
+    still: bool,
+) -> Vec<View<'a>> {
+    let mut views: Vec<View<'a>> = Vec::with_capacity(seen.len());
+    for (number, room, site) in seen {
+        if views.iter().all(|view| view.number != number)
+            && let Some(one) = terminals.get(&number)
+        {
+            views.push(view((number, room, site), one, config, now, still));
+        }
+    }
+    views
+}
+
 /// A terminal as the frame shows it. While Draken is not the app in front nothing is caught half-way.
 fn view<'a>(
-    (number, room): (Number, Room),
+    (number, room, site): (Number, Room, Site),
     one: &'a Terminal,
     config: &'a Config,
     now: Instant,
@@ -244,6 +297,7 @@ fn view<'a>(
     View {
         number,
         room,
+        site,
         print: one.print,
         calls: one.call != Call::None && mood == Mood::NeedsYou,
         screen: &one.screen,

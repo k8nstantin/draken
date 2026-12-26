@@ -26,13 +26,13 @@ pub struct Pull {
     pub down: End,
 }
 
-/// What the mouse can pull where it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Near {
-    /// A side or a corner of the window.
-    Side(Pull),
-    /// The line behind the split with this place.
-    Line(usize),
+/// The edge where the mouse can pull it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Near {
+    /// The side or the corner of the window that goes with the mouse.
+    pub pull: Pull,
+    /// The place it lies around: left, top, width and height in pixels.
+    pub of: [f32; 4],
 }
 
 /// Where a window is and how large, in points.

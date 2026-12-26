@@ -127,6 +127,8 @@ pub struct Finish {
     pub bulge: f32,
     /// How strong the jolt of a bell is.
     pub glitch: f32,
+    /// 1 where terminals stand side by side: what nothing was drawn on stays wholly clear then.
+    pub gaps: f32,
     /// What makes one jolt differ from the next.
     pub glitch_seed: f32,
     /// How many pixels a point has, for the scanlines.

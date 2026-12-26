@@ -4,6 +4,7 @@ mod above;
 mod borders;
 mod monsters;
 mod sheets;
+mod strip;
 mod terminal;
 
 use std::collections::HashMap;
@@ -27,12 +28,27 @@ use crate::store::{Cut, Face, Full, LetterKey, Pen, Store, Text};
 use crate::theme::Colour;
 use crate::units::{floor, measure, whole};
 
+/// Where a terminal stands among its neighbours, and what of its bar follows from that.
+#[derive(Debug, Clone, Default)]
+pub struct Site {
+    /// Its ground: its place, and the edge on each side where no other one stands.
+    pub grounds: Vec<[f32; 4]>,
+    /// The lines between it and the next one on its right and below.
+    pub lines: Vec<[f32; 4]>,
+    /// Which one is seen here and how many there are, such as "1 of 4".
+    pub count: Option<String>,
+    /// Whether the three buttons of the window stand in its bar.
+    pub has_lights: bool,
+}
+
 /// One terminal as it is at this moment.
 pub struct View<'a> {
     /// Its number.
     pub number: Number,
     /// Where it is, and its cells in there.
     pub room: Room,
+    /// What stands beside it.
+    pub site: Site,
     /// Its letters.
     pub print: Print,
     /// What it shows.
@@ -57,7 +73,7 @@ pub struct View<'a> {
     pub since_key: Duration,
     /// Who its monster was before, and for how long it has been someone else.
     pub before: Option<(Kind, Duration)>,
-    /// What stands in the strip at the top.
+    /// Its name in its bar.
     pub title: &'a str,
     /// Whether an agent in it calls for the operator, who has not come to it yet.
     pub calls: bool,
@@ -82,13 +98,13 @@ pub struct Scene<'a> {
     pub now: Instant,
     /// The time since Draken started; what moves by itself follows it.
     pub time: Duration,
-    /// Every terminal, by its number.
+    /// Every terminal that is in the picture, by its number.
     pub views: Vec<View<'a>>,
     /// Which of them are drawn and where: from the back to the front, or the splits from left to right.
     pub places: Vec<Place>,
     /// The one that is selected.
     pub selected: Option<Number>,
-    /// Whether the window is split.
+    /// Whether the terminal in front has splits.
     pub split: bool,
     /// The letters of Draken itself.
     pub own: Print,
@@ -106,7 +122,7 @@ pub struct Scene<'a> {
     pub notice: Option<&'a str>,
     /// The menu, the question and the panel, the topmost last.
     pub sheets: &'a [Sheet],
-    /// The side or the line that is lit, because the mouse can pull it.
+    /// The side of the cluster that is lit, because the mouse can pull it.
     pub near: Option<Near>,
 }
 
@@ -154,8 +170,10 @@ fn finish(scene: &Scene<'_>) -> Finish {
     Finish {
         glow: glow * scene.config.glow,
         tube,
-        bulge,
+        // Several places do not bulge as one.
+        bulge: if scene.split { 0.0 } else { bulge },
         glitch: scene.glitch.0,
+        gaps: if scene.split { 1.0 } else { 0.0 },
         glitch_seed: measure(scene.glitch.1 as usize % 1_000),
         scale: scene.layout.scale,
     }
@@ -202,6 +220,7 @@ impl Composer<'_> {
         self.bars();
         self.lit();
         self.above()?;
+        self.heads()?;
         self.sheets()?;
         layers.push(Layer {
             quads: span(from, self.quads.len()),

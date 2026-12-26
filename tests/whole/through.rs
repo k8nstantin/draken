@@ -13,7 +13,7 @@ use super::support::table::Table;
 
 /// The middle of a cell of a window that is not split: 10 x 20 pixels each.
 fn cell(column: f32, row: f32) -> [f32; 2] {
-    [12.0 + 10.0 * column + 5.0, 28.0 + 20.0 * row + 10.0]
+    [12.0 + 10.0 * column + 5.0, 40.0 + 20.0 * row + 10.0]
 }
 
 /// The place in the window where that cell of a terminal shows that is so many behind the front.
@@ -22,7 +22,7 @@ fn behind(depth: f32, column: f32, row: f32) -> [f32; 2] {
     let [x, y] = cell(column, row);
     [
         824.0 * (1.0 - scale) / 2.0 + x * scale,
-        520.0 * (1.0 - scale) * 0.19 + y * scale,
+        532.0 * (1.0 - scale) * 0.19 + y * scale,
     ]
 }
 
@@ -125,7 +125,7 @@ fn a_program_with_the_mouse_keeps_its_clicks_but_for_those_with_cmd() {
     }
 }
 
-/// Two windows of 824 x 520 points, the second in front and 100 points right and 60 points below the first.
+/// Two windows of 824 x 532 points, the second in front and 100 points right and 60 points below the first.
 fn two(settings: &str) -> Several {
     let mut several = Several::new(settings);
     several.cmd('n');
@@ -175,15 +175,15 @@ fn a_window_brings_the_terminal_and_the_split_that_was_clicked() {
     several.cmd('d');
     several.show(2, &["", "", "", "", "", "", "the right one"]);
     several.keys_go_to(2);
-    // The second split begins at 412 pixels, and its letters lower than those of a whole window.
-    let at = [412.0 + 12.0 + 25.0 - 100.0, 40.0 + 6.0 * 20.0 + 10.0 - 60.0];
+    // The second split begins at 824 pixels.
+    let at = [824.0 + 12.0 + 25.0 - 100.0, 40.0 + 6.0 * 20.0 + 10.0 - 60.0];
     several.keys_go_to(1);
     several.click([20.0, 300.0]);
-    assert_eq!(several.desk(1).order(), [1, 2]);
+    assert_eq!(several.desk(1).current(), Some(1));
     several.keys_go_to(2);
     several.click(at);
     assert_eq!(several.front(), 1);
-    assert_eq!(several.desk(1).order(), [2, 1]);
+    assert_eq!(several.desk(1).current(), Some(2));
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn each_window_counts_its_own_pixels() {
     let mut several = two("background_opacity = 0.0");
     let now = several.now;
     // The second one is on a screen with twice as many pixels.
-    several.desk(2).resized([1_648.0, 1_040.0], 2.0, now);
+    several.desk(2).resized([1_648.0, 1_064.0], 2.0, now);
     several.pass(std::time::Duration::from_secs(1));
     let [x, y] = there(20.0, 6.0);
     several.click([x, y]);
@@ -251,7 +251,7 @@ fn a_click_with_cmd_anywhere_on_a_window_behind_brings_it() {
         (there(30.0, 12.0), "an empty row"),
         (there(20.0, 6.0), "a letter of it"),
         ([720.0, 240.0], "its right margin"),
-        ([300.0, 455.0], "its lower margin"),
+        ([300.0, 466.0], "its lower margin"),
         (cell(1.0, 0.0), "where the front has a letter of its own"),
     ] {
         let mut several = clear("");
@@ -303,7 +303,7 @@ fn a_plain_click_beside_the_letters_of_a_window_behind_brings_nothing() {
     assert_eq!(several.front(), 1, "on a letter it does, as before");
 }
 
-/// Three windows of 824 x 520 points: the third in front at 200, 150; the second at 400, 260; the first at 300, 200.
+/// Three windows of 824 x 532 points: the third in front at 200, 150; the second at 400, 260; the first at 300, 200.
 fn three_windows() -> Several {
     let mut several = clear("");
     several.cmd('n');
@@ -412,26 +412,28 @@ fn a_window_in_front_that_closes_during_the_click_brings_nothing() {
 
 #[test]
 fn a_split_window_comes_whole_with_the_split_that_was_clicked() {
-    for (x, part) in [(100.0, 1), (400.0, 2), (700.0, 3), (100.0, 1)] {
+    for (x, part) in [(100.0, 1), (924.0, 2), (1_748.0, 3), (100.0, 1)] {
         let mut several = clear("");
         several.keys_go_to(1);
         several.cmd('d');
         several.cmd('d');
         // Another one is selected than the one that will be clicked.
         let other = if part == 1 {
-            [700.0, 300.0]
+            [1_748.0, 300.0]
         } else {
             [100.0, 300.0]
         };
         several.click(other);
-        assert_ne!(several.desk(1).order()[0], part);
+        assert_ne!(several.desk(1).current(), Some(part));
+        // The one in front lies over the part that will be clicked.
+        let [left, top, ..] = several.places[&1];
+        several.windows.moved(2, [left + x - 100.0, top + 60.0]);
         several.keys_go_to(2);
-        cmd_click(&mut several, [x - 100.0, 300.0 - 60.0]);
+        cmd_click(&mut several, [100.0, 300.0 - 60.0]);
         assert_eq!(several.front(), 1, "{x}");
-        assert_eq!(several.desk(1).order()[0], part, "{x}");
-        let mut all = several.desk(1).order().to_vec();
-        all.sort_unstable();
-        assert_eq!(all, [1, 2, 3], "all its splits are there");
+        assert_eq!(several.desk(1).current(), Some(part), "{x}");
+        let count = several.desk(1).cluster().unwrap().count();
+        assert_eq!(count, 3, "all its splits are there");
     }
 }
 
@@ -490,8 +492,8 @@ fn the_line_of_the_menu_flips_the_switch_and_says_how_it_stands() {
     assert!(!table.desk.config().click_through);
     table.right_click(at);
     assert_eq!(switch_says(&table), "off");
-    // Without selected text the arrows reach it as the sixth line.
-    for _ in 0..6 {
+    // Without selected text the arrows reach it as the ninth line.
+    for _ in 0..9 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Return, "\r", Mods::NONE);

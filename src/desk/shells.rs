@@ -6,7 +6,9 @@ use std::time::Instant;
 use tracing::{debug, info, warn};
 
 use super::asking::Closes;
+use super::standing::Kept;
 use super::{Desk, Leaving, Order};
+use crate::cluster::Cluster;
 use crate::config::{MonsterChanges, NAME};
 use crate::kept::bytes;
 use crate::lanes::Job;
@@ -21,6 +23,13 @@ use crate::terminal::{Call, Life, Terminal};
 /// The longest title that is kept. constant: more never fits the strip.
 const TITLE: usize = 200;
 
+/// What a new terminal takes over from the one it is made from.
+pub(super) struct Like {
+    look: Look,
+    print: Print,
+    folder: Option<String>,
+}
+
 impl Desk {
     /// Opens the first terminal, once: when the settings, the window and the fonts are all there.
     pub(super) fn open_first(&mut self, now: Instant) {
@@ -31,51 +40,62 @@ impl Desk {
 
     /// The number of a new terminal; says so when there is none left.
     pub(super) fn free_number(&mut self, now: Instant) -> Option<Number> {
-        let most = self.config.stack_max;
-        let free = self.stack.free(most);
+        let free = (1..=Number::MAX).find(|number| !self.terminals.contains_key(number));
         if free.is_none() {
-            self.say(format!("{most} terminals are the most"), now);
+            self.say(format!("{} terminals are the most", Number::MAX), now);
         }
         free
     }
 
-    /// Opens a terminal in front, or in the selected split. It looks like the one it is opened from.
+    /// What a new terminal takes over from the selected one.
+    pub(super) fn like_current(&self) -> Option<Like> {
+        let old = self.terminals.get(&self.current()?)?;
+        Some(Like {
+            look: old.look,
+            print: old.print,
+            folder: old.folder.clone(),
+        })
+    }
+
+    /// Opens a terminal in front of the others. It takes everything over from the selected one.
     pub(super) fn open_terminal(&mut self, now: Instant) {
+        let most = self.config.stack_max;
+        if self.clusters.len() >= most {
+            self.say(format!("{most} terminals are the most"), now);
+            return;
+        }
         let Some(number) = self.free_number(now) else {
             return;
         };
-        let front = self.stack.front();
-        let old = front.and_then(|front| self.terminals.get(&front));
-        let like = match old.map(|old| (old.look, old.print)) {
+        let like = match self.like_current() {
             Some(like) => like,
-            None => (self.first_look(), self.print(self.config.font_size)),
+            None => Like {
+                look: self.first_look(),
+                print: self.print(self.config.font_size),
+                folder: None,
+            },
         };
-        if let Some(front) = front {
-            self.parts.swap(front, number);
-        }
-        self.open(number, like, None, now);
+        self.clusters
+            .insert(number, Kept::new(Cluster::new(number)));
+        self.stack.bring(number);
+        self.open(number, like, now);
     }
 
-    /// Opens a terminal with this number, look, letters and folder, and selects it.
-    pub(super) fn open(
-        &mut self,
-        number: Number,
-        like: (Look, Print),
-        folder: Option<String>,
-        now: Instant,
-    ) {
+    /// Opens a terminal that has its place already, and is selected.
+    pub(super) fn open(&mut self, number: Number, like: Like, now: Instant) {
         let size = Size {
             columns: 0,
             rows: 0,
             cell: [0, 0],
         };
         let session = (self.ways.new_session)();
-        let terminal = Terminal::new((session, 0), String::new(), like, size, now);
+        let look = (like.look, like.print);
+        let terminal = Terminal::new((session, 0), String::new(), look, size, now);
         self.terminals.insert(number, terminal);
-        self.stack.bring(number);
-        self.parts.filled = false;
+        self.filled = false;
         self.fit();
-        self.start_shell(number, folder, now);
+        self.arrange();
+        self.start_shell(number, like.folder, now);
         self.front_changed();
     }
 
@@ -133,7 +153,7 @@ impl Desk {
 
     pub(super) fn hear_shells(&mut self, now: Instant) {
         let drawn: Vec<Number> = self.drawn(now).iter().map(|place| place.number).collect();
-        for number in self.stack.order().to_vec() {
+        for number in self.numbers() {
             // One turn takes only so many, so that a program that floods does not keep the window waiting.
             for _ in 0..self.config.events_max {
                 let event = self
@@ -246,6 +266,7 @@ impl Desk {
     }
 
     fn mark(&mut self, number: Number, mark: Mark, now: Instant) {
+        let is_selected = self.current() == Some(number);
         let shifts =
             mark == Mark::Run && self.config.monster_changes == MonsterChanges::EveryCommand;
         let roll = if shifts { (self.ways.chance)() } else { 0 };
@@ -269,7 +290,7 @@ impl Desk {
         if away {
             terminal.call = Call::Told;
             self.needs_operator(number, now);
-        } else if self.stack.front() != Some(number) {
+        } else if !is_selected {
             terminal.call = Call::Shown;
         }
     }
@@ -307,26 +328,38 @@ impl Desk {
         terminal.moods.hear(Mark::End(code.unwrap_or(1)), now);
         let ticket = terminal.ticket;
         self.pacing.changed = true;
-        if code == Some(0) {
+        // The main one stays when it has splits, for they would go with it.
+        let alone = self
+            .clusters
+            .get(&number)
+            .is_none_or(|kept| kept.cluster.count() == 1);
+        if code == Some(0) && alone {
             self.ask(Closes::One(ticket), now);
         }
     }
 
-    /// Closes a terminal; Draken ends with the last one.
+    /// Every terminal of the window.
+    pub(super) fn numbers(&self) -> Vec<Number> {
+        self.terminals.keys().copied().collect()
+    }
+
+    /// Closes a terminal, the main one with all its splits; Draken ends with the last one.
     pub(super) fn close(&mut self, number: Number, now: Instant) {
         self.let_go_of(number, now);
         if self.terminals.is_empty() {
             self.quit(now);
         } else {
             self.fit();
+            self.arrange();
             self.front_changed();
         }
     }
 
     pub(super) fn let_go_of(&mut self, number: Number, now: Instant) {
-        self.leave(number);
-        if let Some(terminal) = self.terminals.remove(&number) {
-            self.see_out(terminal.life, now);
+        for gone in self.leave(number) {
+            if let Some(terminal) = self.terminals.remove(&gone) {
+                self.see_out(terminal.life, now);
+            }
         }
     }
 

@@ -145,7 +145,7 @@ parameters! {
     cursor_floor: f32 = 0.3, Between(0.0, 1.0), Yes, Glass;
     /// The faintest the letters are when Draken starts.
     letters_start_floor: f32 = 0.3, Between(0.0, 1.0), No, Glass;
-    /// What Cmd L goes through, and the colours of the themes the menu offers.
+    /// What Cmd L goes through, and the colours the menu offers.
     letter_colours: Vec<Colour> = colours(&[0x4f_d8_ff, 0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0xff_ff_ff]), Colours::LIST, Yes, Look;
     /// What Cmd Shift L goes through.
     background_colours: Vec<Colour> = colours(&[0x00_00_00, 0x00_1a_08, 0x0a_0d_1f, 0x1c_00_10, 0x1a_12_00, 0x10_10_10]), Colours::LIST, Yes, Look;
@@ -179,7 +179,7 @@ parameters! {
     rain: f32 = 0.45, Between(0.0, 1.0), Yes, Look;
     /// The monster Draken starts with.
     monster: Kind = Kind::Squid, Choice, Yes, Monster;
-    /// The monsters of the themes the menu offers, the last one first, and of further windows, with new_look on next.
+    /// The monsters of the second, third and further windows, with new_look on next.
     stack_monsters: Vec<Kind> = vec![Kind::Slime, Kind::Shades, Kind::Dragon, Kind::Skull, Kind::Fang, Kind::Squid], Choices, NewTerminals, Monster;
     /// When the monster turns into another one.
     monster_changes: MonsterChanges = MonsterChanges::Never, Choice, Yes, Monster;
@@ -255,7 +255,7 @@ parameters! {
     frame_retry_max_secs: Duration = secs(30), Secs(1, 3_600), Yes, Limits;
     /// The most windows.
     windows_max: usize = 16, Whole(1, 64), Yes, Limits;
-    /// The most terminals of one window.
+    /// The most terminals of a window, and the most in one of them with its splits, the virtual ones too.
     stack_max: usize = 32, Whole(1, 64), No, Limits;
     /// How many terminals of the stack are drawn.
     stack_visible: usize = 3, Whole(1, 8), Yes, Limits;

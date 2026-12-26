@@ -15,7 +15,7 @@ use draken::stock::Stock;
 use draken::store::{Cut, Fonts};
 use draken::theme::Colour;
 
-use super::support::page::{LAYOUT, PRINT};
+use super::support::page::{LAYOUT, PRINT, site};
 use super::support::table::Blocks;
 use super::support::text::screen;
 
@@ -62,7 +62,8 @@ impl Page {
         };
         let view = View {
             number: 1,
-            room: LAYOUT.whole(self.print.cell),
+            room: LAYOUT.room(LAYOUT.inside(), self.print.cell),
+            site: site(),
             print: self.print,
             calls: false,
             screen: &self.screen,
