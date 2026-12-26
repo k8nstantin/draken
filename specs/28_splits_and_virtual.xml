@@ -71,6 +71,7 @@
     <file>src/hand.rs</file>
     <file>src/gaps.rs</file>
     <file>src/native.rs</file>
+    <file>src/shown.rs</file>
     <file>src/lights.rs</file>
     <file>src/mac.rs</file>
     <file>src/config.rs</file>
