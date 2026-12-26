@@ -10,5 +10,5 @@
   <spec issue="20" name="20_readme_and_pictures" day="2026-12-24">Docs: the README shows everything Draken can do today, with new pictures</spec>
   <spec issue="22" name="22_wide_edge" day="2026-12-24">Feature: a wide edge around every window and split, to resize it without aiming</spec>
   <spec issue="11" name="11_drop_anything" day="2026-12-24">Fix: a file or folder dropped on a window does nothing</spec>
-  <spec issue="28" name="28_true_cross" day="2026-12-26">Feature: splits as a true cross, each as large as its terminal, with virtual ones behind and the wheel to turn through them</spec>
+  <spec issue="28" name="28_splits_and_virtual" day="2026-12-26">Feature: splits as a true cross, each as large as its terminal, with virtual ones behind and the wheel to turn through them</spec>
 </history>

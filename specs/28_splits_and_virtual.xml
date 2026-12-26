@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<spec issue="28" name="28_true_cross" branch="28_true_cross">
+<spec issue="28" name="28_splits_and_virtual" branch="28_splits_and_virtual">
   <title>Splits as a true cross: each as large as its terminal, in every direction, with virtual ones behind, and a drum to turn through them</title>
 
   <source>GitHub issue 28 of k8nstantin/draken, written anew on 2026-12-26 after the operator had tried the first version by hand, rejected it and had it taken out of main with pull request 30. The design was agreed in the talk of 2026-12-26 and is shown in a clickable mock-up. The operator tried the mock-up the same day, had the empty background and the bar across the top taken out of it, called it perfect, and said what a split is: "technically a split is just another conjoined terminal". In a second sample the operator missed the drum of the first version, which this file had left out without asking; it was put back and tried: "I like it a lot". The building waits for the operator's word. Where this file and the issue differ, the issue holds. The first version and its spec, 28_split_four_sides, stay in the history of main at ebb3235.</source>
