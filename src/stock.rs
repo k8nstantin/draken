@@ -110,3 +110,26 @@ impl Stock {
         self.laid.clear();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_one_is_emptied_once_and_then_composes_again() {
+        for (fulls, wanted) in [(0, vec![1]), (1, vec![1, 0]), (2, vec![1, 0])] {
+            let mut stock = Stock::new(4);
+            stock.laid.insert(1, Laid::default());
+            let mut kept = Vec::new();
+            stock.hold(|stock| {
+                kept.push(stock.laid.len());
+                if kept.len() > fulls {
+                    Ok(())
+                } else {
+                    Err(Full)
+                }
+            });
+            assert_eq!(kept, wanted, "{fulls} times full");
+        }
+    }
+}
