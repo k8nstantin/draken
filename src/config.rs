@@ -157,7 +157,7 @@ parameters! {
     new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
-    /// How wide the edge is that resizes a window, and the line between two splits, in points; 0 is none.
+    /// How wide the edge is that resizes a window, in points; 0 is none.
     edge_points: f32 = 16.0, Between(0.0, 60.0), Yes, Look;
     /// The font, one with letters of equal width.
     font: String = FALLBACK_FONT.to_owned(), Text(1, 100), Yes, Text;

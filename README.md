@@ -22,7 +22,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 ### Agents
 
 - **Faces that tell how it goes.** Every agent you [connect](#connect-your-agents) shows when it is working, when it is done and when it is waiting for you.
-- **It calls you.** When an agent in another split needs you, a `!` stands at its face. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
+- **It calls you.** When an agent needs you, the bar of its split lights up. If you do not see that split, the bar of the one you are in says who calls and where, and one click goes there. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
 - **`⇧ ↩` starts a new line** in the prompt of an agent instead of sending it.
 - **Drop a file or a folder on it**, or several at once. The path is written into the prompt, so an agent can open the picture, the PDF or the log you mean. Nothing is sent before you press Return.
 
@@ -36,10 +36,14 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 ### Windows and splits
 
-- **Split as often as there is room.** Pull the line between two splits to give one more. A split starts in the folder of the one beside it.
+- **A terminal and its splits are a cluster of work.** Split up, down, left or right with `⌘ ⇧` and an arrow. The new split is as large as the one it comes from, starts in the same folder and has the same look, and nothing that is there gets smaller. Where no terminal stands there is nothing: you see and click what is behind.
+- **Virtual splits.** `⌘ B` puts a new terminal in front of a split. The one that was there runs on behind it, and the bar says `1 of 2`.
+- **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are your terminals, each with its whole cluster. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open, and the cluster keeps that.
+- **Larger than the screen.** Then the view slides to the split you select, and a small map in the corner shows the rest. Click in it to go there.
+- **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
 - **Stack terminals** behind each other in one window with `⌘ T`, and open as many windows as you need with `⌘ N`.
-- **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. The line between two splits works the same way. How wide the edge is, you say in the settings.
+- **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. All terminals of a cluster change alike, so that they stay equally large. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
 
@@ -53,7 +57,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 ### The look
 
 - **Each split is its own.** Large letters for the agent you talk to, small ones for the logs, and a color and a monster for each.
-- **Everything is a right click away:** colors, monsters, split, save, a new window.
+- **Everything is a right click away:** colors, split, save, a new window. The monster is changed in the settings.
 - **As calm or as wild as you like.** The rain, the glow and the fire can be turned down or off.
 
 ![The menu of the right click](docs/pictures/menu.png)
@@ -88,21 +92,26 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 
 | Windows and splits | |
 |---|---|
-| `⌘ D` | split the screen |
-| `⌘ ⌥ ←` `⌘ ⌥ →` | select the split beside it; a click does too |
+| `⌘ ⇧ ↑` `↓` `←` `→` | split in that direction |
+| `⌘ D` | split to the right |
+| `⌘ B` | new virtual split in front of this one |
+| `⌘` wheel | the drum: turn through what runs under the mouse |
+| `⌘ J` | the drum at this split; press `J` again to go on |
+| `⌘ ⇧ J` | the drum of all terminals in this window |
+| `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |
 | `⌘ 1` to `⌘ 9` | bring that terminal to the front |
-| `⌘ ⌥ ↓` | dissolve to the next terminal of the stack |
+| `⌘ ⌥ ↓` | without splits: dissolve to the next terminal of the stack |
 | `⌘ N` | new window |
 | `` ⌘ ` `` | next window |
 | `⌘ ↩` | full screen, and back |
-| `⌘ W` | close this terminal |
+| `⌘ W` | close this split, or the main terminal with its cluster |
 | `⌘ H` `⌘ Q` | hide Draken, quit it |
 
 | Mouse | |
 |---|---|
-| press on the edge, then drag | resize the window, or two splits at the line between them |
+| press on the edge, then drag | resize the window, and all splits in it alike |
 | hold still, then drag | move the window from anywhere |
 | drag right away | mark text; hold `⇧` if you want to rest first |
 | `⌘` click | bring the Draken window behind the mouse to the front |
@@ -114,7 +123,7 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ C` `⌘ V` | copy, paste |
 | `⌘ S` | save the text of this terminal |
 | `⌘ K` | forget the old lines |
-| `⌘ +` `⌘ -` | larger, smaller letters in this split |
+| `⌘ +` `⌘ -` | larger, smaller letters in this split; while the drum is open, a larger or smaller drum |
 | `⌘ ⇧ F` | next font |
 
 | Look | |
@@ -147,7 +156,7 @@ The octopus at the prompt shows up in zsh when your prompt is the one macOS ship
 cargo test --locked --workspace --all-features
 ```
 
-`tools/qa/run.py` tries Draken as you would: 12 real windows with 78 terminals, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
+`tools/qa/run.py` tries Draken as you would: 15 real windows with some 160 terminals: clusters, the drum, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
 
 `tools/pictures/draw.py` draws the pictures of this page again. Draken draws them itself, from a made-up session.
 
