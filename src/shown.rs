@@ -3,21 +3,102 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use tracing::info;
+use tracing::{info, warn};
 use winit::dpi::{LogicalPosition, PhysicalPosition, PhysicalSize};
 use winit::event::Modifiers;
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::ModifiersKeyState;
-use winit::platform::macos::{ActiveEventLoopExtMacOS, WindowExtMacOS};
-use winit::window::{Fullscreen, UserAttentionType, Window};
+use winit::platform::macos::{ActiveEventLoopExtMacOS, WindowAttributesExtMacOS, WindowExtMacOS};
+use winit::window::{Fullscreen, UserAttentionType, Window, WindowLevel};
 
 use crate::config::OptionAsAlt;
 use crate::desk::{Desk, Order};
-use crate::hand::Hand;
+use crate::gpu::window::WindowCanvas;
+use crate::grab::{End, Pull};
+use crate::hand::{Hand, put};
 use crate::keys::Mods;
 use crate::native::Native;
 use crate::pace::Seen;
 use crate::pointer::Pointer;
+
+/// The clear window over the screen, for the drum and the map.
+pub struct Overlay {
+    /// The window. It is hidden while neither is there.
+    pub window: Arc<Window>,
+    native: Option<Native>,
+    /// Whether it has the keys, after a click in it.
+    pub focused: bool,
+    /// Where the mouse was in it last, in pixels.
+    pub at: [f32; 2],
+}
+
+impl Overlay {
+    /// Makes it, hidden still, and gives the desk its picture.
+    fn open(title: &str, desk: &mut Desk, events: &ActiveEventLoop) -> Option<Self> {
+        let wanted = Window::default_attributes()
+            .with_title(title)
+            .with_visible(false)
+            .with_active(false)
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_transparent(true)
+            .with_has_shadow(false)
+            .with_window_level(WindowLevel::AlwaysOnTop);
+        let window = match events.create_window(wanted) {
+            Ok(window) => Arc::new(window),
+            Err(error) => {
+                warn!(%error, next = "no drum and no map", "no window over the screen");
+                return None;
+            }
+        };
+        let native = Native::of(title, window.scale_factor());
+        if let Some(native) = &native {
+            native.comes_and_goes();
+        }
+        desk.take_over(Box::new(canvas_of(&window)));
+        Some(Self {
+            window,
+            native,
+            focused: false,
+            at: [0.0, 0.0],
+        })
+    }
+
+    /// Stands at this frame in points, or goes.
+    fn stand(&mut self, wanted: Option<[f32; 4]>, desk: &mut Desk) {
+        let Some(wanted) = wanted else {
+            self.window.set_visible(false);
+            return;
+        };
+        let scale = crate::units::narrow(self.window.scale_factor());
+        let mut paints = |[_, _, wide, high]: [f32; 4]| {
+            let size = [wide, high].map(|side| (side * scale).round());
+            desk.over_framed(size, Instant::now());
+        };
+        if let Some(native) = &self.native {
+            native.scaled(self.window.scale_factor());
+            native.frame(wanted, &mut paints);
+            native.show();
+        } else {
+            let sides = Pull {
+                across: End::Last,
+                down: End::Last,
+            };
+            put(&self.window, wanted, sides);
+            self.window.set_visible(true);
+            paints(wanted);
+        }
+    }
+}
+
+/// What a window of the Mac shows its picture on.
+pub fn canvas_of(window: &Arc<Window>) -> WindowCanvas {
+    let shown = Arc::clone(window);
+    let make =
+        Box::new(move |instance: &wgpu::Instance| instance.create_surface(Arc::clone(&shown)));
+    let size = window.inner_size();
+    WindowCanvas::new(make, [size.width, size.height])
+}
 
 /// A window of the Mac.
 pub struct Shown {
@@ -31,6 +112,10 @@ pub struct Shown {
     pub focused: bool,
     /// Whether nothing of it is seen.
     pub covered: bool,
+    /// How much of it the operator sees, as its desk was told last.
+    pub told: Seen,
+    /// The window over the screen, once it was needed.
+    pub over: Option<Overlay>,
     /// Which Option key types symbols, as the window was told last.
     pub option_as_alt: Option<OptionAsAlt>,
     /// What the mouse holds of it.
@@ -60,7 +145,9 @@ impl Shown {
     /// How much the operator sees of it.
     #[must_use]
     pub fn seen(&self) -> Seen {
-        match (self.covered, self.focused) {
+        // A click on the drum or the map takes the keys to that window for a moment: it is the same one for the operator.
+        let over = self.over.as_ref().is_some_and(|over| over.focused);
+        match (self.covered, self.focused || over) {
             (true, _) => Seen::Not,
             (false, true) => Seen::InFront,
             (false, false) => Seen::Behind,
@@ -113,6 +200,24 @@ impl Shown {
         if !(state.super_key() && state.alt_key()) {
             desk.let_go(Instant::now());
         }
+        if !state.super_key() {
+            desk.let_go_of_cmd();
+        }
+    }
+
+    /// Puts the window over the screen where its desk wants it, or lets it go.
+    pub fn stand_over(
+        &mut self,
+        wanted: Option<[f32; 4]>,
+        (title, desk): (&str, &mut Desk),
+        events: &ActiveEventLoop,
+    ) {
+        if self.over.is_none() && wanted.is_some() {
+            self.over = Overlay::open(title, desk, events);
+        }
+        if let Some(over) = &mut self.over {
+            over.stand(wanted, desk);
+        }
     }
 
     /// Does what its desk orders and only this window concerns.
@@ -154,6 +259,7 @@ impl Shown {
             // What concerns more than this window is done before it comes here.
             Order::Open(_)
             | Order::Frame(_)
+            | Order::Over(_)
             | Order::Exit
             | Order::NewWindow
             | Order::NextWindow

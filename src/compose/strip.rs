@@ -2,12 +2,14 @@
 
 use super::monsters::Shown;
 use super::{Composer, View};
-use crate::frame::Paint;
+use crate::frame::{Paint, Quad};
 use crate::lights;
 use crate::monster::{Spot, draw};
+use crate::sheet::shortened;
 use crate::sprites::{HIGH, WIDE};
 use crate::store::Full;
-use crate::units::measure;
+use crate::theme::Colour;
+use crate::units::{floor, measure};
 
 /// How large a dot of a small monster is, in points.
 const DOT: f32 = 1.35; // constant: the look of the bar
@@ -60,6 +62,28 @@ impl Composer<'_> {
         let bar = scene.layout.head(view.room.place);
         if view.site.has_lights {
             lights::paint(bar, scale, scene.in_front, &mut self.quads);
+        }
+        // One that calls lights up in its colour: its own bar, or that of the selected one when it is not seen itself.
+        let light = if is_selected {
+            let calling = scene.calling.as_ref();
+            calling.map(|one| (one.ink, one.says.clone()))
+        } else {
+            let says = || format!("{}  {}: needs you", view.number, view.title);
+            view.calls.then(|| (view.letters, says()))
+        };
+        if let Some((ink, says)) = light {
+            let [_, _, _, high] = bar;
+            let [left, top, wide, _] = self.words(view);
+            let from = left - FACE * scale;
+            let ground = [from, top, wide + FACE * scale, high];
+            // Darker than the letters: a bar as bright as they are would glow over its own words.
+            let ink = ink.toward(Colour::BLACK, 0.55);
+            self.quads
+                .push(Quad::plain(ground, ink, 255, Paint::Always));
+            let cell = scene.own.cell;
+            let says = shortened(says, floor(wide / cell[0]));
+            let at = [left, top + (high - cell[1]) / 2.0];
+            self.line(&says, at, (Colour::WHITE, 1.0, Paint::Notice))?;
         }
         let [seen, other] = SOLID;
         let pixel = DOT * scale;

@@ -37,10 +37,7 @@ impl Composer<'_> {
         if let Some(streak) = scene.streak.filter(|_| selected) {
             self.streak(view, streak);
         }
-        if selected || !scene.split {
-            self.title(view, place.depth)?;
-        }
-        Ok(())
+        self.title(view, place.depth)
     }
 
     /// The cells, and the monsters and their signs among them. A screen that did not change is not laid out again.
@@ -69,6 +66,7 @@ impl Composer<'_> {
             .filter(|_| flicker.is_none())
             .map(|edition| Source {
                 edition,
+                rows: (0, view.screen.rows),
                 grid,
                 cut,
                 colours,
@@ -77,7 +75,7 @@ impl Composer<'_> {
             });
         // safe-because: it is an Option, no error; a terminal without a kept screen gets an empty one, filled below
         let mut laid = self.laid.remove(&view.number).unwrap_or_default();
-        if source.is_none() || laid.source != source {
+        if !laid.follows(source.as_ref()) {
             let mut painter = Painter {
                 store: &mut *self.store,
                 pen: &mut *self.pen,

@@ -40,7 +40,7 @@ pub(super) struct Standing {
     /// Where the main terminal of a cluster stands that has not slid, in points.
     home: [f32; 2],
     /// The room of the screen, in points, once the Mac has told it.
-    screen: Option<[f32; 4]>,
+    pub(super) screen: Option<[f32; 4]>,
     /// The window waits for the frame that was ordered; until then nothing is drawn.
     pub(super) waits: bool,
     /// The window has just stopped filling the screen.
@@ -137,10 +137,9 @@ impl Desk {
         self.fit();
     }
 
-    /// The left top of the main place on the screen, in points.
-    fn root_on_screen(&self) -> [f32; 2] {
-        let [left, top, ..] = self.place_at(At::ROOT);
-        both(self.standing.corner, [left, top], |corner, at| {
+    /// Where a point of the window in pixels is on the screen, in points.
+    pub(super) fn on_screen(&self, point: [f32; 2]) -> [f32; 2] {
+        both(self.standing.corner, point, |corner, at| {
             corner + at / self.layout.scale
         })
     }
@@ -148,7 +147,9 @@ impl Desk {
     /// Notes where a cluster that has not slid stands, from where the one in front does.
     fn find_home(&mut self) {
         let slid = self.kept().map_or([0.0, 0.0], |kept| kept.slid);
-        self.standing.home = both(self.root_on_screen(), slid, |root, slid| root - slid);
+        self.standing.home = both(self.on_screen(self.place_of_root()), slid, |root, slid| {
+            root - slid
+        });
     }
 
     /// The window is at another place of the screens: its left top in points.

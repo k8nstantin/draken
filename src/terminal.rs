@@ -82,6 +82,8 @@ pub struct Terminal {
     pub before: Option<(Kind, Instant)>,
     /// Whether an agent in it calls for the operator.
     pub call: Call,
+    /// Since when it does, or did last.
+    pub called: Instant,
     /// Whether the operator ever typed or pasted into it.
     pub used: bool,
     /// Whether the program may have changed the screen since it was copied.
@@ -124,6 +126,7 @@ impl Terminal {
             folder: None,
             before: None,
             call: Call::None,
+            called: now,
             used: false,
             stale: false,
             changes: 0,

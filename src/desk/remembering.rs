@@ -224,6 +224,8 @@ impl Desk {
         let Some(fonts) = &mut self.fonts else { return };
         fonts.set(&self.config.font, self.config.line_height);
         self.stock.empty();
+        self.over.stock.empty();
+        self.over.changed = true;
         self.own = self.print(OWN);
         let sizes: Vec<(Number, f32)> = self
             .terminals

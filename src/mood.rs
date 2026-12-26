@@ -188,6 +188,12 @@ impl Moods {
         };
     }
 
+    /// Whether an agent asks for the operator.
+    #[must_use]
+    pub fn is_asking(&self) -> bool {
+        self.said == Said::Asking
+    }
+
     /// The mood at a moment.
     #[must_use]
     pub fn mood(&self, now: Instant, config: &Config) -> Mood {

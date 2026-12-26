@@ -14,6 +14,8 @@ use crate::store::{Cut, Store};
 pub struct Source {
     /// Which screen it is.
     pub edition: Edition,
+    /// How many of its rows are left out at the top, and how many are laid out.
+    pub rows: (usize, usize),
     /// Where its cells are.
     pub grid: Grid,
     /// The size of its letters.
@@ -33,6 +35,37 @@ pub struct Laid {
     pub source: Option<Source>,
     /// Its cells.
     pub cells: Cells,
+}
+
+impl Laid {
+    /// Whether this is what comes from that source now. When only its place is another one, by whole pixels, it is moved
+    /// there: a view that slides moves every terminal, and laying them all out anew took longer than a frame may.
+    pub fn follows(&mut self, source: Option<&Source>) -> bool {
+        let (Some(old), Some(new)) = (&self.source, source) else {
+            return false;
+        };
+        let ([left, top], [x, y]) = (old.grid.origin, new.grid.origin);
+        let by = [x - left, y - top];
+        let there = Source {
+            grid: Grid {
+                origin: new.grid.origin,
+                ..old.grid
+            },
+            ..old.clone()
+        };
+        if there != *new || by.iter().any(|side| side.fract() != 0.0) {
+            return false;
+        }
+        if by != [0.0, 0.0] {
+            let all = self.cells.quads.iter_mut().chain(&mut self.cells.halos);
+            for quad in all {
+                let [left, top, wide, high] = quad.place;
+                quad.place = [left + by[0], top + by[1], wide, high];
+            }
+            self.source = Some(there);
+        }
+        true
+    }
 }
 
 /// What is kept. The screens point at the letters, so they go when the letters go: that happens here only.

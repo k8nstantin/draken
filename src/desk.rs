@@ -4,6 +4,7 @@
 mod answers;
 mod asking;
 mod bar_pull;
+mod calling;
 mod commands;
 mod dropping;
 mod edging;
@@ -11,6 +12,7 @@ mod ending;
 mod grabbing;
 mod keyboard;
 mod orders;
+mod over;
 mod painting;
 mod pointer;
 mod remembering;
@@ -45,9 +47,10 @@ use crate::shape::OneOf;
 use crate::stack::{Number, Stack};
 use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
-use crate::terminal::{Call, Life, Terminal};
+use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
 pub use orders::Order;
+use over::Over;
 use pointer::Pointer;
 use sheets::Sheets;
 use standing::{Kept, Standing};
@@ -162,6 +165,8 @@ pub struct Desk {
     closing: Option<Closing>,
     sheets: Sheets,
     pointer: Pointer,
+    /// The window over the screen, with the drum or the map.
+    over: Over,
     /// Where the cursor was when the window last asked.
     cursor: Option<[f32; 4]>,
 }
@@ -241,6 +246,7 @@ impl Desk {
             closing: None,
             sheets: Sheets::default(),
             pointer: Pointer::default(),
+            over: Over::new(config.letter_store_max),
             cursor: None,
             config,
         }
@@ -312,28 +318,6 @@ impl Desk {
         }
     }
 
-    /// The operator sees more or less of the window than before.
-    pub fn seen(&mut self, seen: Seen, now: Instant) {
-        if self.seen == seen {
-            return;
-        }
-        let in_front = seen == Seen::InFront;
-        if in_front != (self.seen == Seen::InFront) {
-            self.tell_focus(in_front, now);
-        }
-        if in_front {
-            self.last_input = now;
-        } else {
-            self.idle = None;
-            self.stack.let_go(now);
-        }
-        self.seen = seen;
-        self.pacing.changed = true;
-        self.looked_at();
-        // Files may have changed while another app was in front.
-        self.due.check = in_front.then_some(now);
-    }
-
     /// Something of the window has to be drawn again.
     pub const fn spoiled(&mut self) {
         self.pacing.changed = true;
@@ -351,8 +335,12 @@ impl Desk {
         self.hear_shells(now);
         self.do_what_is_due(now);
         self.keep_light();
+        self.mind_over(now);
         if !self.standing.waits && self.frame_at(now).is_some_and(|at| at <= now) {
             self.paint(now);
+        }
+        if self.over_at(now).is_some_and(|at| at <= now) {
+            self.paint_over(now);
         }
     }
 
@@ -416,22 +404,6 @@ impl Desk {
                 self.say(error.to_string(), now);
                 false
             }
-        }
-    }
-
-    /// Another terminal is in front.
-    fn front_changed(&mut self) {
-        self.pacing.changed = true;
-        self.close_menu_of_another();
-        self.looked_at();
-    }
-
-    /// The operator sees the front terminal: whatever it asked for is no news any more.
-    fn looked_at(&mut self) {
-        if self.seen == Seen::InFront
-            && let Some(front) = self.front_mut()
-        {
-            front.call = Call::None;
         }
     }
 

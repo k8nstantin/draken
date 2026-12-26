@@ -170,6 +170,7 @@ impl Desk {
                 Some((place.number, room, self.site(place.number, &room)))
             })
             .collect();
+        let calling = self.calling();
         let Some(fonts) = &mut self.fonts else {
             self.frame = opening(self.layout, self.own, &self.config);
             return;
@@ -208,6 +209,7 @@ impl Desk {
             notice: said.or_else(|| front.and_then(how_it_ended)),
             sheets: &sheets,
             near: self.pointer.near,
+            calling,
         };
         // A full store is emptied, and then it holds what this frame needs, and no more.
         if compose(&scene, &mut self.stock, &mut **fonts, &mut self.frame).is_err() {
@@ -242,6 +244,7 @@ fn opening(layout: Layout, own: Print, config: &Config) -> Frame {
         cursor_floor: 0.0,
         melt: 0.0,
         cell: own.cell,
+        tilt: None,
     };
     Frame {
         quads,
@@ -279,7 +282,7 @@ fn views<'a>(
 }
 
 /// A terminal as the frame shows it. While Draken is not the app in front nothing is caught half-way.
-fn view<'a>(
+pub(super) fn view<'a>(
     (number, room, site): (Number, Room, Site),
     one: &'a Terminal,
     config: &'a Config,

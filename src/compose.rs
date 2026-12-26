@@ -2,10 +2,15 @@
 
 mod above;
 mod borders;
+mod drum;
+mod map;
 mod monsters;
 mod sheets;
 mod strip;
 mod terminal;
+
+pub use drum::{Pictured, Shape, Shot};
+pub use map::{Dot, Map};
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -42,6 +47,7 @@ pub struct Site {
 }
 
 /// One terminal as it is at this moment.
+#[derive(Clone)]
 pub struct View<'a> {
     /// Its number.
     pub number: Number,
@@ -88,6 +94,15 @@ pub struct Streak {
     pub faded: f32,
 }
 
+/// What the bar of the selected terminal is lit for: one that calls the operator from where it is not seen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Calling {
+    /// The colour of its letters.
+    pub ink: Colour,
+    /// Where it is, and how many more call.
+    pub says: String,
+}
+
 /// Everything a frame shows.
 pub struct Scene<'a> {
     /// The parameters.
@@ -124,6 +139,8 @@ pub struct Scene<'a> {
     pub sheets: &'a [Sheet],
     /// The side of the cluster that is lit, because the mouse can pull it.
     pub near: Option<Near>,
+    /// Those that call the operator from where they are not seen.
+    pub calling: Option<Calling>,
 }
 
 /// Puts the frame together. What the frame held before is gone.
@@ -153,6 +170,46 @@ pub fn compose(
     let done = composer.all(&mut frame.layers);
     frame.quads = composer.quads;
     frame.halos = composer.halos;
+    done
+}
+
+/// Puts together what the window over the screen shows: the drum, or the map. What the frame held before is gone.
+///
+/// # Errors
+/// When there is no room for the letters: empty the stock and call again.
+pub fn compose_over(
+    scene: &Scene<'_>,
+    (shots, map): (&[Shot<'_>], Option<&Map>),
+    stock: &mut Stock,
+    pen: &mut dyn Pen,
+    frame: &mut Frame,
+) -> Result<(), Full> {
+    frame.quads.clear();
+    frame.halos.clear();
+    frame.layers.clear();
+    frame.finish = Finish {
+        scale: scene.layout.scale,
+        ..Finish::default()
+    };
+    let is_there = |number: &Number| {
+        let mut views = shots.iter().flat_map(|shot| &shot.shows.views);
+        views.any(|view| view.number == *number)
+    };
+    stock.laid.retain(|number, _| is_there(number));
+    let mut composer = Composer {
+        scene,
+        store: &mut stock.letters,
+        laid: &mut stock.laid,
+        pen,
+        quads: std::mem::take(&mut frame.quads),
+        halos: Vec::new(),
+    };
+    let done = if shots.is_empty() {
+        map.map_or(Ok(()), |map| composer.map(map, &mut frame.layers))
+    } else {
+        composer.drum(shots, &mut frame.layers)
+    };
+    frame.quads = composer.quads;
     done
 }
 
@@ -222,7 +279,13 @@ impl Composer<'_> {
         self.above()?;
         self.heads()?;
         self.sheets()?;
-        layers.push(Layer {
+        layers.push(self.flat(from));
+        Ok(())
+    }
+
+    /// What was drawn since then as a layer over everything.
+    fn flat(&self, from: usize) -> Layer {
+        Layer {
             quads: span(from, self.quads.len()),
             halos: 0..0,
             at: [0.0, 0.0],
@@ -232,9 +295,9 @@ impl Composer<'_> {
             presence: 1.0,
             cursor_floor: 0.0,
             melt: 0.0,
-            cell: scene.own.cell,
-        });
-        Ok(())
+            cell: self.scene.own.cell,
+            tilt: None,
+        }
     }
 
     fn layer(&self, from: (usize, usize), view: &View<'_>, place: Place) -> Layer {
@@ -255,6 +318,7 @@ impl Composer<'_> {
             },
             melt: place.melt,
             cell: view.room.grid.cell,
+            tilt: None,
         }
     }
 

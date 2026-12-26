@@ -15,7 +15,7 @@ impl Desk {
         if self.wake_from_rain(now) {
             return;
         }
-        if self.key_on_sheet(press, now) {
+        if self.key_on_drum(press, now) || self.key_on_sheet(press, now) {
             return;
         }
         if let Some(command) = command(press) {
@@ -45,7 +45,7 @@ impl Desk {
 
     /// The operator typed text that no single key stands for: a letter with an accent, or one of an input method.
     pub fn text(&mut self, text: &str, now: Instant) {
-        if self.wake_from_rain(now) || self.text_on_sheet(text) {
+        if self.wake_from_rain(now) || self.over.drum.is_some() || self.text_on_sheet(text) {
             return;
         }
         if let Some(front) = self.front_mut() {

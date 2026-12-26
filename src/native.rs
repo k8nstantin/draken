@@ -3,7 +3,10 @@
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSApplication, NSScreen, NSWindow, NSWindowButton};
+use objc2_app_kit::{
+    NSApplication, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowButton,
+    NSWindowCollectionBehavior,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CAMetalLayer;
 use tracing::warn;
@@ -98,6 +101,21 @@ impl Native {
             let frame = NSRect::new(place, NSSize::new(wide, tall));
             self.window.setFrame_display(frame, false);
         }
+    }
+
+    /// Makes it one that is there for a moment only: it comes and goes without a show, and stands over a full screen too.
+    pub fn comes_and_goes(&self) {
+        let over_all = NSWindowCollectionBehavior::MoveToActiveSpace
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
+            | NSWindowCollectionBehavior::IgnoresCycle;
+        self.window.setCollectionBehavior(over_all);
+        self.window
+            .setAnimationBehavior(NSWindowAnimationBehavior::None);
+    }
+
+    /// Shows it, and leaves the keys where they are.
+    pub fn show(&self) {
+        self.window.orderFrontRegardless();
     }
 
     /// It is on a screen with so many pixels to a point.

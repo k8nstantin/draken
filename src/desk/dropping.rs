@@ -22,6 +22,7 @@ impl Desk {
             return;
         }
         self.close_menu();
+        self.close_drum(now);
         // With no question and no menu, what still covers the terminals is the settings panel.
         if self.covered() {
             self.say("Nothing pasted: the settings are open", now);

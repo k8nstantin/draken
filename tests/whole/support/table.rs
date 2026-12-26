@@ -152,6 +152,10 @@ pub struct Table {
     pub frame: [f32; 4],
     /// Every frame the desk has ordered.
     pub frames_ordered: Vec<[f32; 4]>,
+    /// Where the window over the screen stands, in points, while there is one.
+    pub over: Option<[f32; 4]>,
+    /// What that shows; none before it was there for the first time.
+    pub over_shown: Option<Arc<Mutex<Shown>>>,
     woken: Receiver<()>,
 }
 
@@ -187,6 +191,8 @@ impl Table {
             orders: Vec::new(),
             frame: PLACE,
             frames_ordered: Vec::new(),
+            over: None,
+            over_shown: None,
             woken,
         }
     }
@@ -224,9 +230,24 @@ impl Table {
                 self.frame = frame;
                 self.frames_ordered.push(frame);
                 self.desk.framed(frame, self.now);
+            } else if let Order::Over(over) = order {
+                self.stand_over(over);
             } else {
                 self.orders.push(order);
             }
+        }
+    }
+
+    /// The window over the screen stands where it is wanted, or goes.
+    fn stand_over(&mut self, wanted: Option<[f32; 4]>) {
+        self.over = wanted;
+        if wanted.is_some() && self.over_shown.is_none() {
+            let shown = Arc::default();
+            self.desk.take_over(Box::new(Paper(Arc::clone(&shown))));
+            self.over_shown = Some(shown);
+        }
+        if let Some([_, _, wide, high]) = wanted {
+            self.desk.over_framed([wide, high], self.now);
         }
     }
 
@@ -393,6 +414,31 @@ impl Table {
     pub fn seen(&self) -> Vec<u8> {
         let places = self.desk.cluster().unwrap().places().iter();
         places.filter_map(|place| place.number()).collect()
+    }
+
+    /// What the last frame of the window over the screen shows.
+    pub fn over_frame(&self) -> Frame {
+        let shown = self.over_shown.as_ref().expect("a window over the screen");
+        shown.lock().unwrap().last.clone()
+    }
+
+    /// The wheel turns by so many points with Cmd held, over a point of the window.
+    pub fn cmd_wheel(&mut self, at: [f32; 2], points: f32) {
+        self.point(at);
+        self.desk.wheel(points, Mods::CMD, self.now);
+        self.turn();
+    }
+
+    /// Cmd is let go.
+    pub fn let_go(&mut self) {
+        self.desk.let_go_of_cmd();
+        self.turn();
+    }
+
+    /// A click of the left button in the window over the screen.
+    pub fn click_over(&mut self, at: [f32; 2]) {
+        self.desk.over_pressed(at, Button::Left, self.now);
+        self.turn();
     }
 
     /// A Command key.

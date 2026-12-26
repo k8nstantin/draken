@@ -11,6 +11,9 @@ struct Layer {
     presence: f32,
     cursor_floor: f32,
     melt: f32,
+    // The sine and the cosine of the tilt, how deep the cylinder is, and how far the eye is: 0 without a tilt.
+    tilt: vec4f,
+    middle: vec2f,
 }
 
 @group(0) @binding(0) var<uniform> layer: Layer;
@@ -82,13 +85,22 @@ fn corner(
     let window = layer.at + spot * layer.scale;
     // Pixel for pixel a letter is taken as it is. Between the pixels, half a pixel less keeps its neighbour on the
     // sheet out of it.
-    let exact = layer.scale == 1.0 && fall == 0.0 && all(size == bounds.zw);
+    let exact = layer.scale == 1.0 && fall == 0.0 && layer.tilt.y == 1.0 && all(size == bounds.zw);
     let inset = select(0.5, 0.0, exact);
     let across = vec2f(select(side.x, 1.0 - side.x, paint == RAIN), side.y);
     let sheet = select(textureDimensions(plain), textureDimensions(coloured), paint == PICTURE);
     let full = ink.a * solid;
+    var seen = window;
+    var far = 1.0;
+    if (layer.tilt.w > 0.0) {
+        // The same as `Tilt::seen` in src/frame.rs. The chip divides by `far`, and so fills in perspective.
+        let flat = window - layer.middle;
+        let near = layer.tilt.z * (layer.tilt.y - 1.0) - flat.y * layer.tilt.x;
+        far = (layer.tilt.w - near) / layer.tilt.w;
+        seen = layer.middle + vec2f(flat.x, flat.y * layer.tilt.y + layer.tilt.z * layer.tilt.x) / far;
+    }
     var out: Corner;
-    out.position = vec4f(window.x / layer.window.x * 2.0 - 1.0, 1.0 - window.y / layer.window.y * 2.0, 0.0, 1.0);
+    out.position = vec4f(seen.x / layer.window.x * 2.0 - 1.0, 1.0 - seen.y / layer.window.y * 2.0, 0.0, 1.0) * vec4f(far, far, 1.0, far);
     out.piece = (bounds.xy + inset + across * (bounds.zw - 2.0 * inset)) / vec2f(sheet);
     out.ink = vec4f(mix(ink.rgb, vec3f(1.0), light) * full, full);
     return out;

@@ -91,6 +91,54 @@ impl Quad {
     }
 }
 
+/// How a layer is tilted: it is a flat picture on a cylinder that lies across and is seen from the front, as those of the
+/// drum are.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tilt {
+    /// Where the middle of the picture is when it is not tilted, in pixels.
+    pub middle: [f32; 2],
+    /// How far it is turned about the middle of the cylinder; above zero is down.
+    pub angle: f32,
+    /// How far that middle lies behind the picture, in pixels.
+    pub deep: f32,
+    /// How far the eye is before the picture, in pixels.
+    pub eye: f32,
+}
+
+impl Tilt {
+    /// Whether its front is seen, and not its back.
+    #[must_use]
+    pub fn is_facing(&self) -> bool {
+        self.angle.cos() * (self.eye + self.deep) > self.deep
+    }
+
+    /// Where a point of the picture is seen; both are counted from the middle, the second one on the screen. The same is
+    /// done in `corner` of shaders/scene.wgsl.
+    #[must_use]
+    pub fn seen(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let (sin, cos) = self.angle.sin_cos();
+        let near = self.deep * cos - y * sin - self.deep;
+        let larger = self.eye / (self.eye - near);
+        [
+            self.middle[0] + x * larger,
+            self.middle[1] + (y * cos + self.deep * sin) * larger,
+        ]
+    }
+
+    /// The point of the picture that is seen at one of the screen, counted from its middle. None where the eye sees along
+    /// the picture or past it.
+    #[must_use]
+    pub fn flat(&self, point: [f32; 2]) -> Option<[f32; 2]> {
+        let (sin, cos) = self.angle.sin_cos();
+        let [right, down] = [point[0] - self.middle[0], point[1] - self.middle[1]];
+        let along = self.eye * cos - down * sin;
+        let y =
+            (down * (self.eye + self.deep - self.deep * cos) - self.eye * self.deep * sin) / along;
+        let far = self.eye + self.deep - self.deep * cos + y * sin;
+        (along > f32::EPSILON && far > 0.0).then(|| [right * far / self.eye, y])
+    }
+}
+
 /// One terminal, or what lies above all of them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
@@ -114,6 +162,8 @@ pub struct Layer {
     pub melt: f32,
     /// The size of a cell in pixels, for the dissolve and the halo.
     pub cell: [f32; 2],
+    /// How it is tilted; none in the window of the terminals.
+    pub tilt: Option<Tilt>,
 }
 
 /// What is done to the picture as a whole.

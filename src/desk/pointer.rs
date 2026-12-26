@@ -40,6 +40,8 @@ pub(super) enum Target {
     Light(Light),
     /// The bar at the top of a terminal.
     Head(Number),
+    /// The bar of the selected terminal, lit for this one that calls from elsewhere.
+    Caller(Number),
     /// The count in the bar of a terminal, which opens the drum.
     Count(Number),
     /// The bar of a terminal that is scrolled back.
@@ -94,7 +96,10 @@ impl Desk {
         match light.filter(|_| self.has_lights(number)) {
             Some(light) => Target::Light(light),
             None if self.is_on_count(number, head, point) => Target::Count(number),
-            None => Target::Head(number),
+            None => {
+                let caller = self.caller().filter(|_| self.current() == Some(number));
+                caller.map_or(Target::Head(number), Target::Caller)
+            }
         }
     }
 
@@ -136,6 +141,7 @@ impl Desk {
             | Target::Head(number)
             | Target::Count(number) => Some(number),
             Target::Light(_) => self.stack.front(),
+            Target::Caller(_) => self.current(),
             Target::Nothing => None,
         }
     }
@@ -143,6 +149,9 @@ impl Desk {
     /// The mouse is at another place, in pixels.
     pub fn mouse_moved(&mut self, at: [f32; 2], mods: Mods, now: Instant) {
         self.pointer.at = at;
+        if self.over.drum.is_some() {
+            return;
+        }
         if self.is_kept(now) || self.moved_on_edge() || self.moved_on_sheet(self.flat(), now) {
             return;
         }
@@ -216,6 +225,11 @@ impl Desk {
             self.let_go_of_window();
         }
         self.stop_resting(now);
+        if self.over.drum.is_some() {
+            // Beside the pictures, as they stand in a window of their own.
+            self.close_drum(now);
+            return;
+        }
         self.pointer.turned = button == Button::Left && mods.has(Mods::CTRL);
         let button = self.turned(button);
         if self.wake_from_rain(now)
@@ -231,6 +245,7 @@ impl Desk {
         match self.target() {
             Target::Light(light) if button == Button::Left => self.press_light(light, now),
             Target::Count(number) => self.turn_by_click(number, now),
+            Target::Caller(number) if button == Button::Left => self.select(number),
             Target::Head(number) => {
                 self.select(number);
                 self.orders.push(Order::Drag);
@@ -242,7 +257,7 @@ impl Desk {
                 }
             }
             Target::Cell(number, spot) => self.press_cell(number, spot, (button, mods), now),
-            Target::Light(_) | Target::Nothing => {}
+            Target::Light(_) | Target::Caller(_) | Target::Nothing => {}
         }
     }
 

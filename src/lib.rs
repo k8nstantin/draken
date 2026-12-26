@@ -72,6 +72,7 @@ pub mod strips;
 pub mod tell;
 pub mod terminal;
 pub mod theme;
+pub mod turn;
 pub mod units;
 pub mod view;
 pub mod windows;

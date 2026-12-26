@@ -15,7 +15,6 @@ use winit::window::{Window, WindowId};
 
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
 use crate::gaps::Watch;
-use crate::gpu::window::WindowCanvas;
 use crate::grab::{End, LEAST, Pull};
 use crate::hand::{mouse_in, put};
 use crate::input::{button, press};
@@ -23,8 +22,9 @@ use crate::keys::Mods;
 use crate::log::Log;
 use crate::native::Native;
 use crate::outside::{Outside, Wake};
+use crate::pace::Seen;
 use crate::pointer::{Pointer, settle};
-use crate::shown::Shown;
+use crate::shown::{Shown, canvas_of};
 use crate::store::Fonts;
 use crate::windows::{WindowNumber, Windows, title};
 
@@ -135,13 +135,9 @@ impl App {
         }
         window.set_ime_allowed(true);
         let native = Native::of(&title(number), window.scale_factor());
-        let shown = Arc::clone(&window);
-        let make =
-            Box::new(move |instance: &wgpu::Instance| instance.create_surface(Arc::clone(&shown)));
-        let size = window.inner_size();
-        let canvas = WindowCanvas::new(make, [size.width, size.height]);
+        let canvas = canvas_of(&window);
         if let Some(desk) = self.windows.desk_mut(number) {
-            let (size, scale) = (pixels(size), scale(&window));
+            let (size, scale) = (pixels(window.inner_size()), scale(&window));
             desk.take_canvas(Box::new(canvas), size, scale, Instant::now());
         }
         let shown = Shown {
@@ -149,6 +145,8 @@ impl App {
             mods: Mods::NONE,
             focused: true,
             covered: false,
+            told: Seen::InFront,
+            over: None,
             option_as_alt: None,
             native,
             hand: None,
@@ -227,6 +225,12 @@ impl App {
             self.open(number, size, events);
         } else if let Order::Frame(wanted) = order {
             self.frame(number, wanted);
+        } else if let Order::Over(wanted) = order {
+            let desk = self.windows.desk_mut(number);
+            if let (Some(desk), Some(shown)) = (desk, self.shown.get_mut(&number)) {
+                let title = format!("{} over the screen", title(number));
+                shown.stand_over(wanted, (&title, desk), events);
+            }
         } else if order == Order::Exit {
             self.shown.remove(&number);
             if self.windows.order().is_empty() {
@@ -241,10 +245,23 @@ impl App {
         }
     }
 
+    /// Tells the desks that lost the keys or are covered. Not at once: a click on the drum takes them from its window for
+    /// a moment.
+    fn tell_seen(&mut self, now: Instant) {
+        for (number, shown) in &mut self.shown {
+            let seen = shown.seen();
+            if shown.told != seen {
+                shown.told = seen;
+                self.windows.seen(*number, seen, now);
+            }
+        }
+    }
+
     /// Lets the windows do their turn and sleeps until one wants the next.
     fn turn(&mut self, events: &ActiveEventLoop) {
         self.woken.store(false, Ordering::Release);
         let now = Instant::now();
+        self.tell_seen(now);
         for (number, order) in self.windows.turn(now) {
             self.carry_out(number, order, events);
         }
@@ -299,7 +316,7 @@ fn stepped(
 fn wheel(desk: &mut Desk, mods: Mods, delta: MouseScrollDelta, phase: TouchPhase) {
     let now = Instant::now();
     let pixels = match delta {
-        MouseScrollDelta::LineDelta(_, lines) => lines * desk.row_height(),
+        MouseScrollDelta::LineDelta(_, lines) => lines * desk.wheel_line(mods),
         MouseScrollDelta::PixelDelta(PhysicalPosition { y, .. }) => crate::units::narrow(y),
     };
     if pixels != 0.0 {
@@ -340,16 +357,29 @@ impl ApplicationHandler<News> for App {
     fn window_event(&mut self, _: &ActiveEventLoop, which: WindowId, event: WindowEvent) {
         let now = Instant::now();
         let mut all = self.shown.iter_mut();
+        let is_it = |shown: &Shown| {
+            let over = shown.over.as_ref();
+            shown.window.id() == which || over.is_some_and(|over| over.window.id() == which)
+        };
         // What still comes for a window that has closed is of no use any more.
-        let Some((number, shown)) = all.find(|(_, shown)| shown.window.id() == which) else {
+        let Some((number, shown)) = all.find(|(_, shown)| is_it(shown)) else {
             return;
         };
-        if let WindowEvent::Focused(focused) = event {
+        if shown.window.id() != which {
+            if matches!(event, WindowEvent::CursorMoved { .. }) {
+                self.windows.mouse_in(*number);
+            }
+            if let Some(desk) = self.windows.desk_mut(*number) {
+                happened_over(shown, desk, event, now);
+            }
+        } else if let WindowEvent::Focused(focused) = event {
             shown.focused = focused;
-            self.windows.seen(*number, shown.seen(), now);
+            if shown.seen() == Seen::InFront {
+                shown.told = Seen::InFront;
+                self.windows.seen(*number, Seen::InFront, now);
+            }
         } else if let WindowEvent::Occluded(covered) = event {
             shown.covered = covered;
-            self.windows.seen(*number, shown.seen(), now);
         } else {
             if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
                 stands(&mut self.windows, *number, shown);
@@ -370,6 +400,32 @@ impl ApplicationHandler<News> for App {
     fn exiting(&mut self, _: &ActiveEventLoop) {
         // The Mac ends Draken on its own too, from the Dock or when it shuts down.
         self.windows.finish();
+    }
+}
+
+/// Tells a desk what happened in its window over the screen: the keys and the wheel mean the same there.
+fn happened_over(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now: Instant) {
+    let Some(over) = &mut shown.over else { return };
+    if let WindowEvent::Focused(focused) = event {
+        over.focused = focused;
+    } else if matches!(
+        event,
+        WindowEvent::Occluded(false) | WindowEvent::RedrawRequested
+    ) {
+        desk.over_spoiled();
+    } else if let WindowEvent::CursorMoved { position, .. } = event {
+        over.at = [position.x, position.y].map(crate::units::narrow);
+    } else if let WindowEvent::MouseInput { state, button, .. } = event {
+        if let (ElementState::Pressed, Some(button)) = (state, crate::input::button(button)) {
+            desk.over_pressed(over.at, button, now);
+            shown.window.focus_window();
+        }
+    } else if matches!(
+        event,
+        WindowEvent::ModifiersChanged(_) | WindowEvent::KeyboardInput { .. }
+    ) || (matches!(event, WindowEvent::MouseWheel { .. }) && desk.drum().is_some())
+    {
+        happened(shown, desk, event, now);
     }
 }
 

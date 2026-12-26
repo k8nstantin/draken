@@ -9,19 +9,19 @@ use crate::mouse::{Act, Asked, Button};
 use crate::outside::Scroll;
 
 /// How long the wheel must rest before it can dissolve again.
-const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
+pub(super) const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
 
 impl Desk {
     /// The wheel turned by so many pixels; above zero is away from the operator.
     pub fn wheel(&mut self, pixels: f32, mods: Mods, now: Instant) {
-        if self.wheel_on_sheet(pixels) {
+        if self.wheel_on_drum(pixels, mods, now) || self.wheel_on_sheet(pixels) {
             return;
         }
         if mods.has(Mods::CMD) && mods.has(Mods::OPTION) {
             self.pull(pixels, now);
             return;
         }
-        if self.wake_from_rain(now) || self.turned_drum(pixels, mods, now) {
+        if self.wake_from_rain(now) || self.wheel_opens_drum(pixels, mods, now) {
             return;
         }
         self.pointer.wheel += pixels / self.row_height();

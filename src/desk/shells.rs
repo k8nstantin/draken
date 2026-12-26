@@ -153,6 +153,7 @@ impl Desk {
 
     pub(super) fn hear_shells(&mut self, now: Instant) {
         let drawn: Vec<Number> = self.drawn(now).iter().map(|place| place.number).collect();
+        let pictured = self.pictured(now);
         for number in self.numbers() {
             // One turn takes only so many, so that a program that floods does not keep the window waiting.
             for _ in 0..self.config.events_max {
@@ -168,13 +169,15 @@ impl Desk {
                 continue;
             };
             // Output that no frame waits for is left where it is: until it is asked for, it wakes nobody again.
-            let drawn = drawn.contains(&number);
-            if terminal.stale && (self.pacing.changed || !drawn) {
+            let (drawn, pictured) = (drawn.contains(&number), pictured.contains(&number));
+            let is_awaited = (drawn && !self.pacing.changed) || (pictured && !self.over.changed);
+            if terminal.stale && !is_awaited {
                 continue;
             }
             if terminal.shell().is_some_and(|shell| shell.take_output()) {
                 terminal.heard();
                 self.pacing.changed |= drawn;
+                self.over.changed |= pictured;
             }
         }
     }
@@ -286,6 +289,9 @@ impl Desk {
         terminal.moods.hear(mark, now);
         if mark != Mark::NeedsYou || terminal.call == Call::Told {
             return;
+        }
+        if terminal.call == Call::None {
+            terminal.called = now;
         }
         if away {
             terminal.call = Call::Told;

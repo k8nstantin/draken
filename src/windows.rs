@@ -223,6 +223,7 @@ impl Windows {
             | Order::Blur(_)
             | Order::Shadow(_)
             | Order::Frame(_)
+            | Order::Over(_)
             | Order::PutAway
             | Order::FullScreen
             | Order::Hide
