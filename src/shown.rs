@@ -23,9 +23,11 @@ use crate::pointer::Pointer;
 
 /// The clear window over the screen, for the drum and the map.
 pub struct Overlay {
-    /// The window. It is hidden while neither is there.
+    /// The window. It is a dot that nobody sees while neither is there.
     pub window: Arc<Window>,
     native: Option<Native>,
+    /// The frame it was given last, in points.
+    stands: Option<[f32; 4]>,
     /// Whether it has the keys, after a click in it.
     pub focused: bool,
     /// Where the mouse was in it last, in pixels.
@@ -59,6 +61,7 @@ impl Overlay {
         Some(Self {
             window,
             native,
+            stands: None,
             focused: false,
             at: [0.0, 0.0],
         })
@@ -67,15 +70,24 @@ impl Overlay {
     /// Stands at this frame in points, or goes.
     fn stand(&mut self, wanted: Option<[f32; 4]>, desk: &mut Desk) {
         let Some(wanted) = wanted else {
-            self.window.set_visible(false);
+            // A dot without a colour, which lets the mouse through. Hidden windows are not painted: when it came back its
+            // first picture was 50 ms late.
+            if let (Some(native), Some([left, top, ..])) = (&mut self.native, self.stands.take()) {
+                native.let_go_of_mouse(true);
+                native.pull([left, top, 1.0, 1.0]);
+            } else {
+                self.window.set_visible(false);
+            }
             return;
         };
+        self.stands = Some(wanted);
         let scale = crate::units::narrow(self.window.scale_factor());
         let mut paints = |[_, _, wide, high]: [f32; 4]| {
             let size = [wide, high].map(|side| (side * scale).round());
             desk.over_framed(size, Instant::now());
         };
-        if let Some(native) = &self.native {
+        if let Some(native) = &mut self.native {
+            native.let_go_of_mouse(false);
             native.scaled(self.window.scale_factor());
             native.frame(wanted, &mut paints);
             native.show();
