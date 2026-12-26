@@ -654,6 +654,28 @@ fn letters_grow_in_the_selected_split_alone_and_its_place_stays() {
 }
 
 #[test]
+fn four_splits_draw_their_letters_each_in_its_own_size() {
+    for most in [4_096, 260] {
+        let mut table = Table::new(&format!(
+            "letter_store_max = {most}\nrain = 0.0\nmonster_moves = false\ndecode_ms = 0"
+        ));
+        for key in [Key::Right, Key::Down, Key::Left] {
+            split(&mut table, key);
+            table.cmd('=');
+        }
+        for index in 0..4 {
+            table.show(index, &["abcdefgh", "ABCDEFGH"]);
+        }
+        let halos = table.frame().halos;
+        let heights = halos.iter().map(|halo| halo.place[3]);
+        let mut heights: Vec<_> = heights.filter(|height| *height > 0.0).collect();
+        heights.sort_by(f32::total_cmp);
+        heights.dedup();
+        assert_eq!(heights.len(), 4, "{most}: {heights:?}");
+    }
+}
+
+#[test]
 fn as_many_as_the_settings_allow_virtual_ones_too() {
     let mut table = Table::new("stack_max = 3");
     split(&mut table, Key::Right);
