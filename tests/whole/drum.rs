@@ -158,6 +158,51 @@ fn the_keys_turn_it_and_return_takes_and_escape_leaves_all_as_it_was() {
     assert_eq!((0..4).map(|at| table.sent(at)).collect::<String>(), "");
 }
 
+/// How high the picture in the middle is, in pixels.
+fn high(table: &mut Table) -> f32 {
+    table.pass(SECOND);
+    let frame = table.over_frame();
+    let cards = cards(&frame);
+    // The ground of a picture is the largest of its rectangles that is not its light.
+    let quads = quads(&frame, cards.last().unwrap().1);
+    let ground = quads.iter().find(|quad| quad.ink[3] == 255).unwrap();
+    ground.place[3]
+}
+
+#[test]
+fn cmd_plus_and_minus_size_the_drum_and_the_cluster_keeps_it() {
+    let mut table = terminals(2);
+    let letters = table.desk.terminal(2).unwrap().print.points;
+    table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
+    let first = high(&mut table);
+    table.cmd('+');
+    let larger = high(&mut table);
+    assert!((larger / first - 1.1).abs() < 0.01, "{first} {larger}");
+    assert_eq!(chosen(&table), Some(1), "it turns to no other");
+    table.press(Key::Escape, "", Mods::CMD);
+    // The same cluster opens it as large again, and a new terminal takes that over.
+    table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
+    assert_eq!(high(&mut table), larger);
+    table.press(Key::Escape, "", Mods::CMD);
+    table.cmd('t');
+    table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
+    assert_eq!(high(&mut table), larger, "a new one");
+    table.press(Key::Escape, "", Mods::CMD);
+    // Another cluster has its own.
+    table.cmd('1');
+    table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
+    assert_eq!(high(&mut table), first, "another one");
+    table.cmd('-');
+    assert!(high(&mut table) < first);
+    table.cmd('0');
+    assert_eq!(high(&mut table), first, "as at first");
+    table.press(Key::Escape, "", Mods::CMD);
+    assert_eq!(table.desk.terminal(2).unwrap().print.points, letters);
+    // While it is closed the same keys size the letters.
+    table.cmd('+');
+    assert!(table.desk.terminal(1).unwrap().print.points > letters);
+}
+
 #[test]
 fn a_click_on_a_picture_takes_it_and_one_beside_them_takes_none() {
     let mut table = with_virtuals(2);

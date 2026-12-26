@@ -22,8 +22,16 @@ const RESTS: Duration = Duration::from_millis(900); // constant: see `STEP`
 const ANGLE: f32 = 34.0 * PI / 180.0; // constant: see `STEP`
 /// The most pictures above and below the one in the middle.
 const MOST: usize = 3; // constant: see `STEP`
-/// How high the picture in the middle is, as a share of the screen: that of a terminal with its splits, and of one split.
+/// How high the picture in the middle is before the operator sizes it, as a share of the screen: that of a terminal with
+/// its splits, and of one split.
 const HIGH: [f32; 2] = [0.36, 0.27]; // constant: see `STEP`
+/// How much larger one step makes the pictures. constant: small enough to stop where it is right.
+const LARGER: f32 = 1.1;
+/// So many steps those two get smaller: both end at the height of one split in the sample. constant: a drum that cannot
+/// be read is of no use.
+const SMALLEST: [i32; 2] = [-3, 0];
+/// So many steps they get larger. constant: those above and below are still seen on the screen.
+const LARGEST: i32 = 7;
 /// How wide a picture is, for its height.
 const WIDE: f32 = 1.75; // constant: see `STEP`
 /// How far the eye is from the picture in the middle, in heights of it.
@@ -38,6 +46,44 @@ pub enum Through {
     Terminals,
     /// Those at one place of the terminal in front.
     Place(At),
+}
+
+impl Through {
+    /// Which of the two is meant, of the terminals and of the splits.
+    const fn of<T: Copy>(self, [terminals, splits]: [T; 2]) -> T {
+        match self {
+            Self::Terminals => terminals,
+            Self::Place(_) => splits,
+        }
+    }
+}
+
+/// How large the operator wants the drum: so many steps from the size it has at first.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Zoom(i32);
+
+impl Zoom {
+    /// The steps that count for a drum: that of the splits does not get as much smaller.
+    fn steps(self, through: Through) -> i32 {
+        self.0.clamp(through.of(SMALLEST), LARGEST)
+    }
+
+    /// One step larger, up to the largest.
+    #[must_use]
+    pub fn larger(self, through: Through) -> Self {
+        Self((self.steps(through) + 1).min(LARGEST))
+    }
+
+    /// One step smaller. At the smallest it stays as it is.
+    #[must_use]
+    pub fn smaller(self, through: Through) -> Self {
+        let steps = self.steps(through);
+        if steps == through.of(SMALLEST) {
+            self
+        } else {
+            Self(steps - 1)
+        }
+    }
 }
 
 /// Whether Cmd holds the drum open.
@@ -69,6 +115,8 @@ pub struct Card {
 pub struct Stage {
     /// The width and height of the screen in pixels.
     pub screen: [f32; 2],
+    /// How large the operator wants it.
+    pub zoom: Zoom,
     /// Where the middle of the drum is wanted, in pixels.
     pub middle: [f32; 2],
 }
@@ -195,11 +243,7 @@ impl Drum {
     /// The width and the height of a picture that is not tilted, in pixels.
     #[must_use]
     pub fn size(&self, stage: &Stage) -> [f32; 2] {
-        let [of_terminals, of_place] = HIGH;
-        let part = match self.through {
-            Through::Terminals => of_terminals,
-            Through::Place(_) => of_place,
-        };
+        let part = self.through.of(HIGH) * LARGER.powi(stage.zoom.steps(self.through));
         let high = (stage.screen[1] * part).min(stage.screen[0] / WIDE);
         [(high * WIDE).round(), high.round()]
     }
@@ -270,6 +314,7 @@ mod tests {
 
     const STAGE: Stage = Stage {
         screen: [2_000.0, 1_000.0],
+        zoom: Zoom(0),
         middle: [1_000.0, 500.0],
     };
     const LATER: Duration = Duration::from_secs(1);
@@ -285,6 +330,44 @@ mod tests {
         let mut cards = drum.cards(&STAGE, now + LATER);
         cards.sort_by(|one, other| one.away.total_cmp(&other.away));
         cards.iter().map(|card| card.number).collect()
+    }
+
+    #[test]
+    fn each_step_makes_it_a_tenth_larger_or_smaller_between_two_ends() {
+        let place = Through::Place(At::ROOT);
+        let high = |through: Through, steps: i32| {
+            let drum = Drum::open((through, vec![1, 2, 3]), 1, Hold::Held, Instant::now()).unwrap();
+            let mut zoom = Zoom::default();
+            for _ in 0..steps.abs() {
+                zoom = if steps > 0 {
+                    zoom.larger(through)
+                } else {
+                    zoom.smaller(through)
+                };
+            }
+            drum.size(&Stage { zoom, ..STAGE })[1]
+        };
+        let of = |through: Through, steps: &[i32]| -> Vec<f32> {
+            steps.iter().map(|steps| high(through, *steps)).collect()
+        };
+        let terminals = of(Through::Terminals, &[-9, -3, -1, 0, 1, 2, 7, 9]);
+        assert_eq!(
+            terminals,
+            [270.0, 270.0, 327.0, 360.0, 396.0, 436.0, 702.0, 702.0]
+        );
+        assert_eq!(
+            of(place, &[-9, 0, 1, 7, 9]),
+            [270.0, 270.0, 297.0, 526.0, 526.0]
+        );
+    }
+
+    #[test]
+    fn the_smallest_drum_of_splits_leaves_that_of_the_terminals_as_it_is() {
+        let place = Through::Place(At::ROOT);
+        let small = Zoom::default().smaller(Through::Terminals);
+        assert_eq!(small, Zoom(-1));
+        assert_eq!(small.smaller(place), Zoom(-1), "smaller makes none larger");
+        assert_eq!(small.larger(place), Zoom(1), "the first step is seen");
     }
 
     #[test]

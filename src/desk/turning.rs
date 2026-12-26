@@ -9,12 +9,13 @@ use super::pointer::Holding;
 use super::wheel::REST;
 use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Place};
+use crate::commands::{Command, command};
 use crate::compose::{Pictured, Shape, Shot, View};
 use crate::keys::{Key, Mods, Press};
 use crate::layout::{Room, places};
 use crate::mouse::Button;
 use crate::stack::Number;
-use crate::turn::{Drum, Hold, STEP, Stage, Through};
+use crate::turn::{Drum, Hold, STEP, Stage, Through, Zoom};
 
 /// The most small screens that are drawn with their text. constant: five pictures with five each, and so many stay
 /// inside the budget of a frame.
@@ -192,9 +193,23 @@ impl Desk {
             self.take_chosen(now);
         } else if press.key == Key::Escape {
             self.close_drum(now);
+        } else {
+            let through = open.drum.through();
+            self.size_drum(through, press);
         }
         self.over.changed = true;
         true
+    }
+
+    /// The keys that size the letters size the drum while it is open, and the cluster in front keeps it so.
+    fn size_drum(&mut self, through: Through, press: &Press) {
+        let zoom = match command(press) {
+            Some(Command::Larger) => self.zoom().larger(through),
+            Some(Command::Smaller) => self.zoom().smaller(through),
+            Some(Command::ResetLook) => Zoom::default(),
+            Some(_) | None => return,
+        };
+        self.keep_zoom(zoom);
     }
 
     /// The left button went down at a point of the screen, in pixels: a picture there is taken, and beside them the
@@ -293,6 +308,7 @@ impl Desk {
         let [x, y] = middle.map_or([left, top], |open| open.middle);
         Stage {
             screen: [wide * scale, high * scale],
+            zoom: self.zoom(),
             middle: [(x - left) * scale, (y - top) * scale],
         }
     }

@@ -177,20 +177,33 @@ fn the_drum_with_25_small_screens_is_cheap() {
     run_until_all_full(&mut live);
     live.desk.command(Command::TurnTerminals, Instant::now());
     live.run_until("the drum", |live| live.over_handed.borrow().len() > 5);
+    assert_drum_cheap(&mut live, "the drum");
+    let larger = Press {
+        key: Key::Char('+'),
+        typed: "+".to_owned(),
+        mods: Mods::CMD,
+    };
+    for _ in 0..9 {
+        live.desk.key(&larger, Instant::now());
+    }
+    assert_drum_cheap(&mut live, "the largest drum");
+}
+
+fn assert_drum_cheap(live: &mut Live, name: &str) {
     let rounds: Vec<Duration> = (0..5)
-        .map(|_| middle_and_most(drum_frames(&mut live, 50)).0)
+        .map(|_| middle_and_most(drum_frames(live, 50)).0)
         .collect();
     report(
-        "the drum, one frame, the middle of each round",
+        &format!("{name}, one frame, the middle of each round"),
         format!("{rounds:?}"),
     );
     *live.over_work.borrow_mut() = Some(Vec::new());
     while live.over_work.borrow().as_ref().unwrap().len() < 60 {
-        drum_frames(&mut live, 1);
+        drum_frames(live, 1);
     }
     let chip = live.over_work.take().unwrap();
     report(
-        "the drum, graphics chip, least",
+        &format!("{name}, graphics chip, least"),
         format!("{:?}", least(&chip)),
     );
     assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");

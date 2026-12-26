@@ -75,8 +75,8 @@ impl Desk {
                 folder: None,
             },
         };
-        self.clusters
-            .insert(number, Kept::new(Cluster::new(number)));
+        let kept = Kept::new(Cluster::new(number), self.zoom());
+        self.clusters.insert(number, kept);
         self.stack.bring(number);
         self.open(number, like, now);
     }

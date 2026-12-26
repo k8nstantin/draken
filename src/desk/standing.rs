@@ -6,6 +6,7 @@ use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Reach};
 use crate::grab::LEAST;
 use crate::layout::{Ground, holds, places};
+use crate::turn::Zoom;
 
 /// The fewest columns and rows that a pulled edge leaves a terminal. constant: with fewer nothing can be read.
 const FEWEST: [usize; 2] = [10, 3];
@@ -15,13 +16,16 @@ pub(super) struct Kept {
     pub(super) cluster: Cluster,
     /// In points: above zero where the screen had no room on the right or below, and the view slid.
     slid: [f32; 2],
+    /// How large the drum is that is opened from here.
+    zoom: Zoom,
 }
 
 impl Kept {
-    pub(super) const fn new(cluster: Cluster) -> Self {
+    pub(super) const fn new(cluster: Cluster, zoom: Zoom) -> Self {
         Self {
             cluster,
             slid: [0.0, 0.0],
+            zoom,
         }
     }
 }
@@ -82,6 +86,19 @@ impl Desk {
     pub(super) fn cluster_mut(&mut self) -> Option<&mut Cluster> {
         let front = self.stack.front()?;
         self.clusters.get_mut(&front).map(|kept| &mut kept.cluster)
+    }
+
+    /// How large the drum of the cluster in front is; as at first while there is none.
+    pub(super) fn zoom(&self) -> Zoom {
+        self.kept().map_or_else(Zoom::default, |kept| kept.zoom)
+    }
+
+    /// Keeps that with the cluster in front.
+    pub(super) fn keep_zoom(&mut self, zoom: Zoom) {
+        let front = self.stack.front();
+        if let Some(kept) = front.and_then(|front| self.clusters.get_mut(&front)) {
+            kept.zoom = zoom;
+        }
     }
 
     /// Whether the terminal in front has splits.
