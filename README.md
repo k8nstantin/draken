@@ -167,7 +167,7 @@ The octopus at the prompt shows up in zsh when your prompt is the one macOS ship
 cargo test --locked --workspace --all-features
 ```
 
-`tools/qa/run.py` tries Draken as you would: 15 real windows with some 160 terminals: clusters, the drum, typing, clicking, moving, resizing, saving and quitting. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
+`tools/qa/run.py` tries Draken as you would: 16 real windows with some 160 terminals: the drum of Draken from its start, clusters, the drums of the terminals, hiding and bringing back, typing, clicking, moving, resizing, saving and quitting. It takes about 14 minutes. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs.
 
 `tools/pictures/draw.py` draws the pictures of this page again. Draken draws them itself, from a made-up session.
 

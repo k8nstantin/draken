@@ -6,6 +6,7 @@ use crate::cluster::{At, Toward};
 use crate::commands::Command;
 use crate::shape::OneOf;
 use crate::sheet::Act;
+use crate::turn::Shows;
 
 /// The arrow keys as the Mac names them, left, right, up and down, with their codes.
 pub const ARROWS: [(char, u16); 4] = [
@@ -119,11 +120,18 @@ pub fn alone(qa: &mut Qa, which: &str) {
     if which == "cluster" {
         return all(qa);
     }
+    if which == "behind" {
+        return super::drop_behind(qa);
+    }
     for w in CLUSTERED {
         open(qa, w);
     }
     if which == "glass" {
         return glass(qa);
+    }
+    if which == "called" {
+        one_list::all(qa);
+        return called::all(qa);
     }
     for w in [2, 8] {
         qa.bring(w);
@@ -136,10 +144,10 @@ pub fn alone(qa: &mut Qa, which: &str) {
 // ---- how a cluster stands
 
 /// A terminal of a window: its number, where it stands, and its columns and rows.
-type Stands = (u8, At, [usize; 2]);
+pub(super) type Stands = (u8, At, [usize; 2]);
 
 /// Every place of the cluster in front, with the one that is seen there.
-fn stand(app: &App, w: usize) -> Vec<Stands> {
+pub(super) fn stand(app: &App, w: usize) -> Vec<Stands> {
     let desk = app.windows.desk(w).unwrap();
     let of = |place: &crate::cluster::Place| {
         let number = place.number().unwrap();
@@ -150,7 +158,7 @@ fn stand(app: &App, w: usize) -> Vec<Stands> {
 }
 
 /// The left top of the main place on the screen, in points.
-fn root_on_screen(app: &App, w: usize) -> Point {
+pub(super) fn root_on_screen(app: &App, w: usize) -> Point {
     let (desk, corner) = (app.windows.desk(w).unwrap(), app.shown[&w].place().unwrap());
     let (place, scale) = (desk.place_of_root(), desk.layout().scale);
     [0, 1].map(|i| f64::from(corner[i] + place[i] / scale))
@@ -170,11 +178,14 @@ fn open(qa: &mut Qa, w: usize) {
     let step = 12.0 * (w - WINDOWS) as f64;
     qa.place(w, ([size[0] + step, 60.0 + size[1] + step], size));
     for terminal in 0..STACKED {
-        let first = terminal * IN_ALL + 1;
+        // The numbers are those of the one list of all windows: the script reads them and counts none.
+        let had = usize::from(terminal * IN_ALL);
         if terminal > 0 {
             qa.command('t');
-            qa.ready(w, usize::from(first));
+            qa.ready(w, had + 1);
         }
+        let first = qa.top(w);
+        let mut made = vec![first];
         // Not as the others, so that it shows what a split takes over.
         for _ in 0..=terminal {
             qa.command('l');
@@ -182,19 +193,20 @@ fn open(qa: &mut Qa, w: usize) {
         }
         opens_and_works(qa, w, first);
         for (index, (from, way, wanted)) in OPENS.into_iter().enumerate() {
-            let t = first + 1 + index as u8;
-            qa.click_on(w, first + from);
+            let from = made[usize::from(from)];
+            qa.click_on(w, from);
             let before = qa.ask(move |app, _| (stand(app, w), root_on_screen(app, w)));
             let arrow = WAYS.into_iter().find(|(one, _)| *one == way).unwrap().1;
             qa.keys(&[(arrow, "")], CMD | Held::Shift);
-            let opens = qa.ready(w, usize::from(t));
+            let opens = qa.ready(w, had + 2 + index) && !made.contains(&qa.top(w));
+            let t = qa.top(w);
+            made.push(t);
             let (stands, root) = qa.ask(move |app, _| (stand(app, w), root_on_screen(app, w)));
             let mut want = before.0.clone();
             want.push((t, wanted, want[0].2));
             qa.check(
                 format!(
-                    "window {w}: {t} opens {way:?} of {}, as large as that, and no other changes",
-                    first + from
+                    "window {w}: {t} opens {way:?} of {from}, as large as that, and no other changes"
                 ),
                 opens && stands == want,
                 (opens, &stands, &want),
@@ -205,16 +217,16 @@ fn open(qa: &mut Qa, w: usize) {
                 !moved,
                 (before.1, root),
             );
-            inherits(qa, w, (t, first + from));
+            inherits(qa, w, (t, from));
             opens_and_works(qa, w, t);
         }
         for (index, from) in COVERED.into_iter().enumerate() {
-            let t = first + PLACES as u8 + index as u8;
+            let from = made[usize::from(from)];
             let seen = qa.ask(move |app, _| {
                 let desk = app.windows.desk(w).unwrap();
                 desk.cluster()
                     .unwrap()
-                    .place_of(first + from)
+                    .place_of(from)
                     .unwrap()
                     .number()
                     .unwrap()
@@ -222,7 +234,9 @@ fn open(qa: &mut Qa, w: usize) {
             qa.click_on(w, seen);
             let mut want = qa.ask(move |app, _| stand(app, w));
             qa.command('b');
-            let opens = qa.ready(w, usize::from(t));
+            let opens = qa.ready(w, had + PLACES + 1 + index) && !made.contains(&qa.top(w));
+            let t = qa.top(w);
+            made.push(t);
             want.iter_mut()
                 .filter(|one| one.0 == seen)
                 .for_each(|one| one.0 = t);
@@ -389,7 +403,8 @@ fn drum_of_a_place(qa: &mut Qa, w: usize) {
 pub fn next_terminal(qa: &mut Qa, w: usize) {
     let (now, wanted, left) = qa.ask(move |app, _| {
         let desk = app.windows.desk(w).unwrap();
-        let (roots, now) = (desk.roots(), desk.cluster().unwrap().root().unwrap());
+        let roots: Vec<u8> = desk.roots().collect();
+        let now = desk.cluster().unwrap().root().unwrap();
         let index = roots.iter().position(|one| *one == now).unwrap();
         let wanted = roots[(index + 1) % roots.len()];
         (now, wanted, desk.cluster_of(wanted).unwrap().clone())
@@ -418,7 +433,7 @@ fn drum_by_hand(qa: &mut Qa, w: usize) {
         let place = cluster.place(place).unwrap();
         (
             place.number().unwrap(),
-            place.ring()[(place.seen() + 1) % place.ring().len()],
+            place.ring()[1 % place.ring().len()],
         )
     };
     let closed = move |app: &mut App| app.windows.desk(w).unwrap().drum().is_none();
@@ -642,7 +657,7 @@ fn call(qa: &mut Qa, w: usize) {
     let (caller, next, root) = qa.ask(move |app, _| {
         let cluster = app.windows.desk(w).unwrap().cluster().unwrap();
         let place = cluster.place(at(1, 0)).unwrap();
-        let next = place.ring()[(place.seen() + 1) % place.ring().len()];
+        let next = place.ring()[1 % place.ring().len()];
         (place.number().unwrap(), next, cluster.root().unwrap())
     });
     qa.click_on(w, caller);
@@ -924,7 +939,7 @@ pub fn aimed(app: &App, w: usize, flat: [f32; 2]) -> Point {
 
 impl Qa {
     /// Says in the window what is done now, for the one who watches.
-    fn tells(&self, w: usize, what: String) {
+    pub(super) fn tells(&self, w: usize, what: String) {
         self.ask(move |app, _| {
             let desk = app.windows.desk_mut(w).unwrap();
             desk.say(format!("QA: {what}"), Instant::now());
@@ -1024,7 +1039,7 @@ impl Qa {
 
     /// Opens the drum with Cmd and the wheel over a terminal and turns it until this one is in the middle. Answers
     /// whether it is.
-    fn roll_to(&self, w: usize, over: u8, wanted: u8) -> bool {
+    pub(super) fn roll_to(&self, w: usize, over: u8, wanted: u8) -> bool {
         let middle = self.center(w, over);
         for _ in 0..40 {
             self.wheel(w, middle, [0.0, -PICTURE], CMD);
@@ -1038,11 +1053,11 @@ impl Qa {
 
     /// The one in the middle of the open drum.
     pub(super) fn chosen(&self, w: usize) -> Option<u8> {
-        self.ask(move |app, _| app.windows.desk(w)?.drum()?.chosen())
+        self.ask(move |app, _| app.windows.desk(w)?.drum()?.chosen()?.number())
     }
 
     /// Clicks a picture of the open drum where no nearer one lies over it. Answers whether it is there.
-    fn click_picture(&self, w: usize, number: u8) -> bool {
+    pub(super) fn click_picture(&self, w: usize, number: u8) -> bool {
         let spot = self.ask(move |app, _| {
             let desk = app.windows.desk(w).unwrap();
             let (drum, stage, now) = (desk.drum()?, desk.stage(), Instant::now());
@@ -1051,7 +1066,7 @@ impl Qa {
             let ys: Vec<f32> = (0..high)
                 .step_by(4)
                 .map(|y| y as f32)
-                .filter(|y| drum.at([middle[0], *y], &stage, now) == Some(number))
+                .filter(|y| drum.at([middle[0], *y], &stage, now) == Some(Shows::Terminal(number)))
                 .collect();
             let y = *ys.get(ys.len() / 2)?;
             Some([middle[0], y].map(|side| f64::from(side / desk.layout().scale)))
@@ -1063,7 +1078,7 @@ impl Qa {
     }
 
     /// Clicks in the window over the screen, at a place in its points.
-    fn click_over(&self, w: usize, spot: Point) {
+    pub(super) fn click_over(&self, w: usize, spot: Point) {
         self.ask(move |app, _| {
             let Some(over) = &app.shown[&w].over else { return };
             let window = of_mac(&over.window);
@@ -1141,6 +1156,22 @@ impl Qa {
                 app.window_event(events, window, event);
             }
         });
+    }
+
+    /// Lets go of every key that changes others, as the Mac says it: the library for windows hears it and tells Draken.
+    /// After a key with Cmd this is the way: told to Draken alone, the library goes on believing that Cmd is held,
+    /// and says nothing when the next key comes with Cmd and Shift.
+    pub(super) fn lets_go(&self, w: usize) {
+        self.ask(move |app, _| {
+            let Some(shown) = app.shown.get(&w) else { return };
+            let (window, none) = (of_mac(&shown.window), NSString::from_str(""));
+            // The key with the code 0 stands for none: only the keys that are held change.
+            let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+                Kind::FlagsChanged, NSPoint::new(0.0, 0.0), NONE, NSProcessInfo::processInfo().systemUptime(), window.windowNumber(), None, &none, &none, false, 0,
+            );
+            window.sendEvent(&event.unwrap());
+        });
+        nap(20);
     }
 
     /// Lets go of Cmd.
