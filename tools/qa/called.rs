@@ -290,45 +290,69 @@ fn all_hidden(qa: &mut Qa, w: usize) {
     qa.place(w, ([home.0[0] + 60.0, home.0[1] + 40.0], home.1));
     nap(2 * WATCHED);
     let stood = qa.ask(move |app, _| clusters::root_on_screen(app, w));
-    qa.keys(&[('M', "M")], CMD);
-    qa.lets_go(w);
-    let away = qa.until(COMES, move |app| {
-        app.windows.desk(w).unwrap().is_away() && this_app().isHidden()
-    });
-    let kept = qa.ask(|app, _| (roots(app), shown(app)));
-    qa.check(
-        format!(
-            "Cmd-Shift-M hides the only terminal: Draken is out of sight, and the list keeps {main}"
-        ),
-        away && kept.0 == [main] && kept.1.iter().all(|one| one.1.is_none()),
-        (away, &kept),
-    );
-    nap(2 * WATCHED);
-    as_the_dock(qa, w);
-    let back = qa.until(FLOWN, move |app| {
-        called(app, w).is_some_and(|drum| drum.count == 2 && !drum.flies) && !this_app().isHidden()
-    });
-    let sides = qa.ask(move |app, _| arrows(app, w).is_some());
-    qa.check(
-        format!("called as the Dock calls, the drum has Draken and the hidden {main}, with the arrows beside it"),
-        back && sides,
-        qa.ask(move |app, _| (called(app, w), this_app().isHidden(), sides)),
-    );
-    let turned = qa.turns_to(w, Shows::Terminal(main));
-    nap(2 * WATCHED);
-    qa.keys(&[RETURN], NONE);
-    let comes = qa.until(COMES, move |app| {
-        called(app, w).is_none() && shows(app, main) == Some(w)
-    });
-    nap(2 * WATCHED);
-    let now = qa.ask(move |app, _| clusters::root_on_screen(app, w));
-    let same = (0..2).all(|i| (now[i] - stood[i]).abs() < 2.0);
-    qa.check(
-        format!("taken with Return, {main} is back in its window where it stood"),
-        turned && comes && same,
-        (turned, comes, now, stood),
-    );
-    qa.types("and typing goes to it", w, main, "backfromhidden");
+    for (hides, takes) in [
+        ("Cmd-Shift-M", "Return"),
+        ("the yellow button", "a click on its picture"),
+    ] {
+        if hides == "Cmd-Shift-M" {
+            qa.keys(&[('M', "M")], CMD);
+            qa.lets_go(w);
+        } else {
+            qa.click_light(w, Light::PutAway);
+        }
+        let away = qa.until(COMES, move |app| {
+            app.windows.desk(w).unwrap().is_away() && this_app().isHidden()
+        });
+        let kept = qa.ask(|app, _| (roots(app), shown(app)));
+        qa.check(
+            format!(
+                "{hides} hides the only terminal: Draken is out of sight, and the list keeps {main}"
+            ),
+            away && kept.0 == [main] && kept.1.iter().all(|one| one.1.is_none()),
+            (away, &kept),
+        );
+        nap(2 * WATCHED);
+        as_the_dock(qa, w);
+        let back = qa.until(FLOWN, move |app| {
+            called(app, w).is_some_and(|drum| drum.count == 2 && !drum.flies)
+                && !this_app().isHidden()
+        });
+        let sides = qa.ask(move |app, _| arrows(app, w).is_some());
+        qa.check(
+            format!("hidden by {hides} and called as the Dock calls, the drum has Draken and {main}, with the arrows beside it"),
+            back && sides,
+            qa.ask(move |app, _| (called(app, w), this_app().isHidden(), sides)),
+        );
+        let turned = qa.turns_to(w, Shows::Terminal(main));
+        nap(2 * WATCHED);
+        if takes == "Return" {
+            qa.keys(&[RETURN], NONE);
+        } else {
+            qa.click_picture(w, main);
+        }
+        let comes = qa.until(COMES, move |app| {
+            called(app, w).is_none() && shows(app, main) == Some(w)
+        });
+        nap(2 * WATCHED);
+        let now = qa.ask(move |app, _| clusters::root_on_screen(app, w));
+        let same = (0..2).all(|i| (now[i] - stood[i]).abs() < 2.0);
+        qa.check(
+            format!("taken with {takes}, {main} is back in its window where it stood"),
+            turned && comes && same,
+            (turned, comes, now, stood),
+        );
+        let tag = if takes == "Return" {
+            "backbyreturn"
+        } else {
+            "backbyclick"
+        };
+        qa.types(
+            &format!("and typing goes to it, after {takes}"),
+            w,
+            main,
+            tag,
+        );
+    }
     qa.place(w, home);
 }
 
@@ -559,6 +583,17 @@ fn turns(qa: &mut Qa, w: usize) {
     }
     qa.check(
         format!("window {w}: the arrow keys turn it down and up"),
+        came == [true, true],
+        came,
+    );
+    let mut came = Vec::new();
+    for (key, wanted) in [(('j', "j"), own), (UP, Shows::Front)] {
+        qa.keys(&[key], NONE);
+        came.push(qa.until(TURNS, move |app| chosen(app, w) == Some(wanted)));
+        nap(WATCHED);
+    }
+    qa.check(
+        format!("window {w}: the letter j turns it down as the arrow does"),
         came == [true, true],
         came,
     );
