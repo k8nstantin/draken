@@ -1,14 +1,14 @@
 # Review of kterm
 
 file: Cargo.lock 4590a24323951aeb2116b5c5ccf130ebf5f2860571ea3af6ebcdf2c39379ec85
-file: Cargo.toml 726306e04847354d94baa44129fb57529dacc3fc3f67e4d7fa9c2ca4fc8587c2
+file: Cargo.toml b9f804ed82b9124a29e57247d6f7e555cc7ab0f6fda7533ea028443af5d35670
 file: clippy.toml 231cd038321bbb36c28805318363e20682389885f81d32dec1f1708d9673df09
 file: config.example.toml 09f4ddbf7a5634eb4944df4f9f9c6b31cf48cc112f6d0b97535becd9af87b33c
 file: macos/Info.plist 41693c068831ddf789284793b20472754bc37964595d766a34ae0a4edc8456c7
 file: macos/bundle.sh 2a5a7cd22d5052537f0576603fd4637c833117712ece0bdf6ffe5bdc3976c30e
 file: macos/icon.py 3eaf8d3808d03866f4f509d3486346269a3b473b38a0b67b048b30033b317b65
 file: rust-toolchain.toml 5ab0dff3df2e95ad697f5ab7c81197327abf43e24b416e929ea4a21fd8de839b
-file: src/app.rs 595380c4ca0626681528de7bcf5581e356c80956aed83700dff2758d92efb704
+file: src/app.rs 1f9c485e93478a55dcbacaecee1290c758f962e7a2d455b698260eed75769fa9
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347af
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
@@ -36,7 +36,7 @@ file: src/desk.rs 629886777a1a8cc6efd014879286319dccdcb9581eabf0dfd9ecbb30f2f097
 file: src/desk/answers.rs 95ad6a7aca0211d6897bee9b94acd56dcad81c7b6e75c31c7cf28a76c129ccde
 file: src/desk/asking.rs 7ed8c9abc1a7d22723c2ac66f072e9ffa71beac12fce88d874390c45c372289f
 file: src/desk/bar_pull.rs 6bc09f4c1253de4fe2d9f02ec6bbaa7a0a351d6f00d1216feb723babcee41273
-file: src/desk/called.rs 8294b7bb03e743fd791f573cb03609e92e61005f64f4498062e5273314a8e59d
+file: src/desk/called.rs 5ee3951581b0693a65cdba34d6a0eb06f2e549cdad362ba7167802a484053644
 file: src/desk/calling.rs b0a84c923718af3449d128fd8406e71530e3be78cadf8886418064054d290be4
 file: src/desk/commands.rs a6ff7ed87c322268b645c806679fc4ebebd995327c7f4d0dfa89b8f438d52a8b
 file: src/desk/dropping.rs 51c154ae00c4795f12e07855b05793fa97c5bf96d122f8094b3057134d315ba5
@@ -59,6 +59,7 @@ file: src/desk/through.rs 33c72665fad50688bd67c4a74fe57c1e589a93f90205f9c48a8284
 file: src/desk/timing.rs bbd87d39930f363cb1ed5732a7590805f452fb2d460a1e56c7efef1c63042ed0
 file: src/desk/turning.rs e7d2b5c6081bc47e47adccfca6eefa47dad92d2c7e63fd461b922500f3f4b95b
 file: src/desk/wheel.rs bf1a3860960c63ef7cd65a9fe94e1ac2adb6e948f1e09ae1406decebe7d66cc0
+file: src/dock.rs 4a84cd7ed747d05c92bdfb4f40aa6bf77dd52a802c72ed5716c286f22b1e779b
 file: src/engine.rs 351b473a405e1bd612b48f347b80bcd02cff9925055a0b425efc487a9fccbadb
 file: src/error.rs 0f18252b94698a9756106f0b1f7a2082cda8a5388ae936e2a450d8d1bbe791bb
 file: src/fire.rs ab999aafe6233892eec14d93dabfc9003d7c690d8514f44d84a5a9ed97173ea8
@@ -84,7 +85,7 @@ file: src/keys.rs 2dbf496d72aeca09fbfd2daed4f1e2b41c0b725b644f06367024e0afb66c6d
 file: src/lanes.rs d667b8d6d4f73c612f74c872835fdd60337bc5999394bdcfb4a00b466ff878e6
 file: src/layout.rs 07fb00aa0381ef9fe3f2beac90228c1286c310a40fd92ce16b3f3f4fa597ea7d
 file: src/letters.rs c8e58db9f4fdc6fb5b30fc4ce7243a58fbec2287265dccf9c7c2abb108d5c74e
-file: src/lib.rs 84e6f13ad5ef560647145174e7ee8512cbebe711e14aa147571f73e5db4e9b0c
+file: src/lib.rs 2664904c67e9e2e4fc0ce311a7dd9bbeb014c5482ae0d24e73aea2e5de55c1b2
 file: src/lights.rs 269c9085de1ad8bc874df3ccb32ad4cf85bf5d4f7e2c5edec86258934d92ed11
 file: src/list.rs 26bdfab8cfa52c120b8ff99eab006fa09df2dbdb156d98b1aa3f4a65ef678469
 file: src/log.rs 9f09861e898b6c46e471171fa5767a575e5290442878ce8e6f1a4212589deb0e
@@ -142,7 +143,7 @@ file: tests/shells/running.rs feeaa3d712be3734255ad06f5728f1c840309443c3f4bed99f
 file: tests/shells/stage.rs acdbbae7bd7e200dcde80b004caa0ed1a68457e71dbccf57fa89ca582ee8ce55
 file: tests/shells/widths.rs fcfa657a1bcda87e021929d83c0b259e32e277090e481ed95d1aa86b2cded420
 file: tests/whole/agents.rs 82ac55023a74e7c8e6f44ad2d6806d37f0a6e254f0c3b809e76b8fe4c278ca91
-file: tests/whole/called.rs 4031cfaf1bc586fedd79e854005cb93e2e513c7678d5fdf73856caa7004ee428
+file: tests/whole/called.rs fe6a5234e0c3f221840e139888ca624f0a0bc5fedd84b07302d2c3842cdd1c91
 file: tests/whole/called_shapes.rs e76f5a393a1dd6f88f290fb536338ca08b3f0697fcb841f9a024b56a09103cf7
 file: tests/whole/called_taken.rs 8f883aa67c2363ce7730b1f1a589511cfc2bee4260beab9da540c871f564d081
 file: tests/whole/closing.rs b95d0c67652bf49ccd1d8bfd1999934353dd51722d1a5e45ed21d842b724f4ab
@@ -192,7 +193,7 @@ file: tests/whole/windows.rs 47c04da9755e9836dd06a8316ed1bda027c384a15994a4c5de2
 - [ok] every-loop-has-a-bound: src/desk/ending.rs:30 this one ends at the exit time that stop_secs sets; the others end with the quads, cells, layers or open jobs they walk; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] every-wait-has-a-limit: src/lanes.rs:280 no async code; every wait on a file, the clipboard or a shell is made by a helper and given up after helper_timeout_secs, the end after stop_secs; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] batches-not-rows-not-everything: src/desk/shells.rs:128 one turn takes at most events_max events of a terminal, the keeper writes at most 1,000 rows at a time, and a paste is one piece of at most paste_max_bytes; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md
-- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data; the fixes of issue 11 add no stored data; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only and stores nothing; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; the fix of fault 1 of issue 32 on 2026-12-27, one guard in src/desk/standing.rs and one test, was read for this and adds nothing of the kind
+- [not here] backfill-is-the-same-path: Draken stores no data that could be worked through again; old lines are filled by live output only, and only two lines about the license were added to Cargo.toml since, and the library uuid with issue 8, and the library objc2-app-kit with issue 3; issues 20, 22 and 11 add no stored data; the fixes of issue 11 add no stored data; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only and stores nothing; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; the fix of fault 1 of issue 32 on 2026-12-27, one guard in src/desk/standing.rs and one test, was read for this and adds nothing of the kind; item 20 of issue 32, built on 2026-12-27 (the listener for the icon in the Dock in src/dock.rs, the news Dock in src/app.rs, dock_clicked in src/desk/called.rs, and unsafe_code from forbid to deny in Cargo.toml), was read for this: it is answered in the review of issue 32 and changes nothing that this spec built
 - [ok] nothing-blocks-the-runtime: src/lanes.rs:200 there is no async code; what stands for it here is the main thread, and every call that may block is done on these helper threads; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] no-lock-across-a-wait: src/engine.rs:269 there is no await; the locks are the terminal's and those of its old lines, always taken in one order, and the main thread holds them only while a screen is copied or scrolled; a script found no await, no tokio and no RwLock in src again; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] faster-is-measured: tests/budgets/speed.rs:37 same tests before and after: main thread 11.8-13.5 ms to 0.7-3.9, key to frame 21-23 ms to 11-13; with all old lines kept 100 MiB take 3.2 s on a calm Mac, against 1.4 s when only 10,000 lines were kept; issues 20, 22 and 11 changed nothing for speed; with issue 11 the 100 MiB took 2.8 s in each of three rounds; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md
