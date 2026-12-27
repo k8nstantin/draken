@@ -136,10 +136,7 @@ impl App {
         window.set_ime_allowed(true);
         let native = Native::of(&title(number), window.scale_factor());
         let canvas = canvas_of(&window);
-        if let Some(desk) = self.windows.desk_mut(number) {
-            let (size, scale) = (pixels(window.inner_size()), scale(&window));
-            desk.take_canvas(Box::new(canvas), size, scale, Instant::now());
-        }
+        let (size, scale) = (pixels(window.inner_size()), scale(&window));
         let shown = Shown {
             window,
             mods: Mods::NONE,
@@ -152,7 +149,12 @@ impl App {
             hand: None,
             pointer: Pointer::usual(),
         };
+        // The desk learns where its window stands before it has its size: a cluster that comes with the window is
+        // arranged with that size, and would go to the corner of the screen.
         stands(&mut self.windows, number, &shown);
+        if let Some(desk) = self.windows.desk_mut(number) {
+            desk.take_canvas(Box::new(canvas), size, scale, Instant::now());
+        }
         self.shown.insert(number, shown);
     }
 

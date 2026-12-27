@@ -9,7 +9,7 @@ use super::{Desk, Order};
 use crate::flight::Begins;
 use crate::front::NOT_A_TERMINAL;
 use crate::mouse::Button;
-use crate::spin::{Arrows, arrows, hit};
+use crate::spin::{Arrows, Hit, arrows, hit};
 use crate::stack::Number;
 use crate::turn::{Drum, Hold, Shows, Through};
 
@@ -44,6 +44,10 @@ impl Desk {
     pub(super) fn call_drum_by_key(&mut self, now: Instant) {
         self.close_menu();
         if !self.covered() && self.pointer.holding == Holding::Nothing {
+            // With all hidden it is the call that the Dock makes: leaving it sends Draken out of sight again.
+            if self.among.away == Away::Hidden {
+                self.among.away = Away::Called;
+            }
             self.call_drum(now);
         }
     }
@@ -61,19 +65,20 @@ impl Desk {
         [left + wide / 2.0, top + high / 2.0]
     }
 
-    /// The arrows beside the called drum once it has flown in, in pixels of the window over the screen.
+    /// The arrows beside the called drum once it has flown in, in pixels of the window over the screen. With the front
+    /// alone it has none: there is nothing to turn to.
     pub(super) fn arrows(&self, now: Instant) -> Option<[Arrows; 2]> {
         let drum = self.drum()?;
         let stage = self.stage();
-        let rests = drum.is_called() && !drum.flies(now);
+        let rests = drum.is_called() && drum.count() > 1 && !drum.flies(now);
         rests.then(|| {
             let size = drum.size(&stage);
             arrows(drum.rests(&stage), size, self.own.cell, stage.screen[0])
         })
     }
 
-    /// The left button went down on the called drum, at a point in pixels: an arrow turns it, a picture is held for a
-    /// click or a drag, and beside them it closes.
+    /// The left button went down on the called drum, at a point in pixels: an arrow turns it, the words between the
+    /// arrows do nothing, a picture is held for a click or a drag, and beside them it closes.
     pub(super) fn press_on_called(&mut self, at: [f32; 2], button: Button, now: Instant) {
         let (stage, both) = (self.stage(), self.arrows(now));
         let Some(open) = &mut self.over.drum else {
@@ -83,7 +88,8 @@ impl Desk {
         let on = open.drum.at(at, &stage, now);
         match (spin, on) {
             (Some(_), _) | (None, Some(_)) if button != Button::Left => {}
-            (Some(spin), _) => {
+            (Some(Hit::Words), _) => {}
+            (Some(Hit::Arrow(spin)), _) => {
                 open.drum.step(spin.by(), now);
                 self.last_input = now;
                 self.over.changed = true;

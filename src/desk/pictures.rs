@@ -11,7 +11,7 @@ use crate::config::NAME;
 use crate::front::{Counts, Says, phrase, report};
 use crate::layout::{Room, places};
 use crate::stack::Number;
-use crate::turn::{Card, Shows, Through};
+use crate::turn::{Card, Drum, Shows, Through};
 
 /// The most small screens that are drawn with their text. constant: five pictures with five each, and so many stay
 /// inside the budget of a frame.
@@ -56,10 +56,12 @@ impl Desk {
 
     /// The drum as it is drawn now: its pictures, how far it has flown in, and its arrows.
     pub(super) fn turned_drum<'a>(&'a self, others: Others<'a>, now: Instant) -> Turned<'a> {
+        let is_called = self.drum().is_some_and(Drum::is_called);
         Turned {
             shots: self.shots(others, now),
             come: self.drum().map_or(1.0, |drum| drum.come(now)),
             arrows: self.arrows(now),
+            said: self.notice().filter(|_| is_called),
         }
     }
 

@@ -12,10 +12,10 @@ use draken::turn::Shows;
 use super::support::several::Several;
 use super::support::table::{OTHER_SCREEN, PLACE, SCREEN};
 
-const SECOND: Duration = Duration::from_secs(1); // constant: longer than the drum turns
+pub const SECOND: Duration = Duration::from_secs(1); // constant: longer than the drum turns
 
 /// Two windows with the terminals 1 and 2, the first one in front.
-fn two() -> Several {
+pub fn two() -> Several {
     let mut several = Several::new("");
     several.cmd('n');
     several.keys_go_to(1);
@@ -56,7 +56,7 @@ fn order(several: &mut Several) -> Vec<u8> {
 }
 
 /// The terminal that each window shows.
-fn shown(several: &mut Several) -> Vec<(usize, u8)> {
+pub fn shown(several: &mut Several) -> Vec<(usize, u8)> {
     let mut windows = several.windows.order();
     windows.sort_unstable();
     let mut show = |number: usize| Some((number, several.desk(number).shows_root()?));
@@ -83,12 +83,12 @@ fn letters(frame: &Frame) -> usize {
 }
 
 /// The operator hides the terminal in front with its splits.
-fn hide(several: &mut Several) {
+pub fn hide(several: &mut Several) {
     several.press(Key::Char('M'), "M", Mods::CMD.with(Mods::SHIFT));
 }
 
 /// The click on the icon in the Dock, or Cmd Tab: the empty window gets the keys.
-fn call(several: &mut Several) {
+pub fn call(several: &mut Several) {
     let front = several.front();
     several.windows.seen(front, Seen::Not, several.now);
     several.settle();
@@ -339,6 +339,11 @@ fn cmd_n_on_the_drum_displays_a_hidden_one_in_a_window_of_its_own() {
         several.places[&2][2..],
         [2.0 * 824.0, 532.0],
         "as large as it was"
+    );
+    assert_eq!(
+        several.places[&2][..2],
+        PLACE[..2],
+        "where the Mac opened its window, not at the corner of the screen"
     );
     assert_eq!(resizes(&several), told);
     // The one that is displayed stays where it is.

@@ -1,5 +1,7 @@
 //! The arrows beside the drum that the operator calls for: arrow up, "spin me" and arrow down, on its left and on its
 //! right. Where they stand, and what a point hits. It knows no drum and no window.
+//!
+//! An arrow turns the drum one picture. The words are a label: a click on them does nothing, and closes nothing.
 
 use crate::front::width;
 use crate::units::measure;
@@ -36,13 +38,22 @@ impl Spin {
     }
 }
 
+/// What a point beside the drum hits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    /// An arrow.
+    Arrow(Spin),
+    /// The words between the arrows.
+    Words,
+}
+
 /// The arrows on one side of the drum, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Arrows {
     /// The left, top, width and height of the arrow up.
     pub up: [f32; 4],
-    /// The left top of the words.
-    pub words: [f32; 2],
+    /// The left, top, width and height of the words.
+    pub words: [f32; 4],
     /// The left, top, width and height of the arrow down.
     pub down: [f32; 4],
 }
@@ -70,7 +81,7 @@ pub fn arrows(
         let left = (x - side / 2.0).round();
         Arrows {
             up: [left, top - apart - side, side, side],
-            words: [(x - words / 2.0).round(), top],
+            words: [(x - words / 2.0).round(), top, words, cell[1]],
             down: [left, top + cell[1] + apart, side, side],
         }
     };
@@ -96,17 +107,19 @@ pub fn lines([left, top, wide, high]: [f32; 4], spin: Spin) -> impl Iterator<Ite
     })
 }
 
-/// What a point hits: an arrow of either side, or nothing.
+/// What a point hits: an arrow or the words of either side, or nothing.
 #[must_use]
-pub fn hit(both: &[Arrows; 2], [x, y]: [f32; 2]) -> Option<Spin> {
+pub fn hit(both: &[Arrows; 2], [x, y]: [f32; 2]) -> Option<Hit> {
     let is_in = |[left, top, wide, high]: [f32; 4]| {
         x >= left && x < left + wide && y >= top && y < top + high
     };
     both.iter().find_map(|one| {
         if is_in(one.up) {
-            Some(Spin::Up)
+            Some(Hit::Arrow(Spin::Up))
         } else if is_in(one.down) {
-            Some(Spin::Down)
+            Some(Hit::Arrow(Spin::Down))
+        } else if is_in(one.words) {
+            Some(Hit::Words)
         } else {
             None
         }
@@ -126,7 +139,7 @@ mod tests {
             left,
             Arrows {
                 up: [1_121.0, 872.0, 88.0, 88.0],
-                words: [1_102.0, 982.0],
+                words: [1_102.0, 982.0, 126.0, 36.0],
                 down: [1_121.0, 1_040.0, 88.0, 88.0],
             }
         );
@@ -134,7 +147,7 @@ mod tests {
             right,
             Arrows {
                 up: [2_791.0, 872.0, 88.0, 88.0],
-                words: [2_772.0, 982.0],
+                words: [2_772.0, 982.0, 126.0, 36.0],
                 down: [2_791.0, 1_040.0, 88.0, 88.0],
             }
         );
@@ -156,11 +169,14 @@ mod tests {
     fn an_arrow_turns_one_picture_its_way_on_either_side_and_nothing_else_is_hit() {
         let both = arrows([2_000.0, 1_000.0], [1_400.0, 800.0], CELL, 4_000.0);
         for (point, wanted) in [
-            ([1_165.0, 900.0], Some(Spin::Up)),
-            ([1_165.0, 1_100.0], Some(Spin::Down)),
-            ([2_835.0, 900.0], Some(Spin::Up)),
-            ([2_835.0, 1_100.0], Some(Spin::Down)),
-            ([1_165.0, 1_000.0], None), // the words
+            ([1_165.0, 900.0], Some(Hit::Arrow(Spin::Up))),
+            ([1_165.0, 1_100.0], Some(Hit::Arrow(Spin::Down))),
+            ([2_835.0, 900.0], Some(Hit::Arrow(Spin::Up))),
+            ([2_835.0, 1_100.0], Some(Hit::Arrow(Spin::Down))),
+            ([1_165.0, 1_000.0], Some(Hit::Words)),
+            ([2_835.0, 1_000.0], Some(Hit::Words)),
+            ([1_101.0, 1_000.0], None), // one pixel left of the words
+            ([1_165.0, 1_018.0], None), // one pixel below them
             ([1_165.0, 960.0], None),   // one pixel below the arrow up
             ([1_120.0, 900.0], None),   // one pixel left of it
             ([2_000.0, 1_000.0], None), // the picture

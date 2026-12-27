@@ -242,6 +242,12 @@ impl Drum {
         matches!(self.hold, Hold::Open)
     }
 
+    /// How many pictures it has.
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        self.ring.len()
+    }
+
     /// What it goes through.
     #[must_use]
     pub const fn through(&self) -> Through {

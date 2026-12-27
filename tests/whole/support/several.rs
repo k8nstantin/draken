@@ -86,9 +86,11 @@ impl Several {
                 // One that opens for a terminal that runs already has the size of that.
                 let [left, top, wide, high] = PLACE;
                 let size = desk.roots().next().map_or([wide, high], |_| size);
-                desk.take_canvas(Box::new(Paper(shown)), size, 1.0, now);
+                // As the app does it: the desk learns where its window stands before it has its size.
                 self.places.insert(number, [left, top, size[0], size[1]]);
                 self.windows.moved(number, [left, top]);
+                let desk = self.desk(number);
+                desk.take_canvas(Box::new(Paper(shown)), size, 1.0, now);
                 self.keys_go_to(number);
             } else if let Order::Frame(frame) = order {
                 // The Mac gives the window what is asked for.

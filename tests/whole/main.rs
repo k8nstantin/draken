@@ -3,6 +3,12 @@
 #[cfg(test)]
 mod agents;
 #[cfg(test)]
+mod called;
+#[cfg(test)]
+mod called_shapes;
+#[cfg(test)]
+mod called_taken;
+#[cfg(test)]
 mod closing;
 #[cfg(test)]
 mod dropping;

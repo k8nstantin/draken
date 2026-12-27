@@ -25,7 +25,7 @@ use crate::units::{floor, measure, whole};
 /// How high the head of a picture is, in heights of a letter. constant: the look of the drum.
 const HEAD: f32 = 1.6;
 /// What the screen behind the drum is darkened with, and how much of 255. constant: see `HEAD`.
-const VEIL: (Colour, u8) = (Colour::hex(0x06_0a_12), 176);
+pub(super) const VEIL: (Colour, u8) = (Colour::hex(0x06_0a_12), 176);
 /// How wide the frame of the picture in the middle is, and that of the others, in points. constant: see `HEAD`.
 const FRAME: [f32; 2] = [3.0, 1.0];
 /// The light around the picture in the middle: so many lines, each so many points wide. constant: see `HEAD`.
@@ -86,6 +86,9 @@ pub struct Turned<'a> {
     pub come: f32,
     /// The arrows beside it, when it has them.
     pub arrows: Option<[Arrows; 2]>,
+    /// What Draken says meanwhile, when the operator called for the drum: the bar of the terminals is behind the veil,
+    /// or not there at all.
+    pub said: Option<&'a str>,
 }
 
 /// A picture and where it stands.
@@ -129,9 +132,14 @@ impl Composer<'_> {
                 ..self.flat(from)
             });
         }
+        let from = self.quads.len();
         if let Some(arrows) = &turned.arrows {
-            let from = self.quads.len();
             self.arrows(arrows)?;
+        }
+        if let Some(said) = turned.said {
+            self.said(said)?;
+        }
+        if self.quads.len() > from {
             layers.push(self.flat(from));
         }
         Ok(())

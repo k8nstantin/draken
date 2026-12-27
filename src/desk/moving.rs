@@ -31,6 +31,9 @@ pub(super) enum Away {
     Called,
 }
 
+/// Where a main terminal stood, in points of the screens, and the screen that holds that place: left, top, width, height.
+pub type Stood = ([f32; 2], [f32; 4]);
+
 /// How far a window has come since it opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum Began {
@@ -223,12 +226,13 @@ impl Desk {
         })
     }
 
-    /// Where a hidden main terminal of this window stood, when that place is still on a screen.
+    /// Where a hidden main terminal of this window stood, and the screen that holds that place, when one still does.
     #[must_use]
-    pub fn stood(&self, root: Number) -> Option<[f32; 2]> {
+    pub fn stood(&self, root: Number) -> Option<Stood> {
         let at = self.clusters.get(&root)?.stood?;
         let mut screens = self.among.screens.iter();
-        screens.any(|screen| holds(*screen, at)).then_some(at)
+        let screen = screens.find(|screen| holds(**screen, at))?;
+        Some((at, *screen))
     }
 
     /// Takes in a main terminal with all its splits, as it was.
@@ -236,9 +240,9 @@ impl Desk {
         self.receive_at(cargo, comes, None);
     }
 
-    /// Takes in a main terminal with all its splits, as it was. One that is shown stands at that point of the screens,
-    /// when one is given.
-    pub fn receive_at(&mut self, cargo: Cargo, comes: Comes, at: Option<[f32; 2]>) {
+    /// Takes in a main terminal with all its splits, as it was. One that is shown stands where it stood, when that is
+    /// given.
+    pub fn receive_at(&mut self, cargo: Cargo, comes: Comes, stood: Option<Stood>) {
         let Cargo {
             root,
             mut kept,
@@ -269,8 +273,14 @@ impl Desk {
         self.filled = false;
         self.stack.bring(root);
         self.open_as_large();
-        if let Some(at) = at {
-            self.stand_at(root, at);
+        match stood {
+            // A window that is still to open stands there as soon as it has its first size.
+            Some(stood) if self.canvas.is_none() => self.standing.comes = Some(stood),
+            Some((at, screen)) => {
+                self.standing.screen = Some(screen);
+                self.stand_at(root, at);
+            }
+            None => {}
         }
         self.arrange();
         self.fit();
@@ -361,16 +371,12 @@ impl Desk {
     /// that place is on none any more.
     pub(super) fn come_back(&mut self, root: Number) {
         self.among.away = Away::No;
+        let still = self.stood(root);
         let Some(kept) = self.clusters.get_mut(&root) else {
             return;
         };
-        let stood = kept.stood.take();
+        kept.stood = None;
         let selected = kept.cluster.selected();
-        let mut screens = self.among.screens.iter();
-        let still = stood.and_then(|at| {
-            let screen = screens.find(|screen| holds(**screen, at))?;
-            Some((at, *screen))
-        });
         if let Some((at, screen)) = still {
             self.standing.screen = Some(screen);
             self.stand_at(root, at);

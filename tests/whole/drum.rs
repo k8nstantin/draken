@@ -51,7 +51,7 @@ fn chosen(table: &Table) -> Option<u8> {
 }
 
 /// The pictures of a frame: its tilted layers from the back to the front, each with its angle in pictures.
-fn cards(frame: &Frame) -> Vec<(f32, &Layer)> {
+pub fn cards(frame: &Frame) -> Vec<(f32, &Layer)> {
     let angle = 34_f32.to_radians();
     let tilted = frame
         .layers
@@ -62,7 +62,7 @@ fn cards(frame: &Frame) -> Vec<(f32, &Layer)> {
         .collect()
 }
 
-fn quads<'a>(frame: &'a Frame, layer: &Layer) -> &'a [Quad] {
+pub fn quads<'a>(frame: &'a Frame, layer: &Layer) -> &'a [Quad] {
     &frame.quads[layer.quads.start as usize..layer.quads.end as usize]
 }
 
@@ -161,7 +161,7 @@ fn the_keys_turn_it_and_return_takes_and_escape_leaves_all_as_it_was() {
 }
 
 /// How high the picture in the middle is, in pixels.
-fn high(table: &mut Table) -> f32 {
+pub fn high(table: &mut Table) -> f32 {
     table.pass(SECOND);
     let frame = table.over_frame();
     let cards = cards(&frame);

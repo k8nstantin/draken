@@ -2,12 +2,13 @@
 
 use std::time::Instant;
 
+use super::moving::Stood;
 use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Reach};
 use crate::grab::LEAST;
 use crate::layout::{Ground, holds, places};
 use crate::stack::Number;
-use crate::turn::Zoom;
+use crate::turn::{Drum, Zoom};
 
 /// The fewest columns and rows that a pulled edge leaves a terminal. constant: with fewer nothing can be read.
 const FEWEST: [usize; 2] = [10, 3];
@@ -71,6 +72,9 @@ pub(super) struct Standing {
     shrinks: bool,
     /// The cluster in front has other places than the one before it.
     is_new: bool,
+    /// Where the cluster of a window that is still to open shall stand, and on which screen: where it stood. None:
+    /// where the Mac opens the window.
+    pub(super) comes: Option<Stood>,
 }
 
 impl Standing {
@@ -92,6 +96,7 @@ impl Default for Standing {
             waits: false,
             shrinks: false,
             is_new: false,
+            comes: None,
         }
     }
 }
@@ -121,14 +126,21 @@ impl Desk {
         self.kept_mut().map(|kept| &mut kept.cluster)
     }
 
-    /// How large the drum of the cluster in front is; as at first while there is none.
+    /// How large the drum is: the called one has a size of its own, another one that of the cluster in front, and as
+    /// at first while there is none.
     pub(super) fn zoom(&self) -> Zoom {
-        self.kept().map_or_else(Zoom::default, |kept| kept.zoom)
+        if self.drum().is_some_and(Drum::is_called) {
+            self.over.zoom
+        } else {
+            self.kept().map_or_else(Zoom::default, |kept| kept.zoom)
+        }
     }
 
-    /// Keeps that with the cluster in front.
+    /// Keeps that: with Draken for the called drum, else with the cluster in front.
     pub(super) fn keep_zoom(&mut self, zoom: Zoom) {
-        if let Some(kept) = self.kept_mut() {
+        if self.drum().is_some_and(Drum::is_called) {
+            self.over.zoom = zoom;
+        } else if let Some(kept) = self.kept_mut() {
             kept.zoom = zoom;
         }
     }
@@ -190,7 +202,13 @@ impl Desk {
                 kept.place = Some(place);
             }
         }
-        self.find_home();
+        match (self.standing.comes.take(), self.stack.front()) {
+            (Some((at, screen)), Some(front)) => {
+                self.standing.screen = Some(screen);
+                self.stand_at(front, at);
+            }
+            (Some(_) | None, _) => self.find_home(),
+        }
         self.pacing.changed = true;
         self.fit();
     }
@@ -311,6 +329,11 @@ impl Desk {
             return;
         };
         self.take_up_places();
+        if self.canvas.is_none() {
+            // A window that is still to open knows neither its place nor its screen: it is arranged with its first
+            // size.
+            return;
+        }
         let is_new = std::mem::take(&mut self.standing.is_new);
         let is_alone = !self.is_split() && self.standing.shown == [1.0, 1.0] && !is_new;
         let (corner, scale) = (self.standing.corner, self.layout.scale);
