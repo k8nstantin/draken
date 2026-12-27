@@ -180,6 +180,11 @@ impl Desk {
 
     /// Works out the edge and the places from the size of the window, which shows as many as before.
     pub(super) fn lay_places(&mut self) {
+        if self.standing.waits {
+            // Until the ordered frame is there this is the size of the one before: the places stay as they are, and
+            // `framed` lays them into the window that comes.
+            return;
+        }
         let shown = self.standing.shown;
         let wanted = if self.pointer.filling {
             0.0
