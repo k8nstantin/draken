@@ -227,7 +227,8 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When the file cannot be looked at.
     fn settings_stamp(&self) -> Result<Option<SystemTime>, Error>;
-    /// How many days have passed since 1970-01-01 in universal time; 0 when the clock stands before that.
+    /// How many days have passed since 1970-01-01 where the operator is, in the time zone the Mac is set to; 0 when
+    /// the clock stands before that.
     fn day(&self) -> u64;
     /// The settings file; `None` when there is none.
     ///

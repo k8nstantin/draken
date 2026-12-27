@@ -516,3 +516,22 @@ fn cmd_plus_and_minus_size_it_with_its_front_also_when_no_terminal_is_there() {
     table.press(Key::Char('J'), "J", SHIFTED);
     assert_eq!(super::drum::high(&mut table), 612.0);
 }
+
+#[test]
+fn the_wheel_rolls_it_and_letting_go_of_cmd_takes_nothing() {
+    let mut table = called(2);
+    // A picture is 40 points of the wheel.
+    table.desk.wheel(-40.0, Mods::NONE, table.now);
+    table.turn();
+    assert_eq!(chosen(&table), Some(TWO));
+    table.pass(SECOND);
+    assert_eq!(chosen(&table), Some(TWO), "it takes nothing by itself");
+    // With Cmd held it rolls as well, and is no drum that Cmd holds: letting go takes nothing.
+    table.desk.wheel(-40.0, Mods::CMD, table.now);
+    table.turn();
+    assert_eq!(chosen(&table), Some(ONE));
+    table.let_go();
+    table.pass(SECOND);
+    assert_eq!((is_called(&table), chosen(&table)), (true, Some(ONE)));
+    assert_eq!(table.desk.current(), Some(2), "nothing was taken");
+}

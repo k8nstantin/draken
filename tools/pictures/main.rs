@@ -79,6 +79,95 @@ fn main() {
     window.table.press(Key::Escape, "", Mods::NONE);
     window.table.cmd(',');
     save(alone(&window.picture(1.0)), "settings");
+
+    let mut called = Called::new();
+    save(called.picture(), "drum");
+    // Not for the README: the picture of a cluster in the middle, and the drum on its flight, to look at.
+    called.window.table.press(Key::Down, "", Mods::NONE);
+    save(called.picture(), "drum-cluster");
+    called.window.table.press(Key::Escape, "", Mods::NONE);
+    called.call();
+    called.window.table.pass(Duration::from_millis(350));
+    save(called.picture(), "drum-flight");
+    called.window.table.pass(Duration::from_secs(2));
+    called.window.table.press(Key::Return, "\r", Mods::NONE);
+    save(called.picture(), "drum-said");
+}
+
+const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
+const BOTH: Mods = Mods::CMD.with(Mods::OPTION);
+/// The screen that the called drum is drawn on, in points, and where the main terminal stands on it.
+const SCREEN: [f32; 4] = [0.0, 0.0, 1_600.0, 1_000.0];
+const HOME: [f32; 2] = [590.0, 360.0];
+
+/// The called drum over a session of three terminals: one with a split at each of its sides, one with a split at its
+/// right and one below it, and one alone.
+struct Called {
+    window: Window,
+    over: Glass,
+}
+
+impl Called {
+    fn new() -> Self {
+        let mut window = Window::new([420, 280], 0.85, 12.0);
+        window.table.desk.stands_on(SCREEN);
+        window.table.desk.moved(HOME);
+        // A split, and back to the main one for the next.
+        let plus = [
+            (Key::Right, SHIFTED),
+            (Key::Left, BOTH),
+            (Key::Left, SHIFTED),
+            (Key::Right, BOTH),
+            (Key::Up, SHIFTED),
+            (Key::Down, BOTH),
+            (Key::Down, SHIFTED),
+        ];
+        let angle = [(Key::Right, SHIFTED), (Key::Left, BOTH), (Key::Down, SHIFTED)];
+        window.steps(&plus);
+        window.table.cmd('t');
+        window.table.settle();
+        window.steps(&angle);
+        window.table.cmd('t');
+        window.table.settle();
+        let texts = [BUILDER, REVIEWER, TESTS, AGENT, CODE, LOGS, CODE, TESTS, AGENT];
+        for (index, text) in texts.iter().enumerate() {
+            window.show(index, text);
+        }
+        window.table.says(0, "done");
+        window.table.says(1, "needs-you");
+        window.table.cmd('1');
+        window.table.settle();
+        let pixels = [SCREEN[2], SCREEN[3]].map(|side| (side as u32) * SCALE);
+        let over = Glass(Rc::new(RefCell::new(Chip::new(pixels))));
+        let mut called = Self { window, over };
+        called.call();
+        called.window.table.pass(Duration::from_secs(2));
+        called
+    }
+
+    /// Cmd Shift D. The window over the screen of the tests is paper, with a pixel for a point: here the chip paints
+    /// it, at two pixels a point.
+    fn call(&mut self) {
+        let table = &mut self.window.table;
+        table.press(Key::Char('D'), "D", SHIFTED);
+        let pixels = [SCREEN[2], SCREEN[3]].map(|side| side * SCALE as f32);
+        table.desk.take_over(Box::new(self.over.clone()));
+        table.desk.over_framed(pixels, table.now);
+    }
+
+    /// The screen as it is now: the window of the terminal in front, and over all of it the veil, the drum and its
+    /// arrows.
+    fn picture(&mut self) -> Ground {
+        let window = self.window.picture(0.3);
+        self.window.table.desk.over_spoiled();
+        self.window.table.pass(Duration::from_millis(100));
+        let over = self.over.0.borrow().read();
+        let mut ground = Ground::new([over.width, over.height]);
+        let [left, top, ..] = self.window.table.frame;
+        ground.lay(&window, [left, top].map(|side| (side * SCALE as f32) as usize));
+        ground.cover(&over);
+        ground
+    }
 }
 
 /// The chip, for the desk that paints on it and for the eye that reads it.
@@ -141,6 +230,14 @@ impl Window {
         }
         for (index, text) in texts.iter().enumerate() {
             self.show(index, text);
+        }
+    }
+
+    /// Keys that split and select, each when the one before has settled.
+    fn steps(&mut self, keys: &[(Key, Mods)]) {
+        for (key, mods) in keys {
+            self.table.press(key.clone(), "", *mods);
+            self.table.settle();
         }
     }
 
@@ -269,6 +366,15 @@ impl Ground {
                 colour = mix(colour, *light, (12.5 - away).clamp(0.0, 1.0));
             }
             *here = mix(*here, colour, inside);
+        }
+    }
+
+    /// Lays on it what stands over the whole screen, as far as that is solid.
+    fn cover(&mut self, over: &Picture) {
+        for (index, here) in self.pixels.iter_mut().enumerate() {
+            let seen = over.at(index % self.wide, index / self.wide);
+            let clear = 1.0 - f32::from(seen[3]) / 255.0;
+            *here = [0, 1, 2].map(|part| (f32::from(seen[part]) + here[part] * clear).min(255.0));
         }
     }
 

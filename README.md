@@ -39,6 +39,10 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **A terminal and its splits are a cluster of work.** Split up, down, left or right with `⌘ ⇧` and an arrow. The new split is as large as the one it comes from, starts in the same folder and has the same look, and nothing that is there gets smaller. Where no terminal stands there is nothing: you see and click what is behind.
 - **Virtual splits.** `⌘ B` puts a new terminal in front of a split. The one that was there runs on behind it, and the bar says `1 of 2`.
 - **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are all your terminals, on every screen and hidden ones too, each with its whole cluster. The last one comes first, so one step is the way back. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open, and the cluster keeps that.
+- **Draken is the drum.** Draken starts with it, `⌘ ⇧ D` calls it from any terminal, and so does a click on its icon in the Dock while all terminals are hidden. It flies in and stops with Draken itself in front: its octopus, the phrase of the day of Sun Tzu, and how many terminals and splits you have and how many of them are hidden. Behind the front are all your terminals, each with its whole cluster in its real shape. Roll with the wheel, with `↑` and `↓`, or with the arrows beside it. `↩` or a click takes a terminal: a hidden one comes back where it stood and hides no other, and one that is displayed comes to the front. With no terminal yet, `↩`, a click on the front or `⌘ T` makes the first one. Drag the drum with the mouse, size it with `⌘ +` and `⌘ -`, and leave it with `Esc`. If you would rather begin with a terminal, set `start = "terminal"`.
+
+![The drum of Draken: Draken itself in front with its octopus, the phrase of the day and the count of terminals, arrows on both sides, and above and below it two terminals with their clusters](docs/pictures/drum.png)
+
 - **Larger than the screen.** Then the view slides to the split you select, and a small map in the corner shows the rest. Click in it to go there.
 - **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
@@ -100,8 +104,11 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ J` | the drum at this split; press `J` again to go on |
 | `⌘ ⇧ J` | the drum of all terminals, on every screen and hidden |
 | `⌘ N` in the drum | show that terminal in a window of its own |
+| `⌘ ⇧ D` | the drum of Draken: Draken itself in front, and every terminal behind it |
+| `↩` or a click in the drum of Draken | take that terminal: a hidden one comes back where it stood, a displayed one comes to the front |
+| `⌘ T` in the drum of Draken | new terminal |
 | `⌘ ⇧ M` | hide this terminal with its splits |
-| click on the Dock icon | while all are hidden: the drum brings them back |
+| click on the Dock icon | while all are hidden: the drum of Draken comes |
 | `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
 | `⌘ T` | new terminal in this window |

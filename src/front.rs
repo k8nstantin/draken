@@ -46,6 +46,19 @@ const APART: f32 = 1.3; // constant: see `OCTOPUS`
 /// How much of the width of the picture a line may take.
 const ACROSS: f32 = 0.92; // constant: see `OCTOPUS`
 
+/// How many seconds a day has. constant: the calendar.
+const DAY_SECS: i64 = 86_400;
+
+/// The day of a moment where the operator is, counted from 1970-01-01: from the seconds since then in universal time,
+/// and how many seconds the time there is ahead of that, which is less than nothing west of Greenwich. 0 before 1970.
+#[must_use]
+pub fn day_of(secs: u64, ahead_secs: i64) -> u64 {
+    let there = i64::try_from(secs)
+        .unwrap_or(i64::MAX)
+        .saturating_add(ahead_secs);
+    u64::try_from(there.div_euclid(DAY_SECS)).unwrap_or(0)
+}
+
 /// The phrase of a day, counted from 1970-01-01.
 #[must_use]
 pub fn phrase(day: u64) -> &'static str {
@@ -237,6 +250,29 @@ mod tests {
         assert_eq!(phrase(u64::MAX), PHRASES[1]);
         assert_eq!(PHRASES.len(), 14);
         assert_eq!(longest().chars().count(), 87);
+    }
+
+    #[test]
+    fn the_day_changes_at_midnight_where_the_operator_is() {
+        // 2026-12-27 00:00:00 in universal time is 1 798 329 600 seconds after 1970: day 20 814 begins.
+        let midnight = 1_798_329_600;
+        let hour = 3_600;
+        for (secs, ahead, day) in [
+            (midnight - 1, 0, 20_813),
+            (midnight, 0, 20_814),
+            // Four hours behind: the day begins four hours later.
+            (midnight + 4 * 3_600 - 1, -4 * hour, 20_813),
+            (midnight + 4 * 3_600, -4 * hour, 20_814),
+            // Nine hours ahead: nine hours earlier.
+            (midnight - 9 * 3_600 - 1, 9 * hour, 20_813),
+            (midnight - 9 * 3_600, 9 * hour, 20_814),
+            // Before 1970, and a clock that the zone puts before it.
+            (0, 0, 0),
+            (3_599, -hour, 0),
+            (u64::MAX, hour, 106_751_991_167_300),
+        ] {
+            assert_eq!(day_of(secs, ahead), day, "{secs} {ahead}");
+        }
     }
 
     #[test]

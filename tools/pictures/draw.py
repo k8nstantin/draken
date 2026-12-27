@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 PLACE = ROOT / "target" / "pictures"
 PICTURES = ROOT / "docs" / "pictures"
-NAMES = ("splits", "save", "see-through", "menu", "settings")
+NAMES = ("splits", "save", "see-through", "menu", "settings", "drum")
 WIDE = "1600"
 
 
