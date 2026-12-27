@@ -164,8 +164,8 @@ load(&customer, OrderState::Open, SortBy::Newest);]]></good>
       <check kind="review">Is any block of the change a near copy of another block in the same crate?</check>
     </rule>
     <rule id="no-unsafe" sev="block">
-      <text>No unsafe block, no unsafe fn, no transmute, no mem::forget.</text>
-      <why>Nothing this product does needs it, and one unsafe line removes what Rust is used for.</why>
+      <text>No unsafe block, no unsafe fn, no unsafe impl, no transmute, no mem::forget. The one exception is src/dock.rs, the class of Objective-C through which the Mac tells a click on the icon in the Dock: its unsafe lines stand in one inner module that carries #[expect(unsafe_code, reason = "...")], and nowhere else. The operator allowed it on 2026-12-27 for issue 32, and allows any further one.</text>
+      <why>One unsafe line removes what Rust is used for. A class of Objective-C cannot be declared without one, and the Mac tells that click to nothing else.</why>
       <check kind="lint" state="exists" name="unsafe_code"/>
       <check kind="lint" state="exists" name="clippy::mem_forget"/>
     </rule>

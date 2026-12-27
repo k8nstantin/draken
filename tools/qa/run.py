@@ -61,7 +61,7 @@ CHANGES = [
      '"NSEvent", "NSGraphicsContext", "NSImage", "NSResponder", "NSRunningApplication"'),
     (COPY / "Cargo.toml", '"NSData", "NSGeometry", "NSString"',
      '"NSData", "NSDate", "NSGeometry", "NSProcessInfo", "NSString"'),
-    (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
+    (COPY / "Cargo.toml", 'unsafe_code = "deny"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
      "#[path = \"script.rs\"]\npub mod script;\n\n/// What other threads tell the window's thread.\n"),

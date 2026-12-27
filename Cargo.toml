@@ -40,7 +40,8 @@ opt-level = 2
 
 # Written from the checks of kind lint of rules/code.xml. The gate turns every warning into an error.
 [lints.rust]
-unsafe_code = "forbid"
+# Not forbid: the one exception of the rule no-unsafe, in src/dock.rs, lifts it for itself with #[expect].
+unsafe_code = "deny"
 missing_docs = "warn"
 dead_code = "warn"
 
