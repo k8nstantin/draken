@@ -58,16 +58,20 @@ pub struct Arrows {
     pub down: [f32; 4],
 }
 
-/// The arrows on the left and on the right of a picture with this middle, width and height, on a screen of this width,
-/// with words in letters of this cell. All in pixels. Where the screen has no room beside the picture they stand at its
-/// edge.
+/// The picture the arrows stand beside, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Picture {
+    /// Its middle on the screen.
+    pub middle: [f32; 2],
+    /// Its width and height.
+    pub size: [f32; 2],
+}
+
+/// The arrows on the left and on the right of a picture, on a screen of this width, with words in letters of this cell.
+/// All in pixels. Where the screen has no room beside the picture they stand at its edge.
 #[must_use]
-pub fn arrows(
-    middle: [f32; 2],
-    [wide, high]: [f32; 2],
-    cell: [f32; 2],
-    across: f32,
-) -> [Arrows; 2] {
+pub fn arrows(picture: Picture, cell: [f32; 2], across: f32) -> [Arrows; 2] {
+    let (middle, [wide, high]) = (picture.middle, picture.size);
     let side = (ARROW * high).round();
     let words = measure(width(WORDS)) * cell[0];
     let column = side.max(words);
@@ -132,9 +136,17 @@ mod tests {
 
     const CELL: [f32; 2] = [18.0, 36.0];
 
+    /// A picture of this width and height, with its middle in the middle of a screen of 4000 by 2000.
+    const fn picture(size: [f32; 2]) -> Picture {
+        Picture {
+            middle: [2_000.0, 1_000.0],
+            size,
+        }
+    }
+
     #[test]
     fn they_stand_on_both_sides_of_the_picture_with_the_words_between_the_arrows() {
-        let [left, right] = arrows([2_000.0, 1_000.0], [1_400.0, 800.0], CELL, 4_000.0);
+        let [left, right] = arrows(picture([1_400.0, 800.0]), CELL, 4_000.0);
         assert_eq!(
             left,
             Arrows {
@@ -155,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_picture_as_wide_as_the_screen_has_them_at_its_edges() {
-        let [left, right] = arrows([2_000.0, 1_000.0], [4_000.0, 2_286.0], CELL, 4_000.0);
+        let [left, right] = arrows(picture([4_000.0, 2_286.0]), CELL, 4_000.0);
         assert_eq!((left.up[0], left.up[2]), (0.0, 251.0));
         assert_eq!((right.up[0], right.up[2]), (3_749.0, 251.0));
         for one in [left, right] {
@@ -167,7 +179,7 @@ mod tests {
 
     #[test]
     fn an_arrow_turns_one_picture_its_way_on_either_side_and_nothing_else_is_hit() {
-        let both = arrows([2_000.0, 1_000.0], [1_400.0, 800.0], CELL, 4_000.0);
+        let both = arrows(picture([1_400.0, 800.0]), CELL, 4_000.0);
         for (point, wanted) in [
             ([1_165.0, 900.0], Some(Hit::Arrow(Spin::Up))),
             ([1_165.0, 1_100.0], Some(Hit::Arrow(Spin::Down))),

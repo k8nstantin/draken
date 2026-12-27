@@ -359,6 +359,9 @@ impl Desk {
                 self.call_drum(now);
             }
             Away::Called if self.over.drum.is_none() => {
+                info!(
+                    "the called drum was left with none taken: Draken goes out of sight until it is called"
+                );
                 self.among.away = Away::Hidden;
                 self.among.is_called = false;
                 self.orders.push(Order::Away);

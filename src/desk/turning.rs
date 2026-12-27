@@ -47,8 +47,8 @@ impl Desk {
         self.over.drum.as_ref().map(|open| &open.drum)
     }
 
-    /// All that a drum goes through, as it is now. The called one has the front before the terminals.
-    pub(super) fn ring(&self, through: Through, is_called: bool) -> Vec<Shows> {
+    /// All that a drum of the terminals goes through, as it is now.
+    pub(super) fn ring(&self, through: Through) -> Vec<Shows> {
         let numbers = match through {
             Through::Terminals => self.all_in_order(),
             Through::Place(at) => {
@@ -56,10 +56,14 @@ impl Desk {
                 place.map_or_else(Vec::new, |place| place.ring().to_vec())
             }
         };
-        let front = is_called.then_some(Shows::Front).into_iter();
-        front
-            .chain(numbers.into_iter().map(Shows::Terminal))
-            .collect()
+        numbers.into_iter().map(Shows::Terminal).collect()
+    }
+
+    /// All that the called drum goes through, as it is now: the front, and every terminal of the list after it.
+    pub(super) fn ring_with_front(&self) -> Vec<Shows> {
+        let mut ring = vec![Shows::Front];
+        ring.extend(self.ring(Through::Terminals));
+        ring
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
@@ -79,7 +83,7 @@ impl Desk {
                 .and_then(|one| one.place(at))
                 .and_then(Place::number),
         };
-        let ring = self.ring(through, false);
+        let ring = self.ring(through);
         let on = on.map(Shows::Terminal);
         let Some(mut drum) = on.and_then(|on| Drum::open((through, ring), on, hold, now)) else {
             let nothing = match through {
@@ -317,7 +321,11 @@ impl Desk {
             self.take_chosen(now);
             return;
         }
-        let ring = self.ring(drum.through(), drum.is_called());
+        let ring = if drum.is_called() {
+            self.ring_with_front()
+        } else {
+            self.ring(drum.through())
+        };
         // While nothing is shown no question is seen: it comes with the terminal.
         let is_asked = !self.asked.is_empty() && !self.is_away();
         if let Some(open) = &mut self.over.drum

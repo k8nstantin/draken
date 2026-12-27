@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use tracing::info;
+
 use super::moving::{Away, Began};
 use super::pointer::Holding;
 use super::turning::Open;
@@ -9,7 +11,7 @@ use super::{Desk, Order};
 use crate::flight::Begins;
 use crate::front::NOT_A_TERMINAL;
 use crate::mouse::Button;
-use crate::spin::{Arrows, Hit, arrows, hit};
+use crate::spin::{Arrows, Hit, Picture, arrows, hit};
 use crate::stack::Number;
 use crate::turn::{Drum, Hold, Shows, Through};
 
@@ -30,7 +32,7 @@ impl Desk {
     /// Opens the called drum: the front in the middle, every terminal of the list after it, flying in to the middle of
     /// the screen from a place that chance picks.
     pub(super) fn call_drum(&mut self, now: Instant) {
-        let ring = (Through::Terminals, self.ring(Through::Terminals, true));
+        let ring = (Through::Terminals, self.ring_with_front());
         let Some(mut drum) = Drum::open(ring, Shows::Front, Hold::Open, now) else {
             return;
         };
@@ -54,6 +56,7 @@ impl Desk {
 
     /// Draken begins with the called drum and no terminal: the window shows nothing until one is asked for.
     pub(super) fn begin_with_drum(&mut self, now: Instant) {
+        info!("Draken begins with its drum and no terminal");
         self.among.began = Began::Yes;
         self.among.away = Away::Called;
         self.call_drum(now);
@@ -72,8 +75,11 @@ impl Desk {
         let stage = self.stage();
         let rests = drum.is_called() && drum.count() > 1 && !drum.flies(now);
         rests.then(|| {
-            let size = drum.size(&stage);
-            arrows(drum.rests(&stage), size, self.own.cell, stage.screen[0])
+            let picture = Picture {
+                middle: drum.rests(&stage),
+                size: drum.size(&stage),
+            };
+            arrows(picture, self.own.cell, stage.screen[0])
         })
     }
 

@@ -5,7 +5,7 @@ use std::f32::consts::PI;
 use std::time::{Duration, Instant};
 
 use crate::cluster::At;
-use crate::flight::{Begins, FLIES, Flight, Flown, SPINS};
+use crate::flight::{Begins, FLIES, Flight, Flown, Rests, SPINS};
 use crate::frame::Tilt;
 use crate::layout::places;
 use crate::stack::Number;
@@ -377,7 +377,11 @@ impl Drum {
         let beside = (self.ring.len() / 2).min(MOST);
         let stands = self.stands(now);
         let flown = self.flight.filter(|flight| flight.flies(now));
-        let flown = flown.map(|flight| flight.flown(middle, stage.screen, now));
+        let rests = Rests {
+            middle,
+            screen: stage.screen,
+        };
+        let flown = flown.map(|flight| flight.flown(rests, now));
         let card = |(index, shows): (usize, &Shows)| {
             let away = self.away(index, stands);
             let solid = (measure(beside) + 1.0 - away.abs()).clamp(0.0, 1.0);

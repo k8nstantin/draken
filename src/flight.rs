@@ -39,16 +39,26 @@ impl Begins {
         }
     }
 
-    /// Where it lies on a screen of this width and height, for a drum that rests there.
-    const fn on(self, [wide, high]: [f32; 2], rests: [f32; 2]) -> [f32; 2] {
+    /// Where it lies, for a drum that rests there.
+    const fn on(self, rests: Rests) -> [f32; 2] {
+        let [wide, high] = rests.screen;
         match self {
             Self::LeftTop => [0.0, 0.0],
             Self::RightTop => [wide, 0.0],
             Self::LeftBottom => [0.0, high],
             Self::RightBottom => [wide, high],
-            Self::Middle => rests,
+            Self::Middle => rests.middle,
         }
     }
+}
+
+/// Where a drum rests. All in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rests {
+    /// The middle of the drum at rest.
+    pub middle: [f32; 2],
+    /// The width and the height of the screen it rests on.
+    pub screen: [f32; 2],
 }
 
 /// How a picture is seen as a whole at a moment.
@@ -87,16 +97,17 @@ impl Flight {
         now.saturating_duration_since(self.since) < FLIES
     }
 
-    /// How a drum that rests at a point of a screen of this size is seen now.
+    /// How a drum that rests there is seen now.
     #[must_use]
-    pub fn flown(&self, rests: [f32; 2], screen: [f32; 2], now: Instant) -> Flown {
+    pub fn flown(&self, rests: Rests, now: Instant) -> Flown {
         let come = self.come(now);
-        let begins = self.begins.on(screen, rests);
+        let begins = self.begins.on(rests);
+        let [ends_x, ends_y] = rests.middle;
         Flown {
             scale: SMALL + (1.0 - SMALL) * come,
             middle: [
-                begins[0] + (rests[0] - begins[0]) * come,
-                begins[1] + (rests[1] - begins[1]) * come,
+                begins[0] + (ends_x - begins[0]) * come,
+                begins[1] + (ends_y - begins[1]) * come,
             ],
         }
     }
@@ -106,13 +117,15 @@ impl Flight {
 mod tests {
     use super::*;
 
-    const SCREEN: [f32; 2] = [2_000.0, 1_000.0];
-    const RESTS: [f32; 2] = [1_000.0, 500.0];
+    const RESTS: Rests = Rests {
+        middle: [1_000.0, 500.0],
+        screen: [2_000.0, 1_000.0],
+    };
 
     fn after(begins: Begins, ms: u64) -> Flown {
         let since = Instant::now();
         let flight = Flight::new(begins, since);
-        flight.flown(RESTS, SCREEN, since + Duration::from_millis(ms))
+        flight.flown(RESTS, since + Duration::from_millis(ms))
     }
 
     #[test]
@@ -164,7 +177,7 @@ mod tests {
         }
         for ms in [1_250, 9_000] {
             let flown = after(Begins::RightBottom, ms);
-            assert_eq!((flown.scale, flown.middle), (1.0, RESTS), "{ms}");
+            assert_eq!((flown.scale, flown.middle), (1.0, RESTS.middle), "{ms}");
         }
         assert!(flight.come(since).abs() < f32::EPSILON);
     }
