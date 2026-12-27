@@ -167,5 +167,6 @@
     <part id="rest-turns-on">In a window with two terminals the drum is rolled to the other one with Cmd and the wheel, and Cmd is let go: it is taken. At once the wheel turns on with Cmd, 10 times with 100 ms between two. After each turn no drum is open, and the terminal stays. This is the failure, made at will.</part>
     <part id="rest-rested">Then the wheel rests 250 ms, and the same turn opens the drum: the first terminal is rolled to and comes back.</part>
     <part id="rest-end">The check at the end lets the wheel rest 250 ms before it rolls the drum, as every other roll of the script does.</part>
+    <part id="rest-time">With these parts a whole run with full screen makes 1957 checks. On 2026-12-27, on a Mac that was left alone, all of them passed, in 856 s in the windows. Two whole runs before it, during which the Mac took the keyboard from the copy at the start, stopped early: work on the Mac spoils a run.</part>
   </added>
 </qa>
