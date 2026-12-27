@@ -480,6 +480,7 @@ pub fn all(qa: &mut Qa) {
     hidden_comes(qa, w);
     center(qa, w);
     super::clusters::wheel_rests(qa);
+    dock(qa);
 }
 
 /// Cmd-Shift-D: it flies in, rests in the middle of the screen, and has every terminal behind its front.
@@ -1501,4 +1502,93 @@ impl Qa {
             taken,
         }
     }
+}
+
+// ---- the icon in the Dock while a terminal is displayed: appended on 2026-12-27
+
+/// The Mac's names of its core events and of the one that reopens an app that runs.
+const CORE: u32 = u32::from_be_bytes(*b"aevt");
+const REOPEN: u32 = u32::from_be_bytes(*b"rapp");
+
+/// Sends the copy the event that the Mac sends an app that runs when its icon in the Dock is clicked. Answers whether
+/// the Mac took it without an error.
+fn dock_clicked(qa: &Qa) -> bool {
+    qa.ask(|_, _| unsafe {
+        let own: Retained<AnyObject> =
+            msg_send![class!(NSAppleEventDescriptor), currentProcessDescriptor];
+        // No number of its own for the answer, and no transaction: as the Mac sends it.
+        let event: Retained<AnyObject> = msg_send![
+            class!(NSAppleEventDescriptor),
+            appleEventWithEventClass: CORE,
+            eventID: REOPEN,
+            targetDescriptor: &*own,
+            returnID: -1i16,
+            transactionID: 0i32,
+        ];
+        let mut error: *mut AnyObject = std::ptr::null_mut();
+        // 1: no reply is waited for.
+        let _reply: Option<Retained<AnyObject>> =
+            msg_send![&*event, sendEventWithOptions: 1usize, timeout: 2.0f64, error: &mut error];
+        error.is_null()
+    })
+}
+
+/// A click on the icon in the Dock while terminals are displayed brings the drum of Draken to the window that has the
+/// keys, and a second click changes nothing. A real click is not made: the copy has no icon in the Dock, and gets the
+/// event of the Mac from the script.
+fn dock(qa: &mut Qa) {
+    let here = qa.front();
+    let top = qa.ask(move |app, _| app.windows.desk(here).unwrap().shows_root());
+    if top.is_none() {
+        return qa.check(
+            "the window in front displays a terminal for the click on the icon in the Dock",
+            false,
+            here,
+        );
+    }
+    let before = qa.ask(|app, _| (shown(app), roots(app)));
+    let top = qa.top(here);
+    let answered = dock_clicked(qa);
+    let comes = qa.until(1.0, move |app| called(app, here).is_some());
+    let rests = qa.until(FLOWN, move |app| {
+        called(app, here).is_some_and(|drum| !drum.flies)
+    });
+    let want = Called {
+        count: before.1.len() + 1,
+        chosen: Some(Shows::Front),
+        flies: false,
+    };
+    let whole = qa.ask(move |app, _| called(app, here)) == Some(want);
+    let same = qa.ask(|app, _| (shown(app), roots(app))) == before;
+    qa.check(
+        format!("window {here} displays a terminal and has the keys: the copy is sent the event that the Mac sends on a click on the icon in the Dock, and the drum of Draken flies in there with Draken in front and each of the {} terminals once behind it: none is hidden", before.1.len()),
+        answered && comes && rests && whole && same,
+        (answered, comes, rests, whole, same),
+    );
+    qa.keys(&[DOWN], NONE);
+    nap(2 * WATCHED);
+    let turned = qa.ask(move |app, _| called(app, here));
+    let again = dock_clicked(qa);
+    nap(2 * WATCHED);
+    let after = qa.ask(move |app, _| called(app, here));
+    let stays = turned.is_some_and(|drum| drum.chosen != Some(Shows::Front)) && after == turned;
+    qa.check(
+        format!("window {here}: a second click while the drum is open changes nothing: it stays where it was turned to and does not fly again"),
+        again && stays,
+        (again, turned, after),
+    );
+    let gone = qa.leaves(here);
+    let same = qa.ask(|app, _| (shown(app), roots(app))) == before;
+    let keeps = qa.front() == here && qa.top(here) == top;
+    qa.check(
+        format!("window {here}: Esc closes it, and all is as it was"),
+        gone && same && keeps,
+        (gone, same, keeps),
+    );
+    qa.types(
+        &format!("window {here}: and typing goes to {top}, which had the keys"),
+        here,
+        top,
+        "dock",
+    );
 }

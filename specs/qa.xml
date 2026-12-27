@@ -169,4 +169,11 @@
     <part id="rest-end">The check at the end lets the wheel rest 250 ms before it rolls the drum, as every other roll of the script does.</part>
     <part id="rest-time">With these parts a whole run with full screen makes 1957 checks. On 2026-12-27, on a Mac that was left alone, all of them passed, in 856 s in the windows. Two whole runs before it, during which the Mac took the keyboard from the copy at the start, stopped early: work on the Mac spoils a run.</part>
   </added>
+  <added issue="32" day="2026-12-27" feature="The icon in the Dock brings the drum of Draken while a terminal is displayed">
+    <part id="dock-how">The Mac sends an app that runs the event reopen application when its icon in the Dock is clicked. Draken listens for it since 2026-12-27 with a class of Objective-C, the one exception to its rule no-unsafe. The copy that the QA runs has no icon in the Dock, so no real click is made: the script sends the copy that event, as the Mac does. It goes the whole way of a real click inside Draken: the manager of the events, the class, the news into the event loop, the desk. Whether the Dock sends the event at a real click is not tried here. A first way, a delegate of our own, ended the copy at its start: the library for the windows needs its own.</part>
+    <part id="dock-comes">The copy is sent the event while the window that has the keys displays a terminal. The drum of Draken flies in there and rests with Draken in front and every terminal once behind it. No terminal is hidden and none trades places.</part>
+    <part id="dock-again">The drum is turned one picture on, and the event is sent once more: the drum stays where it was turned to and does not fly again.</part>
+    <part id="dock-leaves">Esc closes it: all is as it was, and typing goes to the terminal that had the keys.</part>
+    <part id="dock-time">With these parts a whole run with full screen makes 1961 checks. On 2026-12-27 all of them passed, in 862 s in the windows.</part>
+  </added>
 </qa>
