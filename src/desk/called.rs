@@ -54,6 +54,14 @@ impl Desk {
         }
     }
 
+    /// The icon in the Dock was clicked while this window is in front: the called drum, as its key brings it. A drum
+    /// that is open stays as it is. With all hidden nothing opens here: the keys that the Mac gives back bring it.
+    pub fn dock_clicked(&mut self, now: Instant) {
+        if self.over.drum.is_none() && self.among.away == Away::No {
+            self.call_drum_by_key(now);
+        }
+    }
+
     /// Draken begins with the called drum and no terminal: the window shows nothing until one is asked for.
     pub(super) fn begin_with_drum(&mut self, now: Instant) {
         info!("Draken begins with its drum and no terminal");

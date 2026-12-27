@@ -209,6 +209,73 @@ fn the_key_opens_none_over_another_drum_a_question_or_a_held_mouse() {
 }
 
 #[test]
+fn the_icon_in_the_dock_calls_it_while_terminals_are_displayed() {
+    let mut table = Table::new("ask_save = false");
+    table.cmd('t');
+    table.settle();
+    table.desk.dock_clicked(table.now);
+    assert!(is_called(&table));
+    assert!(table.desk.drum().unwrap().flies(table.now), "it flies in");
+    table.pass(2 * SECOND);
+    assert_eq!(ring(&mut table), [FRONT, TWO, ONE], "the front first");
+    assert_eq!(table.desk.roots().count(), 2, "none is hidden");
+}
+
+#[test]
+fn the_icon_in_the_dock_leaves_an_open_drum_as_it_is() {
+    // The called drum, turned to a terminal and at rest: no second flight, and it stays where it was turned to.
+    let mut table = called(2);
+    table.press(Key::Down, "", Mods::NONE);
+    table.pass(SECOND);
+    assert_eq!(chosen(&table), Some(TWO));
+    table.desk.dock_clicked(table.now);
+    assert_eq!((is_called(&table), chosen(&table)), (true, Some(TWO)));
+    assert!(!table.desk.drum().unwrap().flies(table.now));
+    table.press(Key::Escape, "", Mods::NONE);
+    assert!(table.desk.drum().is_none());
+
+    // The drum of the terminals, held by Cmd: it stays the one it is.
+    table.press(Key::Char('J'), "J", SHIFTED);
+    table.desk.dock_clicked(table.now);
+    assert_eq!(
+        (is_called(&table), chosen(&table)),
+        (false, Some(ONE)),
+        "the drum of issue 28"
+    );
+}
+
+#[test]
+fn the_icon_in_the_dock_opens_none_over_a_question_and_one_when_all_are_hidden() {
+    let mut table = Table::new("");
+    table.cmd('t');
+    table.settle();
+    table.type_text("b");
+    table.cmd('w');
+    assert!(table.desk.question().is_some());
+    table.desk.dock_clicked(table.now);
+    assert!(table.desk.drum().is_none(), "a question is asked");
+    table.press(Key::Escape, "", Mods::NONE);
+    assert_eq!(table.desk.question(), None);
+
+    // With all hidden the click opens none by itself: the keys that the Mac gives back call it, and then there is one.
+    table.desk.go_away(table.now);
+    table.turn();
+    table.desk.dock_clicked(table.now);
+    table.turn();
+    assert!(table.desk.drum().is_none());
+    table.desk.called();
+    table.desk.dock_clicked(table.now);
+    table.pass(2 * SECOND);
+    assert!(is_called(&table));
+    table.desk.dock_clicked(table.now);
+    assert!(
+        !table.desk.drum().unwrap().flies(table.now),
+        "one drum, not two"
+    );
+    assert_eq!(ring(&mut table), [FRONT, TWO, ONE]);
+}
+
+#[test]
 fn it_flies_in_from_a_corner_growing_while_the_screen_darkens_and_has_its_arrows_after() {
     let mut table = Table::new("monster_moves = false");
     table.press(Key::Char('D'), "D", SHIFTED);

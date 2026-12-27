@@ -14,6 +14,7 @@ use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS}
 use winit::window::{Window, WindowId};
 
 use crate::desk::{Chance, Desk, NewSession, Order, Ways};
+use crate::dock::Dock;
 use crate::gaps::Watch;
 use crate::grab::{End, LEAST, Pull};
 use crate::hand::{mouse_in, put};
@@ -34,6 +35,8 @@ pub enum News {
     Wake,
     /// The fonts were found.
     Fonts(Box<dyn Fonts + Send>),
+    /// The icon in the Dock was clicked.
+    Dock,
 }
 
 /// Draken as an app of the Mac.
@@ -45,6 +48,8 @@ struct App {
     /// Hears of the mouse beyond the windows of Draken.
     watch: Watch,
     log: Log,
+    /// Hears a click on the icon in the Dock.
+    dock: Option<Dock>,
 }
 
 /// How much further right and lower a new window opens than the one it is opened from, in points. constant: its strip
@@ -76,6 +81,19 @@ pub fn run(
             info!("fonts found after the end");
         }
     });
+    let told = events.create_proxy();
+    let dock = Dock::new(Box::new(move || {
+        if told.send_event(News::Dock).is_err() {
+            info!("the icon in the Dock clicked after the end");
+        }
+    }));
+    if dock.is_none() {
+        warn!(
+            cause = "this is not the thread of the windows",
+            next = "the icon brings the drum only while no terminal is displayed",
+            "the Dock is not listened to"
+        );
+    }
     let watch = Watch::new(Arc::clone(&wake));
     let ways = Ways {
         outside,
@@ -89,6 +107,7 @@ pub fn run(
         woken,
         watch,
         log,
+        dock,
     };
     events.run_app(&mut app)
 }
@@ -331,12 +350,24 @@ fn stepped(
 }
 
 impl ApplicationHandler<News> for App {
-    fn resumed(&mut self, _: &ActiveEventLoop) {}
+    fn resumed(&mut self, _: &ActiveEventLoop) {
+        // The Mac has launched Draken: from now on its own answer to a click on the icon in the Dock is in place.
+        if let Some(dock) = &self.dock {
+            dock.listen();
+        }
+    }
 
     fn user_event(&mut self, _: &ActiveEventLoop, news: News) {
         match news {
             News::Wake => {}
             News::Fonts(fonts) => self.windows.take_fonts(fonts, Instant::now()),
+            News::Dock => {
+                // The window in front is the one that has the keys, or gets them with this click.
+                let front = self.windows.order().first().copied();
+                if let Some(desk) = front.and_then(|number| self.windows.desk_mut(number)) {
+                    desk.dock_clicked(Instant::now());
+                }
+            }
         }
     }
 

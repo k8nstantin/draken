@@ -18,6 +18,7 @@ pub mod copying;
 pub mod curve;
 pub mod decode;
 pub mod desk;
+pub mod dock;
 pub mod engine;
 pub mod error;
 pub mod fire;
