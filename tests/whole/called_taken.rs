@@ -100,3 +100,41 @@ fn one_that_is_displayed_comes_to_the_front_and_nothing_trades_places() {
     assert!(several.desk(2).drum().is_none());
     assert_eq!(several.orders, []);
 }
+
+#[test]
+fn a_hidden_one_with_splits_comes_back_where_it_stood_with_rooms_as_large_as_before() {
+    let mut several = two();
+    several.press(Key::Right, "", SHIFTED);
+    several.settle();
+    several.press(Key::Down, "", SHIFTED);
+    several.settle();
+    several.windows.moved(1, STOOD);
+    several.settle();
+    let before = several.places[&1];
+    // The size each program was told last, and how often it was told one.
+    let told = |several: &Several| {
+        let count = several.world.state.lock().unwrap().shells.len();
+        let of = |index| {
+            let shell = several.shell(index);
+            let shell = shell.lock().unwrap();
+            (shell.size, shell.resizes)
+        };
+        (0..count).map(of).collect::<Vec<_>>()
+    };
+    let large = told(&several);
+    assert_eq!(
+        large.len(),
+        4,
+        "an angle of three, and the terminal of the other window"
+    );
+    hide(&mut several);
+    assert_eq!(shown(&mut several), [(2, 2)]);
+    take(&mut several, 2);
+    assert_eq!(shown(&mut several), [(1, 1), (2, 2)], "both are displayed");
+    assert_eq!(told(&several), large, "no program is told another size");
+    let stood = [STOOD[0], STOOD[1], before[2], before[3]];
+    assert_eq!(
+        several.places[&1], stood,
+        "the window has its size and stands where it stood"
+    );
+}

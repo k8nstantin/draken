@@ -535,3 +535,13 @@ fn the_wheel_rolls_it_and_letting_go_of_cmd_takes_nothing() {
     assert_eq!((is_called(&table), chosen(&table)), (true, Some(ONE)));
     assert_eq!(table.desk.current(), Some(2), "nothing was taken");
 }
+
+#[test]
+fn the_plus_of_a_keyboard_which_is_shift_with_the_equals_key_sizes_it_too() {
+    let mut table = called(2);
+    assert_eq!(sizes(&mut table), [612.0, 74.0]);
+    table.press(Key::Char('='), "+", SHIFTED);
+    assert_eq!(sizes(&mut table)[0], 673.0, "one step larger");
+    table.cmd('-');
+    assert_eq!(sizes(&mut table)[0], 612.0, "and back");
+}

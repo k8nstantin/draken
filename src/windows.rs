@@ -6,7 +6,7 @@ use std::time::Instant;
 use tracing::info;
 
 use crate::config::{NAME, NewLook};
-use crate::desk::{Cargo, Comes, Desk, Order, Showing, Ways};
+use crate::desk::{Cargo, Comes, Desk, Order, Showing, Stood, Ways};
 use crate::layout::Layout;
 use crate::look::Theme;
 use crate::pace::{Seen, sooner};
@@ -270,16 +270,17 @@ impl Windows {
             self.bring(window);
             left.push((window, Order::Front));
         } else {
-            self.show_beside(number, (root, true), left, now);
+            let keeps = self.order.iter().find(|one| one.desk.has(root));
+            let stood = keeps.and_then(|one| one.desk.stood(root));
+            self.show_beside(number, (root, stood), left, now);
         }
     }
 
-    /// Shows a hidden main terminal in a window of its own: beside this one, or where it stood when that is asked for
-    /// and still on a screen.
+    /// Shows a hidden main terminal in a window of its own: where it stood, when that is given, else beside this one.
     fn show_beside(
         &mut self,
         number: WindowNumber,
-        (root, back): (Number, bool),
+        (root, stood): (Number, Option<Stood>),
         left: &mut Vec<(WindowNumber, Order)>,
         now: Instant,
     ) {
@@ -294,8 +295,6 @@ impl Windows {
             self.say(number, &format!("It is displayed already, on {place}"), now);
             return;
         }
-        let stood = self.desk(from).filter(|_| back);
-        let stood = stood.and_then(|desk| desk.stood(root));
         let Some(cargo) = self.hand_over(from, root) else {
             self.say(number, "It starts or closes just now: try again", now);
             return;
@@ -368,7 +367,7 @@ impl Windows {
                 }
             }
             Order::Fetch(root) => self.fetch(number, root, now),
-            Order::Beside(root) => self.show_beside(number, (root, false), left, now),
+            Order::Beside(root) => self.show_beside(number, (root, None), left, now),
             Order::Show(root) => self.show(number, root, left, now),
             Order::PutAway => self.put_away(number, now),
             Order::NextWindow => {

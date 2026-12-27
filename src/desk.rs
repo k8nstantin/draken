@@ -53,7 +53,7 @@ use crate::store::{Cut, Fonts};
 use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
 use moving::Among;
-pub use moving::{Cargo, Comes, Others};
+pub use moving::{Cargo, Comes, Others, Stood};
 pub use orders::Order;
 use over::Over;
 use pointer::Pointer;
