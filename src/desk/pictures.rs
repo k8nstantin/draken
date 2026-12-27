@@ -112,7 +112,8 @@ impl Desk {
     }
 
     /// What the whole list holds: the terminals of this window and of the others.
-    pub(super) fn counts(&self, others: Others<'_>) -> Counts {
+    #[must_use]
+    pub fn counts(&self, others: Others<'_>) -> Counts {
         let own = |desk: &Self| {
             let shown = desk.shows_root();
             let count = |all: Counts, (root, kept): (&Number, &super::standing::Kept)| {

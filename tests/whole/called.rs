@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use draken::desk::Order;
 use draken::frame::{Frame, Paint, Quad};
+use draken::front::Counts;
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
 use draken::turn::Shows;
@@ -250,8 +251,15 @@ fn it_flies_in_from_a_corner_growing_while_the_screen_darkens_and_has_its_arrows
 
 #[test]
 fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
-    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 0 hidden".
+    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 2 hidden": the
+    // window displays one of the three.
     let table = called(3);
+    let counted = Counts {
+        terminals: 3,
+        splits: 0,
+        hidden: 2,
+    };
+    assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
     let (middle, quads) = nearest(&frame);
     assert_eq!(middle, MIDDLE);
@@ -276,11 +284,18 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     table.cmd('t');
     table.settle();
     call(&mut table);
+    let counted = Counts {
+        terminals: 2,
+        splits: 2,
+        hidden: 1,
+    };
+    assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
     assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 26);
 
     // With none: "No terminal yet · Return or a click makes one".
     let table = started();
+    assert_eq!(table.desk.counts(&[]), Counts::default());
     let frame = table.over_frame();
     assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 36);
 }

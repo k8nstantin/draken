@@ -2,6 +2,7 @@
 //! and hides no other, and a displayed one comes to the front.
 
 use draken::desk::Order;
+use draken::front::Counts;
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
 
@@ -30,6 +31,12 @@ fn take(several: &mut Several, steps: usize) {
     several.settle();
 }
 
+/// What the report of the front counts, asked of the second window with the first one beside it.
+fn counted(several: &Several) -> Counts {
+    let desk = |number| several.windows.desk(number).expect("an open window");
+    desk(2).counts(&[desk(1)])
+}
+
 /// Two windows; the first one is moved and its terminal hidden, so the second window is left, with terminal 2.
 fn one_hidden() -> Several {
     let mut several = two();
@@ -44,9 +51,18 @@ fn a_hidden_one_gets_a_window_of_its_own_where_it_stood_and_the_displayed_one_st
     let mut several = one_hidden();
     let other = several.places[&2];
     assert_eq!(several.windows.order(), [2], "one window is left");
+    let kept = several.windows.desk(2).expect("the window that is left");
+    let both = Counts {
+        terminals: 2,
+        splits: 0,
+        hidden: 1,
+    };
+    assert_eq!(kept.counts(&[]), both, "the report counts the hidden one");
     // The front, the terminal of this window, the hidden one. Its new window has the number that was free.
     take(&mut several, 2);
     assert_eq!(shown(&mut several), [(1, 1), (2, 2)], "both are displayed");
+    let both = Counts { hidden: 0, ..both };
+    assert_eq!(counted(&several), both, "the report counts both windows");
     let [_, _, wide, high] = PLACE;
     assert_eq!(several.places[&1], [STOOD[0], STOOD[1], wide, high]);
     assert_eq!(several.places[&2], other, "the other one did not move");
