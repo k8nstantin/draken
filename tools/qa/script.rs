@@ -1111,7 +1111,11 @@ fn full_screen(qa: &mut Qa) {
         back && near(now, before),
         now,
     );
-    qa.click_light(w, Light::Fill);
+    // The press does it, and the Mac's own buttons are there as soon as the screen is filled: a release at this point
+    // goes to them and Draken does not hear it. So it is sent, and not waited for.
+    let spot = qa.light(w, Light::Fill);
+    qa.down(w, spot, NONE);
+    qa.mouse(w, Kind::LeftMouseUp, NONE);
     let goes = qa.until(COMES, fills);
     nap(1500);
     let seen = qa.ask(move |app, _| {

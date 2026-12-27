@@ -43,8 +43,14 @@ SETTINGS = "font_size = 12.0\n"
 OWN_TAG = re.compile(r"^q42(w\d+t\d+)e$")
 SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
-# The number that the mouse events of the script bear, here and in script.rs.
-BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
+# The number that the mouse events of the script bear, here and in script.rs. Only an event of the mouse is asked for
+# its number: a wheel or a gesture of the operator has none, the Mac throws when it is asked, and the copy ended with an
+# abort when the operator turned the wheel over one of its windows.
+BEARS = ("{ use objc2_app_kit::NSEventType as Kind;\n"
+         "        let of_the_mouse = matches!(unsafe { event.r#type() }, Kind::LeftMouseDown | Kind::LeftMouseUp\n"
+         "            | Kind::RightMouseDown | Kind::RightMouseUp | Kind::OtherMouseDown | Kind::OtherMouseUp\n"
+         "            | Kind::MouseMoved | Kind::LeftMouseDragged | Kind::RightMouseDragged | Kind::OtherMouseDragged);\n"
+         "        if !of_the_mouse || unsafe { event.eventNumber() } != 777 { return; } }")
 
 # The clipboard of the copy, here and in features.rs: the operator's is neither read nor written.
 CLIPBOARD = "draken_qa"
@@ -143,6 +149,10 @@ CHANGES = [
      f"    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {{\n        {BEARS}\n"),
     (WINIT / "src/platform_impl/macos/view.rs",
      "let mouse_buttons_down = unsafe { NSEvent::pressedMouseButtons() };", "let mouse_buttons_down = 1;"),
+    # The wheel of the script does not come through the Mac. One that does is the operator's own, and the copy does not
+    # hear it: under another name the Mac never calls this.
+    (WINIT / "src/platform_impl/macos/view.rs", "        #[method(scrollWheel:)]\n",
+     "        #[method(scrollWheelOfTheOperator:)]\n"),
     (ARBOARD / "src/platform/osx.rs", "msg_send![NSPasteboard::class(), generalPasteboard]",
      f'msg_send![NSPasteboard::class(), pasteboardWithName: ns_string!("{CLIPBOARD}")]'),
     # An event made by a script has no button number, but its kind says it.

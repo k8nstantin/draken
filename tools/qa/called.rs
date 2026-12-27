@@ -46,6 +46,7 @@ impl<C: Canvas> Canvas for Watched<C> {
 
     fn show(&mut self, frame: &Frame) -> Result<(), crate::error::Error> {
         *OVER.lock().unwrap() = Some(frame.clone());
+        GIVEN.lock().unwrap().push(Instant::now());
         self.0.show(frame)
     }
 }
@@ -477,6 +478,7 @@ pub fn all(qa: &mut Qa) {
     displayed_comes(qa, w);
     new_terminal(qa, w);
     hidden_comes(qa, w);
+    center(qa, w);
 }
 
 /// Cmd-Shift-D: it flies in, rests in the middle of the screen, and has every terminal behind its front.
@@ -928,7 +930,10 @@ fn hidden_comes(qa: &mut Qa, w: usize) {
         if hides == "Cmd-Shift-M" {
             qa.keys(&[('M', "M")], CMD);
         } else {
-            qa.click_light(n, Light::PutAway);
+            // The press does it, and with other windows there this one is gone before the mouse is let go: no
+            // release can go to it.
+            let spot = qa.light(n, Light::PutAway);
+            qa.down(n, spot, NONE);
         }
         let hidden = qa.until(COMES, move |app| {
             !app.shown.contains_key(&n) && shows(app, main).is_none()
@@ -1098,5 +1103,401 @@ impl Qa {
             };
             app.window_event(events, window, event);
         });
+    }
+}
+
+// ---- the drum as the place every way begins: appended on 2026-12-27
+
+/// When each frame was given to a window over the screen, since this was last emptied.
+static GIVEN: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+/// The longest that a goal may take to come to the front after it was taken.
+const ARRIVES: Duration = Duration::from_secs(1);
+/// So much of a picture the wheel turns the drum in a sixtieth of a second, in points, when a hand spins it.
+const SPUN: f64 = 6.0;
+
+/// How the frames came while the drum moved.
+#[derive(Debug, Clone, Copy)]
+struct Came {
+    frames: usize,
+    /// How long it moved.
+    moved: Duration,
+    /// The longest wait between two frames.
+    longest: Duration,
+}
+
+impl Came {
+    /// The frames that were given since a moment, of something that has just stopped moving.
+    fn since(began: Instant) -> Self {
+        let ended = Instant::now();
+        let all = GIVEN.lock().unwrap();
+        let ours: Vec<Instant> = all.iter().copied().filter(|at| *at >= began).collect();
+        let waits = ours.windows(2).map(|pair| pair[1] - pair[0]);
+        Self {
+            frames: ours.len(),
+            moved: ended - began,
+            longest: waits.max().unwrap_or_default(),
+        }
+    }
+
+    /// Whether they came evenly for a window that is given so many a second: at least three of four that were due, and
+    /// no wait longer than two and a half of them take, which is one frame that did not come.
+    fn is_even(self, fps: u32) -> bool {
+        let due = self.moved.as_secs_f64() * f64::from(fps);
+        self.frames as f64 >= 0.75 * due && self.longest.as_secs_f64() <= 2.5 / f64::from(fps)
+    }
+}
+
+impl std::fmt::Display for Came {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            to,
+            "{} frames in {} ms, at most {} ms between two",
+            self.frames,
+            self.moved.as_millis(),
+            self.longest.as_millis()
+        )
+    }
+}
+
+/// How a terminal is taken from the drum.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Takes {
+    Return,
+    Click,
+}
+
+impl Takes {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Return => "Return",
+            Self::Click => "a click on its picture",
+        }
+    }
+}
+
+/// What a call of the drum showed, and when the terminal was taken from it.
+struct Went {
+    /// It rested with Draken in front and every terminal once behind it.
+    whole: bool,
+    /// It turned to the one that was wanted.
+    turned: bool,
+    /// From the key that calls it until it rested.
+    flew: Duration,
+    taken: Instant,
+}
+
+/// The drum of Draken as the place every way begins, with every window of the parts before open: how evenly it moves,
+/// the ways from it to a terminal and from there to the drum again, to hidden ones too, and what leaving it changes.
+fn center(qa: &mut Qa, w: usize) {
+    comes_evenly(qa, w);
+    let here = ways(qa, w);
+    let here = ways_to_hidden(qa, here);
+    stays(qa, here);
+}
+
+/// How evenly the frames come while the drum flies in, turns by a key and follows the wheel.
+fn comes_evenly(qa: &mut Qa, w: usize) {
+    qa.bring(w);
+    // A screen shows no more frames than it refreshes: one at 30 a second is given 30, whatever the parameters allow.
+    let (allowed, screen) = qa.ask(move |app, _| {
+        let screen = app.shown[&w].window.current_monitor();
+        let rate = screen.and_then(|screen| screen.refresh_rate_millihertz());
+        (
+            app.windows.desk(w).unwrap().config().fps_max,
+            rate.map(|rate| (rate + 500) / 1000),
+        )
+    });
+    let fps = screen.map_or(allowed, |screen| allowed.min(screen));
+    let moves = move |app: &mut App| {
+        let drum = app.windows.desk(w).and_then(|desk| desk.drum());
+        drum.is_some_and(|drum| drum.moves(Instant::now()))
+    };
+    GIVEN.lock().unwrap().clear();
+    let began = Instant::now();
+    qa.keys(&[('D', "D")], CMD);
+    qa.lets_go(w);
+    let lands = qa.until(FLOWN, move |app| {
+        called(app, w).is_some_and(|drum| !drum.flies)
+    });
+    let flight = Came::since(began);
+    qa.check(
+        format!("window {w}: the drum of Draken flies in evenly: at least three of four frames that are due at {fps} a second, and no wait longer than two and a half frames take"),
+        lands && flight.is_even(fps),
+        flight,
+    );
+    let mut turns = Vec::new();
+    for key in [DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, UP, UP, UP, UP, UP, UP] {
+        nap(WATCHED);
+        GIVEN.lock().unwrap().clear();
+        let began = Instant::now();
+        qa.keys(&[key], NONE);
+        let stops = qa.until(TURNS, move |app| !moves(app));
+        turns.push((stops, Came::since(began)));
+    }
+    let uneven: Vec<&(bool, Came)> = turns
+        .iter()
+        .filter(|(stops, came)| !stops || !came.is_even(fps))
+        .collect();
+    qa.check(
+        format!(
+            "window {w}: each of {} turns by an arrow key comes as evenly",
+            turns.len()
+        ),
+        uneven.is_empty(),
+        &uneven,
+    );
+    nap(WATCHED);
+    GIVEN.lock().unwrap().clear();
+    let began = Instant::now();
+    for _ in 0..60 {
+        qa.wheel_over(w, -SPUN);
+    }
+    let spun = Came::since(began);
+    qa.check(
+        format!("window {w}: it follows the wheel as evenly while that is spun for a second"),
+        spun.is_even(fps),
+        spun,
+    );
+    let slowest = turns.iter().map(|(_, came)| *came);
+    let slowest = slowest.max_by_key(|came| came.longest);
+    println!(
+        "note  the frames of the drum of Draken at {fps} a second (the parameters allow {allowed}, the screen shows {}): the flight {flight}; the turn with the longest wait {}; the wheel {spun}",
+        screen.map_or_else(
+            || "an unknown number".to_owned(),
+            |screen| screen.to_string()
+        ),
+        slowest.map_or_else(|| "none".to_owned(), |came| came.to_string())
+    );
+    qa.until(TURNS, move |app| !moves(app));
+    qa.leaves(w);
+}
+
+/// From the window that has the keys the drum is called, a terminal that another window displays is taken, and from
+/// there the drum is called again: once through every window, with Return and with a click by turns. Nothing is hidden
+/// and nothing trades places on the way. Answers the window where the ways end.
+fn ways(qa: &mut Qa, w: usize) -> usize {
+    let before = qa.ask(|app, _| (shown(app), roots(app)));
+    let total = before.1.len();
+    let goals = before.0.iter().filter(|(m, _)| *m != w);
+    let goals: Vec<(usize, u8)> = goals
+        .filter_map(|(m, root)| root.map(|root| (*m, root)))
+        .collect();
+    let (mut here, mut flights, mut arrivals) = (w, Vec::new(), Vec::new());
+    for (step, (m, goal)) in goals.iter().copied().enumerate() {
+        let takes = if step % 2 == 0 {
+            Takes::Return
+        } else {
+            Takes::Click
+        };
+        let went = qa.goes_for(here, goal, total, takes);
+        let comes = qa.until(COMES, move |app| {
+            called(app, here).is_none() && app.windows.order()[0] == m
+        });
+        arrivals.push(went.taken.elapsed());
+        flights.push(went.flew);
+        let same = qa.ask(|app, _| (shown(app), roots(app))) == before;
+        qa.check(
+            format!(
+                "way {}: called from window {here}, the drum of Draken rests with Draken in front and each of the {total} terminals once behind it; {goal} is taken with {}, and window {m}, which displays it, comes to the front: none is hidden and none trades",
+                step + 1,
+                takes.name()
+            ),
+            went.whole && went.turned && comes && same,
+            (went.whole, went.turned, comes, same, qa.front()),
+        );
+        qa.types(
+            &format!("window {m}: and typing goes to it"),
+            m,
+            qa.top(m),
+            &format!("way{}", step + 1),
+        );
+        here = m;
+    }
+    let late: Vec<&Duration> = arrivals.iter().filter(|took| **took > ARRIVES).collect();
+    qa.check(
+        format!(
+            "on each of the {} ways the goal is in front within {} ms of the take",
+            goals.len(),
+            ARRIVES.as_millis()
+        ),
+        late.is_empty() && !goals.is_empty(),
+        &late,
+    );
+    println!(
+        "note  on {} ways, from the call to the drum at rest: {} ms in the middle and {} ms at most; from the take to the goal in front: {} ms in the middle and {} ms at most",
+        goals.len(),
+        middle(&mut flights),
+        most(&flights),
+        middle(&mut arrivals),
+        most(&arrivals)
+    );
+    here
+}
+
+/// The one in the middle of some times, in milliseconds.
+fn middle(all: &mut [Duration]) -> u128 {
+    all.sort_unstable();
+    all.get(all.len() / 2).map_or(0, Duration::as_millis)
+}
+
+/// The longest of some times, in milliseconds.
+fn most(all: &[Duration]) -> u128 {
+    all.iter().max().map_or(0, Duration::as_millis)
+}
+
+/// Two terminals are hidden on the way, one after the other: each comes back from the drum in a window of its own where
+/// it stood, and the way goes on from there. Answers the window where the ways end.
+fn ways_to_hidden(qa: &mut Qa, here: usize) -> usize {
+    // Only a window with one main terminal goes when that one is hidden.
+    let alone: Vec<usize> = qa.ask(move |app, _| {
+        let all = app.windows.order().into_iter();
+        let one = |w: &usize| app.windows.desk(*w).unwrap().roots().count() == 1;
+        let mut all: Vec<usize> = all.filter(|w| *w != here).filter(one).collect();
+        all.sort_unstable();
+        all
+    });
+    let (Some(first), Some(last)) = (alone.first().copied(), alone.last().copied()) else {
+        println!("skip  the ways to hidden terminals: no window has one main terminal alone");
+        return here;
+    };
+    let here = way_to_hidden(qa, first, Takes::Return);
+    if last == first {
+        return here;
+    }
+    way_to_hidden(qa, last, Takes::Click)
+}
+
+/// The terminal of a window is hidden, the drum is called from the window that has the keys then, and the hidden one is
+/// taken. Answers the window that displays it after that.
+fn way_to_hidden(qa: &mut Qa, n: usize, takes: Takes) -> usize {
+    let main = qa.root(n);
+    let before = qa.ask(move |app, _| {
+        (
+            (shown(app), roots(app)),
+            clusters::root_on_screen(app, n),
+            clusters::stand(app, n),
+            app.windows.desk(n).unwrap().numbers().len(),
+        )
+    });
+    qa.bring(n);
+    qa.keys(&[('M', "M")], CMD);
+    let hidden = qa.until(COMES, move |app| {
+        !app.shown.contains_key(&n) && shows(app, main).is_none()
+    });
+    nap(2 * WATCHED);
+    let from = qa.front();
+    let went = qa.goes_for(from, main, before.0.1.len(), takes);
+    let comes = qa.until(COMES, move |app| {
+        called(app, from).is_none() && shows(app, main).is_some()
+    });
+    let m = qa.ask(move |app, _| shows(app, main)).unwrap_or(n);
+    let ready = comes && qa.ready(m, before.3);
+    // The window opens beside the one in front and is put where the terminal stood in the turn after it.
+    let was = before.1;
+    let arrives = qa.until(COMES, move |app| {
+        let at = clusters::root_on_screen(app, m);
+        (0..2).all(|i| (at[i] - was[i]).abs() < 2.0) && app.windows.desk(m).unwrap().settled()
+    });
+    nap(2 * WATCHED);
+    let now = qa.ask(move |app, _| {
+        // Its window may have another number than it had.
+        let mut all = (shown(app), roots(app));
+        all.0
+            .iter_mut()
+            .filter(|one| one.0 == m)
+            .for_each(|one| one.0 = n);
+        all.0.sort_unstable();
+        (all, clusters::stand(app, m))
+    });
+    qa.check(
+        format!(
+            "way to a hidden one: {main} of window {n} is hidden with Cmd-Shift-M, the drum of Draken is called from window {from} and has it too, and taken with {} it is displayed in a window of its own where it stood, as it was, and no other is hidden",
+            takes.name()
+        ),
+        hidden && went.whole && went.turned && ready && arrives && now.0 == before.0 && now.1 == before.2 && qa.front() == m,
+        (hidden, went.whole, went.turned, ready, arrives, qa.front(), now.0 == before.0, now.1 == before.2),
+    );
+    qa.types(
+        &format!("window {m}: and typing goes to it"),
+        m,
+        qa.top(m),
+        &format!("wayhidden{main}"),
+    );
+    m
+}
+
+/// Called and left with Esc, the keys are where they were. And the terminal that has the keys can be taken too: the
+/// drum closes, and nothing else changes.
+fn stays(qa: &mut Qa, here: usize) {
+    let before = qa.ask(|app, _| (shown(app), roots(app)));
+    let (own, top) = (qa.root(here), qa.top(here));
+    let rests = qa.calls(here);
+    for _ in 0..3 {
+        qa.keys(&[DOWN], NONE);
+        nap(WATCHED);
+    }
+    let gone = qa.leaves(here);
+    let same = qa.ask(|app, _| (shown(app), roots(app))) == before;
+    let keeps = qa.front() == here && qa.top(here) == top;
+    qa.check(
+        format!("window {here}: the drum of Draken is called, turned three times and left with Esc: all is as it was"),
+        rests && gone && same && keeps,
+        (rests, gone, same, keeps),
+    );
+    qa.types(
+        &format!("window {here}: and typing goes to {top}, which had the keys"),
+        here,
+        top,
+        "wayback",
+    );
+    let went = qa.goes_for(here, own, before.1.len(), Takes::Return);
+    let closes = qa.until(COMES, move |app| called(app, here).is_none());
+    let same = qa.ask(|app, _| (shown(app), roots(app))) == before;
+    let keeps = qa.front() == here && qa.top(here) == top;
+    qa.check(
+        format!("window {here}: called again, {own} is taken, which this window displays: the drum closes, and nothing else changes"),
+        went.whole && went.turned && closes && same && keeps,
+        (went.whole, went.turned, closes, same, keeps),
+    );
+    qa.types(
+        &format!("window {here}: and typing goes to {top} still"),
+        here,
+        top,
+        "wayown",
+    );
+}
+
+impl Qa {
+    /// Calls the drum of Draken from a window, turns it to a terminal and takes that one.
+    fn goes_for(&self, here: usize, goal: u8, total: usize, takes: Takes) -> Went {
+        self.bring(here);
+        let began = Instant::now();
+        self.keys(&[('D', "D")], CMD);
+        self.lets_go(here);
+        let rests = self.until(FLOWN, move |app| {
+            called(app, here).is_some_and(|drum| !drum.flies)
+        });
+        let flew = began.elapsed();
+        let want = Called {
+            count: total + 1,
+            chosen: Some(Shows::Front),
+            flies: false,
+        };
+        let whole = rests && self.ask(move |app, _| called(app, here)) == Some(want);
+        let turned = self.turns_to(here, Shows::Terminal(goal));
+        nap(2 * WATCHED);
+        let taken = Instant::now();
+        match takes {
+            Takes::Return => self.keys(&[RETURN], NONE),
+            Takes::Click => {
+                self.click_picture(here, goal);
+            }
+        }
+        Went {
+            whole,
+            turned,
+            flew,
+            taken,
+        }
     }
 }
