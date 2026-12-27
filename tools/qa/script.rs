@@ -1160,6 +1160,9 @@ fn still_work(qa: &mut Qa) {
             } else if qa.top(w) != t {
                 // Its number is one of the list of all windows, and no key may have it: the drum brings it.
                 let now = qa.root(w);
+                // The drum may have brought the one before a moment ago: the wheel rests first. A turn inside the rest
+                // opens no drum and begins the rest anew, and so none of these turns would open one.
+                nap(clusters::RESTS);
                 let rolled = qa.roll_to(w, now, t);
                 let middle = qa.chosen(w);
                 qa.release(w);

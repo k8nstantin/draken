@@ -479,6 +479,7 @@ pub fn all(qa: &mut Qa) {
     new_terminal(qa, w);
     hidden_comes(qa, w);
     center(qa, w);
+    super::clusters::wheel_rests(qa);
 }
 
 /// Cmd-Shift-D: it flies in, rests in the middle of the screen, and has every terminal behind its front.

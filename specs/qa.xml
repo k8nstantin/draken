@@ -162,4 +162,10 @@
     <part id="center-deaf">The copy hears only the mouse of the script. A wheel or a gesture of the operator has no number to tell it by, and the Mac throws when it is asked for one: on 2026-12-27 the copy ended with an abort when the operator turned the wheel over one of its windows. Now only an event of the mouse is asked for its number, and a real wheel does not reach the copy at all. A click of the operator on a window of the copy still makes it the active app, and the run says so at its end.</part>
     <part id="center-time">A whole run with full screen takes about 16 minutes now, 15 of them in the windows, with 16 windows and some 160 terminals, and it starts some 210 programs. On 2026-12-27 it made 1956 checks.</part>
   </added>
+  <added issue="32" day="2026-12-27" feature="The wheel that has to rest after a drum closed: the cause of the two checks that failed at the end of whole runs">
+    <part id="rest-cause">At the end of a whole run window 1 displays the second of its two terminals. The script rolled the drum to the first, typed into it, and rolled to the second at once. After a drum closed Draken takes no turn of the wheel until the wheel rested 200 ms, and each turn inside the rest begins the rest anew: a wheel goes on turning by itself, and the text would run away under the mouse. When the typing took less than that, none of the 40 turns of the script, 140 ms apart, opened a drum. That is the script's fault, in 3 of 6 whole runs. The rule of Draken is meant, and tests/whole/drum.rs holds it.</part>
+    <part id="rest-turns-on">In a window with two terminals the drum is rolled to the other one with Cmd and the wheel, and Cmd is let go: it is taken. At once the wheel turns on with Cmd, 10 times with 100 ms between two. After each turn no drum is open, and the terminal stays. This is the failure, made at will.</part>
+    <part id="rest-rested">Then the wheel rests 250 ms, and the same turn opens the drum: the first terminal is rolled to and comes back.</part>
+    <part id="rest-end">The check at the end lets the wheel rest 250 ms before it rolls the drum, as every other roll of the script does.</part>
+  </added>
 </qa>

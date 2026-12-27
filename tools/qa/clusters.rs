@@ -44,7 +44,7 @@ const PICTURE_TAKES: u64 = 140;
 /// So long each step stays on the screen, in milliseconds: somebody watches.
 pub const WATCHED: u64 = 250;
 /// The wheel has to rest so long before it scrolls again, in milliseconds.
-const RESTS: u64 = 250;
+pub(super) const RESTS: u64 = 250;
 
 const fn at(across: i32, down: i32) -> At {
     At { across, down }
@@ -1193,4 +1193,71 @@ impl Qa {
             app.window_event(events, window, WindowEvent::ModifiersChanged(held.into()));
         });
     }
+}
+
+// ---- the wheel that has to rest after a drum closed: appended on 2026-12-27
+
+/// So often the wheel turns on without a rest, and so many milliseconds lie between two turns: less than the rest that
+/// Draken asks for, as with a wheel that goes on turning by itself.
+const TURNS_ON: usize = 10;
+const TURN_ON_TAKES: u64 = 100;
+
+/// After a drum closed, a wheel that turns on opens none, with Cmd or without: the push that is left in a wheel shall not
+/// roll the terminals once more. Each turn inside the rest begins the rest anew. After a rest the same turn opens the drum.
+/// This is what failed at the end of whole runs: the script rolled to one terminal, typed, and rolled to the next at once.
+pub(super) fn wheel_rests(qa: &mut Qa) {
+    let found = qa.ask(|app, _| {
+        let mut all = app.windows.order().into_iter();
+        all.find(|w| {
+            let desk = app.windows.desk(*w).unwrap();
+            desk.roots().count() > 1 && desk.shows_root().is_some()
+        })
+    });
+    let Some(w) = found else {
+        return qa.check(
+            "a window has two terminals for the wheel that has to rest",
+            false,
+            (),
+        );
+    };
+    qa.bring(w);
+    let own = qa.root(w);
+    let other = qa.ask(move |app, _| {
+        let mut all = app.windows.desk(w).unwrap().roots();
+        all.find(|one| *one != own).unwrap()
+    });
+    let taken = move |app: &mut App, wanted: u8| {
+        let desk = app.windows.desk(w).unwrap();
+        desk.drum().is_none() && desk.shows_root() == Some(wanted)
+    };
+    qa.lets_go(w);
+    nap(RESTS);
+    let rolled = qa.roll_to(w, own, other);
+    qa.release(w);
+    let comes = qa.until(COMES, move |app| taken(app, other));
+    // No rest: the wheel turns on with Cmd, as the script did at the end of a whole run.
+    let middle = qa.center(w, other);
+    let mut opened = Vec::new();
+    for _ in 0..TURNS_ON {
+        qa.wheel(w, middle, [0.0, -PICTURE], CMD);
+        nap(TURN_ON_TAKES);
+        opened.push(qa.ask(move |app, _| app.windows.desk(w).unwrap().drum().is_some()));
+    }
+    qa.release(w);
+    let stays = qa.ask(move |app, _| taken(app, other));
+    qa.check(
+        format!("window {w}: {other} is taken from the drum, and a wheel that turns on with Cmd at once, {TURNS_ON} times with {TURN_ON_TAKES} ms between two, opens no drum: {other} stays"),
+        rolled && comes && opened.iter().all(|open| !open) && stays,
+        (rolled, comes, &opened, stays),
+    );
+    nap(RESTS);
+    let back = qa.roll_to(w, other, own);
+    qa.release(w);
+    let returns = qa.until(COMES, move |app| taken(app, own));
+    qa.check(
+        format!("window {w}: after a rest of {RESTS} ms the same turn opens the drum, and {own} comes back"),
+        back && returns,
+        (back, returns),
+    );
+    nap(RESTS);
 }
