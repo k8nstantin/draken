@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use draken::desk::Order;
-use draken::grab::Pull;
+use draken::grab::{LEAST, Pull};
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
 use draken::outside::{Grain, Select};
@@ -33,7 +33,7 @@ fn up(table: &mut Table) {
 fn held(table: &mut Table) -> Vec<Order> {
     table.turn();
     let orders = std::mem::take(&mut table.orders);
-    let of_it = |order: &Order| matches!(order, Order::Grab(_) | Order::LetGo | Order::Drag);
+    let of_it = |order: &Order| matches!(order, Order::Grab(..) | Order::LetGo | Order::Drag);
     orders.into_iter().filter(of_it).collect()
 }
 
@@ -51,7 +51,7 @@ fn takes_the_mouse(table: &mut Table) {
     table.pass(Duration::from_millis(100)); // constant: some frames
 }
 
-const MOVE: Order = Order::Grab(Pull::WHOLE);
+const MOVE: Order = Order::Grab(Pull::WHOLE, LEAST);
 
 #[test]
 fn a_mouse_that_rests_takes_the_window_and_lets_go_with_the_button() {
@@ -97,18 +97,20 @@ fn held_anywhere_it_moves_near_a_border_too() {
         if split {
             table.split();
         }
+        // Two places of ten columns need 248 points.
+        let least = [if split { 248.0 } else { 240.0 }, 120.0];
+        let wanted = Order::Grab(Pull::WHOLE, least);
         for at in [
             [1.0, 300.0],
             [39.0, 67.0],
             [400.0, 67.0],
             [785.0, 300.0],
-            [400.0, 519.0],
-            [785.0, 481.0],
+            [400.0, 531.0],
+            [785.0, 493.0],
         ] {
-            // The line between two splits lies at 412, and 400 is a cell beside it.
             down(&mut table, at, Mods::NONE);
             table.pass(LONG);
-            assert_eq!(held(&mut table), [MOVE], "{at:?} {split}");
+            assert_eq!(held(&mut table), [wanted], "{at:?} {split}");
             up(&mut table);
             assert_eq!(held(&mut table), [Order::LetGo]);
         }
@@ -157,7 +159,7 @@ fn a_program_with_the_mouse_hears_of_a_click_and_a_drag_but_not_of_a_grab() {
     takes_the_mouse(&mut table);
     table.sent(0);
     // The cell in column 3 and row 5, counted from 1.
-    let at = [12.0 + 25.0, 28.0 + 90.0];
+    let at = [12.0 + 25.0, 40.0 + 90.0];
     down(&mut table, at, Mods::NONE);
     table.pass(SHORT);
     assert_eq!(table.sent(0), "", "it may still become a grab");
@@ -261,19 +263,22 @@ fn the_setting_says_how_long() {
 }
 
 #[test]
-fn the_strip_the_line_and_an_open_menu_keep_their_press() {
+fn the_bar_and_an_open_menu_keep_their_press_and_no_line_is_pulled() {
     let mut table = Table::new("");
     table.split();
     down(&mut table, [300.0, 10.0], Mods::NONE);
     table.pass(LONG);
     assert_eq!(held(&mut table), [Order::Drag], "the strip");
     up(&mut table);
-    down(&mut table, [412.0, 300.0], Mods::NONE);
+    let before = table.places();
+    down(&mut table, [824.0, 300.0], Mods::NONE);
     table.pass(LONG);
-    table.point([500.0, 300.0]);
+    table.point([900.0, 300.0]);
     up(&mut table);
-    assert_eq!(held(&mut table), [], "the line between two splits");
-    assert_eq!(table.places()[0][2], 500.0);
+    let whole = Order::Grab(Pull::WHOLE, [248.0, 120.0]);
+    let wanted = [whole, Order::LetGo];
+    assert_eq!(held(&mut table), wanted, "between two splits as anywhere");
+    assert_eq!(table.places(), before);
     table.right_click(MIDDLE);
     down(&mut table, [30.0, 500.0], Mods::NONE);
     table.pass(LONG);
@@ -285,7 +290,7 @@ fn a_menu_that_opens_meanwhile_leaves_the_window_where_it_is() {
     let mut table = Table::new("");
     takes_the_mouse(&mut table);
     table.sent(0);
-    down(&mut table, [37.0, 118.0], Mods::NONE);
+    down(&mut table, [37.0, 130.0], Mods::NONE);
     let now = table.now;
     table.desk.mouse_pressed(Button::Right, Mods::NONE, now);
     assert_eq!(table.sent(0), "\x1b[<0;3;5M", "the left one came first");
@@ -318,7 +323,7 @@ fn of_two_windows_the_one_that_was_held_moves_and_no_other_comes_to_the_front() 
     several.show(0, &["", "", "", "a word that shows through"]);
     several.orders.clear();
     // On a letter of the window behind.
-    let at = [12.0 + 35.0, 28.0 + 70.0];
+    let at = [12.0 + 35.0, 40.0 + 70.0];
     for (time, wanted) in [
         (LONG, vec![(2, MOVE), (2, Order::LetGo)]),
         (SHORT, vec![(1, Order::Front)]),

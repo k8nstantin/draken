@@ -24,6 +24,9 @@ use super::chip::Chip;
 /// The largest screen here: 5120 x 2880, where 14 pt gives about 300 x 85 cells.
 pub const SCREEN: [u32; 2] = [5120, 2880];
 
+/// Pixels of a point.
+const SCALE: f32 = 2.0;
+
 /// When each frame was handed over.
 pub type Handed = Rc<RefCell<Vec<Instant>>>;
 
@@ -34,6 +37,8 @@ pub type Work = Rc<RefCell<Option<Vec<Duration>>>>;
 /// would never fall between the work of other programs.
 const AGAIN: u32 = 5;
 
+/// A chip that is watched: what is painted on it, when, and how long that takes it.
+#[derive(Clone)]
 struct Watched {
     chip: Rc<RefCell<Chip>>,
     handed: Handed,
@@ -75,6 +80,11 @@ pub struct Live {
     pub chip: Rc<RefCell<Chip>>,
     pub handed: Handed,
     pub work: Work,
+    /// The same of the window over the screen, for the drum.
+    pub over_handed: Handed,
+    pub over_work: Work,
+    over: Option<Rc<RefCell<Chip>>>,
+    window: [u32; 2],
     fonts: Box<dyn Fonts>,
     woken: Rc<Receiver<()>>,
     folder: Rc<Folder>,
@@ -92,6 +102,11 @@ impl Drop for Folder {
 impl Live {
     /// A desk whose terminals all run this script, never the operator's own shell or files.
     pub fn new(name: &str, script: &str, settings: &str) -> Self {
+        Self::sized(name, script, settings, SCREEN)
+    }
+
+    /// The same in a window of this size in pixels.
+    pub fn sized(name: &str, script: &str, settings: &str, window: [u32; 2]) -> Self {
         let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("{name}-{}", std::process::id()));
         let places = Places::under(folder.clone());
@@ -141,7 +156,11 @@ impl Live {
         let fonts = Box::new(MacFonts::find());
         let mut live = Self {
             desk,
-            chip: Rc::new(RefCell::new(Chip::new(SCREEN))),
+            chip: Rc::new(RefCell::new(Chip::new(window))),
+            over_handed: Handed::default(),
+            over_work: Work::default(),
+            over: None,
+            window,
             fonts: fonts.another(),
             handed: Handed::default(),
             work: Work::default(),
@@ -156,7 +175,11 @@ impl Live {
     pub fn another(&self) -> Self {
         let mut live = Self {
             desk: self.desk.another(None, Instant::now()),
-            chip: Rc::new(RefCell::new(Chip::new(SCREEN))),
+            chip: Rc::new(RefCell::new(Chip::new(self.window))),
+            over_handed: Handed::default(),
+            over_work: Work::default(),
+            over: None,
+            window: self.window,
             fonts: self.fonts.another(),
             handed: Handed::default(),
             work: Work::default(),
@@ -173,9 +196,13 @@ impl Live {
             handed: Rc::clone(&self.handed),
             work: Rc::clone(&self.work),
         };
-        let size = SCREEN.map(|side| draken::units::measure(side as usize));
+        let points = |side: u32| draken::units::measure(side as usize) / SCALE;
+        let [wide, high] = SCREEN.map(points);
+        self.desk.stands_on([0.0, 0.0, wide, high]);
+        self.desk.moved([0.0, 0.0]);
+        let size = self.window.map(|side| points(side) * SCALE);
         self.desk
-            .take_canvas(Box::new(canvas), size, 2.0, Instant::now());
+            .take_canvas(Box::new(canvas), size, SCALE, Instant::now());
         self.desk.take_fonts(fonts, Instant::now());
     }
 
@@ -196,13 +223,41 @@ impl Live {
         if self.woken.recv_timeout(wait).is_err() {}
         let start = Instant::now();
         self.desk.turn(start);
-        drop(self.desk.take_orders());
+        for order in self.desk.take_orders() {
+            if let Order::Frame(frame) = order {
+                self.desk.framed(frame, Instant::now());
+            } else if let Order::Over(Some([_, _, wide, high])) = order {
+                self.stand_over([wide, high]);
+            }
+        }
         start.elapsed()
+    }
+
+    /// The window over the screen is there, with this size in points.
+    fn stand_over(&mut self, size: [f32; 2]) {
+        if self.over.is_none() {
+            let chip = Rc::new(RefCell::new(Chip::new([1, 1])));
+            self.over = Some(Rc::clone(&chip));
+            self.desk.take_over(Box::new(Watched {
+                chip,
+                handed: Rc::clone(&self.over_handed),
+                work: Rc::clone(&self.over_work),
+            }));
+        }
+        let size = size.map(|side| side * SCALE);
+        self.desk.over_framed(size, Instant::now());
+    }
+
+    /// Waits until the chip is done with the window over the screen.
+    pub fn wait_over(&self) {
+        if let Some(chip) = &self.over {
+            chip.borrow().wait();
+        }
     }
 
     /// Turns until this is so.
     pub fn run_until(&mut self, what: &str, so: impl Fn(&Self) -> bool) {
-        let end = Instant::now() + Duration::from_secs(60); // constant: far above every budget
+        let end = Instant::now() + Duration::from_secs(20); // constant: far above every budget
         while !so(self) {
             assert!(
                 Instant::now() < end,

@@ -13,7 +13,7 @@ use draken::stock::Stock;
 use draken::store::Fonts;
 use draken::theme::Colour;
 
-use super::support::page::{LAYOUT, PRINT};
+use super::support::page::{LAYOUT, PRINT, room, site};
 use super::support::table::{Blocks, Table};
 use super::support::text::screen;
 
@@ -58,7 +58,8 @@ impl Prompts {
             time: self.time,
             views: vec![View {
                 number: 1,
-                room: LAYOUT.whole(PRINT.cell),
+                room: room(),
+                site: site(),
                 print: PRINT,
                 calls: false,
                 screen: &shown,
@@ -91,6 +92,7 @@ impl Prompts {
             notice: None,
             sheets: &[],
             near: None,
+            calling: None,
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);
@@ -102,7 +104,7 @@ impl Prompts {
     /// The letters in the cells of the arrows in this row, of this paint: where the rain is off, only a sign is
     /// painted as rain.
     fn letters(&self, row: usize, paint: Paint) -> Vec<Quad> {
-        let grid = LAYOUT.whole(PRINT.cell).grid;
+        let grid = room().grid;
         let ([left, top], [right, _]) = (grid.at(8, row), grid.at(11, row));
         self.frame()
             .quads

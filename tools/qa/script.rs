@@ -22,16 +22,27 @@ use objc2_app_kit::{
     NSEventType as Kind, NSScreen, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSPoint, NSProcessInfo, NSString};
+use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::keyboard::ModifiersState;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
 use super::{App, News};
 use crate::desk::Showing;
+use crate::lights::Light;
 use crate::mouse::Asked;
 use crate::pace::Seen;
 use crate::terminal::Life;
+
+#[path = "clusters.rs"]
+mod clusters;
+#[path = "features.rs"]
+mod features;
+
+pub use clusters::{has_keys, in_front};
 
 /// Something done on the thread of the windows.
 pub type Work = Box<dyn FnOnce(&mut App, &ActiveEventLoop) + Send>;
@@ -123,6 +134,10 @@ pub fn start(proxy: EventLoopProxy<News>) {
 fn all_parts(qa: &mut Qa) {
     let real = real_mouse();
     qa.wait("the first window", |app| app.shown.contains_key(&1));
+    if let Ok(which) = std::env::var("QA_ONLY") {
+        clusters::alone(qa, &which);
+        return end(qa);
+    }
     open_all(qa);
     click_splits(qa);
     click_through(qa);
@@ -143,6 +158,8 @@ fn all_parts(qa: &mut Qa) {
     save(qa);
     other_screen(qa);
     dropping(qa);
+    clusters::all(qa);
+    features::all(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);
@@ -181,9 +198,13 @@ fn open_all(qa: &mut Qa) {
             (screen[1] - 464.0).min(620.0),
         ];
         let up = 24.0 * (WINDOWS - w) as f64;
-        qa.place(w, ([40.0 + 20.0 * w as f64, 60.0 + up], size));
+        let place = [40.0 + 20.0 * w as f64, 60.0 + up];
+        qa.place(w, (place, size));
         for split in 1..=w {
             if split > 1 {
+                // A split is as large as its terminal and makes the window wider: so all of them end in this size.
+                let part = (split - 1) as f64 / split as f64;
+                qa.place(w, (place, [(size[0] * part).max(240.0), size[1]]));
                 qa.command('d');
                 let opens = qa.ready(w, split) && usize::from(qa.top(w)) == split;
                 qa.check(
@@ -191,6 +212,7 @@ fn open_all(qa: &mut Qa) {
                     opens,
                     qa.top(w),
                 );
+                qa.place(w, (place, size));
             }
             let t = qa.top(w);
             // run.py looks for this one in the saved files.
@@ -432,11 +454,13 @@ fn smallest(qa: &mut Qa) {
     let held = qa.takes(w, [size[0] - ON_EDGE, size[1] - IN_CORNER]);
     qa.drag(w, [-2000.0, -1200.0], NONE);
     let now = qa.outline(w);
-    let stops = held && near(now, (place, [240.0, 120.0]));
+    // Each of its places keeps a few columns and rows.
+    let least = qa.ask(move |app, _| app.windows.desk(w).unwrap().least());
+    let stops = held && near(now, (place, least)) && least[0] >= 240.0 && least[1] >= 120.0;
     qa.check(
-        "pulled far too small, a window stops at 240 x 120 and its left top stays",
+        "pulled far too small, a window stops at its least size and its left top stays",
         stops,
-        (held, now),
+        (held, now, least),
     );
     qa.drag(w, [2000.0, 1200.0], NONE);
     qa.up(w, NONE);
@@ -544,7 +568,7 @@ fn pointers(qa: &mut Qa, w: usize, high: f64) -> Vec<(String, bool, [&'static st
     all
 }
 
-/// What the edge takes from the Mac and what it leaves to it, and the line between two splits.
+/// What the edge takes from the Mac and what it leaves to it, and that the line between two splits is no edge.
 fn edge(qa: &mut Qa) {
     let w = 3;
     qa.bring(w);
@@ -586,28 +610,22 @@ fn edge(qa: &mut Qa) {
         held && near(now, want),
         (held, now, want),
     );
-    let share = move |app: &App| f64::from(app.windows.desk(w).unwrap().parts().row()[0].share);
-    let line = qa.ask(move |app, _| share(app)) * size[0];
-    for (from, by) in [(6.0, 60.0), (-6.0, -60.0)] {
-        let line = qa.ask(move |app, _| share(app)) * size[0];
-        qa.down(w, [line + from, size[1] * 0.5], NONE);
-        qa.drag(w, [by, 0.0], NONE);
+    // Splits are equally large now, so the line between two of them is no edge.
+    let columns = qa.columns(w);
+    for beside in [6.0, -6.0] {
+        let line = qa.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            let [left, _, wide, _] = desk.room(row(app, w)[0]).unwrap().place;
+            f64::from((left + wide) / desk.layout().scale)
+        });
+        let held = qa.takes(w, [line + beside, size[1] * 0.5]);
         qa.up(w, NONE);
-        let after = qa.ask(move |app, _| share(app)) * size[0];
         qa.check(
-            format!(
-                "taken {from} points beside it, the line between two splits goes along by {by}"
-            ),
-            (after - line - from - by).abs() < 2.0,
-            (line, after),
+            format!("a press {beside} points beside the line between two splits pulls nothing"),
+            !held && near(qa.outline(w), now) && qa.columns(w) == columns,
+            (held, qa.outline(w), qa.columns(w)),
         );
     }
-    let (after, stays) = (qa.ask(move |app, _| share(app)) * size[0], qa.outline(w));
-    qa.check(
-        "and the window stays, with the line where it was",
-        near(stays, now) && (after - line).abs() < 2.0,
-        (stays, line, after),
-    );
 }
 
 /// Changes the width of the edge in the settings file of the run.
@@ -665,30 +683,25 @@ fn edge_setting(qa: &mut Qa) {
     }
 }
 
-/// The red and the yellow button of the Mac. The green one fills the screen: that is tried with the full screen.
+/// The red and the yellow button, which Draken draws itself in the bar of the main one. The green one fills the screen:
+/// that is tried with the full screen.
 fn mac_buttons(qa: &mut Qa) {
     let w = 2;
     qa.bring(w);
     let before = qa.outline(w);
-    let lights = qa.ask(move |app, _| {
+    let hidden = qa.ask(move |app, _| {
         let window = of_mac(&app.shown[&w].window);
         [0, 1, 2].map(|which| {
-            let button = window.standardWindowButton(NSWindowButton(which)).unwrap();
-            let place = button.convertRect_toView(button.bounds(), None);
-            let top = window.frame().size.height - place.origin.y - place.size.height;
-            [place.origin.x, top, place.size.width, place.size.height]
+            let button = window.standardWindowButton(NSWindowButton(which));
+            button.is_none_or(|button| button.isHidden())
         })
     });
-    // LIGHTS in src/layout.rs.
-    let free = lights
-        .iter()
-        .all(|[x, y, wide, high]| *x >= 6.0 && *y >= 5.0 && x + wide <= 62.0 && y + high <= 23.0);
     qa.check(
-        "the buttons of the Mac lie where Draken leaves them free",
-        free,
-        lights,
+        "the buttons of the Mac are hidden, for Draken has its own in the bar of the main one",
+        hidden == [true; 3],
+        hidden,
     );
-    qa.click_light(w, 0);
+    qa.click_light(w, Light::Close);
     let asks = qa.until(COMES, move |app| {
         let desk = app.windows.desk(w);
         desk.is_some_and(|desk| desk.question().is_some())
@@ -701,7 +714,7 @@ fn mac_buttons(qa: &mut Qa) {
     });
     qa.check("and Esc keeps the window", stays, ());
     let lies = move |app: &mut App| of_mac(&app.shown[&w].window).isMiniaturized();
-    qa.click_light(w, 1);
+    qa.click_light(w, Light::PutAway);
     let goes = qa.until(COMES, lies);
     qa.check(
         "a click on the yellow button sends the window to the Dock",
@@ -898,7 +911,7 @@ fn stack(qa: &mut Qa) {
     for t in 1..=3u8 {
         qa.command((b'0' + t) as char);
         let comes = qa.until(COMES, move |app| {
-            app.windows.desk(w).unwrap().order()[0] == t
+            app.windows.desk(w).unwrap().current() == Some(t)
         });
         qa.check(format!("Cmd-{t} selects terminal {t}"), comes, qa.top(w));
         qa.types(
@@ -915,9 +928,9 @@ fn stack(qa: &mut Qa) {
     qa.check("Cmd-W asks whether the text is saved", asks, ());
     qa.keys(&[('n', "n")], NONE);
     let closes = qa.until(COMES, move |app| {
-        app.windows.desk(w).unwrap().order().len() == 2
+        app.windows.desk(w).unwrap().numbers().len() == 2
     });
-    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers());
     qa.check(
         "n closes that terminal alone",
         closes && !left.contains(&3),
@@ -1066,7 +1079,7 @@ fn full_screen(qa: &mut Qa) {
         back && near(now, before),
         now,
     );
-    qa.click_light(w, 2);
+    qa.click_light(w, Light::Fill);
     let goes = qa.until(COMES, fills);
     nap(1500);
     let seen = qa.ask(move |app, _| {
@@ -1102,7 +1115,7 @@ fn still_work(qa: &mut Qa) {
     for w in 1..=WINDOWS {
         qa.bring(w);
         let split = qa.row(w).len() > 1;
-        let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().to_vec());
+        let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers());
         for t in all {
             qa.bring(w); // one click that went wrong stays one
             if split {
@@ -1111,7 +1124,7 @@ fn still_work(qa: &mut Qa) {
             } else {
                 qa.command((b'0' + t) as char);
                 qa.until(COMES, move |app| {
-                    app.windows.desk(w).unwrap().order()[0] == t
+                    app.windows.desk(w).unwrap().current() == Some(t)
                 });
             }
             qa.types(
@@ -1255,8 +1268,13 @@ impl Qa {
 
     /// Drops files on the middle of a split. No event tells the window of the mouse before, as in a real drop.
     fn drops_on(&mut self, w: usize, split: usize, paths: &[String]) -> bool {
-        let (middle, paths) = (self.middle_of(w, split), paths.to_vec());
-        self.go(w, middle);
+        self.drops_at(w, self.middle_of(w, split), paths)
+    }
+
+    /// The same at a place of the window, in points.
+    fn drops_at(&mut self, w: usize, place: Point, paths: &[String]) -> bool {
+        let paths = paths.to_vec();
+        self.go(w, place);
         let at = self.at;
         self.ask(move |app, _| {
             *MOUSE.lock().unwrap() = Some(at);
@@ -1339,9 +1357,9 @@ fn drop_everywhere(qa: &mut Qa) {
         let elsewhere = qa.ask(move |app, _| {
             let mut all = Vec::new();
             for n in app.windows.order() {
-                for u in app.windows.desk(n).unwrap().order() {
-                    if (n, *u) != (w, t) && has_line(app, n, *u, want) {
-                        all.push((n, *u));
+                for u in app.windows.desk(n).unwrap().numbers() {
+                    if (n, u) != (w, t) && has_line(app, n, u, want) {
+                        all.push((n, u));
                     }
                 }
             }
@@ -1527,7 +1545,7 @@ fn drop_covered(qa: &mut Qa) {
 fn drop_ended(qa: &mut Qa) {
     let w = 1;
     qa.bring(w);
-    let before = qa.ask(move |app, _| app.windows.desk(w).unwrap().order().len());
+    let before = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers().len());
     qa.command('t');
     qa.ready(w, before + 1);
     let t = qa.top(w);
@@ -1558,7 +1576,7 @@ fn drop_ended(qa: &mut Qa) {
     qa.until(COMES, move |app| asks(app, w));
     qa.keys(&[('n', "n")], NONE);
     let closes = qa.until(COMES, move |app| {
-        app.windows.desk(w).unwrap().order().len() == before
+        app.windows.desk(w).unwrap().numbers().len() == before
     });
     qa.check("n closes it again", closes, ());
 }
@@ -1763,10 +1781,10 @@ impl Qa {
     }
 
     fn top(&self, w: usize) -> u8 {
-        self.ask(move |app, _| app.windows.desk(w).unwrap().order()[0])
+        self.ask(move |app, _| app.windows.desk(w).unwrap().current().unwrap())
     }
 
-    /// The terminals that stand side by side; without splits that is the selected one.
+    /// The terminals that are seen in the cluster in front, row by row from the left.
     fn row(&self, w: usize) -> Vec<u8> {
         self.ask(move |app, _| row(app, w))
     }
@@ -1776,7 +1794,7 @@ impl Qa {
             app.windows
                 .order()
                 .iter()
-                .map(|w| app.windows.desk(*w).unwrap().order().len())
+                .map(|w| app.windows.desk(*w).unwrap().numbers().len())
                 .sum()
         })
     }
@@ -1839,11 +1857,11 @@ impl Qa {
             let Some(desk) = app.windows.desk(w) else {
                 return false;
             };
-            let Some(&top) = desk.order().first() else {
+            let Some(top) = desk.current() else {
                 return false;
             };
             desk.settled()
-                && desk.order().len() == count
+                && desk.numbers().len() == count
                 && desk
                     .terminal(top)
                     .is_some_and(|one| one.screen.cursor.is_some())
@@ -1873,7 +1891,7 @@ impl Qa {
         }
         self.ask(move |app, _| {
             raise(&app.shown[&w].window);
-            app.windows.seen(w, Seen::InFront, Instant::now());
+            in_front(app, w);
         });
         self.wait("a window that is brought to the front", move |app| {
             app.windows.order()[0] == w
@@ -2012,24 +2030,22 @@ impl Qa {
         self.held(w)
     }
 
-    /// Clicks a button of the Mac at the left top of a window: 0 is the red one, 1 the yellow, 2 the green.
-    fn click_light(&self, w: usize, which: usize) {
-        self.ask(move |app, _| {
-            let window = of_mac(&app.shown[&w].window);
-            let button = window.standardWindowButton(NSWindowButton(which)).unwrap();
-            let place = button.convertRect_toView(button.bounds(), None);
-            let middle = NSPoint::new(
-                place.origin.x + place.size.width / 2.0,
-                place.origin.y + place.size.height / 2.0,
-            );
-            // The Mac waits in the button until the mouse comes up, so both are there at once.
-            for kind in [Kind::LeftMouseDown, Kind::LeftMouseUp] {
-                let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
-                    kind, middle, NONE, NSProcessInfo::processInfo().systemUptime(), window.windowNumber(), None, BEARS, 1, 1.0,
-                );
-                this_app().postEvent_atStart(&event.unwrap(), false);
-            }
+    /// Clicks one of the three buttons in the bar of the main terminal.
+    fn click_light(&mut self, w: usize, which: Light) {
+        let spot = self.ask(move |app, _| {
+            let desk = app.windows.desk(w).unwrap();
+            let layout = desk.layout();
+            let root = desk.cluster().unwrap().root().unwrap();
+            let bar = layout.head(desk.room(root).unwrap().place);
+            let (middle, wide) = (bar[1] + bar[3] / 2.0, crate::lights::width(layout.scale));
+            let is_it = |x: &f32| crate::lights::at(bar, layout.scale, [*x, middle]) == Some(which);
+            let all: Vec<f32> = (0..wide as usize)
+                .map(|x| bar[0] + x as f32)
+                .filter(is_it)
+                .collect();
+            clusters::aimed(app, w, [all[all.len() / 2], middle])
         });
+        self.click(w, spot, NONE);
     }
 
     // The keys.
@@ -2074,12 +2090,8 @@ impl Qa {
         let elsewhere = self.ask(move |app, _| {
             let all = app.windows.order().into_iter();
             let all = all.flat_map(|n| {
-                app.windows
-                    .desk(n)
-                    .unwrap()
-                    .order()
-                    .iter()
-                    .map(move |u| (n, *u))
+                let all = app.windows.desk(n).unwrap().numbers();
+                all.into_iter().map(move |u| (n, u))
             });
             all.filter(|(n, u)| {
                 (*n, *u) != (w, t) && text(app, *n, *u).iter().any(|line| line == want)
@@ -2167,11 +2179,10 @@ fn outline(app: &App, w: usize) -> Outline {
 
 fn row(app: &App, w: usize) -> Vec<u8> {
     let desk = app.windows.desk(w).unwrap();
-    if desk.parts().split() {
-        desk.parts().row().iter().map(|part| part.number).collect()
-    } else {
-        vec![desk.order()[0]]
-    }
+    let cluster = desk.cluster().unwrap();
+    let mut all: Vec<_> = cluster.places().iter().collect();
+    all.sort_unstable_by_key(|place| (place.at.down, place.at.across));
+    all.into_iter().filter_map(|place| place.number()).collect()
 }
 
 fn text(app: &App, w: usize, t: u8) -> Vec<String> {
@@ -2235,6 +2246,12 @@ fn key_code(char: char) -> (u16, bool) {
     ];
     if char == '\u{1b}' {
         return (53, false);
+    }
+    if char == '\u{7f}' {
+        return (51, false);
+    }
+    if let Some((_, code)) = clusters::ARROWS.iter().find(|(arrow, _)| *arrow == char) {
+        return (*code, false);
     }
     for (plain, shifted, codes) in ROWS {
         for (row, shift) in [(plain, false), (shifted, true)] {

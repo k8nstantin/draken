@@ -18,6 +18,8 @@ impl Desk {
         let leaving = self.leaving.iter().map(|one| one.until);
         [
             self.frame_at(now),
+            self.over_at(now),
+            self.drum().and_then(crate::turn::Drum::takes_at),
             self.notice.as_ref().map(|(_, until)| *until),
             self.lanes.late_at(),
             self.due.check,

@@ -8,6 +8,7 @@ struct Finish {
     glitch: f32,
     glitch_seed: f32,
     scale: f32,
+    gaps: f32,
 }
 
 @group(0) @binding(0) var<uniform> finish: Finish;
@@ -91,6 +92,10 @@ fn last(in: Corner) -> @location(0) vec4f {
         let red = textureSampleLevel(picture, smooth_edges, at + vec2f(split, 0.0), 0.0);
         let blue = textureSampleLevel(picture, smooth_edges, at - vec2f(split, 0.0), 0.0);
         seen = vec4f(red.r, seen.g, blue.b, max(seen.a, max(red.a, blue.a)));
+    }
+    // Between the places of a cluster nothing is, no light of theirs either.
+    if (finish.gaps > 0.0 && seen.a <= 0.0) {
+        return vec4f(0.0);
     }
     if (finish.glow > 0.0) {
         let light = textureSampleLevel(blurred, smooth_edges, at, 0.0).rgb * finish.glow;

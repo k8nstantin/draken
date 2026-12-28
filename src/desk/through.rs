@@ -7,10 +7,8 @@ use super::{Desk, Order};
 use crate::config::Effects;
 use crate::curve::BULGE;
 use crate::keys::Mods;
-use crate::layout::Under;
 use crate::mouse::Asked;
 use crate::outside::Spot;
-use crate::parts::Across;
 use crate::screen::Style;
 use crate::stack::Number;
 
@@ -36,7 +34,8 @@ impl Desk {
 
     /// How much the glass bulges now.
     pub(super) fn bulge(&self) -> f32 {
-        if self.config.effects == Effects::Full {
+        // The glass of several places does not bulge: each would lean its own way, and the gaps would not be clear.
+        if self.config.effects == Effects::Full && !self.is_split() {
             BULGE
         } else {
             0.0
@@ -56,8 +55,7 @@ impl Desk {
             };
             let ([left, top], scale) = self.layout.behind(place.depth);
             let spot = [(x - left) / scale, (y - top) / scale];
-            let [from, _, wide, _] = room.place;
-            if !(from..from + wide).contains(&spot[0]) {
+            if !self.is_on(place.number, spot) {
                 continue;
             }
             let seen = terminal.look.letters_level.now(now, fade) * place.presence > 0.0;
@@ -69,6 +67,20 @@ impl Desk {
             }
         }
         Showing::Behind
+    }
+
+    /// Whether a terminal in the picture has a point of the flat window: its place, or the edge around it.
+    fn is_on(&self, number: Number, point: [f32; 2]) -> bool {
+        if !self.is_split() {
+            return true;
+        }
+        self.at_point(point) == Some(number)
+    }
+
+    /// The split that is seen at a point of the flat window; none in a gap.
+    pub(super) fn at_point(&self, point: [f32; 2]) -> Option<Number> {
+        let at = self.stands_at(point)?;
+        self.cluster()?.place(at)?.number()
     }
 
     /// Whether a cell of a terminal has a letter, as it was drawn last.
@@ -84,21 +96,11 @@ impl Desk {
         })
     }
 
-    /// The terminal that lies at a place of the window in pixels, with or without a letter there: the split at that
-    /// place, and the selected one in a window that is not split, in the strip and on a line between two splits. None
-    /// in a window that is closing: its terminals are gone.
+    /// The terminal that lies at a place of the window in pixels, with or without a letter there. None where none
+    /// stands, and in a window that is closing: its terminals are gone.
     #[must_use]
     pub fn lies(&self, at: [f32; 2]) -> Option<Number> {
-        let front = self.stack.front();
-        let x = match self.layout.under(at, self.bulge(), self.terminals.len()) {
-            Under::Below([x, _]) => x,
-            Under::Edge(_) => self.layout.seen(at, self.bulge())[0],
-            Under::SmallMonster(_) | Under::Strip => return front,
-        };
-        match self.parts.at(x, &self.layout) {
-            Some(Across::Split(number)) => Some(number),
-            Some(Across::Line(_)) | None => front,
-        }
+        self.at_point(self.layout.seen(at, self.bulge()))
     }
 
     /// Whether the mouse is further from a place than a hand that rests lets it go.
@@ -125,7 +127,7 @@ impl Desk {
         }
         let through = Order::Through(Click { at, with_cmd });
         match self.shows(at, now) {
-            Showing::Letter(number) if Some(number) != self.stack.front() => self.select(number),
+            Showing::Letter(number) if Some(number) != self.current() => self.select(number),
             Showing::Letter(_) | Showing::Solid if with_cmd => self.orders.push(through),
             Showing::Letter(_) | Showing::Solid => {}
             Showing::Behind => self.orders.push(through),

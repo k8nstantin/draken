@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use draken::keys::{Key, Mods};
-use draken::mouse::Button;
 
 use super::support::table::Table;
 use super::support::world::Goes;
@@ -62,7 +61,7 @@ fn a_new_one_looks_like_the_one_it_is_opened_from() {
 }
 
 #[test]
-fn numbers_are_kept_and_used_again_and_the_ninth_is_refused() {
+fn numbers_are_kept_and_used_again() {
     let mut table = three();
     table.cmd('2');
     table.cmd('w');
@@ -71,13 +70,13 @@ fn numbers_are_kept_and_used_again_and_the_ninth_is_refused() {
     assert!(table.shell(1).lock().unwrap().hung_up);
     table.cmd('t');
     assert_eq!(table.desk.order(), [2, 3, 1]);
-    for _ in 0..6 {
+    // As many terminals as wanted: `stack_max` counts one of them with its splits.
+    for _ in 0..7 {
         table.cmd('t');
     }
     table.settle();
-    assert_eq!(table.desk.order().len(), 8);
-    assert_eq!(table.notice().as_deref(), Some("8 terminals are the most"));
-    assert_eq!(table.world.calls("start_shell"), 9);
+    assert_eq!(table.desk.order().len(), 10);
+    assert_eq!(table.notice(), None);
 }
 
 #[test]
@@ -119,19 +118,6 @@ fn a_key_dissolves_too_and_the_last_one_alone_cannot() {
     table.press(Key::Down, "", BOTH);
     table.pass(SECOND);
     assert_eq!(table.desk.order(), [1]);
-}
-
-#[test]
-fn a_click_on_a_small_monster_brings_its_terminal() {
-    let mut table = three();
-    // Three monsters of 36 points, from the right edge less 6.
-    table
-        .desk
-        .mouse_moved([824.0 - 6.0 - 36.0 * 2.5, 14.0], Mods::NONE, table.now);
-    table
-        .desk
-        .mouse_pressed(Button::Left, Mods::NONE, table.now);
-    assert_eq!(table.desk.order(), [1, 3, 2]);
 }
 
 #[test]

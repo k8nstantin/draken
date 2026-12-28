@@ -5,8 +5,10 @@ use tracing::info;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::window::{CursorIcon, Window};
 
-use crate::grab::{LEAST, Outline, Pull};
+use crate::grab::{Outline, Pull};
+use crate::native::Native;
 use crate::pointer::Pointer;
+use crate::units::narrow;
 
 /// A window that is held.
 pub struct Hand {
@@ -15,11 +17,17 @@ pub struct Hand {
     from: Outline,
     /// The mouse on the screen when it was taken.
     mouse: [f64; 2],
+    /// The window gets no smaller than this, in points.
+    least: [f64; 2],
 }
 
 impl Hand {
     /// Takes hold of a window. `None` when the Mac does not say where it is.
-    pub fn take(window: &Window, pull: Pull, pointer: &Pointer) -> Option<Self> {
+    pub fn take(
+        window: &Window,
+        (pull, least): (Pull, [f64; 2]),
+        pointer: &Pointer,
+    ) -> Option<Self> {
         let place = match window.outer_position() {
             Ok(place) => place.to_logical::<f64>(window.scale_factor()),
             Err(error) => {
@@ -38,21 +46,23 @@ impl Hand {
                 size: [size.width, size.height],
             },
             mouse: mouse_on_screen(),
+            least,
         };
         hand.show(pointer);
         Some(hand)
     }
 
     /// The mouse has moved: the window comes along.
-    pub fn follow(&self, window: &Window, pointer: &Pointer) {
+    pub fn follow(&self, window: &Window, native: Option<&Native>, pointer: &Pointer) {
         let mouse = mouse_on_screen();
         let by = [mouse[0] - self.mouse[0], mouse[1] - self.mouse[1]];
-        let Outline { place, size } = self.pull.moves(self.from, by, LEAST);
-        if self.pull != Pull::WHOLE {
-            // On the Mac the answer is always that the size comes later, as an event.
-            let _later = window.request_inner_size(LogicalSize::new(size[0], size[1]));
+        let Outline { place, size } = self.pull.moves(self.from, by, self.least);
+        let frame = [place[0], place[1], size[0], size[1]].map(narrow);
+        match native.filter(|_| self.pull != Pull::WHOLE) {
+            // The new size comes later, as an event, and the picture with it.
+            Some(native) => native.pull(frame),
+            None => put(window, frame, self.pull),
         }
-        window.set_outer_position(LogicalPosition::new(place[0], place[1]));
         // A side that moves under the mouse can make the Mac show its own arrow again.
         self.show(pointer);
     }
@@ -66,6 +76,15 @@ impl Hand {
             pointer.show();
         }
     }
+}
+
+/// Gives a window a place, and its size when a side of it is pulled, in two steps.
+pub fn put(window: &Window, [left, top, wide, high]: [f32; 4], pull: Pull) {
+    if pull != Pull::WHOLE {
+        // On the Mac the answer is always that the size comes later, as an event.
+        let _later = window.request_inner_size(LogicalSize::new(wide, high));
+    }
+    window.set_outer_position(LogicalPosition::new(left, top));
 }
 
 /// Where the mouse is in what a window shows, in pixels from its left top. None when it is outside, or when the Mac does

@@ -4,6 +4,9 @@ use std::time::Instant;
 
 use crate::config::Config;
 
+/// What is said of a terminal whose agent asks for the operator.
+pub const ASKS: &str = "needs you";
+
 /// How the monster feels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mood {
@@ -186,6 +189,12 @@ impl Moods {
             Said::Asking => Said::Nothing,
             other @ (Said::Nothing | Said::Running | Said::Good(_)) => other,
         };
+    }
+
+    /// Whether an agent asks for the operator.
+    #[must_use]
+    pub fn is_asking(&self) -> bool {
+        self.said == Said::Asking
     }
 
     /// The mood at a moment.

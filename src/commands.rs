@@ -1,5 +1,6 @@
 //! Draken's own keys: what a press with Command does.
 
+use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
 
 /// Something the operator orders with a key.
@@ -21,14 +22,16 @@ pub enum Command {
     GlowStronger,
     /// The glow one step weaker.
     GlowWeaker,
-    /// Dissolve to the next terminal.
-    Dissolve,
-    /// A split to the right of the selected one.
-    Split,
-    /// Select the split to the left.
-    SelectLeft,
-    /// Select the split to the right.
-    SelectRight,
+    /// A split next to the selected one, in this direction.
+    Split(Toward),
+    /// A virtual split at the place of the selected one, which runs on behind it.
+    NewVirtual,
+    /// Select the next one in this direction.
+    Select(Toward),
+    /// Turn through the ones at the place of the selected split.
+    TurnPlace,
+    /// Turn through the terminals of the window.
+    TurnTerminals,
     /// Let the selected split fill the window, or put it back.
     Fill,
     /// A new terminal in front.
@@ -67,6 +70,8 @@ pub enum Command {
     Close,
     /// End Draken.
     Quit,
+    /// Hide this terminal with all its splits.
+    PutAway,
     /// Hide Draken, as every Mac app does.
     Hide,
     /// A new window.
@@ -92,8 +97,9 @@ pub fn command(press: &Press) -> Option<Command> {
     let Key::Char(char) = press.key else {
         return match (shift, option) {
             (false, false) => (press.key == Key::Return).then_some(Command::FullScreen),
-            (true, false) => (press.key == Key::Return).then_some(Command::Fill),
-            (false, true) => with_option_named(&press.key),
+            (true, false) if press.key == Key::Return => Some(Command::Fill),
+            (true, false) => toward(&press.key).map(Command::Split),
+            (false, true) => toward(&press.key).map(Command::Select),
             (true, true) => None,
         };
     };
@@ -105,14 +111,16 @@ pub fn command(press: &Press) -> Option<Command> {
     }
 }
 
-fn with_option_named(key: &Key) -> Option<Command> {
+/// The direction of an arrow.
+fn toward(key: &Key) -> Option<Toward> {
     [
-        (Key::Down, Command::Dissolve),
-        (Key::Left, Command::SelectLeft),
-        (Key::Right, Command::SelectRight),
+        (Key::Up, Toward::Up),
+        (Key::Down, Toward::Down),
+        (Key::Left, Toward::Left),
+        (Key::Right, Toward::Right),
     ]
     .into_iter()
-    .find_map(|(own, command)| (own == *key).then_some(command))
+    .find_map(|(own, toward)| (own == *key).then_some(toward))
 }
 
 fn with_option(char: char) -> Option<Command> {
@@ -130,6 +138,8 @@ fn with_shift(char: char) -> Option<Command> {
         '[' | '{' => Command::GlowWeaker,
         'f' => Command::NextFont,
         'l' => Command::NextBackgroundColour,
+        'j' => Command::TurnTerminals,
+        'm' => Command::PutAway,
         '=' | '+' => Command::Larger,
         _ => return None,
     })
@@ -140,7 +150,9 @@ fn plain(char: char) -> Option<Command> {
         'g' => Command::FlipBackground,
         ']' => Command::BackgroundClearer,
         '[' => Command::BackgroundDarker,
-        'd' => Command::Split,
+        'd' => Command::Split(Toward::Right),
+        'b' => Command::NewVirtual,
+        'j' => Command::TurnPlace,
         't' => Command::NewTerminal,
         digit @ '1'..='9' => Command::Bring(u8::try_from(digit).ok()? - b'0'),
         '=' | '+' => Command::Larger,
@@ -188,7 +200,9 @@ mod tests {
                 Some(Command::NextBackgroundColour),
             ),
             ('t', Command::NewTerminal, None),
-            ('d', Command::Split, None),
+            ('d', Command::Split(Toward::Right), None),
+            ('b', Command::NewVirtual, None),
+            ('j', Command::TurnPlace, Some(Command::TurnTerminals)),
             ('s', Command::Save, None),
             ('1', Command::Bring(1), None),
             ('9', Command::Bring(9), None),
@@ -197,7 +211,7 @@ mod tests {
             ('0', Command::ResetLook, None),
             ('e', Command::NextEffects, None),
             ('r', Command::FlipRain, None),
-            ('m', Command::NextMonster, None),
+            ('m', Command::NextMonster, Some(Command::PutAway)),
             ('c', Command::Copy, None),
             ('v', Command::Paste, None),
             ('k', Command::ClearScrollback, None),
@@ -215,14 +229,28 @@ mod tests {
         assert_eq!(of(Key::Return, Mods::NONE), Some(Command::FullScreen));
         assert_eq!(of(Key::Return, Mods::SHIFT), Some(Command::Fill));
         for (key, command) in [
-            (Key::Down, Command::Dissolve),
-            (Key::Left, Command::SelectLeft),
-            (Key::Right, Command::SelectRight),
+            (Key::Up, Command::Select(Toward::Up)),
+            (Key::Down, Command::Select(Toward::Down)),
+            (Key::Left, Command::Select(Toward::Left)),
+            (Key::Right, Command::Select(Toward::Right)),
             (Key::Char(']'), Command::LettersStronger),
             (Key::Char('['), Command::LettersFainter),
         ] {
             assert_eq!(of(key.clone(), Mods::OPTION), Some(command), "{key:?}");
             assert_eq!(of(key, Mods::OPTION.with(Mods::SHIFT)), None);
+        }
+    }
+
+    #[test]
+    fn shift_and_an_arrow_split_in_its_direction() {
+        for (key, toward) in [
+            (Key::Up, Toward::Up),
+            (Key::Down, Toward::Down),
+            (Key::Left, Toward::Left),
+            (Key::Right, Toward::Right),
+        ] {
+            assert_eq!(of(key.clone(), Mods::SHIFT), Some(Command::Split(toward)));
+            assert_eq!(of(key, Mods::NONE), None);
         }
     }
 

@@ -7,6 +7,8 @@ mod closing;
 #[cfg(test)]
 mod dropping;
 #[cfg(test)]
+mod drum;
+#[cfg(test)]
 mod edge;
 #[cfg(test)]
 mod fire;
@@ -22,6 +24,8 @@ mod laying;
 mod logging;
 #[cfg(test)]
 mod menu;
+#[cfg(test)]
+mod moving;
 #[cfg(test)]
 mod naming;
 #[cfg(test)]

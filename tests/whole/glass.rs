@@ -14,10 +14,10 @@ use draken::prompt::MARK;
 use draken::store::{Fonts, Upload};
 
 use super::support::chip::{Chip, Picture};
-use super::support::table::{Blocks, Table, with_edge};
+use super::support::table::{Blocks, PLACE, SCREEN, Table, with_edge};
 use super::support::world::World;
 
-const SIZE: [u32; 2] = [824, 520];
+const SIZE: [u32; 2] = [824, 532];
 /// Below this row there is no strip, with its monsters and their red eyes.
 const STRIP: usize = 28;
 
@@ -60,8 +60,10 @@ fn two(settings: &str) -> (Table, Glass) {
         chip: Rc::new(RefCell::new(Chip::new(SIZE))),
         last: Rc::default(),
     };
-    let size = [824.0, 520.0];
+    let size = [824.0, 532.0];
     let canvas = Box::new(glass.clone());
+    table.desk.stands_on(SCREEN);
+    table.desk.moved([PLACE[0], PLACE[1]]);
     table.desk.take_canvas(canvas, size, 1.0, table.now);
     let mut fonts = Blocks(vec!["Menlo".to_owned()]);
     fonts.set("Menlo", 1.2);
@@ -98,11 +100,11 @@ fn letters_and_monster_stay_in_their_split_also_on_curved_glass() {
         let again = picture(&mut table, &glass);
         assert_eq!(changed(&empty, &again), None, "nothing moves by itself");
         // A row that is full to its last column, everywhere, and the monster at the prompt.
-        let full = "W".repeat(38);
-        let mut lines = vec![full.as_str(); 21];
-        let prompt = format!("{}     >>> {}", draken::prompt::MARK, "x".repeat(28));
+        let full = "W".repeat(80);
+        let mut lines = vec![full.as_str(); 23];
+        let prompt = format!("{}     >>> {}", draken::prompt::MARK, "x".repeat(70));
         lines.push(&prompt);
-        for (index, inside) in [(0, 0..412), (1, 412..824)] {
+        for (index, inside) in [(0, 0..824), (1, 824..1_648)] {
             let before = picture(&mut table, &glass);
             table.show(index, &lines);
             let after = picture(&mut table, &glass);
@@ -111,7 +113,7 @@ fn letters_and_monster_stay_in_their_split_also_on_curved_glass() {
                 inside.contains(&first) && inside.contains(&last),
                 "{effects} {index}: {first} {last}"
             );
-            assert!(last - first > 340, "{effects} {index}: it is full");
+            assert!(last - first > 780, "{effects} {index}: it is full");
         }
     }
 }
@@ -122,7 +124,7 @@ fn rain_falls_in_each_split_and_not_over_its_edges() {
     picture(&mut table, &glass);
     let frame = glass.last.borrow().clone();
     assert_eq!(frame.layers.len(), 3, "two splits and what lies over them");
-    for (layer, [from, to]) in frame.layers.iter().zip([[0.0, 412.0], [412.0, 824.0]]) {
+    for (layer, [from, to]) in frame.layers.iter().zip([[0.0, 824.0], [824.0, 1_648.0]]) {
         let range = layer.quads.start as usize..layer.quads.end as usize;
         let quads = frame.quads[range].iter();
         let rain: Vec<_> = quads
@@ -132,7 +134,7 @@ fn rain_falls_in_each_split_and_not_over_its_edges() {
         for quad in rain {
             let [left, top, wide, high] = quad.place;
             assert!(left >= from && left + wide <= to, "{:?}", quad.place);
-            assert!(top >= 0.0 && top + high <= 520.0, "{:?}", quad.place);
+            assert!(top >= 0.0 && top + high <= 532.0, "{:?}", quad.place);
         }
     }
 }
@@ -185,7 +187,7 @@ fn rain_and_fire_have_the_colour_of_the_letters_at_any_clearness_of_the_glass() 
 /// Nothing that moves or glows, so that a pixel has the very colour of what is there.
 const PLAIN: &str = "effects = \"clean\"\nrain = 0.0\nmonster_moves = false\ndecode_ms = 0\nstreak_ms = 0\nidle_rain_secs = 0\nnotice_secs = 1\nfire_width = 0";
 /// Where the parts of a window with three of them begin and end.
-const THIRDS: [std::ops::Range<usize>; 3] = [0..275, 275..549, 549..824];
+const THIRDS: [std::ops::Range<usize>; 3] = [0..824, 824..1_648, 1_648..2_472];
 
 /// Three splits, each with its monster at the prompt.
 fn three(settings: &str) -> (Table, Glass) {
@@ -265,7 +267,7 @@ fn a_solid_split_beside_a_clear_one_has_its_background_to_its_edge_and_to_the_to
     // Two pixels from each edge, on the first row of the window and far below the letters.
     for (room, wanted) in THIRDS.into_iter().zip(wanted) {
         for x in [room.start + 2, room.start + 100, room.end - 3] {
-            for y in [0, 2, 300, 517] {
+            for y in [0, 2, 300, 529] {
                 let pixel = picture.at(x, y);
                 let near = pixel.iter().zip(wanted);
                 let is_near = near

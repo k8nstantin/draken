@@ -15,10 +15,8 @@ use crate::stack::Number;
 /// What closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Closes {
-    /// The terminal of this shell.
+    /// The terminal of this shell, and with it all its splits when it is a main one.
     One(Ticket),
-    /// This window with all its terminals.
-    Window,
     /// Every window.
     All,
 }
@@ -49,20 +47,39 @@ impl Desk {
         self.config.ask_save && self.terminals.values().any(|one| one.used)
     }
 
+    /// Whether a terminal is about to close: it is asked about, or its text is being saved.
+    pub(super) fn is_closing(&self, ticket: Ticket) -> bool {
+        let is_in = |what: &Closes| match what {
+            Closes::One(root) => {
+                let one = self.by_ticket(ticket);
+                *root == ticket || one.is_some_and(|(it, _)| self.with_splits(*root).contains(&it))
+            }
+            Closes::All => true,
+        };
+        let closing = self.closing.as_ref().map(|one| &one.what);
+        self.asked.iter().chain(closing).any(is_in)
+    }
+
     /// Asks once for all terminals of all windows.
     pub fn ask_about_all(&mut self, now: Instant) {
         self.ask(Closes::All, now);
     }
 
-    /// Closes this window with all its terminals, once it is answered whether their text is saved.
-    pub fn close_window(&mut self, now: Instant) {
-        self.ask(Closes::Window, now);
+    /// Closes the main terminal in front with all its splits, as the red button does.
+    pub fn close_front(&mut self, now: Instant) {
+        let root = self
+            .stack
+            .front()
+            .and_then(|root| self.terminals.get(&root));
+        if let Some(ticket) = root.map(|one| one.ticket) {
+            self.ask(Closes::One(ticket), now);
+        }
     }
 
     /// Closes this window with all its terminals; saves their text before, if that is wanted.
     pub fn close_all(&mut self, save: bool, now: Instant) {
         self.asked.clear();
-        self.begin_closing(Closes::Window, save, now);
+        self.begin_closing(Closes::All, save, now);
     }
 
     /// Asks whether the text is saved before something closes. Where there is nothing to ask it closes at once.
@@ -72,8 +89,9 @@ impl Desk {
         }
         let one = |ticket: Ticket| self.by_ticket(ticket).is_some_and(|(_, used)| used);
         let worth = match what {
+            // More than one closes only after a question.
+            Closes::One(ticket) if self.with_splits(ticket).len() > 1 => true,
             Closes::One(ticket) => self.config.ask_save && one(ticket),
-            Closes::Window => self.worth_asking(),
             Closes::All => true,
         };
         if worth {
@@ -91,15 +109,28 @@ impl Desk {
             .map(|(number, one)| (*number, one.used))
     }
 
+    /// The terminals that close with the one of this shell: all of the cluster when it is the main one.
+    fn with_splits(&self, ticket: Ticket) -> Vec<Number> {
+        let Some((number, _)) = self.by_ticket(ticket) else {
+            return Vec::new();
+        };
+        let kept = self.clusters.get(&number);
+        kept.map_or_else(|| vec![number], |kept| kept.cluster.numbers().collect())
+    }
+
     /// What the operator is asked at this moment.
     #[must_use]
     pub fn question(&self) -> Option<String> {
         Some(match self.asked.first()? {
-            Closes::Window | Closes::All => {
-                "Save the text of all terminals before they close?".to_owned()
-            }
+            Closes::All => "Save the text of all terminals before they close?".to_owned(),
             Closes::One(ticket) => match self.by_ticket(*ticket) {
-                Some((number, _)) if self.stack.front() != Some(number) => {
+                Some((number, _)) if self.with_splits(*ticket).len() > 1 => {
+                    let count = self.with_splits(*ticket).len();
+                    format!(
+                        "{count} terminals close: terminal {number} with its splits. Save their text?"
+                    )
+                }
+                Some((number, _)) if self.current() != Some(number) => {
                     format!("Save the text of terminal {number} before it closes?")
                 }
                 _ => "Save the text before it closes?".to_owned(),
@@ -137,12 +168,14 @@ impl Desk {
     }
 
     fn begin_closing(&mut self, what: Closes, save: bool, now: Instant) {
-        let wanted = |ticket: Ticket| match what {
-            Closes::One(own) => own == ticket,
-            Closes::Window | Closes::All => true,
+        let own = match what {
+            Closes::One(ticket) => self.with_splits(ticket),
+            Closes::All => self.numbers(),
         };
-        let all = self.terminals.values().filter(|one| save && one.used);
-        let left = all.map(|one| one.ticket).filter(|one| wanted(*one));
+        let all = self.terminals.iter();
+        let left = all
+            .filter(|(number, one)| save && one.used && own.contains(number))
+            .map(|(_, one)| one.ticket);
         self.closing = Some(Closing {
             what,
             left: left.collect(),
@@ -176,7 +209,7 @@ impl Desk {
                     self.close(number, now);
                 }
             }
-            Closes::Window | Closes::All => self.quit(now),
+            Closes::All => self.quit(now),
         }
     }
 

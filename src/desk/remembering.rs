@@ -5,7 +5,6 @@ use std::time::Instant;
 use toml::Value;
 use tracing::info;
 
-use super::commands::FIRST;
 use super::{Desk, Order};
 use crate::config::Config;
 use crate::lanes::{Job, Known};
@@ -45,11 +44,19 @@ impl Desk {
         self.after_change(&old, now);
     }
 
+    /// Whether the look of a terminal is remembered: that of the first one in the window.
+    pub(super) fn is_first(&self, number: Number) -> bool {
+        self.clusters.keys().next() == Some(&number)
+    }
+
     /// The look of a terminal was changed: its program hears the colours, and that of the first terminal is kept.
     pub(super) fn keep_look(&mut self, number: Number, now: Instant) {
         self.pacing.changed = true;
         self.tell_colours(number);
-        let first = self.terminals.get(&number).filter(|_| number == FIRST);
+        let first = self
+            .terminals
+            .get(&number)
+            .filter(|_| self.is_first(number));
         let Some(look) = first.map(|first| first.look) else {
             return;
         };
@@ -75,7 +82,7 @@ impl Desk {
         self.take_config(&config, now);
     }
 
-    /// Whether what the keys change in this window is remembered: so it is in the oldest one.
+    /// Whether what the keys change in this window is remembered: so it is in the one that has the lowest terminal.
     pub const fn set_first(&mut self, first: bool) {
         self.settings.first = first;
     }
@@ -107,7 +114,7 @@ impl Desk {
 
     /// The operator gave one parameter of the look a value: the selected terminal takes it, and no other.
     pub(super) fn wear_in_front(&mut self, name: &str, now: Instant) {
-        if let Some(front) = self.stack.front() {
+        if let Some(front) = self.current() {
             self.wear(name, &[front], now);
         }
     }
@@ -145,7 +152,7 @@ impl Desk {
         let waiting = self.config.adopt(new);
         let (before, after) = (old.entries(), self.config.entries());
         let changed = before.iter().zip(&after).filter(|(old, new)| old != new);
-        let all = self.stack.order().to_vec();
+        let all = self.numbers();
         for (_, entry) in changed {
             self.wear(entry.name, &all, now);
         }
@@ -175,7 +182,7 @@ impl Desk {
             let shells = self.terminals.values_mut().filter_map(Terminal::shell);
             shells.for_each(|shell| shell.keep(keeps));
         }
-        for number in self.stack.order().to_vec() {
+        for number in self.numbers() {
             self.tell_colours(number);
         }
         self.pacing.changed = true;
@@ -224,6 +231,8 @@ impl Desk {
         let Some(fonts) = &mut self.fonts else { return };
         fonts.set(&self.config.font, self.config.line_height);
         self.stock.empty();
+        self.over.stock.empty();
+        self.over.changed = true;
         self.own = self.print(OWN);
         let sizes: Vec<(Number, f32)> = self
             .terminals

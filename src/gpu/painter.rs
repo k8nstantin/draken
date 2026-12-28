@@ -25,6 +25,9 @@ struct FinishData {
     glitch: f32,
     glitch_seed: f32,
     scale: f32,
+    gaps: f32,
+    /// The chip takes four numbers at a time.
+    rest: [f32; 3],
 }
 
 /// The pictures in between, as large as the window needs them.
@@ -154,6 +157,8 @@ impl Painter {
             glitch: finish.glitch,
             glitch_seed: finish.glitch_seed,
             scale: finish.scale.max(0.5),
+            gaps: finish.gaps,
+            rest: [0.0; 3],
         };
         let buffer = self
             .device
