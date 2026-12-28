@@ -16,7 +16,6 @@ use crate::shape::{
 };
 use crate::theme::{Colour, Palette};
 use crate::ttl::{Time, Ttl};
-use crate::turn::{LARGEST, SMALLEST};
 
 /// The strongest glow, as a multiple of the usual one.
 pub const GLOW_MOST: f32 = 3.0;
@@ -24,6 +23,12 @@ pub const GLOW_MOST: f32 = 3.0;
 /// How solid the dark behind the drum is at first, and from where on the ground of a picture is solid: the veil of
 /// before issue 34, 176 of 255.
 pub const DRUM_OPACITY: f32 = 0.69;
+
+/// So many steps the drum gets smaller at most. constant: the steps of a tenth each from its first height down to half
+/// of the smallest of before issue 34, which `turn` holds.
+pub const DRUM_SMALLEST: i32 = -11;
+/// So many steps the drum gets larger at most. constant: the pictures above and below are still seen on the screen.
+pub const DRUM_LARGEST: i32 = 7;
 
 /// The widest fire in points: the room there is between the edge of a split and its letters.
 pub const FIRE_MOST: f32 = 12.0;
@@ -169,7 +174,7 @@ parameters! {
     /// What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once.
     start: Start = Start::Drum, Choice, No, Look;
     /// How many steps the drum is from its first size; Cmd + and Cmd - in the drum change it.
-    drum_steps: i32 = 0, Signed(SMALLEST, LARGEST), Yes, Look;
+    drum_steps: i32 = 0, Signed(DRUM_SMALLEST, DRUM_LARGEST), Yes, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
     /// How wide the edge is that resizes a window, in points; 0 is none.

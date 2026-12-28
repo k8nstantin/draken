@@ -5,6 +5,7 @@ use std::f32::consts::PI;
 use std::time::{Duration, Instant};
 
 use crate::cluster::At;
+use crate::config::{DRUM_LARGEST, DRUM_SMALLEST};
 use crate::flight::{Begins, FLIES, Flight, Flown, Rests, SPINS};
 use crate::frame::Tilt;
 use crate::layout::places;
@@ -31,10 +32,6 @@ const LARGER: f32 = 1.1;
 /// The least height of the picture in the middle, as a share of the screen. constant: the operator's own number, half
 /// of the smallest before issue 34.
 const LEAST: f32 = 0.135;
-/// So many steps it gets smaller: the last one ends at `LEAST`. constant: the steps of `LARGER` from `HIGH` down to it.
-pub const SMALLEST: i32 = -11;
-/// So many steps it gets larger. constant: those above and below are still seen on the screen.
-pub const LARGEST: i32 = 7;
 /// The places behind the front of the called drum, at least. constant: tried by the operator in the clickable sample 5.
 const PLACES: usize = 6;
 /// How wide a picture is, for its height.
@@ -101,7 +98,7 @@ impl Zoom {
     /// So many steps from the first size, held between the smallest and the largest.
     #[must_use]
     pub fn of(steps: i32) -> Self {
-        Self(steps.clamp(SMALLEST, LARGEST))
+        Self(steps.clamp(DRUM_SMALLEST, DRUM_LARGEST))
     }
 
     /// The steps from the first size.
@@ -537,10 +534,10 @@ mod tests {
 
     #[test]
     fn the_size_is_held_between_its_two_ends_and_a_step_beyond_changes_nothing() {
-        assert_eq!(Zoom::of(-40), Zoom::of(SMALLEST));
-        assert_eq!(Zoom::of(40), Zoom::of(LARGEST));
-        assert_eq!(Zoom::of(SMALLEST).smaller().steps(), -11);
-        assert_eq!(Zoom::of(LARGEST).larger().steps(), 7);
+        assert_eq!(Zoom::of(-40), Zoom::of(DRUM_SMALLEST));
+        assert_eq!(Zoom::of(40), Zoom::of(DRUM_LARGEST));
+        assert_eq!(Zoom::of(DRUM_SMALLEST).smaller().steps(), -11);
+        assert_eq!(Zoom::of(DRUM_LARGEST).larger().steps(), 7);
         assert_eq!(Zoom::of(-1).smaller().steps(), -2);
         assert_eq!(Zoom::default().steps(), 0);
     }
