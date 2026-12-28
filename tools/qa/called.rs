@@ -192,13 +192,20 @@ fn places(app: &App, root: u8) -> Option<Vec<[i32; 2]>> {
 /// parts of before need a terminal in window 1: the front is taken, and that makes the first one.
 /// The called drum with nothing but its front, at rest.
 const ALONE: Called = Called {
-    count: 1,
+    count: pictures(0),
     chosen: Some(Shows::Front),
     flies: false,
 };
 
-/// How small the drum is when it is called and 400 ms later, whether it comes to rest with the front alone, and whether
-/// arrows stand beside it then.
+/// How many pictures the drum of Draken has with so many terminals, since issue 34: its front, each terminal, and
+/// outlines for the places that are left of the six behind the front, one at least.
+pub(super) const fn pictures(terminals: usize) -> usize {
+    let outlines = if terminals < 6 { 6 - terminals } else { 1 };
+    1 + terminals + outlines
+}
+
+/// How small the drum is when it is called and 400 ms later, whether it comes to rest with the front and nothing but
+/// outlines behind it, and whether arrows stand beside it then.
 fn flies_alone(qa: &Qa, w: usize) -> (Option<f32>, Option<f32>, bool, bool) {
     let small = qa.ask(move |app, _| flown(app, w));
     nap(400);
@@ -235,9 +242,13 @@ pub fn start(qa: &mut Qa) {
     let (small, larger, lands, sides) = flight;
     let grows = matches!((small, larger), (Some(small), Some(larger)) if small < larger);
     let now = qa.ask(move |app, _| (called(app, w), this_app().isHidden(), this_app().isActive()));
-    qa.check(
+    qa.ended(
         "the drum flies in from small to large and rests with Draken in front, alone and without arrows",
-        grows && lands && !sides,
+        "item 1 of issue 34: six outlines stand behind the front, and the arrows beside it",
+    );
+    qa.check(
+        "the drum flies in from small to large and rests with Draken in front, six outlines behind it and the arrows beside it",
+        grows && lands && sides,
         (small, larger, lands, sides, now),
     );
     let alone = ALONE;
@@ -315,7 +326,7 @@ fn all_hidden(qa: &mut Qa, w: usize) {
         nap(2 * WATCHED);
         as_the_dock(qa, w);
         let back = qa.until(FLOWN, move |app| {
-            called(app, w).is_some_and(|drum| drum.count == 2 && !drum.flies)
+            called(app, w).is_some_and(|drum| drum.count == pictures(1) && !drum.flies)
                 && !this_app().isHidden()
         });
         let sides = qa.ask(move |app, _| arrows(app, w).is_some());
@@ -386,7 +397,7 @@ pub fn in_a_terminal(qa: &mut Qa) {
     let count = qa.ask(move |app, _| called(app, w).map(|drum| drum.count));
     qa.check(
         "Cmd-Shift-D brings the drum there too, with Draken and that terminal",
-        rests && count == Some(2),
+        rests && count == Some(pictures(1)),
         (rests, count),
     );
     let gone = qa.leaves(w);
@@ -414,7 +425,8 @@ fn new_while_hidden(qa: &mut Qa, w: usize, first: u8) {
     nap(2 * WATCHED);
     as_the_dock(qa, w);
     let back = qa.until(FLOWN, move |app| {
-        called(app, w).is_some_and(|drum| drum.count == 2 && !drum.flies) && !this_app().isHidden()
+        called(app, w).is_some_and(|drum| drum.count == pictures(1) && !drum.flies)
+            && !this_app().isHidden()
     });
     nap(2 * WATCHED);
     qa.command('t');
@@ -507,7 +519,7 @@ fn flies_in(qa: &mut Qa, w: usize) {
     );
     let seen = qa.ask(move |app, _| (called(app, w), rests(app, w), flown(app, w)));
     let want = Called {
-        count: total + 1,
+        count: pictures(total),
         chosen: Some(Shows::Front),
         flies: false,
     };
@@ -697,12 +709,16 @@ fn sizes(qa: &mut Qa, w: usize) {
         (first, &sizes, again, back),
     );
     let stays = qa.ask(move |app, _| points(app)) == letters;
-    qa.check(
-        format!(
+    qa.ended(
+        &format!(
             "window {w}: the drum of the terminals and the letters keep their own size meanwhile"
         ),
-        list_before > 0.0 && list_after == list_before && stays,
-        (list_before, list_after, stays),
+        "item 6 of issue 34: the drum has one size, wherever it comes",
+    );
+    qa.check(
+        format!("window {w}: the drum of the terminals has the size that was given to the drum of Draken, and the letters keep theirs"),
+        list_before > 0.0 && list_after == one && stays,
+        (list_before, list_after, one, stays),
     );
 }
 
@@ -959,7 +975,7 @@ fn hidden_comes(qa: &mut Qa, w: usize) {
         });
         qa.check(
             format!("the drum of Draken has the hidden {main} too, and its picture shows the angle: a room right of the main one and one below that, and none else"),
-            rested && turned && count == Some(before.0.1.len() + 1) && shape.as_ref() == Some(&angle),
+            rested && turned && count == Some(pictures(before.0.1.len())) && shape.as_ref() == Some(&angle),
             (rested, turned, count, shape),
         );
         if takes == "Return" {
@@ -1038,7 +1054,7 @@ fn odd_shapes(qa: &mut Qa, w: usize) {
 
 impl Qa {
     /// Calls the drum of Draken from a window and waits until it has flown in. Answers whether it rests.
-    fn calls(&self, w: usize) -> bool {
+    pub(super) fn calls(&self, w: usize) -> bool {
         self.bring(w);
         self.keys(&[('D', "D")], CMD);
         self.lets_go(w);
@@ -1050,7 +1066,7 @@ impl Qa {
     }
 
     /// Closes the drum of Draken with Esc, when it is open. Answers whether it is closed.
-    fn leaves(&self, w: usize) -> bool {
+    pub(super) fn leaves(&self, w: usize) -> bool {
         if self.ask(move |app, _| called(app, w).is_some()) {
             self.keys(&[ESCAPE], NONE);
         }
@@ -1060,7 +1076,7 @@ impl Qa {
     }
 
     /// Turns the drum of Draken with the arrow down until this one is in the middle. Answers whether it is.
-    fn turns_to(&self, w: usize, wanted: Shows) -> bool {
+    pub(super) fn turns_to(&self, w: usize, wanted: Shows) -> bool {
         for _ in 0..=u8::MAX {
             let now = self.ask(move |app, _| chosen(app, w));
             if now == Some(wanted) {
@@ -1075,7 +1091,7 @@ impl Qa {
     }
 
     /// Something the mouse does in the window over the screen, at a place in its points.
-    fn over_mouse(&self, w: usize, kind: Kind, spot: Point) {
+    pub(super) fn over_mouse(&self, w: usize, kind: Kind, spot: Point) {
         self.ask(move |app, _| {
             let Some(over) = app.shown.get(&w).and_then(|shown| shown.over.as_ref()) else {
                 return;
@@ -1382,6 +1398,8 @@ fn way_to_hidden(qa: &mut Qa, n: usize, takes: Takes) -> usize {
         )
     });
     qa.bring(n);
+    // Since issue 34 the key is for what is selected, a split too: the main terminal is selected first.
+    qa.click_on(n, main);
     qa.keys(&[('M', "M")], CMD);
     let hidden = qa.until(COMES, move |app| {
         !app.shown.contains_key(&n) && shows(app, main).is_none()
@@ -1481,7 +1499,7 @@ impl Qa {
         });
         let flew = began.elapsed();
         let want = Called {
-            count: total + 1,
+            count: pictures(total),
             chosen: Some(Shows::Front),
             flies: false,
         };
@@ -1554,7 +1572,7 @@ fn dock(qa: &mut Qa) {
         called(app, here).is_some_and(|drum| !drum.flies)
     });
     let want = Called {
-        count: before.1.len() + 1,
+        count: pictures(before.1.len()),
         chosen: Some(Shows::Front),
         flies: false,
     };
