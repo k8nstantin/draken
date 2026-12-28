@@ -369,7 +369,7 @@ mod tests {
     fn listener() -> (Listener, Receiver<ShellEvent>) {
         let (events, heard) = sync_channel(4);
         let told = ToldColours {
-            palette: Palette::Matrix,
+            palette: Palette::Draken,
             letters: Colour::hex(0x00_ff_41),
             background: Colour::BLACK,
         };

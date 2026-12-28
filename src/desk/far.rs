@@ -13,7 +13,7 @@ use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::stack::Number;
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 use crate::turn::Drum;
 
 /// What a window knows of a main terminal that another window has.
@@ -31,6 +31,8 @@ pub struct Far {
     pub taken: Vec<Toward>,
     /// The colour of the letters of the main one.
     pub letters: Option<Colour>,
+    /// The palette of the main one.
+    pub palette: Option<Palette>,
     /// Whether its window displays it.
     pub displayed: bool,
 }
@@ -54,6 +56,7 @@ impl Desk {
                     .in_its_cluster(root)
                     .map_or_else(Vec::new, |(_, taken)| taken),
                 letters: self.terminals.get(&root).map(|one| one.look.letters),
+                palette: self.terminals.get(&root).map(|one| one.look.palette),
                 displayed: shown == Some(root),
             });
         }
@@ -148,6 +151,7 @@ impl Desk {
                 }
             }
             ForOne::Letters(colour) => self.dress_one(root, |look| look.letters = colour, now),
+            ForOne::Palette(palette) => self.choose_palette(root, palette, now),
             ForOne::Closes(save) => {
                 let own = self.clusters.get(&root).map(|kept| kept.cluster.numbers());
                 let own: Vec<Number> = own.into_iter().flatten().collect();

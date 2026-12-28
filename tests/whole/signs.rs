@@ -67,6 +67,7 @@ impl Prompts {
                 decode: None,
                 letters: Colour::hex(0x00_ff_41),
                 background: Colour::BLACK,
+                palette: draken::theme::Palette::Draken,
                 letters_level: self.letters_level,
                 background_level: 0.0,
                 kind: Kind::Dragon,

@@ -50,6 +50,7 @@ impl<'a> One<'a> {
             decode: Some(decode),
             letters: self.letters.0,
             background: self.background.0,
+            palette: draken::theme::Palette::Draken,
             letters_level: self.letters.1,
             background_level: self.background.1,
             kind: Kind::Skull,

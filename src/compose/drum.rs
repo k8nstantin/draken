@@ -330,7 +330,7 @@ impl Composer<'_> {
         };
         let (cut, left_out) = (view.print.cut, self.apart(view, live));
         let colours = Colours {
-            palette: self.scene.config.palette,
+            palette: view.palette,
             letters: view.letters,
             background: view.background,
         };

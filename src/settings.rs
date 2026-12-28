@@ -8,6 +8,7 @@ use crate::config::Config;
 use crate::lanes::Files;
 use crate::look::WORN;
 use crate::shape::{Refusal, flat};
+use crate::theme::Colour;
 
 /// The settings of one window.
 #[derive(Debug, Clone, PartialEq)]
@@ -95,6 +96,16 @@ impl Settings {
     #[must_use]
     pub fn of_file(&self) -> Config {
         Config::read(&self.file).0
+    }
+
+    /// The letters and the background that the operator's file names, or the fallback of each: what the palette
+    /// `draken` wears, whatever palette the file names.
+    #[must_use]
+    pub fn own_colours(&self) -> (Colour, Colour) {
+        let mut file = flat(&self.file);
+        file.remove("palette");
+        let config = Config::read(&file).0;
+        (config.letters, config.background)
     }
 
     /// Remembers a value for every window.

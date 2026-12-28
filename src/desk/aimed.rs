@@ -12,7 +12,6 @@ use crate::commands::Command;
 use crate::lanes::{Job, Ticket};
 use crate::look::Look;
 use crate::prompt::without_monster;
-use crate::shape::OneOf;
 use crate::sheet::Act;
 use crate::stack::Number;
 use crate::terminal::Terminal;
@@ -36,11 +35,16 @@ impl Desk {
                 }
                 None => {}
             },
-            Act::Palette(palette) => {
-                if of.number().is_some() {
-                    self.remember("palette", palette.name(), now);
+            Act::Palette(palette) => match of.number() {
+                Some(number) if self.terminals.contains_key(&number) => {
+                    self.choose_palette(number, *palette, now);
                 }
-            }
+                Some(number) => {
+                    let line = ForOne::Palette(*palette);
+                    self.orders.push(Order::ForOne(number, line));
+                }
+                None => {}
+            },
             Act::Folder(_)
             | Act::Side(_)
             | Act::Nothing

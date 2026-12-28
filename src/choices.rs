@@ -116,8 +116,19 @@ impl OneOf for OptionAsAlt {
 }
 
 impl OneOf for Palette {
-    const ALL: &'static [(&'static str, Self)] =
-        &[("matrix", Self::Matrix), ("classic", Self::Classic)];
+    /// `matrix` is what `draken` was called before: a file that names it is read as before.
+    const ALL: &'static [(&'static str, Self)] = &[
+        ("draken", Self::Draken),
+        ("solarized_dark", Self::SolarizedDark),
+        ("solarized_light", Self::SolarizedLight),
+        ("dracula", Self::Dracula),
+        ("nord", Self::Nord),
+        ("gruvbox_dark", Self::GruvboxDark),
+        ("one_dark", Self::OneDark),
+        ("tokyo_night", Self::TokyoNight),
+        ("monokai", Self::Monokai),
+        ("matrix", Self::Draken),
+    ];
 }
 
 /// Which theme a new window has.

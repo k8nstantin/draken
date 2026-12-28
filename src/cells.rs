@@ -428,7 +428,7 @@ mod tests {
             },
             cut: CUT,
             colours: Colours {
-                palette: Palette::Matrix,
+                palette: Palette::Draken,
                 letters: GREEN,
                 background: Colour::BLACK,
             },
@@ -498,7 +498,7 @@ mod tests {
             },
             cut: CUT,
             colours: Colours {
-                palette: Palette::Matrix,
+                palette: Palette::Draken,
                 letters: GREEN,
                 background: Colour::BLACK,
             },

@@ -123,7 +123,12 @@ impl Desk {
         self.with_panel(|panel, _| panel.refused = wants.map(|wants| (name, wants)));
         if good {
             self.remember(name, value, now);
-            self.wear_in_front(name, now);
+            // A palette dresses the selected terminal with all its splits, as the menu does it.
+            if name == "palette" {
+                self.wear_palette_of_panel(now);
+            } else {
+                self.wear_in_front(name, now);
+            }
         }
         good
     }
@@ -131,6 +136,11 @@ impl Desk {
     /// Gives a parameter back the value it has without what was changed in Draken.
     pub(super) fn unset(&mut self, name: &'static str, now: Instant) {
         self.settings.forget_one(name);
+        if name == "palette" {
+            // Its letters and its background came with it, and go with it.
+            self.settings.forget_one("letters");
+            self.settings.forget_one("background");
+        }
         self.take_changed(now);
         self.wear_in_front(name, now);
         self.with_panel(|panel, _| (panel.refused, panel.typing) = (None, None));

@@ -34,7 +34,7 @@ use crate::sheet::Sheet;
 use crate::stack::{Number, Place};
 use crate::stock::{Laid, Stock};
 use crate::store::{Cut, Face, Full, LetterKey, Pen, Store, Text};
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure, whole};
 
 /// Where a terminal stands among its neighbours, and what of its bar follows from that.
@@ -80,6 +80,8 @@ pub struct View<'a> {
     pub letters: Colour,
     /// The colour of its background.
     pub background: Colour,
+    /// Its 16 basic colours.
+    pub palette: Palette,
     /// How solid its letters are.
     pub letters_level: f32,
     /// How solid its background is.

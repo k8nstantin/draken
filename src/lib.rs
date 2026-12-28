@@ -53,6 +53,7 @@ pub mod native;
 pub mod outside;
 pub mod pace;
 pub mod page;
+pub mod palettes;
 pub mod panel;
 pub mod past;
 pub mod paste;

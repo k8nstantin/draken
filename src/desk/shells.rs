@@ -128,7 +128,7 @@ impl Desk {
             keeps,
             events_max: self.config.events_max,
             told: ToldColours {
-                palette: self.config.palette,
+                palette: terminal.look.palette,
                 letters: terminal.look.letters,
                 background: terminal.look.background,
             },
@@ -148,6 +148,7 @@ impl Desk {
         Look {
             letters: config.letters,
             background: config.background,
+            palette: config.palette,
             letters_level: Level::at(
                 config.letters_opacity.max(config.letters_start_floor),
                 config.letters_start_floor,

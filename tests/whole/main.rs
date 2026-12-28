@@ -41,6 +41,8 @@ mod old_lines;
 #[cfg(test)]
 mod outlines;
 #[cfg(test)]
+mod palettes;
+#[cfg(test)]
 mod panel;
 #[cfg(test)]
 mod picture;

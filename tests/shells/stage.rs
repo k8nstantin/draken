@@ -82,7 +82,7 @@ pub fn order(program: &str, prompt: Prompt) -> ShellOrder {
         keeps: KEEPS,
         events_max: 256,
         told: ToldColours {
-            palette: Palette::Matrix,
+            palette: Palette::Draken,
             letters: Colour::hex(0x00_ff_41),
             background: Colour::BLACK,
         },

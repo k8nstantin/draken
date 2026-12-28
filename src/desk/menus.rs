@@ -76,7 +76,9 @@ impl Desk {
             click_through: self.config.click_through,
             colours: &self.config.letter_colours,
             letters: letters.or_else(|| far.and_then(|far| far.letters)),
-            palette: terminal.map(|_| self.config.palette),
+            palette: terminal
+                .map(|one| one.look.palette)
+                .or_else(|| far.and_then(|far| far.palette)),
             terminals: match (any, self.any_displayed()) {
                 (false, _) => Terminals::None,
                 (true, false) => Terminals::Hidden,

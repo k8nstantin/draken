@@ -80,6 +80,7 @@ impl Page {
             decode: Some(&self.decode),
             letters: self.letters,
             background: Colour::BLACK,
+            palette: draken::theme::Palette::Draken,
             letters_level: 1.0,
             background_level: 0.0,
             kind: Kind::Skull,

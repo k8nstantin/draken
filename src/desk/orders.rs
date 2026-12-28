@@ -4,7 +4,7 @@ use crate::arrows::Way;
 use crate::commands::Command;
 use crate::grab::Pull;
 use crate::stack::Number;
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 
 /// Something the window has to do.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,6 +78,8 @@ pub enum ForOne {
     Does(Command),
     /// Its letters get this colour.
     Letters(Colour),
+    /// It is dressed in this palette, with all its splits.
+    Palette(Palette),
     /// It closes with its splits, as the operator answered where the question stood; with true their text is saved
     /// first.
     Closes(bool),

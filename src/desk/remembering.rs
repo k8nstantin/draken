@@ -10,10 +10,12 @@ use crate::config::Config;
 use crate::lanes::{Job, Known};
 use crate::look::WORN;
 use crate::outside::ToldColours;
+use crate::palettes::{follows_letters, table};
 use crate::settings::{Settings, short};
 use crate::shape::OneOf;
 use crate::stack::Number;
 use crate::terminal::Terminal;
+use crate::theme::{Colour, Palette};
 
 /// The size of the letters of Draken itself in points. constant: the look of the strip, the menu and the panel.
 const OWN: f32 = 13.0;
@@ -60,6 +62,7 @@ impl Desk {
         let Some(look) = first.map(|first| first.look) else {
             return;
         };
+        self.settings.change("palette", look.palette.name());
         self.settings.change("letters", look.letters.code());
         self.settings.change("background", look.background.code());
         self.settings
@@ -87,8 +90,68 @@ impl Desk {
         self.settings.first = first;
     }
 
+    /// The letters and the background that a palette brings: its own, and for `draken` those of the settings file.
+    pub(super) fn colours_of(&self, palette: Palette) -> (Colour, Colour) {
+        if follows_letters(palette) {
+            self.settings.own_colours()
+        } else {
+            let own = table(palette);
+            (own.letters, own.background)
+        }
+    }
+
+    /// Dresses terminals in a palette: its letters, its background and its basic colours. How solid they are stays,
+    /// and the program of each is told its new colours.
+    pub(super) fn dress_in(&mut self, numbers: &[Number], palette: Palette) {
+        let (letters, background) = self.colours_of(palette);
+        for number in numbers {
+            if let Some(terminal) = self.terminals.get_mut(number) {
+                let look = &mut terminal.look;
+                (look.palette, look.letters, look.background) = (palette, letters, background);
+                self.tell_colours(*number);
+            }
+        }
+        self.pacing.changed = true;
+    }
+
+    /// A palette from the menu: a terminal with all its splits, the virtual ones too, wears it, and that of the first
+    /// terminal is kept.
+    pub(super) fn choose_palette(&mut self, number: Number, palette: Palette, now: Instant) {
+        let all = self.with_its_splits(number);
+        self.dress_in(&all, palette);
+        for one in all {
+            self.keep_look(one, now);
+        }
+    }
+
+    /// A palette from the settings panel, which is in the settings by now: the selected terminal wears it with all
+    /// its splits, and its letters and its background are remembered with it.
+    pub(super) fn wear_palette_of_panel(&mut self, now: Instant) {
+        let palette = self.config.palette;
+        let (letters, background) = self.colours_of(palette);
+        self.settings.remember("letters", letters.code());
+        self.settings.remember("background", background.code());
+        self.take_changed(now);
+        if let Some(front) = self.current() {
+            let all = self.with_its_splits(front);
+            self.dress_in(&all, palette);
+        }
+    }
+
+    /// A terminal with all its splits, the virtual ones too: what a palette from the menu or the panel dresses.
+    fn with_its_splits(&self, number: Number) -> Vec<Number> {
+        let kept = self
+            .root_of(number)
+            .and_then(|root| self.clusters.get(&root));
+        kept.map_or_else(Vec::new, |kept| kept.cluster.numbers().collect())
+    }
+
     /// Gives terminals what one parameter says of their look now. Others change nothing here.
     fn wear(&mut self, name: &str, numbers: &[Number], now: Instant) {
+        if name == "palette" {
+            self.dress_in(numbers, self.config.palette);
+            return;
+        }
         let (config, fade) = (self.config.clone(), self.config.glass_fade_ms);
         for number in numbers {
             let Some(terminal) = self.terminals.get_mut(number) else {
@@ -191,12 +254,11 @@ impl Desk {
 
     /// Tells the program of a terminal its colours, for programs that ask whether the background is dark.
     fn tell_colours(&mut self, number: Number) {
-        let palette = self.config.palette;
         let Some(terminal) = self.terminals.get_mut(&number) else {
             return;
         };
         let told = ToldColours {
-            palette,
+            palette: terminal.look.palette,
             letters: terminal.look.letters,
             background: terminal.look.background,
         };

@@ -316,6 +316,7 @@ pub(super) fn view<'a>(
         decode: (!still).then_some(&one.decode),
         letters: one.look.letters,
         background: one.look.background,
+        palette: one.look.palette,
         letters_level: level(one.look.letters_level),
         background_level: level(one.look.background_level),
         kind: one.look.monster,

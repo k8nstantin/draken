@@ -304,8 +304,10 @@ fn chosen<T: OneOf>(value: &toml::Value) -> Option<T> {
         .map(|(_, choice)| *choice)
 }
 
+/// The name of every choice. A second name of one, which a file of before may hold, is read and not offered.
 fn names<T: OneOf>() -> impl Iterator<Item = &'static str> {
-    T::ALL.iter().map(|(name, _)| *name)
+    let first = |(name, choice): &&(&'static str, T)| choice.name() == *name;
+    T::ALL.iter().filter(first).map(|(name, _)| *name)
 }
 
 fn listed<T: OneOf>() -> String {

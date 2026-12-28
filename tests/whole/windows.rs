@@ -216,8 +216,22 @@ fn what_is_remembered_holds_in_every_window() {
     assert_eq!(remembered(&mut several, "glow"), None);
     // The panel remembers from every window, and it holds in all of them.
     several.cmd(',');
-    several.wheel(-560.0);
-    several.choose(&Act::Set("effects", "clean".into()));
+    // The panel is turned until the choice of the effects is in it, below the nine palettes.
+    let clean = Act::Set("effects", "clean".into());
+    for _ in 0..40 {
+        let sheets = several.desk(2).sheets();
+        let has = |sheet: &draken::sheet::Sheet| {
+            sheet
+                .pieces
+                .iter()
+                .any(|one| one.act.as_ref() == Some(&clean))
+        };
+        if sheets.last().is_some_and(has) {
+            break;
+        }
+        several.wheel(-40.0);
+    }
+    several.choose(&clean);
     several.press(Key::Escape, "", Mods::NONE);
     let effects = [1, 2].map(|number| several.desk(number).config().effects);
     assert_eq!(effects, [Effects::Clean; 2]);

@@ -1,4 +1,6 @@
-//! Colours: what they are, the palettes, and which colour a cell's ink stands for.
+//! Colours: what they are, the names of the palettes, and which colour a cell's ink stands for.
+
+use crate::palettes::{follows_letters, table};
 
 /// One solid colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,13 +72,28 @@ impl Colour {
     }
 }
 
-/// Which 16 basic colours programs get.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The letters, the background and the 16 basic colours that a terminal has. `palettes` holds the table of each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Palette {
-    /// Greens, with a real red, yellow and blue so that errors and warnings stand out.
-    Matrix,
-    /// The usual 16.
-    Classic,
+    /// Draken's own: the letters and the background of the settings, and greens with a real red, yellow and blue so
+    /// that errors and warnings stand out.
+    Draken,
+    /// Solarized, dark.
+    SolarizedDark,
+    /// Solarized, light.
+    SolarizedLight,
+    /// Dracula.
+    Dracula,
+    /// Nord.
+    Nord,
+    /// Gruvbox, dark.
+    GruvboxDark,
+    /// One Dark.
+    OneDark,
+    /// Tokyo Night.
+    TokyoNight,
+    /// Monokai.
+    Monokai,
 }
 
 /// The colour a program asked for, before it is looked up.
@@ -94,52 +111,13 @@ pub enum Ink {
     Exact(Colour),
 }
 
-/// How far the black, the white, the grey and the bright white of the palette `matrix` are from the letters: first a
+/// How far the black, the white, the grey and the bright white of the palette `draken` are from the letters: first a
 /// share of the way to white, then one to black. constant: with green letters they are the ones of the first design.
 const NEUTRAL: [(u8, f32, f32); 4] = [
     (0, 0.5, 0.9216),
     (7, 0.7216, 0.0),
     (8, 0.594, 0.498),
     (15, 0.9137, 0.0),
-];
-
-/// Its neutral ones are those for green letters; `NEUTRAL` says how they follow others.
-const MATRIX: [Colour; 16] = [
-    Colour::hex(0x0a_14_0c),
-    Colour::hex(0xff_4a_3d),
-    Colour::hex(0x00_ff_41),
-    Colour::hex(0xe8_e3_37),
-    Colour::hex(0x3f_a9_ff),
-    Colour::hex(0x8a_ff_c1),
-    Colour::hex(0x35_e0_a1),
-    Colour::hex(0xb8_ff_c9),
-    Colour::hex(0x4c_80_5a),
-    Colour::hex(0xff_7a_6e),
-    Colour::hex(0x7d_ff_9c),
-    Colour::hex(0xff_f2_7a),
-    Colour::hex(0x7c_c7_ff),
-    Colour::hex(0xb8_ff_d9),
-    Colour::hex(0x7d_ff_d4),
-    Colour::hex(0xe9_ff_ee),
-];
-
-const CLASSIC: [Colour; 16] = [
-    Colour::hex(0x00_00_00),
-    Colour::hex(0xcd_31_31),
-    Colour::hex(0x0d_bc_79),
-    Colour::hex(0xe5_e5_10),
-    Colour::hex(0x24_72_c8),
-    Colour::hex(0xbc_3f_bc),
-    Colour::hex(0x11_a8_cd),
-    Colour::hex(0xe5_e5_e5),
-    Colour::hex(0x66_66_66),
-    Colour::hex(0xf1_4c_4c),
-    Colour::hex(0x23_d1_8b),
-    Colour::hex(0xf5_f5_43),
-    Colour::hex(0x3b_8e_ea),
-    Colour::hex(0xd6_70_d6),
-    Colour::hex(0x29_b8_db),
-    Colour::hex(0xff_ff_ff),
 ];
 
 /// How much of a colour is left when a program asks for it dimmed.
@@ -149,11 +127,7 @@ impl Palette {
     /// One of the 256 colours: the 16 basic ones, the 6 x 6 x 6 cube, then 24 greys.
     #[must_use]
     pub fn listed(self, number: u8) -> Colour {
-        let basic = match self {
-            Self::Matrix => &MATRIX,
-            Self::Classic => &CLASSIC,
-        };
-        if let Some(colour) = basic.get(usize::from(number)) {
+        if let Some(colour) = table(self).basic.get(usize::from(number)) {
             return *colour;
         }
         if number >= 232 {
@@ -188,14 +162,15 @@ impl Palette {
     }
 
     /// One of the 256 colours in a terminal whose letters have this colour. Black, grey and white mean nothing to a
-    /// program, so in the palette `matrix` they are of the colour of the letters; the others stay what they are.
+    /// program, so in the palette `draken` they are of the colour of the letters; the others stay what they are, and
+    /// in every other palette all do.
     fn tinted(self, number: u8, letters: Colour) -> Colour {
         let neutral = NEUTRAL.iter().find(|(index, _, _)| *index == number);
-        match (self, neutral) {
-            (Self::Matrix, Some((_, white, black))) => letters
+        match neutral.filter(|_| follows_letters(self)) {
+            Some((_, white, black)) => letters
                 .toward(Colour::WHITE, *white)
                 .toward(Colour::BLACK, *black),
-            (Self::Matrix | Self::Classic, _) => self.listed(number),
+            None => self.listed(number),
         }
     }
 }
@@ -203,6 +178,7 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shape::OneOf;
 
     #[test]
     fn a_colour_is_read_only_as_six_hex_digits() {
@@ -232,7 +208,7 @@ mod tests {
 
     #[test]
     fn the_256_colours_are_the_usual_ones_past_the_first_16() {
-        let of = |number| Palette::Matrix.listed(number).code();
+        let of = |number| Palette::Draken.listed(number).code();
         assert_eq!(of(16), "#000000");
         assert_eq!(of(21), "#0000ff");
         assert_eq!(of(196), "#ff0000");
@@ -240,7 +216,7 @@ mod tests {
         assert_eq!(of(232), "#080808");
         assert_eq!(of(255), "#eeeeee");
         assert_eq!(of(2), "#00ff41");
-        assert_eq!(Palette::Classic.listed(1).code(), "#cd3131");
+        assert_eq!(Palette::Dracula.listed(1).code(), "#ff5555");
     }
 
     #[test]
@@ -259,29 +235,37 @@ mod tests {
         };
         let (green, blue) = (Colour::hex(0x00_ff_41), Colour::hex(0x4f_d8_ff));
         for number in 0..=255 {
-            let first = Palette::Matrix.listed(number);
-            let now = shown(Palette::Matrix, number, green);
+            let first = Palette::Draken.listed(number);
+            let now = shown(Palette::Draken, number, green);
             let far = [
                 first.red.abs_diff(now.red),
                 first.green.abs_diff(now.green),
                 first.blue.abs_diff(now.blue),
             ];
             assert!(far.iter().all(|by| *by <= 2), "{number}: {first:?} {now:?}");
-            let bluish = shown(Palette::Matrix, number, blue);
+            let bluish = shown(Palette::Draken, number, blue);
             if [0, 7, 8, 15].contains(&number) {
                 assert!(bluish.blue >= bluish.green && bluish.green > bluish.red);
             } else {
                 assert_eq!(bluish, first, "{number}");
             }
-            let classic = Palette::Classic.listed(number);
-            assert_eq!(shown(Palette::Classic, number, blue), classic);
+            // In every other palette no colour follows anything, and past the 16 all palettes are the same.
+            for (_, other) in Palette::ALL
+                .iter()
+                .filter(|(_, one)| *one != Palette::Draken)
+            {
+                assert_eq!(shown(*other, number, blue), other.listed(number));
+                if number > 15 {
+                    assert_eq!(other.listed(number), first, "{number}");
+                }
+            }
         }
     }
 
     #[test]
     fn an_ink_of_the_terminal_follows_its_own_colours() {
         let (green, paper) = (Colour::hex(0x00_ff_41), Colour::hex(0x01_02_03));
-        let colour = |ink| Palette::Classic.colour(ink, green, paper);
+        let colour = |ink| Palette::Dracula.colour(ink, green, paper);
         assert_eq!(colour(Ink::Letters), green);
         assert_eq!(colour(Ink::Paper), paper);
         assert_eq!(colour(Ink::Exact(Colour::WHITE)), Colour::WHITE);

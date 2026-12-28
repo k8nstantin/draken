@@ -10,6 +10,7 @@ pub use crate::choices::{
     Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab,
 };
 use crate::kept::{Bytes, Folder, History, Kept};
+use crate::palettes::{follows_letters, table};
 use crate::shape::{
     Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
     Signed, Text, Whole, adopt, flat, take, unknown,
@@ -80,6 +81,7 @@ macro_rules! parameters {
                 $( take(table, stringify!($name), &$check, &mut config.$name, &mut refused); )+
                 unknown(table, Self::NAMES, &mut refused);
                 config.hold_together();
+                config.wear_palette(table);
                 (config, refused)
             }
 
@@ -159,7 +161,7 @@ parameters! {
     /// What Cmd Shift L goes through.
     background_colours: Vec<Colour> = colours(&[0x00_00_00, 0x00_1a_08, 0x0a_0d_1f, 0x1c_00_10, 0x1a_12_00, 0x10_10_10]), Colours::LIST, Yes, Look;
     /// The 16 basic colours programs get.
-    palette: Palette = Palette::Matrix, Choice, Yes, Look;
+    palette: Palette = Palette::Draken, Choice, Yes, Look;
     /// The letters of the second, third and further windows, with new_look on next.
     stack_colours: Vec<Colour> = colours(&[0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0x4f_d8_ff]), Colours::LIST, NewTerminals, Look;
     /// Whether a new window has the theme Draken starts with, or the next one.
@@ -300,6 +302,20 @@ parameters! {
 
 impl Config {
     /// Brings parameters that lean on each other into order.
+    /// A palette other than Draken's own brings its letters and its background where the file names none.
+    fn wear_palette(&mut self, named: &toml::Table) {
+        if follows_letters(self.palette) {
+            return;
+        }
+        let own = table(self.palette);
+        if !named.contains_key("letters") {
+            self.letters = own.letters;
+        }
+        if !named.contains_key("background") {
+            self.background = own.background;
+        }
+    }
+
     fn hold_together(&mut self) {
         self.size_max = self.size_max.max(self.size_min);
         self.font_size = self.font_size.clamp(self.size_min, self.size_max);
@@ -517,6 +533,62 @@ mod tests {
         assert_eq!(config.letters.code(), "#4fd8ff");
         assert!((config.font_size - 18.0).abs() < 1e-6);
         assert_eq!(config.monster_changes, MonsterChanges::EveryCommand);
+    }
+
+    #[test]
+    fn the_nine_palettes_are_read_and_written_by_their_names() {
+        let names = [
+            "draken",
+            "solarized_dark",
+            "solarized_light",
+            "dracula",
+            "nord",
+            "gruvbox_dark",
+            "one_dark",
+            "tokyo_night",
+            "monokai",
+        ];
+        for name in names {
+            let (config, refused) = read(&format!("palette = \"{name}\""));
+            assert_eq!(refused, Vec::<String>::new(), "{name}");
+            let entries = config.entries();
+            let written = entries.iter().find(|entry| entry.name == "palette");
+            assert_eq!(written.unwrap().value, format!("\"{name}\""));
+        }
+        assert_eq!(Config::default().palette, Palette::Draken);
+        // The name of before is read as draken; classic is no palette any more, and it is named as a wrong one is.
+        let (config, refused) = read("palette = \"matrix\"");
+        assert_eq!((config.palette, refused.len()), (Palette::Draken, 0));
+        for gone in ["classic", "purple"] {
+            let (config, refused) = read(&format!("palette = \"{gone}\"\nrain = 0.25"));
+            assert_eq!(refused, ["palette"], "{gone}");
+            assert_eq!(config.palette, Palette::Draken, "{gone}");
+            assert!((config.rain - 0.25).abs() < 1e-6, "the rest is in force");
+        }
+        let about = Config::about();
+        let wants = &about
+            .iter()
+            .find(|one| one.name == "palette")
+            .unwrap()
+            .wants;
+        assert!(wants.ends_with("tokyo_night, monokai"), "{wants}");
+    }
+
+    #[test]
+    fn a_palette_brings_its_letters_and_background_where_the_file_names_none() {
+        let (config, _) = read("palette = \"dracula\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(colours, ["#f8f8f2", "#282a36"]);
+        let (config, _) = read("palette = \"dracula\"\n[look]\nletters = \"#00ff41\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(colours, ["#00ff41", "#282a36"]);
+        let (config, _) = read("background = \"#101010\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(
+            colours,
+            ["#4fd8ff", "#101010"],
+            "draken has those of the file"
+        );
     }
 
     #[test]
