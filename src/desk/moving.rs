@@ -14,7 +14,7 @@ use crate::list::{Numbers, order};
 use crate::pace::Seen;
 use crate::stack::Number;
 use crate::terminal::{Life, Terminal};
-use crate::turn::{Shows, Through};
+use crate::turn::{Drum, Shows, Through};
 
 /// The other windows, to look at what they have.
 pub type Others<'a> = &'a [&'a Desk];
@@ -418,13 +418,39 @@ impl Desk {
         }
     }
 
-    /// Displays the one in the middle of the drum in a window of its own.
-    pub(super) fn take_beside(&mut self, now: Instant) {
-        let chosen = self.drum().and_then(|drum| {
-            let is_root = drum.through() == Through::Terminals;
-            drum.chosen().and_then(Shows::number).filter(|_| is_root)
-        });
-        let Some(root) = chosen else { return };
+    /// Cmd N on a drum: the terminal in the middle is displayed in a window of its own. With the front or an outline
+    /// in the middle there is none, and a new one comes.
+    pub(super) fn new_window_on_drum(&mut self, now: Instant) {
+        match self.drum().and_then(|drum| drum.chosen()) {
+            Some(Shows::Terminal(root)) => self.show_beside(root, now),
+            Some(Shows::Front | Shows::Empty(_)) => self.new_window_for_none(now),
+            None => {}
+        }
+    }
+
+    /// Whether a terminal is displayed, in this window or in another one.
+    pub(super) fn any_displayed(&self) -> bool {
+        !self.is_away() || !self.is_alone()
+    }
+
+    /// A new window where the drum shows no terminal: with a new terminal while one is displayed, and as a new tab
+    /// does it while none is.
+    pub(super) fn new_window_for_none(&mut self, now: Instant) {
+        if self.any_displayed() {
+            self.close_drum(now);
+            self.orders.push(Order::NewWindow);
+        } else {
+            self.open_after_away(now);
+        }
+    }
+
+    /// Displays a main terminal that the drum shows in a window of its own, and closes the drum. A split that the
+    /// drum of a place shows stays where it is.
+    pub(super) fn show_beside(&mut self, root: Number, now: Instant) {
+        let through = self.drum().map(Drum::through);
+        if through != Some(Through::Terminals) {
+            return;
+        }
         self.close_drum(now);
         if self.is_away() {
             self.come_back(root);

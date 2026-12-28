@@ -1,6 +1,7 @@
 //! The desk: every terminal of one window, and every decision about them. It knows no window: it is told what happens,
 //! asked when it wants its next turn, and its orders are carried out.
 
+mod aimed;
 mod answers;
 mod asking;
 mod bar_pull;
@@ -12,10 +13,12 @@ mod edging;
 mod ending;
 mod grabbing;
 mod keyboard;
+mod menus;
 mod moving;
 mod orders;
 mod over;
 mod painting;
+mod panel;
 mod pictures;
 mod pointer;
 mod remembering;

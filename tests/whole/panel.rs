@@ -28,9 +28,12 @@ fn texts(table: &Table) -> Vec<String> {
     let sheets = table.desk.sheets();
     let pieces = sheets.iter().flat_map(|sheet| &sheet.pieces);
     pieces
-        .filter_map(|piece| match &piece.shows {
-            Shows::Text(text, _) => Some(text.clone()),
-            Shows::Fill(..) | Shows::Patch(_) | Shows::Frame(_) | Shows::Face(..) => None,
+        .filter_map(|piece| {
+            if let Shows::Text(text, _) = &piece.shows {
+                Some(text.clone())
+            } else {
+                None
+            }
         })
         .collect()
 }

@@ -214,7 +214,7 @@ impl Desk {
     }
 
     /// Lets a helper save the text of a terminal. Answers whether it takes the job, or `None` when there is no text.
-    fn save(&mut self, ticket: Ticket, now: Instant) -> Option<bool> {
+    pub(super) fn save(&mut self, ticket: Ticket, now: Instant) -> Option<bool> {
         let folder = self.config.save_folder.clone();
         let mut all = self.terminals.values_mut();
         let terminal = all.find(|one| one.ticket == ticket)?;

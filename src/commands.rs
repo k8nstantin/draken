@@ -76,6 +76,10 @@ pub enum Command {
     PutAway,
     /// Hide Draken, as every Mac app does.
     Hide,
+    /// Hide every terminal of every window: all stay on the drum and run on. It has no key.
+    HideAll,
+    /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
+    CloseAll,
     /// A new window.
     NewWindow,
     /// The next window of Draken to the front.

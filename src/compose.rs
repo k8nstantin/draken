@@ -8,6 +8,7 @@ mod map;
 mod monsters;
 mod outline;
 mod sheets;
+mod signs;
 mod spin;
 mod strip;
 mod terminal;

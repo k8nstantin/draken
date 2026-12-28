@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod agents;
 #[cfg(test)]
+mod aimed;
+#[cfg(test)]
 mod called;
 #[cfg(test)]
 mod called_shapes;
@@ -46,6 +48,8 @@ mod picture;
 mod rightclick;
 #[cfg(test)]
 mod settings;
+#[cfg(test)]
+mod sidelists;
 #[cfg(test)]
 mod signs;
 #[cfg(test)]

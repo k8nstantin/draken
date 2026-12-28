@@ -110,11 +110,13 @@ fn a_colour_is_picked_while_it_stays_open_and_the_monster_in_the_panel() {
 #[test]
 fn the_arrows_and_return_go_through_the_lines() {
     let mut table = open("");
-    // Without a selected text there are eleven lines to go through, and the second of them splits.
-    for _ in 0..14 {
+    // Without a selected text there are thirteen lines to go through, and the second of them is Split.
+    for _ in 0..15 {
         table.press(Key::Down, "", Mods::NONE);
     }
-    table.press(Key::Up, "", Mods::NONE);
+    // Its list opens with Up lit, and Return does that.
+    table.press(Key::Right, "", Mods::NONE);
+    assert!(table.desk.sheets()[0].also.is_some());
     table.press(Key::Return, "\r", Mods::NONE);
     table.settle();
     assert_eq!(table.seen(), [1, 2], "after going around once");
@@ -139,7 +141,7 @@ fn the_line_under_the_mouse_lights_up() {
         place(&table, Command::Save).1,
         Shows::Fill(_, 255)
     ));
-    assert!(matches!(place(&table, UP).1, Shows::Fill(_, 0)));
+    assert!(matches!(place(&table, Command::Paste).1, Shows::Fill(_, 0)));
 }
 
 #[test]

@@ -224,7 +224,7 @@ impl Desk {
     /// of the size and of the transparency change the drum itself.
     pub(super) fn command_on_drum(&mut self, command: Command, now: Instant) {
         if command == Command::NewWindow {
-            self.take_beside(now);
+            self.new_window_on_drum(now);
         } else if command == Command::NewTerminal {
             self.open_after_away(now);
         } else if command == Command::Settings {
@@ -357,6 +357,22 @@ impl Desk {
             Through::Terminals => self.take_root(number),
             Through::Place(_) => self.select(number),
         }
+    }
+
+    /// Takes the terminal of a picture as a click on that picture does, and closes the drum. Answers whether this
+    /// window displays it then.
+    pub(super) fn take_picture(&mut self, number: Number, now: Instant) -> bool {
+        let Some(open) = &self.over.drum else {
+            return false;
+        };
+        let through = open.drum.through();
+        if open.drum.is_called() {
+            self.take_called(Shows::Terminal(number), now);
+        } else {
+            self.close_drum(now);
+            self.take(through, number, now);
+        }
+        !self.is_away() && self.root_of(number) == self.stack.front()
     }
 
     /// Closes the drum, and changes nothing more.

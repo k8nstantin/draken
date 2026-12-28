@@ -14,7 +14,8 @@ use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
 use super::table::{
-    Blocks, OTHER_SCREEN, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, with_edge,
+    Blocks, OTHER_SCREEN, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, way_to,
+    with_edge,
 };
 use super::text::screen;
 use super::world::{Strings, World};
@@ -227,7 +228,11 @@ impl Several {
 
     /// Clicks what the topmost sheet of the window with the keys has for this.
     pub fn choose(&mut self, act: &Act) {
-        let front = self.front();
+        let (front, now) = (self.front(), self.now);
+        let sheets = self.desk(front).sheets();
+        if let Some(at) = way_to(sheets.last().expect("a sheet"), act) {
+            self.desk(front).mouse_moved(at, Mods::NONE, now);
+        }
         let sheets = self.desk(front).sheets();
         self.click(place_of(sheets.last().expect("a sheet"), act));
     }
