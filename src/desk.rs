@@ -50,7 +50,6 @@ use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
 use crate::rain::Clock;
 use crate::settings::Settings;
-use crate::shape::OneOf;
 use crate::stack::{Number, Stack};
 use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
@@ -189,13 +188,12 @@ impl Desk {
     }
 
     /// The desk of a further window. It starts from the settings this one has read, so it reads no file; with
-    /// `theme` it has other colours and another monster.
+    /// `theme` it has letters of another colour.
     #[must_use]
     pub fn another(&self, theme: Option<Theme>, now: Instant) -> Self {
         let mut settings = self.settings.for_another();
-        if let Some(Theme { letters, monster }) = theme {
+        if let Some(Theme { letters }) = theme {
             settings.change("letters", letters.code());
-            settings.change("monster", monster.name());
         }
         // What takes effect with the next start only stays as it is in the others.
         let mut config = self.config.clone();

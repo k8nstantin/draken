@@ -22,7 +22,7 @@ impl Desk {
         if let Some(front) = front {
             config.letters = front.look.letters;
             config.background = front.look.background;
-            config.monster = front.look.monster;
+            config.palette = front.look.palette;
             config.letters_opacity = front.look.letters_level.target();
             config.background_opacity = front.look.background_level.target();
             config.font_size = front.print.points;

@@ -4,11 +4,9 @@ use std::time::Duration;
 
 use draken::cluster::Toward;
 use draken::commands::Command;
-use draken::config::{Kind, Tab};
 use draken::desk::Order;
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Writing};
-use draken::shape::OneOf;
 use draken::sheet::{Act, Reply, Shows};
 use draken::theme::Colour;
 
@@ -57,7 +55,7 @@ fn every_line_does_once_what_its_key_does() {
 }
 
 #[test]
-fn a_colour_is_picked_while_it_stays_open_and_the_monster_in_the_panel() {
+fn a_colour_is_picked_while_it_stays_open_and_what_is_made_from_it_has_it() {
     let mut table = Table::new("");
     table.desk.resized([824.0, 2_000.0], 1.0, table.now);
     table.split();
@@ -68,31 +66,10 @@ fn a_colour_is_picked_while_it_stays_open_and_the_monster_in_the_panel() {
     assert_eq!(sheets.len(), 1, "it stays open");
     let ground = &sheets[0].pieces[1].shows;
     assert_eq!(*ground, Shows::Frame(green), "it has the colour too");
-    table.press(Key::Escape, "", Mods::NONE);
-    table.cmd(',');
-    table.choose(&Act::Tab(Tab::Monster));
-    let look = |table: &Table, number| {
-        let look = table.desk.terminal(number).unwrap().look;
-        (look.letters, look.monster)
-    };
+    let look = |table: &Table, number| table.desk.terminal(number).unwrap().look;
     let blue = Colour::hex(0x4f_d8_ff);
-    for (name, kind) in Kind::ALL {
-        let act = Act::Set("monster", (*name).into());
-        table.choose(&act);
-        assert_eq!(look(&table, 2), (green, *kind));
-        assert_eq!(
-            look(&table, 1),
-            (blue, Kind::Squid),
-            "that one keeps its own"
-        );
-        // The panel marks the one it has now, and no other.
-        let sheets = table.desk.sheets();
-        let faces = sheets[0].pieces.windows(2).filter(|two| {
-            matches!(two[0].shows, Shows::Face(..)) && matches!(two[1].shows, Shows::Frame(_))
-        });
-        let marked: Vec<_> = faces.filter_map(|two| two[0].act.clone()).collect();
-        assert_eq!(marked, [act]);
-    }
+    assert_eq!(look(&table, 2).letters, green);
+    assert_eq!(look(&table, 1).letters, blue, "that one keeps its own");
     table.press(Key::Escape, "", Mods::NONE);
     let last = look(&table, 2);
     for key in ['d', 'b', 't'] {

@@ -58,8 +58,6 @@ pub enum Command {
     FlipRain,
     /// The click through the glass on or off.
     FlipClickThrough,
-    /// The next monster for this terminal.
-    NextMonster,
     /// Copy what is selected.
     Copy,
     /// Paste.
@@ -168,7 +166,6 @@ fn plain(char: char) -> Option<Command> {
         'l' => Command::NextLetterColour,
         'e' => Command::NextEffects,
         'r' => Command::FlipRain,
-        'm' => Command::NextMonster,
         'c' => Command::Copy,
         'v' => Command::Paste,
         'k' => Command::ClearScrollback,
@@ -218,7 +215,6 @@ mod tests {
             ('0', Command::ResetLook, None),
             ('e', Command::NextEffects, None),
             ('r', Command::FlipRain, None),
-            ('m', Command::NextMonster, Some(Command::PutAway)),
             ('c', Command::Copy, None),
             ('v', Command::Paste, None),
             ('k', Command::ClearScrollback, None),
@@ -233,6 +229,9 @@ mod tests {
             assert_eq!(of(Key::Char(char), Mods::SHIFT), shifted, "shift {char}");
         }
         assert_eq!(of(Key::Char('f'), Mods::SHIFT), Some(Command::NextFont));
+        // Cmd M is no key of Draken any more; with Shift it hides the terminal as before.
+        assert_eq!(of(Key::Char('m'), Mods::NONE), None);
+        assert_eq!(of(Key::Char('m'), Mods::SHIFT), Some(Command::PutAway));
         assert_eq!(of(Key::Return, Mods::NONE), Some(Command::FullScreen));
         assert_eq!(of(Key::Return, Mods::SHIFT), Some(Command::Fill));
         for (key, command) in [

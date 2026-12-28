@@ -319,10 +319,7 @@ pub(super) fn view<'a>(
         palette: one.look.palette,
         letters_level: level(one.look.letters_level),
         background_level: level(one.look.background_level),
-        kind: one.look.monster,
         mood,
-        since_key: one.since_key(now),
-        before: one.shifted(now).filter(|_| !still),
         title: one.title.as_deref().unwrap_or(NAME),
     }
 }

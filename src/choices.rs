@@ -14,30 +14,11 @@ pub enum Effects {
     Full,
 }
 
-/// Who lives at the prompt.
+/// Who lives at the prompt. One kind is left: the octopus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// Breathes the prompt as fire.
-    Dragon,
-    /// Lets its jaw rattle.
-    Skull,
-    /// Wears dark glasses.
-    Shades,
     /// Many red eyes, many arms.
     Squid,
-    /// Flaps its ears.
-    Fang,
-    /// Wobbles.
-    Slime,
-}
-
-/// When the monster turns into another one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MonsterChanges {
-    /// It stays.
-    Never,
-    /// With every command.
-    EveryCommand,
 }
 
 /// Whose prompt is shown.
@@ -80,21 +61,7 @@ impl OneOf for Effects {
 }
 
 impl OneOf for Kind {
-    const ALL: &'static [(&'static str, Self)] = &[
-        ("dragon", Self::Dragon),
-        ("skull", Self::Skull),
-        ("shades", Self::Shades),
-        ("squid", Self::Squid),
-        ("fang", Self::Fang),
-        ("slime", Self::Slime),
-    ];
-}
-
-impl OneOf for MonsterChanges {
-    const ALL: &'static [(&'static str, Self)] = &[
-        ("never", Self::Never),
-        ("every command", Self::EveryCommand),
-    ];
+    const ALL: &'static [(&'static str, Self)] = &[("squid", Self::Squid)];
 }
 
 impl OneOf for Prompt {
@@ -136,7 +103,7 @@ impl OneOf for Palette {
 pub enum NewLook {
     /// The one Draken starts with.
     Start,
-    /// The next colour and monster of the stack's lists.
+    /// The next colour of the stack's list.
     Next,
 }
 
@@ -167,7 +134,7 @@ pub enum Tab {
     Glass,
     /// The letters.
     Text,
-    /// The monsters.
+    /// The monster at the prompt.
     Monster,
     /// What moves, and how fast.
     Motion,

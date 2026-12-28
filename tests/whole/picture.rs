@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use draken::compose::{Scene, View, compose};
-use draken::config::{Config, Effects, Kind};
+use draken::config::{Config, Effects};
 use draken::decode::Decode;
 use draken::frame::{Canvas, Frame};
 use draken::mood::Mood;
@@ -53,10 +53,7 @@ impl<'a> One<'a> {
             palette: draken::theme::Palette::Draken,
             letters_level: self.letters.1,
             background_level: self.background.1,
-            kind: Kind::Skull,
             mood: Mood::Ready,
-            since_key: Duration::MAX,
-            before: None,
             title: "",
         }
     }

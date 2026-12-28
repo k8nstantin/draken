@@ -67,9 +67,8 @@ impl Desk {
         self.settings.change("background", look.background.code());
         self.settings
             .change("letters_opacity", short(look.letters_level.target()));
-        self.settings
-            .change("background_opacity", short(look.background_level.target()));
-        self.change("monster", look.monster.name(), now);
+        let solid = short(look.background_level.target());
+        self.change("background_opacity", solid, now);
     }
 
     /// What the other windows have to take over, if anything: the settings, and what is known of their file.
@@ -161,7 +160,6 @@ impl Desk {
             match name {
                 "letters" => look.letters = config.letters,
                 "background" => look.background = config.background,
-                "monster" => look.monster = config.monster,
                 "letters_opacity" => look.letters_level.go(config.letters_opacity, now, fade),
                 "background_opacity" => {
                     look.background_level

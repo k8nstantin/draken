@@ -269,11 +269,11 @@ fn inherits(qa: &mut Qa, w: usize, (new, old): (u8, u8)) {
         [new, old].map(|t| {
             let one = desk.terminal(t).unwrap();
             let look = &one.look;
-            (look.letters.code(), look.monster.name(), one.print.points)
+            (look.letters.code(), look.palette.name(), one.print.points)
         })
     });
     qa.check(
-        format!("window {w}: {new} has the colour, the monster and the letters of {old}"),
+        format!("window {w}: {new} has the colour, the palette and the letters of {old}"),
         looks[0] == looks[1],
         looks,
     );

@@ -70,11 +70,7 @@ impl Desk {
         let Some(terminal) = self.terminals.get_mut(&number) else {
             return;
         };
-        let old = terminal.look.monster;
         change(&mut terminal.look);
-        if terminal.look.monster != old {
-            terminal.before = Some((old, now));
-        }
         self.keep_look(number, now);
     }
 

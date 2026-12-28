@@ -384,18 +384,14 @@ impl Windows {
             desk.say(format!("{count} windows are the most"), now);
             return None;
         }
-        let (colours, monsters) = (&config.stack_colours, &config.stack_monsters);
-        // The first window has the start theme, so the second one has the first of the lists.
+        // The first window has the start theme, so the second one has the first of the list.
         let place = number
             .checked_sub(2)
             .filter(|_| config.new_look == NewLook::Next);
-        let theme = place.and_then(|place| {
-            let colour = colours.iter().cycle().nth(place)?;
-            Some(Theme {
-                letters: *colour,
-                monster: *monsters.iter().cycle().nth(place)?,
-            })
-        });
+        let colour = |place| config.stack_colours.iter().cycle().nth(place);
+        let theme = place
+            .and_then(colour)
+            .map(|colour| Theme { letters: *colour });
         let mut desk = desk.another(theme, now);
         if let Some(fonts) = &self.fonts {
             desk.take_fonts(fonts.another(), now);

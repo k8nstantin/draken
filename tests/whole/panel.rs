@@ -64,7 +64,6 @@ fn another(name: &str, control: &Control, start: &str) -> Value {
         Control::Switch => Value::from(start == "false"),
         Control::Colour => Value::from("#123456"),
         Control::Colours => Value::from(vec!["#123456", "#654321"]),
-        Control::Several(_) => Value::from(vec!["fang", "skull"]),
         Control::OneOf(names) => {
             let other = names.iter().find(|one| !start.contains(**one));
             Value::from(*other.unwrap())

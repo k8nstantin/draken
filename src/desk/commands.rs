@@ -26,8 +26,7 @@ impl Desk {
             | Command::LettersStronger
             | Command::LettersFainter
             | Command::NextLetterColour
-            | Command::NextBackgroundColour
-            | Command::NextMonster => self.change_look(command, now),
+            | Command::NextBackgroundColour => self.change_look(command, now),
             Command::Larger => self.resize_letters(1.0, now),
             Command::Smaller => self.resize_letters(-1.0, now),
             Command::ResetLook => self.reset_look(now),
@@ -234,7 +233,5 @@ fn dress(look: &mut Look, command: Command, config: &Config, now: Instant) {
         look.letters = after(&config.letter_colours, look.letters);
     } else if command == Command::NextBackgroundColour {
         look.background = after(&config.background_colours, look.background);
-    } else if command == Command::NextMonster {
-        look.monster = look.monster.next();
     }
 }

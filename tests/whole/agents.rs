@@ -122,26 +122,3 @@ fn without_notifications_the_dock_icon_bounces_all_the_same() {
     table.says(0, "needs-you");
     assert_eq!((table.world.calls("show_notice"), table.bounces()), (1, 1));
 }
-
-#[test]
-fn the_monster_shape_shifts_with_every_command_if_it_is_told_to() {
-    let mut table = Table::new("monster_changes = \"every command\"");
-    let mut last = table.desk.terminal(1).unwrap().look.monster;
-    let mut seen = vec![last];
-    for _ in 0..40 {
-        table.says(0, "run");
-        let next = table.desk.terminal(1).unwrap().look.monster;
-        assert_ne!(next, last);
-        seen.push(next);
-        last = next;
-        table.says(0, "end:0");
-    }
-    seen.sort_by_key(|kind| format!("{kind:?}"));
-    seen.dedup();
-    assert_eq!(seen.len(), 6, "every one of them came");
-    assert_eq!(
-        table.world.calls("write_look"),
-        0,
-        "chance is not remembered"
-    );
-}

@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::cells::letter_quad;
-use crate::config::{Config, Effects, Kind};
+use crate::config::{Config, Effects};
 use crate::curve::BULGE;
 use crate::decode::{Decode, katakana};
 use crate::frame::{Finish, Frame, Layer, Paint, Quad};
@@ -86,14 +86,8 @@ pub struct View<'a> {
     pub letters_level: f32,
     /// How solid its background is.
     pub background_level: f32,
-    /// Its monster.
-    pub kind: Kind,
-    /// How that feels.
+    /// How its monster feels.
     pub mood: Mood,
-    /// How long ago the last key was pressed in it.
-    pub since_key: Duration,
-    /// Who its monster was before, and for how long it has been someone else.
-    pub before: Option<(Kind, Duration)>,
     /// Its name in its bar.
     pub title: &'a str,
     /// Whether an agent in it calls for the operator, who has not come to it yet.

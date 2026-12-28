@@ -80,6 +80,61 @@ fn a_change_of_the_file_takes_effect_while_running() {
 }
 
 #[test]
+fn a_file_of_before_that_names_what_went_with_the_monsters_is_read_without_a_word() {
+    let world = World::default();
+    world.edit(
+        "monster = \"fang\"\nstack_monsters = [\"slime\", \"skull\"]\n\
+         monster_changes = \"every command\"\nrain = 0.25",
+    );
+    let look = "monster = \"dragon\"\nmonster_changes = \"never\"\neffects = \"full\"";
+    world.state.lock().unwrap().look = Some(look.to_owned());
+    let mut table = Table::in_world(Arc::new(world));
+    table.open();
+    table.settle();
+    assert_eq!(
+        table.notice(),
+        None,
+        "nothing is refused and nothing is said"
+    );
+    let config = table.desk.config();
+    assert_eq!((config.rain, config.effects), (0.25, Effects::Full));
+    // What is remembered from now on has none of the three.
+    table.cmd('l');
+    table.pass(SECOND);
+    table.settle();
+    let kept = table.world.state.lock().unwrap().look.clone().unwrap();
+    assert!(!kept.contains("monster"), "{kept}");
+    assert!(kept.contains("effects = \"full\""), "{kept}");
+}
+
+#[test]
+fn an_unknown_name_beside_those_that_went_is_still_named() {
+    let mut table = Table::new("monster = \"fang\"\nmonstre = 1\nrain = 0.25");
+    let said = table.notice().unwrap();
+    assert!(said.contains("monstre"), "{said}");
+    assert!(!said.contains("monster"), "{said}");
+    assert_eq!(table.desk.config().rain, 0.25);
+    table.pass(LONG);
+    assert_eq!(table.notice(), None);
+}
+
+#[test]
+fn cmd_m_is_no_key_any_more_and_reaches_no_program() {
+    let mut table = Table::new("");
+    table.type_text("x");
+    assert_eq!(table.sent(0), "x");
+    let before = table.desk.terminal(1).unwrap().look;
+    table.press(Key::Char('m'), "m", Mods::CMD);
+    table.pass(SECOND);
+    table.settle();
+    assert_eq!(table.sent(0), "", "the program hears nothing of it");
+    assert_eq!(table.desk.terminal(1).unwrap().look, before);
+    assert_eq!(table.world.calls("write_look"), 0);
+    assert_eq!(table.notice(), None);
+    assert_eq!(table.desk.order(), [1], "it stays where it is");
+}
+
+#[test]
 fn what_needs_a_restart_says_so_and_waits() {
     let mut table = Table::new("");
     table.world.edit("stack_max = 3");
@@ -168,7 +223,7 @@ fn letters_that_were_left_invisible_can_be_seen_at_the_start() {
 #[test]
 fn what_the_keys_change_is_written_once_and_cmd_0_forgets_it() {
     let mut table = Table::new("rain = 0.25");
-    for key in ['g', 'l', 'r', '=', 'm', 'e'] {
+    for key in ['g', 'l', 'r', '=', 'e'] {
         table.cmd(key);
     }
     assert_eq!(table.world.calls("write_look"), 0, "not with every key");
@@ -181,7 +236,6 @@ fn what_the_keys_change_is_written_once_and_cmd_0_forgets_it() {
         "letters = \"#00ff41\"",
         "rain = 0.0",
         "font_size = 16.0",
-        "monster = \"fang\"",
         "effects = \"full\"",
     ] {
         assert!(look.contains(line), "{line} is not in {look}");

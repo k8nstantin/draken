@@ -7,7 +7,7 @@ use toml::{Table, Value};
 use crate::config::Config;
 use crate::lanes::Files;
 use crate::look::WORN;
-use crate::shape::{Refusal, flat};
+use crate::shape::{GONE, Refusal, flat};
 use crate::theme::Colour;
 
 /// The settings of one window.
@@ -75,7 +75,9 @@ impl Settings {
         }
         match files.look.as_deref().map(|text| parse("look.toml", text)) {
             Some(Ok(table)) => {
+                // What went is not kept, so that the file Draken writes loses it with the next change.
                 self.kept = flat(&table);
+                self.kept.retain(|name, _| !GONE.contains(&name));
                 self.look.clone_from(&self.kept);
             }
             Some(Err(error)) => wrong.push(error),

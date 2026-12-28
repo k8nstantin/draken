@@ -74,14 +74,11 @@ impl Composer<'_> {
             Shows::Text(text, colour) => {
                 self.line(text, [left, top], (*colour, 1.0, Paint::Notice))?;
             }
-            Shows::Face(kind, ink) => {
+            Shows::Face(_, ink) => {
                 let pose = Pose {
-                    kind: *kind,
                     mood: Mood::Ready,
                     ink: *ink,
                     time: STILL,
-                    since_key: STILL,
-                    before: None,
                 };
                 let pixel = (wide / measure(WIDE)).min(high / measure(HIGH)) * 0.9;
                 let at = [

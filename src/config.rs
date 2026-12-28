@@ -6,14 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use crate::choices::{
-    Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab,
-};
+pub use crate::choices::{Effects, Kind, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab};
 use crate::kept::{Bytes, Folder, History, Kept};
 use crate::palettes::{follows_letters, table};
 use crate::shape::{
-    Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
-    Signed, Text, Whole, adopt, flat, take, unknown,
+    Between, Check, Choice, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape, Signed,
+    Text, Whole, adopt, flat, take, unknown,
 };
 use crate::theme::{Colour, Palette};
 use crate::turn::{LARGEST, SMALLEST};
@@ -160,7 +158,7 @@ parameters! {
     letter_colours: Vec<Colour> = colours(&[0x4f_d8_ff, 0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0xff_ff_ff]), Colours::LIST, Yes, Look;
     /// What Cmd Shift L goes through.
     background_colours: Vec<Colour> = colours(&[0x00_00_00, 0x00_1a_08, 0x0a_0d_1f, 0x1c_00_10, 0x1a_12_00, 0x10_10_10]), Colours::LIST, Yes, Look;
-    /// The 16 basic colours programs get.
+    /// The palette: a background, the letters and the 16 basic colours programs get.
     palette: Palette = Palette::Draken, Choice, Yes, Look;
     /// The letters of the second, third and further windows, with new_look on next.
     stack_colours: Vec<Colour> = colours(&[0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0x4f_d8_ff]), Colours::LIST, NewTerminals, Look;
@@ -192,12 +190,6 @@ parameters! {
     glow_step: f32 = 0.25, Between(0.05, 1.0), Yes, Look;
     /// How much rain falls; 0 is none.
     rain: f32 = 0.45, Between(0.0, 1.0), Yes, Look;
-    /// The monster Draken starts with.
-    monster: Kind = Kind::Squid, Choice, Yes, Monster;
-    /// The monsters of the second, third and further windows, with new_look on next.
-    stack_monsters: Vec<Kind> = vec![Kind::Slime, Kind::Shades, Kind::Dragon, Kind::Skull, Kind::Fang, Kind::Squid], Choices, NewTerminals, Monster;
-    /// When the monster turns into another one.
-    monster_changes: MonsterChanges = MonsterChanges::Never, Choice, Yes, Monster;
     /// Whether the monster moves; its moods show either way.
     monster_moves: bool = true, Flag, Yes, Monster;
     /// Whose prompt is shown.
@@ -427,6 +419,11 @@ mod tests {
             .filter(|name| !table.contains_key(**name))
             .collect();
         assert!(missing.is_empty(), "{missing:?}");
+        // And nothing else: what went with the monsters would be passed over without a word.
+        let is_known = |name: &&String| Config::NAMES.contains(&name.as_str());
+        let strangers: Vec<_> = table.keys().filter(|name| !is_known(name)).collect();
+        assert!(strangers.is_empty(), "{strangers:?}");
+        assert!(EXAMPLE.contains("palette = \"draken\""));
     }
 
     #[test]
@@ -526,13 +523,11 @@ mod tests {
 
     #[test]
     fn what_the_preview_page_copies_can_be_pasted() {
-        let (config, refused) = read(
-            "[look]\nletters = \"#4fd8ff\"\nfont_size = 18\nmonster_changes = \"every command\"",
-        );
+        let (config, refused) =
+            read("[look]\nletters = \"#4fd8ff\"\nfont_size = 18\npalette = \"nord\"");
         assert_eq!(refused, Vec::<String>::new());
         assert_eq!(config.letters.code(), "#4fd8ff");
         assert!((config.font_size - 18.0).abs() < 1e-6);
-        assert_eq!(config.monster_changes, MonsterChanges::EveryCommand);
     }
 
     #[test]

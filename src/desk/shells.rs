@@ -10,14 +10,13 @@ use super::moving::Began;
 use super::standing::Kept;
 use super::{Desk, Leaving, Order};
 use crate::cluster::Cluster;
-use crate::config::{MonsterChanges, NAME, Start};
+use crate::config::{NAME, Start};
 use crate::kept::bytes;
 use crate::lanes::Job;
 use crate::look::{Level, Look, Print};
 use crate::mood::{ASKS, Mark, Title, read_title};
 use crate::outside::{Gone, Keeps, Shell, ShellEvent, ShellOrder, Size, ToldColours};
 use crate::pace::Seen;
-use crate::shape::OneOf;
 use crate::stack::Number;
 use crate::terminal::{Call, Life, Terminal};
 use crate::turn::Drum;
@@ -154,7 +153,6 @@ impl Desk {
                 config.letters_start_floor,
             ),
             background_level: Level::at(config.background_opacity, config.glass_opacity),
-            monster: config.monster,
         }
     }
 
@@ -282,17 +280,9 @@ impl Desk {
 
     fn mark(&mut self, number: Number, mark: Mark, now: Instant) {
         let is_selected = self.current() == Some(number);
-        let shifts =
-            mark == Mark::Run && self.config.monster_changes == MonsterChanges::EveryCommand;
-        let roll = if shifts { (self.ways.chance)() } else { 0 };
         let Some(terminal) = self.terminals.get_mut(&number) else {
             return;
         };
-        if shifts {
-            let (old, new) = (terminal.look.monster, another(terminal.look.monster, roll));
-            terminal.look.monster = new;
-            terminal.before = Some((old, now));
-        }
         if let Mark::End(_) = mark {
             // The mark of the folder follows this one, if there is one to tell.
             terminal.folder = None;
@@ -417,42 +407,6 @@ impl Desk {
             {
                 debug!("focus not told: the program has ended");
             }
-        }
-    }
-}
-
-/// Any monster but this one.
-fn another<T: OneOf + PartialEq + Copy>(current: T, roll: u64) -> T {
-    let others: Vec<T> = T::ALL
-        .iter()
-        .map(|(_, one)| *one)
-        .filter(|one| *one != current)
-        .collect();
-    let count = u64::try_from(others.len()).unwrap_or(u64::MAX);
-    let place = roll
-        .checked_rem(count)
-        .and_then(|place| usize::try_from(place).ok());
-    place
-        .and_then(|place| others.get(place))
-        .copied()
-        .unwrap_or(current)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::Kind;
-
-    #[test]
-    fn a_monster_never_turns_into_itself_and_can_become_every_other() {
-        for (_, kind) in Kind::ALL {
-            let turned: Vec<Kind> = (0..5).map(|roll| another(*kind, roll)).collect();
-            assert!(!turned.contains(kind));
-            assert!(
-                Kind::ALL
-                    .iter()
-                    .all(|(_, other)| other == kind || turned.contains(other))
-            );
         }
     }
 }

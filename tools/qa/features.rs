@@ -32,7 +32,6 @@ struct Worn {
     number: u8,
     letters: String,
     background: String,
-    monster: &'static str,
     /// How solid its letters are, and its background, in thousandths.
     solid: [i32; 2],
     points: f32,
@@ -109,7 +108,6 @@ fn worn(app: &App) -> Vec<Worn> {
                 number,
                 letters: look.letters.code(),
                 background: look.background.code(),
-                monster: look.monster.name(),
                 solid: [&look.letters_level, &look.background_level]
                     .map(|level| (level.now(now, fade) * 1_000.0).round() as i32),
                 points: one.print.points,
@@ -123,13 +121,12 @@ fn worn(app: &App) -> Vec<Worn> {
 fn plain(one: &mut Worn) {
     one.letters = "#4fd8ff".to_owned();
     one.background = "#000000".to_owned();
-    one.monster = "squid";
     one.solid = [1_000, 380];
     one.points = 12.0;
 }
 
 /// The keys that change one terminal, each after the one before it.
-fn dresses() -> [Step<Worn>; 17] {
+fn dresses() -> [Step<Worn>; 16] {
     let option = CMD | Held::Option;
     [
         ("Cmd-] dims the background", ']', CMD, |one| {
@@ -163,9 +160,6 @@ fn dresses() -> [Step<Worn>; 17] {
         }),
         ("Cmd-Shift-L takes the next background", 'L', CMD, |one| {
             one.background = "#001a08".to_owned();
-        }),
-        ("Cmd-M takes the next monster", 'm', CMD, |one| {
-            one.monster = "fang";
         }),
         ("Cmd-= makes the letters larger", '=', CMD, |one| {
             one.points = 13.0;

@@ -550,9 +550,9 @@ fn it_opens_on_the_bar_and_on_the_monsters_as_everywhere() {
         assert_eq!(open_menu(&table).place[1], 28.0);
         table.press(Key::Escape, "", Mods::NONE);
     }
-    let monster = [824.0 + 12.0 + 20.0, 40.0 + 30.0];
-    table.right_click(monster);
-    assert_eq!(open_menu(&table).place[0], monster[0], "at the mouse");
+    let inside = [824.0 + 12.0 + 20.0, 40.0 + 30.0];
+    table.right_click(inside);
+    assert_eq!(open_menu(&table).place[0], inside[0], "at the mouse");
     let has_moved = |order: &Order| *order == Order::Drag;
     assert!(!table.orders.iter().any(has_moved));
 }

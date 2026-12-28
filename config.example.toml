@@ -32,8 +32,8 @@ letters_start_floor = 0.3
 letter_colours = ["#4fd8ff", "#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#ffffff"]
 # What Cmd Shift L goes through.
 background_colours = ["#000000", "#001a08", "#0a0d1f", "#1c0010", "#1a1200", "#101010"]
-# The 16 basic colours programs get.
-palette = "matrix"
+# The palette: a background, the letters and the 16 basic colours programs get.
+palette = "draken"
 # The letters of the second, third and further windows, with new_look on next. (new)
 stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
 # Whether a new window has the theme Draken starts with, or the next one. (new)
@@ -60,7 +60,7 @@ size_max = 72.0
 # The height of a row, as a multiple of the size of the letters.
 line_height = 1.2
 
-# --- Rain, monsters and effects ---
+# --- Rain, the monster and effects ---
 
 # How much the picture is dressed up.
 effects = "glow"
@@ -70,12 +70,6 @@ glow = 1.0
 glow_step = 0.25
 # How much rain falls; 0 is none.
 rain = 0.45
-# The monster Draken starts with.
-monster = "squid"
-# The monsters of the second, third and further windows, with new_look on next. (new)
-stack_monsters = ["slime", "shades", "dragon", "skull", "fang", "squid"]
-# When the monster turns into another one.
-monster_changes = "never"
 # Whether the monster moves; its moods show either way.
 monster_moves = true
 # Whose prompt is shown. (restart)

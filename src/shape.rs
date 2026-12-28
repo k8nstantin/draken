@@ -60,8 +60,6 @@ pub enum Control {
     },
     /// One of these names.
     OneOf(Vec<&'static str>),
-    /// Some of these names.
-    Several(Vec<&'static str>),
     /// A field to type in.
     Text,
     /// An amount of old text.
@@ -125,9 +123,6 @@ pub struct Flag;
 /// One name of a list of names.
 #[derive(Debug)]
 pub struct Choice;
-/// A list of names, at least one.
-#[derive(Debug)]
-pub struct Choices;
 /// Text of so many bytes, from the first to the second.
 #[derive(Debug)]
 pub struct Text(pub usize, pub usize);
@@ -326,18 +321,6 @@ impl<T: OneOf> Check<T> for Choice {
     }
 }
 
-impl<T: OneOf> Check<Vec<T>> for Choices {
-    fn check(&self, value: &toml::Value) -> Option<Vec<T>> {
-        list(value, chosen)
-    }
-    fn wants(&self) -> String {
-        format!("a list of 1 to {LIST_MOST} of: {}", listed::<T>())
-    }
-    fn control(&self) -> Control {
-        Control::Several(names::<T>().collect())
-    }
-}
-
 fn quoted(text: &str) -> String {
     toml::Value::String(text.to_owned()).to_string()
 }
@@ -428,9 +411,14 @@ pub(crate) fn flat(table: &toml::Table) -> toml::Table {
     flat
 }
 
-/// Names what stands in the table and is no parameter.
+/// The parameters that went with the five monsters. constant: a settings file or a look file of before may name them,
+/// and is read without a word about them.
+pub const GONE: [&str; 3] = ["monster", "stack_monsters", "monster_changes"];
+
+/// Names what stands in the table and is no parameter. The names that went are passed over.
 pub(crate) fn unknown(table: &toml::Table, names: &[&str], refused: &mut Vec<Refusal>) {
-    let strangers = table.keys().filter(|key| !names.contains(&key.as_str()));
+    let is_known = |key: &str| names.contains(&key) || GONE.contains(&key);
+    let strangers = table.keys().filter(|key| !is_known(key.as_str()));
     refused.extend(strangers.map(|key| Refusal {
         name: key.clone(),
         wants: "no parameter has this name".to_owned(),

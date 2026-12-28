@@ -207,7 +207,6 @@ fn what_is_changed_in_one_split_leaves_the_others_as_they_are() {
     let changes = [
         ("colour", 'l', Mods::CMD),
         ("background", 'l', shift),
-        ("monster", 'm', Mods::CMD),
         ("darker", '[', Mods::CMD),
         ("clearer", ']', Mods::CMD),
         ("solid", 'g', Mods::CMD),
