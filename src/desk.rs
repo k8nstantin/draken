@@ -4,6 +4,7 @@
 mod answers;
 mod asking;
 mod bar_pull;
+mod called;
 mod calling;
 mod commands;
 mod dropping;
@@ -15,6 +16,7 @@ mod moving;
 mod orders;
 mod over;
 mod painting;
+mod pictures;
 mod pointer;
 mod remembering;
 mod rooms;
@@ -51,7 +53,7 @@ use crate::store::{Cut, Fonts};
 use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
 use moving::Among;
-pub use moving::{Cargo, Comes, Others};
+pub use moving::{Cargo, Comes, Others, Stood};
 pub use orders::Order;
 use over::Over;
 use pointer::Pointer;
@@ -196,6 +198,7 @@ impl Desk {
         let mut desk = Self::with(self.ways.clone(), settings, config, now);
         desk.known = self.known;
         desk.among.numbers = self.among.numbers.clone();
+        desk.among.began = moving::Began::Further;
         desk.due.check = Some(now + desk.config.config_check_secs);
         desk.order_window();
         desk

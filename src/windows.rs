@@ -6,7 +6,7 @@ use std::time::Instant;
 use tracing::info;
 
 use crate::config::{NAME, NewLook};
-use crate::desk::{Cargo, Comes, Desk, Order, Showing, Ways};
+use crate::desk::{Cargo, Comes, Desk, Order, Showing, Stood, Ways};
 use crate::layout::Layout;
 use crate::look::Theme;
 use crate::pace::{Seen, sooner};
@@ -256,11 +256,31 @@ impl Windows {
         self.receive(to, coming, Comes::InFront);
     }
 
-    /// Shows a hidden main terminal in a window of its own.
-    fn show_beside(
+    /// Shows a main terminal that was taken from the called drum, and hides no other: one that is displayed comes to
+    /// the front, a hidden one gets a window of its own where it stood.
+    fn show(
         &mut self,
         number: WindowNumber,
         root: Number,
+        left: &mut Vec<(WindowNumber, Order)>,
+        now: Instant,
+    ) {
+        let shows = |one: &&Window| one.desk.shows_root() == Some(root);
+        if let Some(window) = self.order.iter().find(shows).map(|one| one.number) {
+            self.bring(window);
+            left.push((window, Order::Front));
+        } else {
+            let keeps = self.order.iter().find(|one| one.desk.has(root));
+            let stood = keeps.and_then(|one| one.desk.stood(root));
+            self.show_beside(number, (root, stood), left, now);
+        }
+    }
+
+    /// Shows a hidden main terminal in a window of its own: where it stood, when that is given, else beside this one.
+    fn show_beside(
+        &mut self,
+        number: WindowNumber,
+        (root, stood): (Number, Option<Stood>),
         left: &mut Vec<(WindowNumber, Order)>,
         now: Instant,
     ) {
@@ -283,7 +303,7 @@ impl Windows {
             self.receive(from, cargo, Comes::Hidden);
             return;
         };
-        desk.receive(cargo, Comes::InFront);
+        desk.receive_at(cargo, Comes::InFront, stood);
         self.add(new, desk, left);
     }
 
@@ -347,7 +367,8 @@ impl Windows {
                 }
             }
             Order::Fetch(root) => self.fetch(number, root, now),
-            Order::Beside(root) => self.show_beside(number, root, left, now),
+            Order::Beside(root) => self.show_beside(number, (root, None), left, now),
+            Order::Show(root) => self.show(number, root, left, now),
             Order::PutAway => self.put_away(number, now),
             Order::NextWindow => {
                 // The one that was in front the longest time ago, so that all of them come in turn.

@@ -133,6 +133,20 @@ impl OneOf for NewLook {
     const ALL: &'static [(&'static str, Self)] = &[("start", Self::Start), ("next", Self::Next)];
 }
 
+/// What Draken shows when it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    /// The drum, with Draken itself on its front and no terminal yet.
+    Drum,
+    /// A terminal, at once.
+    Terminal,
+}
+
+impl OneOf for Start {
+    const ALL: &'static [(&'static str, Self)] =
+        &[("drum", Self::Drum), ("terminal", Self::Terminal)];
+}
+
 /// Where a parameter stands in the settings panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {

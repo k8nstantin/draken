@@ -730,7 +730,7 @@ fn drum_by_key(qa: &mut Qa, w: usize) {
         if keyed == 'j' {
             desk.cluster().unwrap().place(place).unwrap().ring().len()
         } else {
-            desk.roots().len()
+            desk.roots().count()
         }
     };
     for (key, name) in [('j', "Cmd-J"), ('J', "Cmd-Shift-J")] {
@@ -756,24 +756,8 @@ fn drum_by_key(qa: &mut Qa, w: usize) {
             (came, all, qa.top(w)),
         );
     }
-    // Only from another one there is something to see.
-    if qa.root(w) == 1 {
-        clusters::next_terminal(qa, w);
-    }
-    let before = qa.root(w);
-    // winit does not say again that Cmd is held, and it has not heard that the script let go.
-    qa.holds(w, true);
-    qa.command('1');
-    let comes = qa.until(COMES, move |app| {
-        let desk = app.windows.desk(w).unwrap();
-        desk.cluster().unwrap().root() == Some(1)
-    });
-    qa.release(w);
-    qa.check(
-        format!("window {w}: Cmd-1 brings terminal 1 with its splits, from another one"),
-        comes && before != 1 && qa.row(w).len() == PLACES,
-        (before, qa.top(w), qa.row(w)),
-    );
+    // Cmd-1 means terminal 1 of the list of all windows now, which another window has: the part with the one list
+    // tries it.
 }
 
 /// Cmd-Option and an arrow select the next one in that direction, and the other way back.

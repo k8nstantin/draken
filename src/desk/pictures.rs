@@ -1,0 +1,198 @@
+//! The pictures of the drum on the desk: what each shows, of this window and of the others, and what the front says.
+
+use std::time::Instant;
+
+use tracing::info;
+
+use super::{Desk, Others};
+use crate::cluster::{At, Place};
+use crate::compose::{Pictured, Shape, Shot, Side, Turned, View, called};
+use crate::config::NAME;
+use crate::front::{Counts, Says, phrase, report};
+use crate::layout::{Room, places};
+use crate::stack::Number;
+use crate::turn::{Card, Drum, Shows, Through};
+
+/// The most small screens that are drawn with their text. constant: five pictures with five each, and so many stay
+/// inside the budget of a frame.
+const SCREENS: usize = 25;
+
+impl Desk {
+    /// Every terminal in the pictures that are seen now, those of the other windows too.
+    pub(super) fn pictured(&self, others: Others<'_>, now: Instant) -> Vec<Number> {
+        let Some(drum) = self.drum() else {
+            return Vec::new();
+        };
+        let through = drum.through();
+        let cards = drum.cards(&self.stage(), now).into_iter();
+        let shown = cards.flat_map(|card| match (through, card.shows) {
+            (Through::Terminals | Through::Place(_), Shows::Front) => Vec::new(),
+            (Through::Terminals, Shows::Terminal(root)) => self
+                .owner_of(root, others)
+                .map_or_else(Vec::new, |desk| desk.seen_of(root)),
+            (Through::Place(_), Shows::Terminal(number)) => vec![number],
+        });
+        shown.collect()
+    }
+
+    /// The window that has a main terminal: this one, or another one.
+    fn owner_of<'a>(&'a self, root: Number, others: Others<'a>) -> Option<&'a Self> {
+        let mut all = others.iter().copied();
+        if self.has(root) {
+            Some(self)
+        } else {
+            all.find(|desk| desk.has(root))
+        }
+    }
+
+    /// The ones that are seen at the places of a cluster.
+    fn seen_of(&self, root: Number) -> Vec<Number> {
+        let kept = self.clusters.get(&root);
+        kept.map_or_else(Vec::new, |kept| {
+            let all = kept.cluster.places().iter();
+            all.filter_map(Place::number).collect()
+        })
+    }
+
+    /// The drum as it is drawn now: its pictures, how far it has flown in, and its arrows.
+    pub(super) fn turned_drum<'a>(&'a self, others: Others<'a>, now: Instant) -> Turned<'a> {
+        let is_called = self.drum().is_some_and(Drum::is_called);
+        Turned {
+            shots: self.shots(others, now),
+            come: self.drum().map_or(1.0, |drum| drum.come(now)),
+            arrows: self.arrows(now),
+            said: self.notice().filter(|_| is_called),
+        }
+    }
+
+    /// The pictures as they are drawn now, the nearest last. Only so many small screens have their text: beginning with
+    /// the nearest picture.
+    fn shots<'a>(&'a self, others: Others<'a>, now: Instant) -> Vec<Shot<'a>> {
+        let Some(drum) = self.drum() else {
+            return Vec::new();
+        };
+        let stage = self.stage();
+        let cards = drum.cards(&stage, now).into_iter();
+        let shot = |card: Card| {
+            let shows = match (drum.through(), card.shows) {
+                (Through::Terminals | Through::Place(_), Shows::Front) => {
+                    Side::Front(self.says(others, drum.flies(now)))
+                }
+                (Through::Terminals, Shows::Terminal(root)) => Side::Terminal(
+                    self.owner_of(root, others)
+                        .and_then(|desk| desk.picture_of(root, now))?,
+                ),
+                (Through::Place(at), Shows::Terminal(number)) => {
+                    Side::Terminal(self.picture_at(at, number, now)?)
+                }
+            };
+            Some(Shot {
+                card,
+                size: drum.size(&stage),
+                shows,
+                texts: 0,
+            })
+        };
+        let mut shots: Vec<Shot<'a>> = cards.filter_map(shot).collect();
+        let mut left = SCREENS;
+        for shot in shots.iter_mut().rev() {
+            shot.texts = shot.shows.views().len().min(left);
+            left -= shot.texts;
+        }
+        shots
+    }
+
+    /// What the front says now: the phrase of the day, and the report of the whole list.
+    fn says(&self, others: Others<'_>, flies: bool) -> Says {
+        Says {
+            phrase: phrase(self.ways.outside.day()),
+            report: report(self.counts(others)),
+            flies,
+        }
+    }
+
+    /// What the whole list holds: the terminals of this window and of the others.
+    #[must_use]
+    pub fn counts(&self, others: Others<'_>) -> Counts {
+        let own = |desk: &Self| {
+            let shown = desk.shows_root();
+            let count = |all: Counts, (root, kept): (&Number, &super::standing::Kept)| {
+                all.with(Counts {
+                    terminals: 1,
+                    splits: kept.cluster.count().saturating_sub(1),
+                    hidden: usize::from(shown != Some(*root)),
+                })
+            };
+            desk.clusters.iter().fold(Counts::default(), count)
+        };
+        let others = others.iter().map(|desk| own(desk));
+        others.fold(own(self), Counts::with)
+    }
+
+    fn small_view(&self, number: Number, place: [f32; 4], now: Instant) -> Option<View<'_>> {
+        let one = self.terminals.get(&number)?;
+        let room: Room = self.layout.room(place, one.print.cell);
+        let seen = (number, room, crate::compose::Site::default());
+        Some(super::painting::view(seen, one, &self.config, now, false))
+    }
+
+    /// The picture of a terminal: its whole cluster as it stands.
+    pub(super) fn picture_of(&self, root: Number, now: Instant) -> Option<Pictured<'_>> {
+        let cluster = &self.clusters.get(&root)?.cluster;
+        let [wide, high] = self.place_of(root);
+        let view = |place: &Place| {
+            let [left, top] = [places(place.at.across) * wide, places(place.at.down) * high];
+            self.small_view(place.number()?, [left, top, wide, high], now)
+        };
+        let splits = cluster.count().saturating_sub(1);
+        let hidden = cluster.count().saturating_sub(cluster.places().len());
+        let says = match (splits, hidden) {
+            (0, _) => "no splits".to_owned(),
+            (1, 0) => "1 split".to_owned(),
+            (_, 0) => format!("{splits} splits"),
+            (1, _) => format!("1 split, {hidden} virtual"),
+            (..) => format!("{splits} splits, {hidden} virtual"),
+        };
+        Some(Pictured {
+            shape: Shape::Cluster(cluster.reach(), [wide, high]),
+            views: cluster.places().iter().filter_map(view).collect(),
+            name: self.name_of(root)?,
+            says: format!("{says}, {}", self.place_in_words(root)),
+            calls: cluster.numbers().any(|one| self.is_calling(one)),
+        })
+    }
+
+    /// The picture of one split.
+    fn picture_at(&self, at: At, number: Number, now: Instant) -> Option<Pictured<'_>> {
+        let [wide, high] = self.standing.place;
+        let place = self.cluster()?.place(at)?;
+        let view = self.small_view(number, [0.0, 0.0, wide, high], now)?;
+        Some(Pictured {
+            shape: Shape::Alone,
+            views: vec![view],
+            name: self.name_of(number)?,
+            says: format!("{} of {}", place.count_of(number)? + 1, place.ring().len()),
+            calls: self.is_calling(number),
+        })
+    }
+
+    fn name_of(&self, number: Number) -> Option<String> {
+        let title = self.terminals.get(&number)?.title.as_deref();
+        let called = called(!self.clusters.contains_key(&number), number);
+        Some(format!("{called}  {}", title.unwrap_or(NAME)))
+    }
+
+    /// Notes how many small screens are left empty in a frame, and says so in the log when that changed.
+    pub(super) fn note_empty(&mut self, count: usize) {
+        if let Some(open) = &mut self.over.drum
+            && open.empty != count
+        {
+            open.empty = count;
+            info!(
+                count,
+                most = SCREENS,
+                "small screens of the drum are drawn without text"
+            );
+        }
+    }
+}

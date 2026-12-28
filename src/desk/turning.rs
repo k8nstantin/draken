@@ -3,34 +3,41 @@
 
 use std::time::Instant;
 
-use tracing::info;
-
+use super::called::Pressed;
 use super::pointer::Holding;
 use super::wheel::REST;
-use super::{Desk, Order, Others};
+use super::{Desk, Order};
 use crate::cluster::{At, Cluster, Place};
 use crate::commands::{Command, command};
-use crate::compose::{Pictured, Shape, Shot, View, called};
-use crate::config::NAME;
 use crate::keys::{Key, Mods, Press};
-use crate::layout::{Room, places};
 use crate::mouse::Button;
 use crate::stack::Number;
-use crate::turn::{Drum, Hold, STEP, Stage, Through, Zoom};
-
-/// The most small screens that are drawn with their text. constant: five pictures with five each, and so many stay
-/// inside the budget of a frame.
-const SCREENS: usize = 25;
+use crate::turn::{Drum, Hold, STEP, Shows, Stage, Through, Zoom};
 
 /// The drum while it is open.
 pub(super) struct Open {
     pub(super) drum: Drum,
     /// Where its middle is wanted on the screen, in points. It stays there while it turns.
-    middle: [f32; 2],
+    pub(super) middle: [f32; 2],
     /// Whether Cmd was let go since the last turn of the desk.
     let_go: bool,
     /// How many small screens had no text in the last frame.
-    empty: usize,
+    pub(super) empty: usize,
+    /// The mouse, while its button is down on a picture of the called drum.
+    pub(super) pressed: Option<Pressed>,
+}
+
+impl Open {
+    /// A drum that has just opened, with its middle there.
+    pub(super) const fn new(drum: Drum, middle: [f32; 2]) -> Self {
+        Self {
+            drum,
+            middle,
+            let_go: false,
+            empty: 0,
+            pressed: None,
+        }
+    }
 }
 
 impl Desk {
@@ -40,22 +47,23 @@ impl Desk {
         self.over.drum.as_ref().map(|open| &open.drum)
     }
 
-    /// All that a drum goes through, as it is now.
-    fn ring(&self, through: Through) -> Vec<Number> {
-        match through {
+    /// All that a drum of the terminals goes through, as it is now.
+    pub(super) fn ring(&self, through: Through) -> Vec<Shows> {
+        let numbers = match through {
             Through::Terminals => self.all_in_order(),
             Through::Place(at) => {
                 let place = self.cluster().and_then(|one| one.place(at));
                 place.map_or_else(Vec::new, |place| place.ring().to_vec())
             }
-        }
+        };
+        numbers.into_iter().map(Shows::Terminal).collect()
     }
 
-    /// Opens the drum with all terminals in the middle of the screen, for an operator who called for it. False when there
-    /// is only one.
-    pub(super) fn open_drum_of_all(&mut self, now: Instant) -> bool {
-        self.start_drum(Through::Terminals, (Hold::Open, 0), now);
-        self.over.drum.is_some()
+    /// All that the called drum goes through, as it is now: the front, and every terminal of the list after it.
+    pub(super) fn ring_with_front(&self) -> Vec<Shows> {
+        let mut ring = vec![Shows::Front];
+        ring.extend(self.ring(Through::Terminals));
+        ring
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
@@ -76,6 +84,7 @@ impl Desk {
                 .and_then(Place::number),
         };
         let ring = self.ring(through);
+        let on = on.map(Shows::Terminal);
         let Some(mut drum) = on.and_then(|on| Drum::open((through, ring), on, hold, now)) else {
             let nothing = match through {
                 Through::Terminals => "This is the only terminal: Cmd T makes another one",
@@ -87,12 +96,7 @@ impl Desk {
         drum.step(by, now);
         self.mouse_left();
         self.over.changed = true;
-        self.over.drum = Some(Open {
-            drum,
-            middle: self.middle_of(through),
-            let_go: false,
-            empty: 0,
-        });
+        self.over.drum = Some(Open::new(drum, self.middle_of(through)));
     }
 
     /// Where the middle of the drum is wanted: at the place it goes through, and with terminals halfway down the screen.
@@ -100,7 +104,7 @@ impl Desk {
     fn middle_of(&self, through: Through) -> [f32; 2] {
         let [left, top, wide, high] = self.screen();
         if self.is_away() {
-            return [left + wide / 2.0, top + high / 2.0];
+            return self.middle_of_screen();
         }
         let at = match through {
             Through::Terminals => At::ROOT,
@@ -209,10 +213,12 @@ impl Desk {
         } else if press.key == Key::Escape {
             self.close_drum(now);
         } else {
-            let through = open.drum.through();
+            let (through, is_called) = (open.drum.through(), open.drum.is_called());
             match command(press) {
                 Some(Command::NewWindow) => self.take_beside(now),
-                Some(Command::NewTerminal) if self.is_away() => self.open_after_away(now),
+                Some(Command::NewTerminal) if self.is_away() || is_called => {
+                    self.open_after_away(now);
+                }
                 Some(_) | None => self.size_drum(through, press),
             }
         }
@@ -238,8 +244,12 @@ impl Desk {
         let Some(open) = &self.over.drum else {
             return;
         };
-        let (number, through) = (open.drum.at(at, &stage, now), open.drum.through());
-        match number {
+        if open.drum.is_called() {
+            self.press_on_called(at, button, now);
+            return;
+        }
+        let (shows, through) = (open.drum.at(at, &stage, now), open.drum.through());
+        match shows.and_then(Shows::number) {
             Some(_) if button != Button::Left => {}
             Some(number) => {
                 self.close_drum(now);
@@ -269,9 +279,15 @@ impl Desk {
         let Some(open) = &self.over.drum else {
             return;
         };
-        let (number, through) = (open.drum.chosen(), open.drum.through());
+        let (shows, through) = (open.drum.chosen(), open.drum.through());
+        if open.drum.is_called() {
+            if let Some(shows) = shows {
+                self.take_called(shows, now);
+            }
+            return;
+        }
         self.close_drum(now);
-        if let Some(number) = number {
+        if let Some(number) = shows.and_then(Shows::number) {
             self.take(through, number, now);
         }
     }
@@ -305,7 +321,11 @@ impl Desk {
             self.take_chosen(now);
             return;
         }
-        let ring = self.ring(drum.through());
+        let ring = if drum.is_called() {
+            self.ring_with_front()
+        } else {
+            self.ring(drum.through())
+        };
         // While nothing is shown no question is seen: it comes with the terminal.
         let is_asked = !self.asked.is_empty() && !self.is_away();
         if let Some(open) = &mut self.over.drum
@@ -325,143 +345,6 @@ impl Desk {
             screen: [wide * scale, high * scale],
             zoom: self.zoom(),
             middle: [(x - left) * scale, (y - top) * scale],
-        }
-    }
-
-    /// Every terminal in the pictures that are seen now, those of the other windows too.
-    pub(super) fn pictured(&self, others: Others<'_>, now: Instant) -> Vec<Number> {
-        let Some(drum) = self.drum() else {
-            return Vec::new();
-        };
-        let through = drum.through();
-        let cards = drum.cards(&self.stage(), now).into_iter();
-        let shown = cards.flat_map(|card| match through {
-            Through::Terminals => self
-                .owner_of(card.number, others)
-                .map_or_else(Vec::new, |desk| desk.seen_of(card.number)),
-            Through::Place(_) => vec![card.number],
-        });
-        shown.collect()
-    }
-
-    /// The window that has a main terminal: this one, or another one.
-    fn owner_of<'a>(&'a self, root: Number, others: Others<'a>) -> Option<&'a Self> {
-        let mut all = others.iter().copied();
-        if self.has(root) {
-            Some(self)
-        } else {
-            all.find(|desk| desk.has(root))
-        }
-    }
-
-    /// The ones that are seen at the places of a cluster.
-    fn seen_of(&self, root: Number) -> Vec<Number> {
-        let kept = self.clusters.get(&root);
-        kept.map_or_else(Vec::new, |kept| {
-            let all = kept.cluster.places().iter();
-            all.filter_map(Place::number).collect()
-        })
-    }
-
-    /// The pictures as they are drawn now, the nearest last. Only so many small screens have their text: beginning with
-    /// the nearest picture.
-    pub(super) fn shots<'a>(&'a self, others: Others<'a>, now: Instant) -> Vec<Shot<'a>> {
-        let Some(drum) = self.drum() else {
-            return Vec::new();
-        };
-        let stage = self.stage();
-        let cards = drum.cards(&stage, now).into_iter();
-        let shot = |card: crate::turn::Card| {
-            let shows = match drum.through() {
-                Through::Terminals => self
-                    .owner_of(card.number, others)
-                    .and_then(|desk| desk.picture_of(card.number, now)),
-                Through::Place(at) => self.picture_at(at, card, now),
-            };
-            Some(Shot {
-                card,
-                size: drum.size(&stage),
-                shows: shows?,
-                texts: 0,
-            })
-        };
-        let mut shots: Vec<Shot<'a>> = cards.filter_map(shot).collect();
-        let mut left = SCREENS;
-        for shot in shots.iter_mut().rev() {
-            shot.texts = shot.shows.views.len().min(left);
-            left -= shot.texts;
-        }
-        shots
-    }
-
-    fn small_view(&self, number: Number, place: [f32; 4], now: Instant) -> Option<View<'_>> {
-        let one = self.terminals.get(&number)?;
-        let room: Room = self.layout.room(place, one.print.cell);
-        let seen = (number, room, crate::compose::Site::default());
-        Some(super::painting::view(seen, one, &self.config, now, false))
-    }
-
-    /// The picture of a terminal: its whole cluster as it stands.
-    fn picture_of(&self, root: Number, now: Instant) -> Option<Pictured<'_>> {
-        let cluster = &self.clusters.get(&root)?.cluster;
-        let [wide, high] = self.place_of(root);
-        let view = |place: &Place| {
-            let [left, top] = [places(place.at.across) * wide, places(place.at.down) * high];
-            self.small_view(place.number()?, [left, top, wide, high], now)
-        };
-        let splits = cluster.count().saturating_sub(1);
-        let hidden = cluster.count().saturating_sub(cluster.places().len());
-        let says = match (splits, hidden) {
-            (0, _) => "no splits".to_owned(),
-            (1, 0) => "1 split".to_owned(),
-            (_, 0) => format!("{splits} splits"),
-            (1, _) => format!("1 split, {hidden} virtual"),
-            (..) => format!("{splits} splits, {hidden} virtual"),
-        };
-        Some(Pictured {
-            shape: Shape::Cluster(cluster.reach(), [wide, high]),
-            views: cluster.places().iter().filter_map(view).collect(),
-            name: self.name_of(root)?,
-            says: format!("{says}, {}", self.place_in_words(root)),
-            calls: cluster.numbers().any(|one| self.is_calling(one)),
-        })
-    }
-
-    /// The picture of one split.
-    fn picture_at(&self, at: At, card: crate::turn::Card, now: Instant) -> Option<Pictured<'_>> {
-        let [wide, high] = self.standing.place;
-        let place = self.cluster()?.place(at)?;
-        let view = self.small_view(card.number, [0.0, 0.0, wide, high], now)?;
-        Some(Pictured {
-            shape: Shape::Alone,
-            views: vec![view],
-            name: self.name_of(card.number)?,
-            says: format!(
-                "{} of {}",
-                place.count_of(card.number)? + 1,
-                place.ring().len()
-            ),
-            calls: self.is_calling(card.number),
-        })
-    }
-
-    fn name_of(&self, number: Number) -> Option<String> {
-        let title = self.terminals.get(&number)?.title.as_deref();
-        let called = called(!self.clusters.contains_key(&number), number);
-        Some(format!("{called}  {}", title.unwrap_or(NAME)))
-    }
-
-    /// Notes how many small screens are left empty in a frame, and says so in the log when that changed.
-    pub(super) fn note_empty(&mut self, count: usize) {
-        if let Some(open) = &mut self.over.drum
-            && open.empty != count
-        {
-            open.empty = count;
-            info!(
-                count,
-                most = SCREENS,
-                "small screens of the drum are drawn without text"
-            );
         }
     }
 

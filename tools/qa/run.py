@@ -6,6 +6,8 @@
   tools/qa/run.py --cluster       only the part with the clusters, the drum, the map and the calls; it is no whole QA
   tools/qa/run.py --cluster glass  of that part only the clicks through the glass
   tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
+  tools/qa/run.py --called        only the parts with the one list and the drum of Draken; it is no whole QA
+  tools/qa/run.py --build         only builds the copy, and opens no window
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
 with 1 when one failed, and with 2 when it could not be run.
@@ -29,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
 COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
     PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
-SCRIPTS = ("script.rs", "clusters.rs", "features.rs")
+SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs")
 
 LONGEST_SECS = 2400
 LOOK_SECS = 0.5
@@ -41,8 +43,14 @@ SETTINGS = "font_size = 12.0\n"
 OWN_TAG = re.compile(r"^q42(w\d+t\d+)e$")
 SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
-# The number that the mouse events of the script bear, here and in script.rs.
-BEARS = "if unsafe { event.eventNumber() } != 777 { return; }"
+# The number that the mouse events of the script bear, here and in script.rs. Only an event of the mouse is asked for
+# its number: a wheel or a gesture of the operator has none, the Mac throws when it is asked, and the copy ended with an
+# abort when the operator turned the wheel over one of its windows.
+BEARS = ("{ use objc2_app_kit::NSEventType as Kind;\n"
+         "        let of_the_mouse = matches!(unsafe { event.r#type() }, Kind::LeftMouseDown | Kind::LeftMouseUp\n"
+         "            | Kind::RightMouseDown | Kind::RightMouseUp | Kind::OtherMouseDown | Kind::OtherMouseUp\n"
+         "            | Kind::MouseMoved | Kind::LeftMouseDragged | Kind::RightMouseDragged | Kind::OtherMouseDragged);\n"
+         "        if !of_the_mouse || unsafe { event.eventNumber() } != 777 { return; } }")
 
 # The clipboard of the copy, here and in features.rs: the operator's is neither read nor written.
 CLIPBOARD = "draken_qa"
@@ -53,7 +61,7 @@ CHANGES = [
      '"NSEvent", "NSGraphicsContext", "NSImage", "NSResponder", "NSRunningApplication"'),
     (COPY / "Cargo.toml", '"NSData", "NSGeometry", "NSString"',
      '"NSData", "NSDate", "NSGeometry", "NSProcessInfo", "NSString"'),
-    (COPY / "Cargo.toml", 'unsafe_code = "forbid"', 'unsafe_code = "allow"'),
+    (COPY / "Cargo.toml", 'unsafe_code = "deny"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
      "#[path = \"script.rs\"]\npub mod script;\n\n/// What other threads tell the window's thread.\n"),
@@ -65,8 +73,9 @@ CHANGES = [
     (COPY / "src/app.rs", "fn user_event(&mut self, _: &ActiveEventLoop, news: News) {\n        match news {\n",
      "fn user_event(&mut self, events: &ActiveEventLoop, news: News) {\n        match news {\n"
      "            News::Script(work) => work(self, events),\n"),
-    (COPY / "src/app.rs", "        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),\n",
-     "        WindowEvent::MouseInput { state, button, .. } => {\n            script::heard();\n"
+    (COPY / "src/happened.rs",
+     "        WindowEvent::MouseInput { state, button, .. } => mouse(desk, shown.mods, button, state),\n",
+     "        WindowEvent::MouseInput { state, button, .. } => {\n            crate::app::script::heard();\n"
      "            mouse(desk, shown.mods, button, state);\n        }\n"),
     # It opens on top, without the keyboard.
     (COPY / "src/app.rs", "        .with_default_menu(false)\n",
@@ -80,6 +89,8 @@ CHANGES = [
     # So does a click on the drum or the map, which gives the keyboard back to the window.
     (COPY / "src/app.rs", "            shown.window.focus_window();\n",
      "            script::raise(&shown.window);\n"),
+    (COPY / "src/happened.rs", "                shown.window.focus_window();\n",
+     "                crate::app::script::raise(&shown.window);\n"),
     (COPY / "src/app.rs", "        self.shown.insert(number, shown);",
      "        script::raise(&shown.window);\n        self.shown.insert(number, shown);\n"
      "        script::in_front(self, number);"),
@@ -101,6 +112,11 @@ CHANGES = [
     (COPY / "src/desk/standing.rs", "    pub(super) fn is_in_view(", "    pub fn is_in_view("),
     (COPY / "src/desk/turning.rs", "    pub(super) fn stage(", "    pub fn stage("),
     (COPY / "src/desk/calling.rs", "    pub(super) fn caller(", "    pub fn caller("),
+    (COPY / "src/desk/called.rs", "    pub(super) fn arrows(", "    pub fn arrows("),
+    (COPY / "src/desk/standing.rs", "    pub(super) fn place_of(", "    pub fn place_of("),
+    # The frames that the window over the screen is given to paint.
+    (COPY / "src/shown.rs", "        desk.take_over(Box::new(canvas_of(&window)));\n",
+     "        desk.take_over(Box::new(crate::app::script::Watched(canvas_of(&window))));\n"),
     (COPY / "src/desk/edging.rs", "    fn near(&self)", "    pub(super) fn near(&self)"),
     (COPY / "src/desk/through.rs", "    pub(super) fn bulge(", "    pub fn bulge("),
     (COPY / "src/desk/over.rs", "    /// The part of the screen that windows may take, in points; the window itself",
@@ -121,8 +137,6 @@ CHANGES = [
      "        let was = std::mem::replace(&mut self.pointer.at, at);\n"
      "        let plain = self.near().is_none() && matches!(self.target(), pointer::Target::Cell(..));\n"
      "        self.pointer.at = was;\n        plain\n    }\n\n"
-     "    /// The main terminal of every cluster.\n    pub fn roots(&self) -> Vec<Number> {\n"
-     "        self.clusters.keys().copied().collect()\n    }\n\n"
      "    /// The cluster of a main terminal.\n"
      "    pub fn cluster_of(&self, root: Number) -> Option<&crate::cluster::Cluster> {\n"
      "        self.clusters.get(&root).map(|kept| &kept.cluster)\n    }\n\n"
@@ -135,6 +149,10 @@ CHANGES = [
      f"    fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {{\n        {BEARS}\n"),
     (WINIT / "src/platform_impl/macos/view.rs",
      "let mouse_buttons_down = unsafe { NSEvent::pressedMouseButtons() };", "let mouse_buttons_down = 1;"),
+    # The wheel of the script does not come through the Mac. One that does is the operator's own, and the copy does not
+    # hear it: under another name the Mac never calls this.
+    (WINIT / "src/platform_impl/macos/view.rs", "        #[method(scrollWheel:)]\n",
+     "        #[method(scrollWheelOfTheOperator:)]\n"),
     (ARBOARD / "src/platform/osx.rs", "msg_send![NSPasteboard::class(), generalPasteboard]",
      f'msg_send![NSPasteboard::class(), pasteboardWithName: ns_string!("{CLIPBOARD}")]'),
     # An event made by a script has no button number, but its kind says it.
@@ -164,6 +182,8 @@ def sources():
         if (ROOT / name).is_file():
             files[COPY / name] = (ROOT / name).read_bytes()
     for name in SCRIPTS:
+        if COPY / "src" / name in files:
+            raise CannotRun(f"tools/qa/{name} has the name of a file of Draken, and would take its place in the copy")
         files[COPY / "src" / name] = Path(__file__).with_name(name).read_bytes()
     packages = json.loads(said("cargo", "metadata", "--locked", "--offline", "--format-version", "1"))["packages"]
     for copy in (WINIT, ARBOARD):
@@ -258,7 +278,7 @@ def below(table, top):
     return found
 
 
-def drive(program, home, wanted, report, shells):
+def drive(program, home, wanted, report, shells, name="Draken"):
     """Runs the copy to its end, and notes in `shells` each program it starts, with its start."""
     user = getpass.getuser()
     given = {"HOME": home, "USER": user, "LOGNAME": user, "SHELL": "/bin/zsh", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
@@ -283,8 +303,27 @@ def drive(program, home, wanted, report, shells):
         draken.wait()
         reader.join(timeout=5)
     report.line(f"note  {time.monotonic() - began:.0f} s in the windows, at most {most // 1024} MiB of memory")
-    report.check("Draken ends by itself, with 0",
+    report.check(f"{name} ends by itself, with 0",
                  f"ended after {LONGEST_SECS} s" if late else draken.returncode and f"it ended with {draken.returncode}")
+
+
+def begin_in_a_terminal(program, report):
+    """Runs the copy once more, in a home of its own, with the setting that begins in a terminal and not with the drum."""
+    home, shells = Path(tempfile.mkdtemp(prefix="draken_qa_")), {}
+    try:
+        (home / ".config/draken").mkdir(parents=True)
+        (home / ".config/draken/config.toml").write_text(SETTINGS + 'start = "terminal"\n')
+        (home / ".zshrc").touch()
+        wanted = argparse.Namespace(full_screen=False, only="terminal")
+        drive(program, str(home), wanted, report, shells, name="Draken, begun in a terminal,")
+        report.check(f"none of the {len(shells)} programs of that run is left over", left_over(shells))
+        log = home / "Library/Logs/draken/draken.log"
+        lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else ["no log"]
+        report.check("the log of that run has no warning and no error",
+                     [line for line in lines if re.search(r"\b(WARN|ERROR)\b|^no log$", line)])
+    finally:
+        left_over(shells)
+        remove(home)
 
 
 def left_over(shells):
@@ -356,6 +395,11 @@ def main():
                       help="only the part with the clusters, or only its clicks through the glass")
     only.add_argument("--features", action="store_const", const="features", dest="only",
                       help="only the part with every feature that is set by key, menu or panel")
+    only.add_argument("--called", action="store_const", const="called", dest="only",
+                      help="only the parts with the one list of all terminals and the drum of Draken")
+    only.add_argument("--behind", action="store_const", const="behind", dest="only",
+                      help="only the drop on a window that lies behind another")
+    only.add_argument("--build", action="store_true", help="only build the copy, and open no window")
     options = options.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     PLACE.mkdir(parents=True, exist_ok=True)
@@ -363,6 +407,9 @@ def main():
     try:
         print("The copy is built. The first time takes some minutes.", flush=True)
         program = build()
+        if options.build:
+            print(f"The copy is built with every part in it: {program.relative_to(ROOT)}. No window was opened.")
+            return 0
         (home / ".config/draken").mkdir(parents=True)
         (home / ".config/draken/config.toml").write_text(SETTINGS)
         (home / ".zshrc").touch()
@@ -375,12 +422,21 @@ def main():
         before = len(report.failed)
         if options.only:
             report.line("skip  the other parts and the saved files: only in a whole QA")
+            # Where the script stopped early stands in the log, which is read only in a whole QA.
+            log = home / "Library/Logs/draken/draken.log"
+            for line in log.read_text(encoding="utf-8").splitlines() if log.is_file() else []:
+                if re.search(r"\b(WARN|ERROR)\b", line):
+                    report.line(f"note  the log: {line}")
         else:
             read_files(home, report)
         shutil.rmtree(FAILED, ignore_errors=True)
         if len(report.failed) > before:
             shutil.copytree(home / "draken", FAILED)
-            report.line(f"note  the saved files are kept in {FAILED}")
+            # The log too: a warning in it says little without the lines before it.
+            shutil.copy(home / "Library/Logs/draken/draken.log", FAILED / "draken.log")
+            report.line(f"note  the saved files and the log are kept in {FAILED}")
+        if options.only in (None, "called"):
+            begin_in_a_terminal(program, report)
     except (CannotRun, OSError) as cause:
         print(f"qa: {cause}", file=sys.stderr)
         return 2

@@ -6,7 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use crate::choices::{Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Tab};
+pub use crate::choices::{
+    Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab,
+};
 use crate::kept::{Bytes, Folder, History, Kept};
 use crate::shape::{
     Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
@@ -155,6 +157,8 @@ parameters! {
     stack_colours: Vec<Colour> = colours(&[0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0x4f_d8_ff]), Colours::LIST, NewTerminals, Look;
     /// Whether a new window has the theme Draken starts with, or the next one.
     new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
+    /// What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once.
+    start: Start = Start::Drum, Choice, No, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
     /// How wide the edge is that resizes a window, in points; 0 is none.

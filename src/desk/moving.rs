@@ -14,7 +14,7 @@ use crate::list::{Numbers, order};
 use crate::pace::Seen;
 use crate::stack::Number;
 use crate::terminal::{Life, Terminal};
-use crate::turn::Through;
+use crate::turn::{Shows, Through};
 
 /// The other windows, to look at what they have.
 pub type Others<'a> = &'a [&'a Desk];
@@ -31,12 +31,27 @@ pub(super) enum Away {
     Called,
 }
 
+/// Where a main terminal stood, in points of the screens, and the screen that holds that place: left, top, width, height.
+pub type Stood = ([f32; 2], [f32; 4]);
+
+/// How far a window has come since it opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Began {
+    /// It is the first window of Draken, and nothing was in it yet.
+    #[default]
+    First,
+    /// It is a further window, and nothing was in it yet.
+    Further,
+    /// A terminal was here, or the called drum.
+    Yes,
+}
+
 /// What a window has in common with the others, and what it knows of them.
 #[derive(Default)]
 pub(super) struct Among {
     pub(super) numbers: Numbers,
-    /// Whether a terminal was ever here.
-    pub(super) began: bool,
+    /// Whether something was ever here, and which window it is until then.
+    pub(super) began: Began,
     /// The main terminals that were in front here, the last one first.
     before: Vec<Number>,
     /// The main terminals of the other windows.
@@ -211,8 +226,23 @@ impl Desk {
         })
     }
 
+    /// Where a hidden main terminal of this window stood, and the screen that holds that place, when one still does.
+    #[must_use]
+    pub fn stood(&self, root: Number) -> Option<Stood> {
+        let at = self.clusters.get(&root)?.stood?;
+        let mut screens = self.among.screens.iter();
+        let screen = screens.find(|screen| holds(**screen, at))?;
+        Some((at, *screen))
+    }
+
     /// Takes in a main terminal with all its splits, as it was.
     pub fn receive(&mut self, cargo: Cargo, comes: Comes) {
+        self.receive_at(cargo, comes, None);
+    }
+
+    /// Takes in a main terminal with all its splits, as it was. One that is shown stands where it stood, when that is
+    /// given.
+    pub fn receive_at(&mut self, cargo: Cargo, comes: Comes, stood: Option<Stood>) {
         let Cargo {
             root,
             mut kept,
@@ -228,7 +258,7 @@ impl Desk {
         if comes == Comes::InFront {
             kept.stood = None;
         }
-        self.among.began = true;
+        self.among.began = Began::Yes;
         self.clusters.insert(root, kept);
         for (number, mut terminal) in terminals {
             if (self.layout.scale - scale).abs() > f32::EPSILON {
@@ -243,6 +273,15 @@ impl Desk {
         self.filled = false;
         self.stack.bring(root);
         self.open_as_large();
+        match stood {
+            // A window that is still to open stands there as soon as it has its first size.
+            Some(stood) if self.canvas.is_none() => self.standing.comes = Some(stood),
+            Some((at, screen)) => {
+                self.standing.screen = Some(screen);
+                self.stand_at(root, at);
+            }
+            None => {}
+        }
         self.arrange();
         self.fit();
         self.front_changed();
@@ -310,19 +349,19 @@ impl Desk {
         }
     }
 
-    /// What is due while all are hidden: the drum when Draken is called, and out of sight again when none was taken.
+    /// What is due while all are hidden: the called drum when Draken is called, and out of sight again when none was
+    /// taken.
     pub(super) fn mind_away(&mut self, now: Instant) {
         let is_called = self.among.is_called && self.seen == Seen::InFront;
         match self.among.away {
             Away::Hidden if is_called && self.ready() => {
                 self.among.away = Away::Called;
-                if !self.open_drum_of_all(now)
-                    && let Some(only) = self.stack.front()
-                {
-                    self.come_back(only);
-                }
+                self.call_drum(now);
             }
             Away::Called if self.over.drum.is_none() => {
+                info!(
+                    "the called drum was left with none taken: Draken goes out of sight until it is called"
+                );
                 self.among.away = Away::Hidden;
                 self.among.is_called = false;
                 self.orders.push(Order::Away);
@@ -335,16 +374,12 @@ impl Desk {
     /// that place is on none any more.
     pub(super) fn come_back(&mut self, root: Number) {
         self.among.away = Away::No;
+        let still = self.stood(root);
         let Some(kept) = self.clusters.get_mut(&root) else {
             return;
         };
-        let stood = kept.stood.take();
+        kept.stood = None;
         let selected = kept.cluster.selected();
-        let mut screens = self.among.screens.iter();
-        let still = stood.and_then(|at| {
-            let screen = screens.find(|screen| holds(**screen, at))?;
-            Some((at, *screen))
-        });
         if let Some((at, screen)) = still {
             self.standing.screen = Some(screen);
             self.stand_at(root, at);
@@ -383,7 +418,7 @@ impl Desk {
     pub(super) fn take_beside(&mut self, now: Instant) {
         let chosen = self.drum().and_then(|drum| {
             let is_root = drum.through() == Through::Terminals;
-            drum.chosen().filter(|_| is_root)
+            drum.chosen().and_then(Shows::number).filter(|_| is_root)
         });
         let Some(root) = chosen else { return };
         self.close_drum(now);

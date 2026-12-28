@@ -36,6 +36,8 @@ palette = "matrix"
 stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
 # Whether a new window has the theme Draken starts with, or the next one. (new)
 new_look = "start"
+# What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once. (restart)
+start = "drum"
 # How wide the fire around the selected split is, in points; 0 makes it a plain line.
 fire_width = 6.0
 # How wide the edge is that resizes a window, in points; 0 is none.

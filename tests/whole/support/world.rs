@@ -211,6 +211,10 @@ impl World {
 }
 
 impl Outside for World {
+    fn day(&self) -> u64 {
+        9
+    }
+
     fn settings_stamp(&self) -> Result<Option<SystemTime>, Error> {
         self.file("settings_stamp")?;
         let state = self.state.lock().unwrap();
@@ -228,6 +232,10 @@ impl Outside for World {
                 path: PathBuf::from("the file"),
                 limit_bytes: most_bytes,
             }),
+            // The tests begin with a terminal, as Draken did before the called drum, unless they say how it starts.
+            Some(text) if !text.contains("start =") => {
+                Ok(Some(format!("{text}\nstart = \"terminal\"")))
+            }
             other => Ok(other),
         }
     }

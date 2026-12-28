@@ -8,10 +8,12 @@ use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
+use objc2_foundation::NSTimeZone;
 use uuid::Uuid;
 
 use crate::config::{EXAMPLE, FALLBACK_SHELL, IDENTIFIER, NAME, OPEN, Places};
 use crate::error::Error;
+use crate::front::day_of;
 use crate::mood::MARK_VARIABLE;
 use crate::outside::{Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake};
 use crate::prompt::ZSH_PART;
@@ -171,6 +173,14 @@ fn write(path: &Path, text: &str) -> Result<(), Error> {
 }
 
 impl Outside for Mac {
+    fn day(&self) -> u64 {
+        let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        // The time zone the Mac is set to, summer time counted; it is asked each time, for it may change.
+        let ahead = NSTimeZone::localTimeZone().secondsFromGMT();
+        let ahead = i64::try_from(ahead).unwrap_or(0);
+        day_of(since.map_or(0, |since| since.as_secs()), ahead)
+    }
+
     fn settings_stamp(&self) -> Result<Option<SystemTime>, Error> {
         let path = &self.places.settings;
         match fs::metadata(path).and_then(|about| about.modified()) {

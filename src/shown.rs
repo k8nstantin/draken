@@ -282,6 +282,7 @@ impl Shown {
             | Order::PutAway
             | Order::Fetch(_)
             | Order::Beside(_)
+            | Order::Show(_)
             | Order::Through(_)
             | Order::Quit
             | Order::CloseAll(_) => {}

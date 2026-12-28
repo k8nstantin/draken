@@ -14,6 +14,7 @@ use crate::mouse::Button;
 use crate::pace::{Motion, Seen, State, wait};
 use crate::rain::Clock;
 use crate::stock::Stock;
+use crate::turn::Zoom;
 
 /// How far the map stays from the corner of the screen, in points. constant: the look of the map.
 const FROM_CORNER: f32 = 14.0;
@@ -22,6 +23,8 @@ const FROM_CORNER: f32 = 14.0;
 pub(super) struct Over {
     /// The drum, while it is open.
     pub(super) drum: Option<Open>,
+    /// How large the called drum is: it is the drum of no cluster, and keeps its size for itself while Draken runs.
+    pub(super) zoom: Zoom,
     /// Since when the wheel turns without being heard, after the drum closed.
     pub(super) spent: Option<Instant>,
     /// Something changed that its last frame does not show.
@@ -47,6 +50,7 @@ impl Over {
     pub(super) fn new(most: usize) -> Self {
         Self {
             drum: None,
+            zoom: Zoom::default(),
             spent: None,
             changed: false,
             ordered: None,
@@ -228,7 +232,7 @@ impl Desk {
         };
         let mut stock = std::mem::replace(&mut self.over.stock, Stock::new(0));
         let mut frame = std::mem::take(&mut self.over.frame);
-        let shots = self.shots(others, now);
+        let turned = self.turned_drum(others, now);
         let scene = Scene {
             config: &self.config,
             layout: self.layout_over(size),
@@ -249,9 +253,10 @@ impl Desk {
             near: None,
             calling: None,
         };
-        let shows = (shots.as_slice(), self.over.map.as_ref());
+        let shows = (&turned, self.over.map.as_ref());
         stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));
-        let empty = shots.iter().map(|shot| shot.shows.views.len() - shot.texts);
+        let shots = turned.shots.iter();
+        let empty = shots.map(|shot| shot.shows.views().len() - shot.texts);
         let empty = empty.sum();
         self.over.stock = stock;
         self.over.frame = frame;

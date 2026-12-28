@@ -207,11 +207,11 @@ fn slides(live: &mut Live) -> Vec<Duration> {
     work
 }
 
-#[test]
-fn the_drum_with_25_small_screens_is_cheap() {
+/// So many terminals, each with four splits around it, all full of text.
+fn full_clusters(name: &str, count: usize) -> Live {
     use Toward::{Down, Left, Right};
-    let mut live = Live::sized("drum", FULL, EVERYTHING, [1_680, 930]);
-    for terminal in 0..5 {
+    let mut live = Live::sized(name, FULL, EVERYTHING, [1_680, 930]);
+    for terminal in 0..count {
         if terminal > 0 {
             live.desk.command(Command::NewTerminal, Instant::now());
             live.run_until("a terminal", |live| live.desk.settled());
@@ -219,6 +219,73 @@ fn the_drum_with_25_small_screens_is_cheap() {
         split_all(&mut live, &[Right, Down, Left, Down]);
     }
     run_until_all_full(&mut live);
+    live
+}
+
+/// What the main thread did for each frame of one flight of the called drum, which is closed again after it.
+fn flight_frames(live: &mut Live) -> Vec<Duration> {
+    let escape = Press {
+        key: Key::Escape,
+        typed: String::new(),
+        mods: Mods::NONE,
+    };
+    live.desk.command(Command::CallDrum, Instant::now());
+    let flies = |live: &Live| {
+        let drum = live.desk.drum();
+        drum.is_some_and(|drum| drum.flies(Instant::now()))
+    };
+    let mut work = Vec::new();
+    while flies(live) {
+        let before = live.over_handed.borrow().len();
+        let took = live.turn();
+        if live.over_handed.borrow().len() > before {
+            live.wait_over();
+            work.push(took);
+        }
+    }
+    live.desk.key(&escape, Instant::now());
+    live.turn();
+    work
+}
+
+#[test]
+fn the_called_drum_with_seven_pictures_is_cheap_in_flight_and_at_rest() {
+    // The front and six terminals: seven pictures are seen, and 25 of their 30 small screens have their text.
+    let mut live = full_clusters("called", 6);
+    let flights: Vec<Vec<Duration>> = (0..5).map(|_| flight_frames(&mut live)).collect();
+    // The chip is measured in flights of their own: measuring it holds the main thread up.
+    *live.over_work.borrow_mut() = Some(Vec::new());
+    for _ in 0..2 {
+        flight_frames(&mut live);
+    }
+    let chip = live.over_work.take().unwrap();
+    let counts: Vec<usize> = flights.iter().map(Vec::len).collect();
+    let rounds: Vec<Duration> = flights
+        .into_iter()
+        .map(|frames| middle_and_most(frames).0)
+        .collect();
+    report(
+        "the called drum in flight, one frame, the middle of each flight",
+        format!("{rounds:?} of {counts:?} frames"),
+    );
+    report(
+        "the called drum in flight, graphics chip, least",
+        format!("{:?}", least(&chip)),
+    );
+    assert!(counts.iter().all(|count| *count >= 30), "{counts:?}");
+    assert!(least(&chip) <= Duration::from_millis(8), "{chip:?}");
+    // At rest it turns as the drums of the terminals do.
+    live.desk.command(Command::CallDrum, Instant::now());
+    live.run_until("the end of the flight", |live| {
+        let drum = live.desk.drum();
+        drum.is_some_and(|drum| !drum.flies(Instant::now()))
+    });
+    assert_drum_cheap(&mut live, "the called drum at rest");
+}
+
+#[test]
+fn the_drum_with_25_small_screens_is_cheap() {
+    let mut live = full_clusters("drum", 5);
     live.desk.command(Command::TurnTerminals, Instant::now());
     live.run_until("the drum", |live| live.over_handed.borrow().len() > 5);
     assert_drum_cheap(&mut live, "the drum");

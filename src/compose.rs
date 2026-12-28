@@ -3,13 +3,15 @@
 mod above;
 mod borders;
 mod drum;
+mod front;
 mod map;
 mod monsters;
 mod sheets;
+mod spin;
 mod strip;
 mod terminal;
 
-pub use drum::{Pictured, Shape, Shot};
+pub use drum::{Pictured, Shape, Shot, Side, Turned};
 pub use map::{Dot, Map};
 
 use std::collections::HashMap;
@@ -200,7 +202,7 @@ fn fill(
 /// When there is no room for the letters: empty the stock and call again.
 pub fn compose_over(
     scene: &Scene<'_>,
-    (shots, map): (&[Shot<'_>], Option<&Map>),
+    (turned, map): (&Turned<'_>, Option<&Map>),
     stock: &mut Stock,
     pen: &mut dyn Pen,
     frame: &mut Frame,
@@ -209,13 +211,14 @@ pub fn compose_over(
         scale: scene.layout.scale,
         ..Finish::default()
     };
+    let shots = &turned.shots;
     let is_there = |number: &Number| {
-        let mut views = shots.iter().flat_map(|shot| &shot.shows.views);
+        let mut views = shots.iter().flat_map(|shot| shot.shows.views());
         views.any(|view| view.number == *number)
     };
     stock.laid.retain(|number, _| is_there(number));
     fill(scene, (stock, pen), frame, |composer, layers| match map {
-        _ if !shots.is_empty() => composer.drum(shots, layers),
+        _ if !shots.is_empty() => composer.drum(turned, layers),
         Some(map) => composer.map(map, layers),
         None => Ok(()),
     })
@@ -364,12 +367,23 @@ impl Composer<'_> {
         char: char,
         at: [f32; 2],
         cut: Cut,
+        brush: (Colour, f32, Paint),
+    ) -> Result<(), Full> {
+        self.letter_of((char, 1), at, cut, brush)
+    }
+
+    /// One letter that is so many cells wide, at any place, with its left top there.
+    fn letter_of(
+        &mut self,
+        (char, cells): (char, u8),
+        at: [f32; 2],
+        cut: Cut,
         (ink, alpha, paint): (Colour, f32, Paint),
     ) -> Result<(), Full> {
         let key = LetterKey {
             text: Text::One(char),
             face: Face::Regular,
-            cells: 1,
+            cells,
             cut,
         };
         if char == ' ' {

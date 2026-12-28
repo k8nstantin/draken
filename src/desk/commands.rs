@@ -49,6 +49,7 @@ impl Desk {
             Command::Select(toward) => self.select_beside(toward, now),
             Command::TurnPlace => self.turn_place(now),
             Command::TurnTerminals => self.turn_terminals(now),
+            Command::CallDrum => self.call_drum_by_key(now),
             Command::Fill => self.flip_filled(),
             Command::Bring(number) if self.terminals.contains_key(&number) => self.select(number),
             Command::Bring(number) => self.take_root(number),
