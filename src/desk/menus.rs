@@ -79,19 +79,19 @@ impl Desk {
                 .map(|one| one.look.palette)
                 .or_else(|| far.and_then(|far| far.palette)),
             terminals: self.terminals_at(open.of),
+            any_displayed: self.any_displayed(),
             history: &self.sheets.history,
         }
     }
 
     /// Whether there is a terminal at all, and whether what the menu was opened on can be made virtual: a terminal
-    /// or a split that is displayed, and on the front any terminal that is. An outline has nothing.
+    /// or a split that is displayed. The front and an outline have nothing to point at.
     fn terminals_at(&self, of: Aim) -> Terminals {
         let any = !self.terminals.is_empty() || !self.is_alone();
         let displayed = match of {
             Aim::Terminal(_) => true,
             Aim::Picture(number) => self.is_displayed(number),
-            Aim::Front => self.any_displayed(),
-            Aim::Outline => false,
+            Aim::Front | Aim::Outline => false,
         };
         match (any, displayed) {
             (false, _) => Terminals::None,

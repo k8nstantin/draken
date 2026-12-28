@@ -10,9 +10,9 @@ use crate::sheet::{Act, Side};
 use crate::theme::{Colour, Palette};
 
 /// How many lines the menu has. constant: the list of the clickable sample 5.
-pub const COUNT: usize = 14;
+pub const COUNT: usize = 15;
 /// After so many lines of the menu a thin line ends a group. constant: the six groups of the clickable sample 5.
-pub const SEAMS: [usize; 5] = [3, 6, 8, 9, 13];
+pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
 
 /// The colours of the fallback by their names. constant: the names of the clickable sample 5.
 const NAMED: [(u32, &str); 6] = [
@@ -146,6 +146,8 @@ pub struct Known<'a> {
     pub palette: Option<Palette>,
     /// Whether there is a terminal to close, and at this place one to make virtual.
     pub terminals: Terminals,
+    /// Whether a terminal is displayed in any window, so that all can be made virtual at once.
+    pub any_displayed: bool,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
 }
@@ -159,7 +161,7 @@ const fn closes(whose: Whose) -> &'static str {
     }
 }
 
-/// The fourteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
+/// The fifteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
 /// grey.
 #[must_use]
 pub fn lines(known: &Known<'_>) -> Vec<Line> {
@@ -179,6 +181,9 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
             .keyed("⌘N")
             .only_where(window),
         Line::with_side("Split", Side::Split).only_where(on_one),
+        command("Make virtual", Command::MakeVirtual)
+            .keyed("⌘⇧M")
+            .only_where(goes),
         command("Click through", Command::FlipClickThrough)
             .keyed(through)
             .only_where(on_one),
@@ -198,9 +203,7 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
         command(closes(known.whose), close)
             .keyed("⌘W")
             .only_where(on_one),
-        command("Make virtual", Command::MakeVirtual)
-            .keyed("⌘⇧M")
-            .only_where(goes),
+        command("Make virtual all", Command::MakeVirtualAll).only_where(known.any_displayed),
         command("Close all", Command::CloseAll).only_where(closes_all),
         Line::with_side("See history", Side::History),
     ]
@@ -270,12 +273,14 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
     }
 }
 
-/// How many lines at the top of a side list stay in their place while it is turned: the folder of the saved text.
+/// How many lines at the top of a side list stay in their place while it is turned, with a thin line under them: the
+/// folder of the saved text, and the four directions of Split, under which Virtual stands.
 #[must_use]
 pub const fn fixed(side: Side) -> usize {
     match side {
         Side::History => 1,
-        Side::Split | Side::Palette | Side::Colour => 0,
+        Side::Split => 4,
+        Side::Palette | Side::Colour => 0,
     }
 }
 
@@ -491,6 +496,7 @@ mod tests {
             letters: Some(COLOURS[0]),
             palette: Some(Palette::ALL[0].1),
             terminals: Terminals::Displayed,
+            any_displayed: true,
             history: &[],
         }
     }
@@ -514,11 +520,12 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_has_fourteen_lines_in_six_groups_with_their_keys() {
+    fn the_menu_has_fifteen_lines_in_six_groups_with_their_keys() {
         let list = lines(&known());
         let wanted = [
             ("New window", "⌘N"),
             ("Split", ""),
+            ("Make virtual", "⌘⇧M"),
             ("Click through", "on"),
             ("Copy", "⌘C"),
             ("Paste", "⌘V"),
@@ -528,7 +535,7 @@ mod tests {
             ("New tab", "⌘T"),
             ("Settings", "⌘,"),
             ("Close this split", "⌘W"),
-            ("Make virtual", "⌘⇧M"),
+            ("Make virtual all", ""),
             ("Close all", ""),
             ("See history", ""),
         ];
@@ -538,7 +545,7 @@ mod tests {
             .collect();
         assert_eq!(found, wanted);
         assert_eq!(list.len(), COUNT);
-        assert_eq!(SEAMS, [3, 6, 8, 9, 13], "a thin line after these");
+        assert_eq!(SEAMS, [4, 7, 9, 10, 14], "a thin line after these");
         let sides: Vec<Option<Side>> = list.iter().map(|line| line.side).collect();
         let with: Vec<(usize, Side)> = sides
             .iter()
@@ -547,9 +554,9 @@ mod tests {
             .collect();
         let four = [
             (1, Side::Split),
-            (6, Side::Palette),
-            (7, Side::Colour),
-            (13, Side::History),
+            (7, Side::Palette),
+            (8, Side::Colour),
+            (14, Side::History),
         ];
         assert_eq!(with, four);
         assert!(grey(&list).is_empty(), "all of them work here");
@@ -567,15 +574,15 @@ mod tests {
             (Whose::Alone, "Close this terminal"),
         ] {
             let list = lines(&Known { whose, ..known() });
-            assert_eq!(list[10].says, says);
-            assert_eq!(list[10].act, Some(Act::Command(Command::Close)));
+            assert_eq!(list[11].says, says);
+            assert_eq!(list[11].act, Some(Act::Command(Command::Close)));
         }
         let off = Known {
             click_through: false,
             ..known()
         };
-        assert_eq!(lines(&off)[2].key, "off");
-        assert_eq!(lines(&known())[2].key, "on");
+        assert_eq!(lines(&off)[3].key, "off");
+        assert_eq!(lines(&known())[3].key, "on");
     }
 
     #[test]
@@ -660,7 +667,15 @@ mod tests {
         let Outcome::Stays(second) = step(&first, Nav::Down, &front, 10) else {
             panic!("the menu stays open");
         };
-        assert_eq!(second.lit, Some(Act::Command(Command::NewTerminal)));
+        assert_eq!(
+            second.lit,
+            Some(Act::Command(Command::MakeVirtual)),
+            "past Split, which is grey here"
+        );
+        let Outcome::Stays(third) = step(&second, Nav::Down, &front, 10) else {
+            panic!("the menu stays open");
+        };
+        assert_eq!(third.lit, Some(Act::Command(Command::NewTerminal)));
     }
 
     #[test]
@@ -892,7 +907,7 @@ mod tests {
         };
         let mut cursor = Cursor::default();
         let mut lit = Vec::new();
-        for _ in 0..14 {
+        for _ in 0..15 {
             let Outcome::Stays(next) = step(&cursor, Nav::Down, &without, 10) else {
                 panic!("the menu stays open");
             };
@@ -902,6 +917,7 @@ mod tests {
         let wanted = [
             Act::Command(Command::NewWindow),
             Act::Side(Side::Split),
+            Act::Command(Command::MakeVirtual),
             Act::Command(Command::FlipClickThrough),
             Act::Command(Command::Paste),
             Act::Command(Command::Save),
@@ -910,7 +926,7 @@ mod tests {
             Act::Command(Command::NewTerminal),
             Act::Command(Command::Settings),
             Act::Command(Command::Close),
-            Act::Command(Command::MakeVirtual),
+            Act::Command(Command::MakeVirtualAll),
             Act::Command(Command::CloseAll),
             Act::Side(Side::History),
             Act::Command(Command::NewWindow),

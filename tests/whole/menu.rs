@@ -65,7 +65,11 @@ fn a_colour_is_picked_while_it_stays_open_and_what_is_made_from_it_has_it() {
     let sheets = table.desk.sheets();
     assert_eq!(sheets.len(), 1, "it stays open");
     let ground = &sheets[0].pieces[1].shows;
-    assert_eq!(*ground, Shows::Frame(green), "it has the colour too");
+    assert_eq!(
+        *ground,
+        Shows::Frame(draken::menu::PLATE.line),
+        "it keeps its own grey"
+    );
     let look = |table: &Table, number| table.desk.terminal(number).unwrap().look;
     let blue = Colour::hex(0x4f_d8_ff);
     assert_eq!(look(&table, 2).letters, green);
@@ -87,8 +91,8 @@ fn a_colour_is_picked_while_it_stays_open_and_what_is_made_from_it_has_it() {
 #[test]
 fn the_arrows_and_return_go_through_the_lines() {
     let mut table = open("");
-    // Without a selected text there are thirteen lines to go through, and the second of them is Split.
-    for _ in 0..15 {
+    // Without a selected text there are fourteen lines to go through, and the second of them is Split.
+    for _ in 0..16 {
         table.press(Key::Down, "", Mods::NONE);
     }
     // Its list opens with Up lit, and Return does that.

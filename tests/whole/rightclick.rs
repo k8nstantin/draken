@@ -23,7 +23,7 @@ const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 /// A place in each of three parts, from which the menu has room to the right or to the left.
 const PARTS: [[f32; 2]; 3] = [[100.0, 30.0], [924.0, 30.0], [2_300.0, 30.0]];
 /// The width of the menu with these letters in the main terminal and in a split, and its height.
-const MENU: [f32; 3] = [272.0, 200.0, 490.0];
+const MENU: [f32; 3] = [272.0, 200.0, 520.0];
 /// What a split in the middle of three can still have below it.
 const DOWN: Command = Command::Split(Toward::Down);
 const RIGHT: Command = Command::Split(Toward::Right);
@@ -135,7 +135,8 @@ fn it_selects_the_part_under_it_and_opens_the_menu_there() {
             );
             let sheet = open_menu(&table);
             let wide = if number == 1 { MENU[0] } else { MENU[1] };
-            assert_eq!(sheet.place, [left, 30.0, wide, MENU[2]]);
+            // The window is 544 high: the menu of fifteen lines has no room under the bar, and is whole inside it.
+            assert_eq!(sheet.place, [left, 12.0, wide, MENU[2]]);
             table.press(Key::Escape, "", Mods::NONE);
             assert!(table.desk.sheets().is_empty());
         }
@@ -151,10 +152,10 @@ fn assert_whole(sheet: &Sheet, [wide, high]: [f32; 2], at: [f32; 2]) {
     assert!(left >= 0.0 && top >= 0.0, "{at:?}");
     assert!(left + w <= wide && top + h <= high, "{at:?}");
     let acts = sheet.pieces.iter().filter(|one| one.act.is_some());
-    // Fourteen lines, of which Copy is grey without selected text, and no row of colours.
-    assert_eq!(acts.clone().count(), 14, "{at:?}");
+    // Fifteen lines, of which Copy is grey without selected text, and no row of colours.
+    assert_eq!(acts.clone().count(), 15, "{at:?}");
     let works = |one: &&Piece| one.act != Some(Act::Nothing);
-    assert_eq!(acts.clone().filter(works).count(), 13, "{at:?}");
+    assert_eq!(acts.clone().filter(works).count(), 14, "{at:?}");
     assert!(
         !sheet
             .pieces
@@ -270,6 +271,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
     let wanted = [
         vec!["New window", "⌘N"],
         vec!["Split"],
+        vec!["Make virtual", "⌘⇧M"],
         vec!["Click through", "on"],
         vec!["Copy", "⌘C"],
         vec!["Paste", "⌘V"],
@@ -279,7 +281,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         vec!["New tab", "⌘T"],
         vec!["Settings", "⌘,"],
         vec!["Close this split", "⌘W"],
-        vec!["Make virtual", "⌘⇧M"],
+        vec!["Make virtual all"],
         vec!["Close all"],
         vec!["See history"],
     ];
@@ -294,7 +296,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         ["Right", "⌘⇧→"],
         ["Virtual", "⌘B"],
     ];
-    assert_eq!(texts(&with_side)[23..], wanted.concat());
+    assert_eq!(texts(&with_side)[24..], wanted.concat());
 }
 
 #[test]
@@ -383,11 +385,11 @@ fn selected_text_outlives_it_and_can_be_copied() {
     table.right_click(PARTS[1]);
     let sheet = open_menu(&table);
     assert!(says(&sheet, "Copy") && !has(&sheet, &Act::Command(Command::Copy)));
-    assert_eq!(ink(&sheet, "Paste").code(), "#4fd8ff");
-    assert_ne!(ink(&sheet, "Copy"), ink(&sheet, "Paste"));
+    assert_eq!(ink(&sheet, "Paste"), draken::menu::LETTERS);
+    assert_eq!(ink(&sheet, "Copy"), draken::menu::GREY);
     let [left, top, ..] = sheet.place;
-    // In the middle of the fourth line, below the first thin line.
-    table.click([left + 40.0, top + 5.0 + 3.0 * 30.0 + 12.0 + 15.0]);
+    // In the middle of the fifth line, below the first thin line.
+    table.click([left + 40.0, top + 5.0 + 4.0 * 30.0 + 12.0 + 15.0]);
     table.settle();
     assert_eq!(table.world.calls("write_clipboard"), 1);
     assert_eq!(open_menu(&table), sheet, "it stays open as it was");
@@ -546,8 +548,8 @@ fn it_opens_on_the_bar_and_on_the_monsters_as_everywhere() {
         table.cmd('1');
         table.right_click(at);
         assert_eq!(table.desk.current(), Some(2), "{at:?}");
-        // Below the bar, that stays in sight.
-        assert_eq!(open_menu(&table).place[1], 28.0);
+        // Whole inside the window, which is too low for the menu to stand below the bar.
+        assert_eq!(open_menu(&table).place[1], 12.0);
         table.press(Key::Escape, "", Mods::NONE);
     }
     let inside = [824.0 + 12.0 + 20.0, 40.0 + 30.0];

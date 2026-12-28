@@ -100,8 +100,7 @@ impl Desk {
         self.pointer.filling
     }
 
-    /// "Make virtual" on the front of the drum: every terminal of every window goes out of sight and runs on, and
-    /// nothing is asked.
+    /// "Make virtual all": every terminal of every window goes out of sight and runs on, and nothing is asked.
     pub(super) fn hide_all(&mut self) {
         self.orders.push(Order::HideAll);
     }

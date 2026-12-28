@@ -232,7 +232,7 @@ impl Desk {
             self.open_after_away(now);
         } else if command == Command::Settings {
             self.flip_panel();
-        } else if command == Command::CloseAll {
+        } else if matches!(command, Command::CloseAll | Command::MakeVirtualAll) {
             self.command(command, now);
         } else if command == Command::MakeVirtual {
             self.virtual_in_middle(now);
@@ -242,13 +242,12 @@ impl Desk {
         self.over.changed = true;
     }
 
-    /// Cmd Shift M on a drum does what "Make virtual" does on the picture in the middle: on the front every terminal
-    /// goes out of sight, on a terminal that one, and on an outline nothing.
+    /// Cmd Shift M on a drum does what "Make virtual" does on the picture in the middle: on a terminal that one goes
+    /// out of sight, and on the front and on an outline nothing.
     fn virtual_in_middle(&mut self, now: Instant) {
         match self.drum().and_then(|drum| drum.chosen()) {
-            Some(Shows::Front) => self.hide_all(),
             Some(Shows::Terminal(number)) => self.virtual_on_picture(number, now),
-            Some(Shows::Empty(_)) | None => {}
+            Some(Shows::Front | Shows::Empty(_)) | None => {}
         }
     }
 

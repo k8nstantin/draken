@@ -499,8 +499,8 @@ fn the_line_of_the_menu_flips_the_switch_and_says_how_it_stands() {
     assert!(!table.desk.config().click_through);
     table.right_click(at);
     assert_eq!(switch_says(&table), "off");
-    // The arrows reach it as the third line.
-    for _ in 0..3 {
+    // The arrows reach it as the fourth line.
+    for _ in 0..4 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Return, "\r", Mods::NONE);

@@ -24,6 +24,7 @@ const INSIDE: [f32; 2] = [100.0, 100.0];
 const ALL: &str = "Save the text of all terminals before they close?";
 const CLOSE_ALL: Act = Act::Command(Command::CloseAll);
 const MAKE_VIRTUAL: Act = Act::Command(Command::MakeVirtual);
+const MAKE_VIRTUAL_ALL: Act = Act::Command(Command::MakeVirtualAll);
 
 /// Cmd Shift D in the window with the keys, and the time of the flight.
 fn call(several: &mut Several) {
@@ -201,12 +202,12 @@ fn cmd_q_ends_draken_as_before() {
 }
 
 #[test]
-fn make_virtual_on_the_front_hides_the_one_terminal_and_the_drum_remains() {
+fn make_virtual_all_hides_the_one_terminal_and_the_drum_remains() {
     let mut several = Several::new("");
     let stood = several.places[&1];
     call(&mut several);
     menu_on(&mut several, Shows::Front);
-    several.choose_over(&MAKE_VIRTUAL);
+    several.choose_over(&MAKE_VIRTUAL_ALL);
     several.pass(2 * SECOND);
     assert_eq!(several.desk(1).question(), None, "nothing is asked");
     assert_eq!(shown(&mut several), [], "none is displayed");
@@ -221,9 +222,10 @@ fn make_virtual_on_the_front_hides_the_one_terminal_and_the_drum_remains() {
     assert_eq!(several.desk(1).counts(&[]), hidden);
     let goes = |(_, order): &(usize, Order)| matches!(order, Order::Away | Order::Hide);
     assert!(!several.orders.iter().any(goes), "the drum remains");
-    // With all hidden the line is grey, and on an outline it always is.
+    // With all hidden the line is grey, and Make virtual is on the front always: there is nothing to point at.
     menu_on(&mut several, Shows::Front);
-    assert!(is_grey(&mut several, "Make virtual") && !is_grey(&mut several, "Close all"));
+    assert!(is_grey(&mut several, "Make virtual all") && is_grey(&mut several, "Make virtual"));
+    assert!(!is_grey(&mut several, "Close all"));
     several.press(Key::Escape, "", Mods::NONE);
     // A take displays it where it stood.
     roll_to(&mut several, Shows::Terminal(1));
@@ -234,7 +236,7 @@ fn make_virtual_on_the_front_hides_the_one_terminal_and_the_drum_remains() {
 }
 
 #[test]
-fn make_virtual_on_the_front_brings_the_terminals_of_three_windows_into_one() {
+fn make_virtual_all_brings_the_terminals_of_three_windows_into_one() {
     let mut several = two_and_a_hidden_one();
     several.cmd('n');
     several.settle();
@@ -244,7 +246,7 @@ fn make_virtual_on_the_front_brings_the_terminals_of_three_windows_into_one() {
     several.keys_go_to(2);
     call(&mut several);
     menu_on(&mut several, Shows::Front);
-    several.choose_over(&MAKE_VIRTUAL);
+    several.choose_over(&MAKE_VIRTUAL_ALL);
     several.pass(2 * SECOND);
     assert_eq!(roots(&mut several), [(2, vec![1, 2, 3, 4])], "one window");
     assert_eq!(shown(&mut several), []);
@@ -269,11 +271,11 @@ fn make_virtual_on_the_front_brings_the_terminals_of_three_windows_into_one() {
 }
 
 #[test]
-fn make_virtual_on_the_front_leaves_the_drum_open() {
+fn make_virtual_all_leaves_the_drum_open() {
     let mut several = two_and_a_hidden_one();
     call(&mut several);
     menu_on(&mut several, Shows::Front);
-    several.choose_over(&MAKE_VIRTUAL);
+    several.choose_over(&MAKE_VIRTUAL_ALL);
     several.pass(SECOND);
     assert_eq!(roots(&mut several), [(1, vec![1, 2, 3])]);
     assert_eq!(shown(&mut several), []);
@@ -282,12 +284,12 @@ fn make_virtual_on_the_front_leaves_the_drum_open() {
 }
 
 #[test]
-fn make_virtual_on_the_front_hides_none_while_a_window_fills_the_screen() {
+fn make_virtual_all_hides_none_while_a_window_fills_the_screen() {
     let mut several = two();
     several.desk(2).fills_screen(true);
     call(&mut several);
     menu_on(&mut several, Shows::Front);
-    several.choose_over(&MAKE_VIRTUAL);
+    several.choose_over(&MAKE_VIRTUAL_ALL);
     several.pass(SECOND);
     assert_eq!(shown(&mut several), [(1, 1), (2, 2)]);
     assert_eq!(
@@ -297,7 +299,7 @@ fn make_virtual_on_the_front_hides_none_while_a_window_fills_the_screen() {
 }
 
 #[test]
-fn make_virtual_on_the_front_leaves_one_that_closes_just_now_and_says_so() {
+fn make_virtual_all_leaves_one_that_closes_just_now_and_says_so() {
     let mut several = two();
     // The second window asks about its terminal, which is about to close.
     several.keys_go_to(2);
@@ -307,7 +309,7 @@ fn make_virtual_on_the_front_leaves_one_that_closes_just_now_and_says_so() {
     several.keys_go_to(1);
     call(&mut several);
     menu_on(&mut several, Shows::Front);
-    several.choose_over(&MAKE_VIRTUAL);
+    several.choose_over(&MAKE_VIRTUAL_ALL);
     several.pass(SECOND);
     let said = "One starts or closes just now: try again";
     assert_eq!(several.desk(1).notice(), Some(said));
@@ -372,13 +374,31 @@ fn cmd_shift_m_on_the_drum_is_for_the_picture_in_the_middle() {
     several.pass(SECOND);
     assert_eq!(shown(&mut several), [(2, 2)]);
     assert!(is_called(&several, 1));
-    // On the front: every terminal.
+    // On the front: nothing, as there is nothing to point at. All of them go by the line "Make virtual all".
     roll_to(&mut several, Shows::Front);
     several.press(Key::Char('M'), "M", SHIFTED);
     several.pass(SECOND);
-    assert_eq!(shown(&mut several), []);
-    assert_eq!(roots(&mut several), [(1, vec![1, 2, 3])]);
+    assert_eq!(shown(&mut several), [(2, 2)]);
     assert!(is_called(&several, 1));
+}
+
+#[test]
+fn make_virtual_all_from_the_menu_of_a_terminal_hides_every_window_and_opens_the_drum() {
+    let mut several = two_and_a_hidden_one();
+    assert!(!is_called(&several, 1));
+    several.right_click([100.0, 100.0]);
+    assert!(!is_grey(&mut several, "Make virtual all") && !is_grey(&mut several, "Make virtual"));
+    several.choose(&MAKE_VIRTUAL_ALL);
+    several.pass(2 * SECOND);
+    assert_eq!(several.desk(1).question(), None, "nothing is asked");
+    assert_eq!(shown(&mut several), [], "none is displayed");
+    assert_eq!(
+        roots(&mut several),
+        [(1, vec![1, 2, 3])],
+        "one window keeps all"
+    );
+    assert_eq!(several.world.calls("start_shell"), 3, "all run on");
+    assert!(is_called(&several, 1) && !several.ended, "the drum remains");
 }
 
 /// Two windows, the first with terminal 1 and the second with terminal 2, which the operator used; the called drum is

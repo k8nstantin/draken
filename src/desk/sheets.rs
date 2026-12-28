@@ -70,8 +70,8 @@ impl Desk {
     }
 
     /// What the sheets stand in: the window, or the screen while a drum is open, whose window they stand on then.
-    /// They have the colour of the terminal that the menu is for, of the selected one without a menu, and that of
-    /// Draken where there is none.
+    /// The question and the settings have the colour of the terminal that the menu is for, of the selected one without
+    /// a menu, and that of Draken where there is none. The menu wears its own grey, whatever this colour is.
     pub(super) fn ground(&self) -> Ground {
         let of = match self.sheets.menu.map(|open| open.of) {
             Some(aim) => aim.number(),

@@ -19,6 +19,7 @@ use draken::error::Error;
 use draken::frame::{Canvas, Frame};
 use draken::keys::{Key, Mods};
 use draken::letters::MacFonts;
+use draken::mouse::Button;
 use draken::prompt::{CELLS, MARK};
 use draken::screen::{Cell, Cursor, CursorForm, Screen, Style};
 use draken::store::{Fonts, Upload};
@@ -79,9 +80,16 @@ fn main() {
 
     let mut called = Called::new();
     save(called.picture(), "drum");
-    // Not for the README: the picture of a cluster in the middle, and the drum on its flight, to look at.
+    // Not for the README: the one menu on the front of the drum and on the picture of a terminal, the picture of a
+    // cluster in the middle, and the drum on its flight, to look at.
+    called.menu();
+    save(called.picture(), "drum-menu-front");
+    called.window.table.press(Key::Escape, "", Mods::NONE);
     called.window.table.press(Key::Down, "", Mods::NONE);
     save(called.picture(), "drum-cluster");
+    called.menu();
+    save(called.picture(), "drum-menu-terminal");
+    called.window.table.press(Key::Escape, "", Mods::NONE);
     called.window.table.press(Key::Escape, "", Mods::NONE);
     called.call();
     called.window.table.pass(Duration::from_millis(350));
@@ -155,6 +163,14 @@ impl Called {
         let pixels = [SCREEN[2], SCREEN[3]].map(|side| side * SCALE as f32);
         table.desk.take_over(Box::new(self.over.clone()));
         table.desk.over_framed(pixels, table.now);
+    }
+
+    /// The right button on the picture in the middle of the drum: the menu opens over it.
+    fn menu(&mut self) {
+        let table = &mut self.window.table;
+        let middle = [SCREEN[2], SCREEN[3]].map(|side| side * SCALE as f32 / 2.0);
+        table.desk.over_pressed(middle, Button::Right, table.now);
+        table.pass(Duration::from_millis(300));
     }
 
     /// The screen as it is now: the window of the terminal in front, and over all of it the veil, the drum and its

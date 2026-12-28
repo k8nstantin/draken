@@ -57,7 +57,7 @@ impl Windows {
         }
     }
 
-    /// "Make virtual" on the front of the drum: every terminal of every window goes out of sight and runs on. This
+    /// "Make virtual all": every terminal of every window goes out of sight and runs on. This
     /// window keeps them all and opens the called drum; the others are done with. Not while a window fills the screen.
     pub(crate) fn hide_all(&mut self, number: WindowNumber, now: Instant) {
         if self.order.iter().any(|one| one.desk.is_filling()) {

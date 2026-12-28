@@ -74,6 +74,9 @@ pub enum Command {
     MakeVirtual,
     /// Hide Draken, as every Mac app does.
     Hide,
+    /// Make every terminal of every window virtual: all run on, out of sight, and Draken stays with its drum. It has
+    /// no key.
+    MakeVirtualAll,
     /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
     CloseAll,
     /// A new window.

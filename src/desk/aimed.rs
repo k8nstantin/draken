@@ -24,7 +24,7 @@ impl Desk {
             Act::Command(command) => match of {
                 Aim::Terminal(_) => self.command(*command, now),
                 Aim::Picture(number) => self.command_on_picture(number, *command, now),
-                Aim::Front | Aim::Outline => self.command_on_nothing(of, *command, now),
+                Aim::Front | Aim::Outline => self.command_on_nothing(*command, now),
             },
             Act::Letters(colour) => match of.number() {
                 Some(number) if self.terminals.contains_key(&number) => {
@@ -76,15 +76,12 @@ impl Desk {
     }
 
     /// A line on the front of the drum or on an outline, where there is no terminal: a new window comes as Cmd N
-    /// brings it there, "Make virtual" on the front is for every terminal, and every other line does what its key
-    /// does on the drum.
-    fn command_on_nothing(&mut self, of: Aim, command: Command, now: Instant) {
+    /// brings it there, "Make virtual" has nothing to point at, and every other line does what it does on the drum.
+    fn command_on_nothing(&mut self, command: Command, now: Instant) {
         if command == Command::NewWindow {
             self.new_window_for_none(now);
         } else if command != Command::MakeVirtual {
             self.command_on_drum(command, now);
-        } else if of == Aim::Front {
-            self.hide_all();
         }
     }
 

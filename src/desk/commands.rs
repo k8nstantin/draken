@@ -67,6 +67,7 @@ impl Desk {
             | Command::NewWindow
             | Command::NextWindow
             | Command::FullScreen => self.orders.extend(order_of(command)),
+            Command::MakeVirtualAll => self.hide_all(),
             Command::CloseAll => self.close_all_by_line(now),
             Command::Settings => self.flip_panel(),
             Command::OpenSettings => {

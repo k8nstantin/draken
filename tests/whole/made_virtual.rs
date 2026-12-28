@@ -243,7 +243,7 @@ fn in_the_drum_of_a_place_the_one_that_is_seen_goes_behind_and_the_others_are_gr
     let menu = menu_in_middle(&mut table);
     let on_a_split = ["New window", "Copy"].map(str::to_owned);
     let mut wanted = on_a_split.to_vec();
-    wanted.push("Make virtual".to_owned());
+    wanted.insert(1, "Make virtual".to_owned());
     assert_eq!(grey(&menu), wanted, "it is virtual already");
     table.press(Key::Escape, "", Mods::NONE);
     table.cmd('j');

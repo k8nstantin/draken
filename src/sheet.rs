@@ -98,6 +98,30 @@ pub struct Piece {
     pub act: Option<Act>,
 }
 
+/// What a sheet lies on: the colour of its ground, how solid that is of 255, and the colour of the line around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plate {
+    /// The colour of the ground.
+    pub ground: Colour,
+    /// How solid the ground is, of 255.
+    pub solid: u8,
+    /// The colour of the line around it.
+    pub line: Colour,
+}
+
+impl Plate {
+    /// The plate of a sheet that wears the colour of a terminal: next to black with a touch of that colour, and the
+    /// line around it in the colour itself.
+    #[must_use]
+    pub fn of(ink: Colour) -> Self {
+        Self {
+            ground: ink.hollow(),
+            solid: GROUND,
+            line: ink,
+        }
+    }
+}
+
 /// One list of pieces on its ground.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {
@@ -114,29 +138,35 @@ fn inside([left, top, width, height]: [f32; 4], [x, y]: [f32; 2]) -> bool {
 }
 
 impl Sheet {
-    /// A sheet with nothing but its ground and the line around it.
+    /// A sheet with nothing but its ground and the line around it, in the colour of a terminal.
     #[must_use]
     pub fn new(place: [f32; 4], ink: Colour) -> Self {
+        Self::on(place, Plate::of(ink))
+    }
+
+    /// A sheet with nothing but its ground and the line around it, as its plate has them.
+    #[must_use]
+    pub fn on(place: [f32; 4], plate: Plate) -> Self {
         let mut sheet = Self {
             place,
             also: None,
             pieces: Vec::new(),
         };
-        sheet.put(place, Shows::Fill(ink.hollow(), GROUND));
-        sheet.put(place, Shows::Frame(ink));
+        sheet.put(place, Shows::Fill(plate.ground, plate.solid));
+        sheet.put(place, Shows::Frame(plate.line));
         sheet
     }
 
     /// Gives it a second ground with the line around it, over what it has. A click on that ground reaches nothing
     /// below it.
-    pub fn lay_beside(&mut self, place: [f32; 4], ink: Colour) {
+    pub fn lay_beside(&mut self, place: [f32; 4], plate: Plate) {
         self.also = Some(place);
         self.pieces.push(Piece {
             place,
-            shows: Shows::Fill(ink.hollow(), GROUND),
+            shows: Shows::Fill(plate.ground, plate.solid),
             act: Some(Act::Nothing),
         });
-        self.put(place, Shows::Frame(ink));
+        self.put(place, Shows::Frame(plate.line));
     }
 
     /// Whether a place lies on its second ground.

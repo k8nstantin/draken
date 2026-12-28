@@ -3,7 +3,7 @@
 
 use crate::cluster::Toward;
 use crate::lines::{COUNT, Cursor, Known, Line, SEAMS, Shown, TurnedList, fixed, lines, side};
-use crate::sheet::{Act, Piece, Sheet, Shows, Side, chosen, middle, width_of};
+use crate::sheet::{Act, Piece, Plate, Sheet, Shows, Side, middle, width_of};
 use crate::theme::Colour;
 use crate::units::{floor, measure};
 
@@ -23,6 +23,24 @@ const BETWEEN: f32 = 3.0; // constant: see `LINE`
 const BEFORE: f32 = 2.0; // constant: see `LINE`
 /// The width and the height of an arrow head, in widths of a letter.
 const HEAD: [f32; 2] = [0.5, 1.0]; // constant: see `LINE`
+
+/// What the menu and its side lists lie on, the same wherever the menu opens and never the colour of a terminal.
+/// constant: the grey of the clickable sample 5, by the operator's word of 2026-12-28, as of all colours below.
+pub const PLATE: Plate = Plate {
+    ground: Colour::hex(0x0b_12_1c),
+    solid: 245,
+    line: Colour::hex(0x46_60_8a),
+};
+/// The colour of what a line says. constant: see `PLATE`.
+pub const LETTERS: Colour = Colour::hex(0xdf_e9_f2);
+/// The colour of a key, of an arrow head and of what stands at the right end of a line. constant: see `PLATE`.
+pub const FAINT: Colour = Colour::hex(0xa9_b9_ca);
+/// The ground of the lit line, whose letters are white. constant: see `PLATE`.
+pub const LIT: Colour = Colour::hex(0x002d_4064);
+/// The colour of the thin line between two groups. constant: see `PLATE`.
+pub const THIN: Colour = Colour::hex(0x33_41_5a);
+/// The colour of a grey line: a third of the way from the ground to a line that works. constant: see `PLATE`.
+pub const GREY: Colour = Colour::hex(0x51_59_63);
 
 /// What a sheet is drawn with, and what it stands in.
 #[derive(Debug, Clone, Copy)]
@@ -65,7 +83,7 @@ pub fn room(ground: Ground, of: Side) -> usize {
     let unit = unit(ground);
     let seam = if fixed(of) > 0 { SEAM } else { 0.0 };
     let free = ground.inside[3] - (2.0 * EDGE + seam) * unit;
-    // A window that is lower than the menu has room for 16 lines exactly: no rounding may take one of them.
+    // A window that is lower than the menu has room for 17 lines exactly: no rounding may take one of them.
     floor(free / (LINE * unit) + 0.001).max(1)
 }
 
@@ -98,7 +116,6 @@ pub fn menu(at: [f32; 2], ground: Ground, known: &Known<'_>, cursor: &Cursor) ->
         inside: [_, _, most_wide, most_high],
         scale,
         cell,
-        ink,
         ..
     } = ground;
     let all = lines(known);
@@ -110,7 +127,7 @@ pub fn menu(at: [f32; 2], ground: Ground, known: &Known<'_>, cursor: &Cursor) ->
     let whole = (LINE * measure(all.len()) + seams + 2.0 * EDGE) * scale;
     // As high as its lines, and in a lower window as high as that: said so, that no rounding makes it higher.
     let place = beside(at, [wide, whole.min(most_high)], ground);
-    let mut sheet = Sheet::new(place, ink);
+    let mut sheet = Sheet::on(place, PLATE);
     let [left, top, ..] = place;
     let mut y = top + EDGE * unit;
     let mut open = None;
@@ -135,6 +152,16 @@ pub fn menu(at: [f32; 2], ground: Ground, known: &Known<'_>, cursor: &Cursor) ->
     sheet
 }
 
+/// The colour of what a line says and of what stands at its right end: white while it is lit, and both grey on a line
+/// that does nothing.
+const fn inks(line: &Line, is_lit: bool) -> [Colour; 2] {
+    match (&line.act, is_lit) {
+        (Some(_), true) => [Colour::WHITE; 2],
+        (Some(_), false) => [LETTERS, FAINT],
+        (None, _) => [GREY; 2],
+    }
+}
+
 /// One line in its row: its ground, which is filled while it is lit, the mark and the dot before its name, what it
 /// says, and at its right end its key or the arrow head of its side list. A grey line does nothing.
 fn put_line(
@@ -144,20 +171,14 @@ fn put_line(
     ground: Ground,
     (is_lit, before): (bool, Before),
 ) {
-    let Ground {
-        scale, cell, ink, ..
-    } = ground;
+    let Ground { scale, cell, .. } = ground;
     let edge = EDGE * scale;
     sheet.pieces.push(Piece {
         place: [left + edge, y, wide - 2.0 * edge, high],
-        shows: Shows::Fill(chosen(ink), if is_lit { 255 } else { 0 }),
+        shows: Shows::Fill(LIT, if is_lit { 255 } else { 0 }),
         act: Some(line.act.clone().unwrap_or(Act::Nothing)),
     });
-    let ink = match line.act {
-        Some(_) if is_lit => Colour::WHITE,
-        Some(_) => ink,
-        None => chosen(ink),
-    };
+    let [ink, faint] = inks(line, is_lit);
     let small = [(left + SIDE * scale).round(), middle(y, high, cell[0])];
     let mut x = small[0];
     if before.marks {
@@ -175,7 +196,7 @@ fn put_line(
     let at = middle(y, high, cell[1]);
     let end = left + wide - SIDE * scale;
     let key = (end - width_of(&line.key, cell[0])).round();
-    for (x, text) in [(x, &line.says), (key, &line.key)] {
+    for (x, text, ink) in [(x, &line.says, ink), (key, &line.key, faint)] {
         if !text.is_empty() {
             let place = [x, at, width_of(text, cell[0]), cell[1]];
             sheet.put(place, Shows::Text(text.clone(), ink));
@@ -189,13 +210,13 @@ fn put_line(
             head_wide,
             head_high,
         ];
-        sheet.put(place, Shows::Head(Toward::Right, ink));
+        sheet.put(place, Shows::Head(Toward::Right, faint));
     }
 }
 
 /// The thin line between two groups, in the middle of its room.
 fn put_seam(sheet: &mut Sheet, [left, y, wide, high]: [f32; 4], ground: Ground) {
-    let Ground { scale, ink, .. } = ground;
+    let scale = ground.scale;
     let inset = SIDE * scale / 2.0;
     let place = [
         left + inset,
@@ -203,12 +224,12 @@ fn put_seam(sheet: &mut Sheet, [left, y, wide, high]: [f32; 4], ground: Ground) 
         wide - 2.0 * inset,
         scale,
     ];
-    sheet.put(place, Shows::Fill(chosen(ink), 255));
+    sheet.put(place, Shows::Fill(THIN, 255));
 }
 
 /// An arrow head in the middle of a strip: more lines are there, above or below.
 fn put_more(sheet: &mut Sheet, [left, y, wide, high]: [f32; 4], ground: Ground, toward: Toward) {
-    let Ground { cell, ink, .. } = ground;
+    let cell = ground.cell;
     // It lies on its side here: as wide as the other one is high, and no higher than its strip.
     let head_wide = (HEAD[1] * cell[0]).round();
     let head_high = (HEAD[0] * cell[0]).round().min(high);
@@ -218,7 +239,7 @@ fn put_more(sheet: &mut Sheet, [left, y, wide, high]: [f32; 4], ground: Ground, 
         head_wide,
         head_high,
     ];
-    sheet.put(place, Shows::Head(toward, ink));
+    sheet.put(place, Shows::Head(toward, FAINT));
 }
 
 /// How wide the letters of a side list are: what stands before the names, the longest name, and the longest of what
@@ -271,7 +292,6 @@ fn put_side(
         inside: [_, _, most_wide, most_high],
         scale,
         cell,
-        ink,
         ..
     } = ground;
     let list = side(open, known);
@@ -289,7 +309,7 @@ fn put_side(
         (lines + seam + 2.0 * EDGE * unit).min(most_high)
     };
     let place = beside_row(row, [wide, high], ground);
-    sheet.lay_beside(place, ink);
+    sheet.lay_beside(place, PLATE);
     let [left, top, ..] = place;
     let mut y = top + EDGE * unit;
     if now.above && !has_seam {
@@ -393,6 +413,7 @@ mod tests {
             letters: Some(COLOURS[1]),
             palette: Some(Palette::ALL[0].1),
             terminals: Terminals::Displayed,
+            any_displayed: true,
             history: &[],
         }
     }
@@ -485,13 +506,13 @@ mod tests {
         let ground = ground([2_000.0, 1_800.0]);
         let place = |at| menu(at, ground, &known(), &Cursor::default()).place;
         let [.., wide, high] = place([100.0, 200.0]);
-        // 490 points of lines; the widest has 16 letters, and with 5 more and the sides that are 200 points.
-        assert_eq!([wide, high], [400.0, 980.0]);
+        // 520 points of lines; the widest has 16 letters, and with 5 more and the sides that are 200 points.
+        assert_eq!([wide, high], [400.0, 1_040.0]);
         for (at, left_top) in [
             ([100.0, 200.0], [100.0, 200.0]),
             ([1_900.0, 200.0], [1_500.0, 200.0]),
-            ([100.0, 1_700.0], [100.0, 720.0]),
-            ([1_900.0, 1_700.0], [1_500.0, 720.0]),
+            ([100.0, 1_700.0], [100.0, 660.0]),
+            ([1_900.0, 1_700.0], [1_500.0, 660.0]),
             ([100.0, 10.0], [100.0, 56.0]),
         ] {
             assert_eq!(place(at)[..2], left_top, "{at:?}");
@@ -499,7 +520,66 @@ mod tests {
     }
 
     #[test]
-    fn it_has_fourteen_lines_with_a_thin_line_after_five_of_them_and_four_arrow_heads() {
+    fn it_wears_the_same_grey_whatever_the_colour_of_the_terminal_and_the_question_does_not() {
+        let cyan = ground([2_000.0, 1_800.0]);
+        let pink = Ground {
+            ink: Colour::hex(0xff_4f_a3),
+            ..cyan
+        };
+        for cursor in [Cursor::default(), open(Side::Split), open(Side::Colour)] {
+            let sheet = menu([100.0, 200.0], pink, &known(), &cursor);
+            assert_eq!(sheet, menu([100.0, 200.0], cyan, &known(), &cursor));
+        }
+        let sheet = menu([100.0, 200.0], pink, &known(), &open(Side::Split));
+        let plate = [
+            Shows::Fill(PLATE.ground, PLATE.solid),
+            Shows::Frame(PLATE.line),
+        ];
+        assert_eq!(sheet.pieces[0].shows, plate[0]);
+        assert_eq!(sheet.pieces[1].shows, plate[1]);
+        // The side list lies on the same plate.
+        let beside = sheet
+            .pieces
+            .iter()
+            .filter(|one| Some(one.place) == sheet.also);
+        let beside: Vec<Shows> = beside.map(|one| one.shows.clone()).collect();
+        assert_eq!(beside, plate);
+        // Six thin lines: five of the menu, and one before Virtual in the side list.
+        let thin = sheet
+            .pieces
+            .iter()
+            .filter(|piece| piece.act.is_none() && matches!(piece.shows, Shows::Fill(_, 255)));
+        let thin: Vec<Shows> = thin.map(|piece| piece.shows.clone()).collect();
+        assert_eq!(thin, vec![Shows::Fill(THIN, 255); 6]);
+        // The line whose side list is open is lit: white on its ground, and its arrow head too.
+        let lit = sheet.pieces.iter().filter(|piece| piece.act.is_some());
+        let lit: Vec<&Piece> = lit
+            .filter(|piece| matches!(piece.shows, Shows::Fill(_, 255)))
+            .collect();
+        assert_eq!(lit.len(), 1);
+        assert_eq!(lit[0].shows, Shows::Fill(LIT, 255));
+        let heads: Vec<Colour> = sheet
+            .pieces
+            .iter()
+            .filter_map(|piece| match piece.shows {
+                Shows::Head(_, ink) => Some(ink),
+                Shows::Fill(..)
+                | Shows::Patch(_)
+                | Shows::Frame(_)
+                | Shows::Text(..)
+                | Shows::Face(..)
+                | Shows::Mark(_)
+                | Shows::Dot(_) => None,
+            })
+            .collect();
+        assert_eq!(heads, [Colour::WHITE, FAINT, FAINT, FAINT]);
+        // The question before something closes keeps the colour of the terminal.
+        let asked = crate::question::question("Save the text?", pink, None);
+        assert_eq!(asked.pieces[1].shows, Shows::Frame(pink.ink));
+    }
+
+    #[test]
+    fn it_has_fifteen_lines_with_a_thin_line_after_five_of_them_and_four_arrow_heads() {
         let sheet = menu(
             [100.0, 200.0],
             ground([2_000.0, 1_800.0]),
@@ -507,12 +587,12 @@ mod tests {
             &Cursor::default(),
         );
         let rows = rows(&sheet);
-        assert_eq!(rows.len(), 14);
-        // Each line is 30 points high, and after the 3rd, 6th, 8th, 9th and 13th the next one begins 12 lower.
+        assert_eq!(rows.len(), 15);
+        // Each line is 30 points high, and after the 4th, 7th, 9th, 10th and 13th the next one begins 12 lower.
         let tops: Vec<f32> = rows.iter().map(|row| row[1] - 200.0).collect();
         let gaps: Vec<f32> = tops.windows(2).map(|two| two[1] - two[0]).collect();
         let wanted = [
-            60.0, 60.0, 84.0, 60.0, 60.0, 84.0, 60.0, 84.0, 84.0, 60.0, 60.0, 60.0, 84.0,
+            60.0, 60.0, 60.0, 84.0, 60.0, 60.0, 84.0, 60.0, 84.0, 84.0, 60.0, 60.0, 60.0, 84.0,
         ];
         assert_eq!((tops[0], gaps), (10.0, wanted.to_vec()));
         let thin = sheet
@@ -524,7 +604,7 @@ mod tests {
         assert!(thin.iter().all(|line| line[3] == 2.0 && line[2] == 368.0));
         assert_eq!(
             thin[0][1] - 200.0,
-            10.0 + 180.0 + 11.0,
+            10.0 + 240.0 + 11.0,
             "in the middle of its room"
         );
         // An arrow head stands at the right end of the four lines that have a side list, and no colour on top.
@@ -537,7 +617,7 @@ mod tests {
             })
             .map(Option::unwrap)
             .collect();
-        assert_eq!(at, [1, 6, 7, 13]);
+        assert_eq!(at, [1, 7, 8, 14]);
         assert!(heads.iter().all(|(toward, head)| {
             *toward == Toward::Right && head[0] + head[2] == 100.0 + 400.0 - 32.0
         }));
@@ -576,9 +656,11 @@ mod tests {
             });
             all.next().unwrap()
         };
-        assert_eq!(ink("New tab").code(), "#4fd8ff");
+        assert_eq!(ink("New tab"), LETTERS);
+        assert_eq!(ink("⌘T"), FAINT, "a key is fainter than its line");
         assert_eq!(ink("Settings"), Colour::WHITE, "the lit one");
-        assert_eq!(ink("Paste"), chosen(Colour::hex(0x4f_d8_ff)));
+        assert_eq!(ink("⌘,"), Colour::WHITE, "and its key");
+        assert_eq!(ink("Paste"), GREY);
         assert_eq!(ink("Paste"), ink("⌘V"));
         let acts: Vec<Act> = sheet
             .pieces
@@ -608,11 +690,12 @@ mod tests {
         let sheet = menu([100.0, 200.0], ground, &known(), &open(Side::Split));
         let line = rows(&sheet)[1];
         let also = sheet.also.unwrap();
-        // Its longest line has 7 letters and a key of 3, with 3 between them, and the sides: 13 x 16 + 64.
-        assert_eq!(also, [500.0, line[1] - 10.0, 272.0, 320.0]);
-        assert_eq!(rows(&sheet).len(), 14 + 5);
+        // Its longest line has 7 letters and a key of 3, with 3 between them, and the sides: 13 x 16 + 64. It is as
+        // high as its five lines, the thin line before Virtual and its two edges: 300 + 24 + 20.
+        assert_eq!(also, [500.0, line[1] - 10.0, 272.0, 344.0]);
+        assert_eq!(rows(&sheet).len(), 15 + 5);
         assert_eq!(
-            rows(&sheet)[14][1],
+            rows(&sheet)[15][1],
             line[1],
             "its first line beside the one that opens it"
         );
@@ -628,7 +711,7 @@ mod tests {
             "Virtual",
             "⌘B",
         ];
-        assert_eq!(texts(&sheet)[23..], wanted);
+        assert_eq!(texts(&sheet)[24..], wanted);
         // The line that has it open is filled as a lit one.
         let filled: Vec<&Piece> = sheet
             .pieces
@@ -691,7 +774,7 @@ mod tests {
                 .all(|(_, dot)| dot[0] == left + 32.0 + 32.0 && dot[2] == 16.0)
         );
         let names = ["Cyan", "Green", "Amber", "Pink", "Lime", "White"];
-        assert_eq!(texts(&sheet)[23..], names);
+        assert_eq!(texts(&sheet)[24..], names);
         let name = sheet
             .pieces
             .iter()
@@ -714,21 +797,21 @@ mod tests {
         };
         let usual = ground([2_000.0, 1_800.0]);
         let sheet = menu([100.0, 200.0], usual, &with, &open(Side::Colour));
-        assert_eq!(texts(&sheet)[23..], ["#123456"]);
+        assert_eq!(texts(&sheet)[24..], ["#123456"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0, "one line and its edges");
         // Thirty colours in a window of 400 points: the menu is smaller there, and its lines with it, so that
-        // sixteen lines of the list have room, as in every window that is lower than the menu.
+        // seventeen lines of the list have room, as in every window that is lower than the menu.
         let thirty: Vec<Colour> = (0..30).map(|at| Colour::hex(0x10_00_00 + at)).collect();
         let with = Known {
             colours: &thirty,
             ..known()
         };
         let low = ground([2_000.0, 800.0]);
-        assert_eq!(room(low, Side::Colour), 16);
-        assert_eq!(room(ground([2_000.0, 300.0]), Side::Colour), 16);
+        assert_eq!(room(low, Side::Colour), 17);
+        assert_eq!(room(ground([2_000.0, 300.0]), Side::Colour), 17);
         assert_eq!(
             room(ground([2_000.0, 300.0]), Side::History),
-            15,
+            16,
             "less the thin line"
         );
         let names = |turned: usize| {
@@ -739,7 +822,7 @@ mod tests {
             let sheet = menu([100.0, 0.0], low, &with, &cursor);
             assert_inside(&sheet, [2_000.0, 800.0]);
             assert_eq!(sheet.also.unwrap()[3], 800.0, "as high as the window");
-            let shown: Vec<String> = texts(&sheet)[23..]
+            let shown: Vec<String> = texts(&sheet)[24..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
@@ -751,13 +834,13 @@ mod tests {
         };
         let code = |at: u32| Colour::hex(0x10_00_00 + at).code();
         let (first, more) = names(0);
-        assert_eq!(first, (0..16).map(code).collect::<Vec<_>>());
+        assert_eq!(first, (0..17).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Down], "more are below");
         let (middle, more) = names(7);
-        assert_eq!(middle, (7..23).map(code).collect::<Vec<_>>());
+        assert_eq!(middle, (7..24).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Up, Toward::Down]);
-        let (last, more) = names(14);
-        assert_eq!(last, (14..30).map(code).collect::<Vec<_>>());
+        let (last, more) = names(13);
+        assert_eq!(last, (13..30).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Up], "it stops at its last line");
         assert_eq!(names(99), (last, more));
     }
@@ -781,7 +864,7 @@ mod tests {
             // Nine letters of a day, eight of what it holds, three between them, and the sides.
             assert_eq!(sheet.also.unwrap()[1..], [0.0, 384.0, 1_700.0]);
             assert!(sheet.pieces.len() < 200, "only what shows is laid out");
-            let days: Vec<String> = texts(&sheet)[23..]
+            let days: Vec<String> = texts(&sheet)[24..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
@@ -826,21 +909,21 @@ mod tests {
             ..known()
         };
         let sheet = menu([100.0, 200.0], screen, &with, &open(Side::History));
-        assert_eq!(texts(&sheet)[23..], ["Reading the folder"]);
+        assert_eq!(texts(&sheet)[24..], ["Reading the folder"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0);
     }
 
     #[test]
     fn in_a_window_that_is_lower_all_of_it_is_smaller() {
-        let low = ground([1_200.0, 490.0]);
+        let low = ground([1_200.0, 520.0]);
         assert!((unit(low) - 1.0).abs() < 1e-6, "half as high as it is");
         let sheet = menu([100.0, 0.0], low, &known(), &Cursor::default());
-        assert_eq!(sheet.place, [100.0, 0.0, 400.0, 490.0]);
+        assert_eq!(sheet.place, [100.0, 0.0, 400.0, 520.0]);
         let rows = rows(&sheet);
-        assert_eq!(rows.len(), 14);
+        assert_eq!(rows.len(), 15);
         assert!((rows[0][3] - 30.0).abs() < 1e-3);
-        let last = rows[13];
-        assert!((last[1] + last[3] - 485.0).abs() < 0.01, "{last:?}");
+        let last = rows[14];
+        assert!((last[1] + last[3] - 515.0).abs() < 0.01, "{last:?}");
         assert!(
             (unit(ground([1_200.0, 4_000.0])) - 2.0).abs() < 1e-6,
             "never larger"
