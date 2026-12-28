@@ -128,6 +128,41 @@ mod run {
         assert!(help.contains("agent-hooks") && home.is_empty());
     }
 
+    /// How wide and how high a PNG says it is, in its first chunk.
+    fn sides_of(png: &[u8]) -> Option<[u32; 2]> {
+        let number = |from: usize| {
+            let four: [u8; 4] = png.get(from..from + 4)?.try_into().ok()?;
+            Some(u32::from_be_bytes(four))
+        };
+        png.starts_with(b"\x89PNG\r\n\x1a\n")
+            .then_some(())
+            .and_then(|()| Some([number(16)?, number(20)?]))
+    }
+
+    /// The icon is drawn from the octopus in src/sprites.rs by a script that finds it by its name. When the five other
+    /// monsters went, the name changed, the script found nothing, and the app could not be built.
+    #[test]
+    fn the_icon_script_finds_the_octopus_and_draws_the_ten_pictures_of_the_icon() {
+        let folder = Home::new("icon");
+        let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("macos/icon.py");
+        let drawn = Command::new("python3")
+            .arg(&script)
+            .arg(&folder.0)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&drawn.stderr);
+        assert!(drawn.status.success(), "the icon script says: {said}");
+        for size in [16_u32, 32, 128, 256, 512] {
+            for (mark, side) in [("", size), ("@2x", size * 2)] {
+                let name = format!("icon_{size}x{size}{mark}.png");
+                let picture = fs::read(folder.0.join(&name)).unwrap();
+                assert_eq!(sides_of(&picture), Some([side, side]), "{name}");
+            }
+        }
+        assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 10);
+    }
+
     #[test]
     fn the_saved_text_is_read_and_pruned_under_the_home_and_what_is_gone_is_not_opened() {
         let home = Home::new("saved");

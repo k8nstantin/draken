@@ -25,7 +25,7 @@ SOFT = 16  # the glow is made this many times smaller
 def sprite():
     """The whole Squid as rows of letters, and its eyes: left, top, width and height in its own pixels."""
     text = SPRITES.read_text(encoding="utf-8")
-    found = re.search(r"const SQUID: Body = Body \{\s*half: \[(.*?)\].*?eye_places: &\[(.*?)\],\s*mouth", text, re.S)
+    found = re.search(r"const BODY: Body = Body \{\s*half: \[(.*?)\].*?eye_places: &\[(.*?)\],\s*\};", text, re.S)
     rows = re.findall(r'"([^"]+)"', found.group(1)) if found else []
     eyes = re.findall(r"\[([\d., ]+)\]", found.group(2)) if found else []
     if len(rows) != 14 or any(len(row) != 9 for row in rows) or len(eyes) != 6:
