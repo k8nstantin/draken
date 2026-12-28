@@ -578,6 +578,49 @@ mod tests {
         assert_eq!(refused, Vec::<String>::new());
         assert_eq!(config.letters.code(), "#4fd8ff");
         assert!((config.font_size - 18.0).abs() < 1e-6);
+        // The page itself: the lines it writes, and the same with what it starts with.
+        let page = include_str!("../docs/look.html");
+        let (_, written) = page.split_once("const conf=").unwrap();
+        let named = written
+            .lines()
+            .skip(1)
+            .map_while(|line| line.split_once(" = "));
+        let names: Vec<&str> = named.map(|(name, _)| name).collect();
+        let copied = [
+            "letters",
+            "letters_opacity",
+            "background",
+            "background_opacity",
+            "font",
+            "font_size",
+            "effects",
+            "rain",
+        ];
+        assert_eq!(names, copied);
+        let start = "[look]\nletters = \"#00ff41\"\nletters_opacity = 1.00\nbackground = \"#000000\"\n\
+                     background_opacity = 0.38\nfont = \"Menlo\"\nfont_size = 15\neffects = \"glow\"\nrain = 0.45";
+        let (config, refused) = read(start);
+        assert_eq!(refused, Vec::<String>::new());
+        assert_eq!(config.letters.code(), "#00ff41");
+        assert_eq!(config.font, "Menlo");
+        for page in [
+            page,
+            include_str!("../docs/prompt.html"),
+            include_str!("../docs/split.html"),
+        ] {
+            let small = page.to_lowercase();
+            for gone in [
+                "dragon",
+                "skull",
+                "shades",
+                "fang",
+                "slime",
+                "stack_monsters",
+                "monster_changes",
+            ] {
+                assert!(!small.contains(gone), "{gone}");
+            }
+        }
     }
 
     #[test]

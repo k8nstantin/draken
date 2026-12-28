@@ -30,7 +30,9 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 - **Nothing scrolls away.** Each terminal keeps its text from the first line on, up to 2 GB, or with no limit if you like.
 - **Nothing is lost by closing.** Draken asks whether to save the text, for one terminal or for all of them at once. `⌘ S` saves it at any time.
-- **One plain file for each session**, in a folder for the day: `~/draken/2026-12-24/01a2a83e-87c0-7a41-9d52-3f8e6b1c0a77_shop.txt`. The name begins with the session's own id, so the files of a day stand in the order in which the sessions opened, and it never has a space in it. Draken never deletes one. What you do not save is gone when the terminal closes.
+- **One plain file for each session**, in a folder for the day: `~/draken/2026-12-24/01a2a83e-87c0-7a41-9d52-3f8e6b1c0a77_shop.txt`. The name begins with the session's own id, so the files of a day stand in the order in which the sessions opened, and it never has a space in it. What you do not save is gone when the terminal closes.
+- **See what is kept.** "See history" in the menu lists the folder and its days, the newest first, each with the number of its files and its size. A click on a day opens it in the Finder.
+- **Kept for as long as you say.** Draken deletes no saved text unless you give the history a time: `history_ttl = "30 days"`, or `"12 hours"`. Then it looks through the folder when it starts and once an hour after that, and deletes for good the texts that are older. The text of a terminal that still runs stays, and so does every file that is not Draken's.
 
 ![The question on quitting: save the text of all terminals before they close, throw it away, or keep it open](docs/pictures/save.png)
 
@@ -38,16 +40,17 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 - **A terminal and its splits are a cluster of work.** Split up, down, left or right with `⌘ ⇧` and an arrow. The new split is as large as the one it comes from, starts in the same folder and has the same look, and nothing that is there gets smaller. Where no terminal stands there is nothing: you see and click what is behind.
 - **Virtual splits.** `⌘ B` puts a new terminal in front of a split. The one that was there runs on behind it, and the bar says `1 of 2`.
-- **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are all your terminals, on every screen and hidden ones too, each with its whole cluster. The last one comes first, so one step is the way back. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open, and the cluster keeps that.
-- **Draken is the drum.** Draken starts with it, `⌘ ⇧ D` calls it from any terminal, and so does a click on its icon in the Dock, with terminals displayed or with all of them hidden. It flies in and stops with Draken itself in front: its octopus, the phrase of the day of Sun Tzu, and how many terminals and splits you have and how many of them are hidden. Behind the front are all your terminals, each with its whole cluster in its real shape. Roll with the wheel, with `↑` and `↓`, or with the arrows beside it. `↩` or a click takes a terminal: a hidden one comes back where it stood and hides no other, and one that is displayed comes to the front. With no terminal yet, `↩`, a click on the front or `⌘ T` makes the first one. Drag the drum with the mouse, size it with `⌘ +` and `⌘ -`, and leave it with `Esc`. If you would rather begin with a terminal, set `start = "terminal"`.
+- **The drum.** Hold `⌘` and roll over a split: live pictures of all that run at that place turn like a cylinder. Over the main terminal they are all your terminals, on every screen and hidden ones too, each with its whole cluster. The last one comes first, so one step is the way back. Let go of `⌘` or click a picture to take it. `Esc` leaves all as it was. `⌘ +` and `⌘ -` size the drum while it is open. There is one size for every drum, and Draken keeps it.
+- **Draken is the drum.** Draken starts with it, `⌘ ⇧ D` calls it from any terminal, and so does a click on its icon in the Dock, with terminals displayed or with all of them hidden. It flies in and stops with Draken itself in front: its octopus, the phrase of the day of Sun Tzu, and how many terminals and splits you have and how many of them are hidden. Behind the front are your terminals, each with its whole cluster in its real shape, and where there are fewer than six, empty outlines take the places that are left. Roll with the wheel, with `↑` and `↓`, or with the arrows beside it. `↩` or a click takes a terminal: a hidden one comes back where it stood and hides no other, and one that is displayed comes to the front. `↩` or a click on an outline, and `⌘ T` anywhere, make a new one. A right click on a picture, on the front or on an outline opens [the menu](#the-look): what you choose is done to the terminal of that picture, and the drum stays. Drag the drum with the mouse, size it with `⌘ +` and `⌘ -`, make the dark behind it more solid or clearer with `⌘ [` and `⌘ ]`, and leave it with `Esc`. It stays while you work in another app. If you would rather begin with a terminal, set `start = "terminal"`.
 
-![The drum of Draken: Draken itself in front with its octopus, the phrase of the day and the count of terminals, arrows on both sides, and above and below it two terminals with their clusters](docs/pictures/drum.png)
+![The drum of Draken: Draken itself in front with its octopus, the phrase of the day and the count of terminals, arrows on both sides, below it a terminal with its cluster and above it an empty outline](docs/pictures/drum.png)
 
 - **Larger than the screen.** Then the view slides to the split you select, and a small map in the corner shows the rest. Click in it to go there.
 - **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
 - **Show one terminal, or several on all your screens.** `⌘ T` makes a new one here, `⌘ N` in a window of its own. Take one in the drum that another window shows, and the two trade places.
-- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. When all are hidden, click the Draken icon in the Dock, and the drum brings them back.
+- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. "Hide all" in the menu hides every terminal of every window at once and opens the drum, which brings back the one you take. When all are hidden, a click on the Draken icon in the Dock brings the drum too.
+- **Close all at once.** "Close all" in the menu asks once whether to save the text, closes every terminal of every window, and leaves you with the drum.
 - **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. All terminals of a cluster change alike, so that they stay equally large. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
@@ -61,8 +64,10 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 ### The look
 
-- **Each split is its own.** Large letters for the agent you talk to, small ones for the logs, and a color and a monster for each.
-- **Everything is a right click away:** colors, split, save, a new window. The monster is changed in the settings.
+- **Each split is its own.** Large letters for the agent you talk to, small ones for the logs, and a color for each.
+- **Nine palettes.** Draken, Solarized Dark, Solarized Light, Dracula, Nord, Gruvbox Dark, One Dark, Tokyo Night and Monokai. A palette brings its background, its letters and the 16 basic colors that programs use. Choose one in the menu or in the settings panel: it dresses that terminal with all its splits, and a new tab or split of it takes it over. `palette` in the settings file is the one Draken starts with.
+- **Everything is a right click away.** One plain list, the same on a terminal and in the drum: new window, split, click through, copy, paste, save, palette, color, new tab, settings, close, hide all, close all and the history. What cannot work where you clicked is grey.
+- **One monster.** The octopus sits at the prompt and at the top of every split, and it shows how the agent in it is doing.
 - **As calm or as wild as you like.** The rain, the glow and the fire can be turned down or off.
 
 ![The menu of the right click](docs/pictures/menu.png)
@@ -106,12 +111,14 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ N` in the drum | show that terminal in a window of its own |
 | `⌘ ⇧ D` | the drum of Draken: Draken itself in front, and every terminal behind it |
 | `↩` or a click in the drum of Draken | take that terminal: a hidden one comes back where it stood, a displayed one comes to the front |
-| `⌘ T` in the drum of Draken | new terminal |
+| `⌘ T` in the drum of Draken | new tab: a new terminal in this window |
+| right click in a drum | the menu, for the terminal of that picture |
+| `⌘ [` `⌘ ]` in a drum | the dark behind the drum more solid, clearer |
 | `⌘ ⇧ M` | hide this terminal with its splits |
 | click on the Dock icon | the drum of Draken comes: in the window that has the keys, or on the screen where the mouse is while all are hidden |
 | `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |
-| `⌘ T` | new terminal in this window |
+| `⌘ T` | new tab: a new terminal in this window |
 | `⌘ 1` to `⌘ 9` | bring that terminal to the front |
 | `⌘ ⌥ ↓` | without splits: dissolve to the next terminal of the stack |
 | `⌘ N` | new window |
@@ -145,7 +152,6 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ ⇧ G` | letters full, or faint again |
 | `⌘ {` `⌘ }` | less glow, more glow |
 | `⌘ L` `⌘ ⇧ L` | next color of the letters, of the background |
-| `⌘ M` | next monster |
 | `⌘ R` | rain on or off |
 | `⌘ E` | next level of effects |
 | `⌘ 0` | back to the look of the settings file |
