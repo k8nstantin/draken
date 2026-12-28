@@ -56,6 +56,11 @@ impl Desk {
             Answer::ClipboardRead(_, Ok(_)) => {}
             Answer::ClipboardRead(_, Err(error)) => self.failed("Nothing pasted", &error, now),
             Answer::Saved(ticket, saved) => self.saved(ticket, saved, now),
+            Answer::SavedRead(read) => self.saved_read(read, now),
+            Answer::SavedPruned(pruned) => self.saved_pruned(pruned, now),
+            Answer::FolderOpened(Err(error)) => {
+                self.failed("The folder cannot be opened", &error, now)
+            }
             Answer::ClipboardWritten(Err(error)) => self.failed("Nothing copied", &error, now),
             Answer::LookWritten(Err(error)) => self.failed("The look is not saved", &error, now),
             Answer::SettingsOpened(Err(error)) => {
@@ -71,6 +76,7 @@ impl Desk {
             Answer::ClipboardWritten(Ok(()))
             | Answer::LookWritten(Ok(()))
             | Answer::SettingsOpened(Ok(()))
+            | Answer::FolderOpened(Ok(()))
             | Answer::ZshPartWritten(Ok(()))
             | Answer::NoticeShown(Ok(())) => {}
         }
@@ -144,6 +150,7 @@ impl Desk {
         let config = &self.config;
         self.lanes = start_lanes(&self.ways, config);
         self.stock = Stock::new(config.letter_store_max);
+        self.over.begin(config);
         for entry in config.entries() {
             info!(name = entry.name, value = entry.value, "parameter");
         }

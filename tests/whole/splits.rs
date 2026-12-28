@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use draken::cluster::{At, Toward};
-use draken::config::Kind;
 use draken::desk::Order;
 use draken::keys::{Key, Mods};
 use draken::mouse::{Asked, Button, Writing};
@@ -97,17 +96,17 @@ fn a_split_in_each_direction_is_as_large_and_nothing_else_changes() {
 fn it_inherits_from_the_one_that_was_selected_last_and_a_new_terminal_does_too() {
     let mut table = Table::new("");
     split(&mut table, Key::Right);
-    table.cmd('m');
+    table.cmd('l');
     split(&mut table, Key::Down);
-    let monster = |table: &Table, number| table.desk.terminal(number).unwrap().look.monster;
-    assert_ne!(monster(&table, 1), monster(&table, 2));
-    assert_eq!(monster(&table, 3), monster(&table, 2));
+    let colour = |table: &Table, number| table.desk.terminal(number).unwrap().look.letters;
+    assert_ne!(colour(&table, 1), colour(&table, 2));
+    assert_eq!(colour(&table, 3), colour(&table, 2));
     table.cmd('1');
     table.says(0, "at:/tmp/one/");
     split(&mut table, Key::Left);
     assert_eq!(
-        monster(&table, 4),
-        monster(&table, 1),
+        colour(&table, 4),
+        colour(&table, 1),
         "the one selected last"
     );
     assert_eq!(folder(&table, 3).as_deref(), Some("/tmp/one"));
@@ -116,7 +115,7 @@ fn it_inherits_from_the_one_that_was_selected_last_and_a_new_terminal_does_too()
     table.cmd('t');
     table.settle();
     assert_eq!(table.desk.order(), [5, 1]);
-    assert_eq!(monster(&table, 5), monster(&table, 2));
+    assert_eq!(colour(&table, 5), colour(&table, 2));
     assert_eq!(folder(&table, 4).as_deref(), Some("/tmp/two"));
 }
 
@@ -743,12 +742,11 @@ fn a_dissolve_leads_to_the_next_terminal_but_not_out_of_a_split_one() {
 }
 
 #[test]
-fn a_split_begins_in_blue_with_the_squid_as_its_terminal_does() {
+fn a_split_begins_in_blue_as_its_terminal_does() {
     let mut table = Table::new("");
     split(&mut table, Key::Up);
     for number in [1, 2] {
         let look = table.desk.terminal(number).unwrap().look;
         assert_eq!(look.letters.code(), "#4fd8ff", "{number}");
-        assert_eq!(look.monster, Kind::Squid, "{number}");
     }
 }

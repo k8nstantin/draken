@@ -25,7 +25,7 @@ impl Desk {
         } else {
             self.idle = None;
             self.stack.let_go(now);
-            self.close_drum(now);
+            self.keys_left_drum();
         }
         self.seen = seen;
         self.pacing.changed = true;

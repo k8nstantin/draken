@@ -2,9 +2,10 @@
 //! change it with. It is a list of low strips, so that all of it can be scrolled to in the smallest window.
 
 use crate::commands::Command;
-use crate::config::{About, Config, Entry, Kind, Tab};
+use crate::config::{About, Config, Entry, Tab};
 use crate::control::{Slide, field, read, slider, step, told};
 use crate::keys::Key;
+use crate::look::LETTERS;
 use crate::menu::Ground;
 use crate::shape::{Control, Live, OneOf};
 use crate::sheet::{Act, Sheet, Shows, shortened};
@@ -274,25 +275,13 @@ impl Panel {
                 let on = value.as_bool() == Some(true);
                 strips.button(&told(name, control, value), set((!on).into()), pick(on));
             }
-            Control::OneOf(_) if name == "monster" => {
-                for (own, kind) in Kind::ALL {
-                    let act = set((*own).into());
-                    strips.face(*kind, Some(act), value.as_str() == Some(own));
-                }
-            }
             Control::OneOf(names) => {
                 for own in names {
                     strips.button(own, set((*own).into()), pick(value.as_str() == Some(own)));
                 }
             }
-            Control::Several(_) => {
-                for kind in &config.stack_monsters {
-                    strips.face(*kind, None, false);
-                }
-                self.field(strips, about, value);
-            }
             Control::Colour => {
-                let colours = if name == "letters" {
+                let colours = if name == LETTERS {
                     &config.letter_colours
                 } else {
                     &config.background_colours

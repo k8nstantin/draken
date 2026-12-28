@@ -26,8 +26,7 @@ impl Desk {
             | Command::LettersStronger
             | Command::LettersFainter
             | Command::NextLetterColour
-            | Command::NextBackgroundColour
-            | Command::NextMonster => self.change_look(command, now),
+            | Command::NextBackgroundColour => self.change_look(command, now),
             Command::Larger => self.resize_letters(1.0, now),
             Command::Smaller => self.resize_letters(-1.0, now),
             Command::ResetLook => self.reset_look(now),
@@ -55,29 +54,34 @@ impl Desk {
             Command::Bring(number) => self.take_root(number),
             Command::Copy => self.copy(now),
             Command::Paste => self.read_clipboard(now),
-            Command::ClearScrollback => {
-                if let Some(shell) = self.front_mut().and_then(Terminal::shell) {
-                    shell.clear_scrollback();
-                }
-                self.front_is_stale();
-            }
+            Command::ClearScrollback => self.clear_scrollback(),
             Command::Save => self.save_front(now),
             Command::Close => {
                 if let Some(ticket) = self.front_mut().map(|one| one.ticket) {
                     self.ask(Closes::One(ticket), now);
                 }
             }
-            Command::Quit => self.orders.push(Order::Quit),
-            Command::PutAway => self.put_away(now),
-            Command::Hide => self.orders.push(Order::Hide),
-            Command::NewWindow => self.orders.push(Order::NewWindow),
-            Command::NextWindow => self.orders.push(Order::NextWindow),
+            Command::MakeVirtual => self.make_virtual(now),
+            Command::Quit
+            | Command::Hide
+            | Command::NewWindow
+            | Command::NextWindow
+            | Command::FullScreen => self.orders.extend(order_of(command)),
+            Command::MakeVirtualAll => self.hide_all(),
+            Command::CloseAll => self.close_all_by_line(now),
             Command::Settings => self.flip_panel(),
             Command::OpenSettings => {
                 self.give(Job::OpenSettings, now);
             }
-            Command::FullScreen => self.orders.push(Order::FullScreen),
         }
+    }
+
+    /// Forgets what scrolled away in the selected terminal.
+    fn clear_scrollback(&mut self) {
+        if let Some(shell) = self.front_mut().and_then(Terminal::shell) {
+            shell.clear_scrollback();
+        }
+        self.front_is_stale();
     }
 
     /// The screen of the front terminal was changed by the operator.
@@ -94,20 +98,11 @@ impl Desk {
         self.dress(|look| dress(look, command, &config, now), now);
     }
 
-    /// Changes the look of the selected terminal, and of no other. A monster that becomes another one shape-shifts.
+    /// Changes the look of the selected terminal, and of no other.
     pub(super) fn dress(&mut self, change: impl FnOnce(&mut Look), now: Instant) {
-        let Some(number) = self.current() else {
-            return;
-        };
-        let Some(terminal) = self.terminals.get_mut(&number) else {
-            return;
-        };
-        let old = terminal.look.monster;
-        change(&mut terminal.look);
-        if terminal.look.monster != old {
-            terminal.before = Some((old, now));
+        if let Some(number) = self.current() {
+            self.dress_one(number, change, now);
         }
-        self.keep_look(number, now);
     }
 
     /// The letters of the selected terminal larger or smaller; those of the first one are remembered.
@@ -206,6 +201,19 @@ impl Desk {
     }
 }
 
+/// What the windows are ordered to do for a command that is theirs to carry out.
+fn order_of(command: Command) -> Option<Order> {
+    [
+        (Command::Quit, Order::Quit),
+        (Command::Hide, Order::Hide),
+        (Command::NewWindow, Order::NewWindow),
+        (Command::NextWindow, Order::NextWindow),
+        (Command::FullScreen, Order::FullScreen),
+    ]
+    .into_iter()
+    .find_map(|(own, order)| (own == command).then_some(order))
+}
+
 /// Changes a look as a key asks for it.
 fn dress(look: &mut Look, command: Command, config: &Config, now: Instant) {
     let (step, fade) = (config.opacity_step, config.glass_fade_ms);
@@ -225,7 +233,5 @@ fn dress(look: &mut Look, command: Command, config: &Config, now: Instant) {
         look.letters = after(&config.letter_colours, look.letters);
     } else if command == Command::NextBackgroundColour {
         look.background = after(&config.background_colours, look.background);
-    } else if command == Command::NextMonster {
-        look.monster = look.monster.next();
     }
 }

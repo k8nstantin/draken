@@ -7,6 +7,7 @@
   tools/qa/run.py --cluster glass  of that part only the clicks through the glass
   tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
   tools/qa/run.py --called        only the parts with the one list and the drum of Draken; it is no whole QA
+  tools/qa/run.py --drum-menu     only the part of issue 34: the one menu, the outlines, Make virtual, the size of the drum
   tools/qa/run.py --build         only builds the copy, and opens no window
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
@@ -16,6 +17,7 @@ with 1 when one failed, and with 2 when it could not be run.
 import argparse
 import getpass
 import json
+import os
 import re
 import shutil
 import signal
@@ -31,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
 COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
     PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
-SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs")
+SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs", "drum_menu_look.rs")
 
 LONGEST_SECS = 2400
 LOOK_SECS = 0.5
@@ -241,7 +243,7 @@ class Report:
 
     def __init__(self):
         self.file = REPORT.open("w", encoding="utf-8")
-        self.passed, self.failed, self.expects = 0, [], {}
+        self.passed, self.failed, self.ended, self.expects = 0, [], 0, {}
 
     def line(self, line):
         word, _, rest = line.partition(" ")
@@ -250,6 +252,8 @@ class Report:
             self.expects[key] = value
             return
         self.passed += word == "ok"
+        # A check of before that tries what Draken no longer does on purpose: left out, and counted apart.
+        self.ended += word == "ended"
         if word == "FAIL":
             self.failed.append(rest.strip().split(" | ")[0])
         print(line, flush=True)
@@ -326,6 +330,60 @@ def begin_in_a_terminal(program, report):
         remove(home)
 
 
+OLD_TEXT = "0193f0a2-7c3e-7b1a-9f00-0123456789ab.txt"
+YOUNG_TEXT = "0193f0a2-7c3e-7b1a-9f00-0123456789ac_shop.txt"
+FOREIGN_TEXT = "notes.txt"
+
+
+def all_virtual_and_remembered(program, report):
+    """Two runs more in one home of their own, for issue 34. In the first the drum is left larger and darker, all
+    terminals are made virtual and then closed, and saved text that is older than the time of the history is deleted
+    at the start. The second starts in the same home and must have the drum as it was left."""
+    home, shells = Path(tempfile.mkdtemp(prefix="draken_qa_")), {}
+    try:
+        (home / ".config/draken").mkdir(parents=True)
+        (home / ".config/draken/config.toml").write_text(
+            SETTINGS + 'history_ttl = "1 hour"\nhistory_check_secs = 60\n')
+        (home / ".zshrc").touch()
+        day = home / "draken" / "2026-01-05"
+        day.mkdir(parents=True)
+        long_ago = time.time() - 3 * 3600
+        for name, changed in ((OLD_TEXT, long_ago), (FOREIGN_TEXT, long_ago), (YOUNG_TEXT, time.time())):
+            (day / name).write_text("a saved text\n")
+            (day / name).chmod(0o600)
+            os.utime(day / name, (changed, changed))
+        wanted = argparse.Namespace(full_screen=False, only="all_virtual")
+        drive(program, str(home), wanted, report, shells, name="Draken, with all made virtual and all closed,")
+        left = sorted(path.name for path in day.iterdir())
+        report.check("with a time of one hour, the saved text of three hours ago is deleted at the start, and a young "
+                     "one and a file that is not Draken's stay",
+                     left != sorted((FOREIGN_TEXT, YOUNG_TEXT)) and left)
+        log = home / "Library/Logs/draken/draken.log"
+        lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else ["no log"]
+        looked = [line for line in lines if "saved text looked through" in line]
+        report.check("the log says that the saved text was looked through, with one deleted",
+                     not any(re.search(r"\bdeleted=1\b", line) for line in looked) and (looked or "no such line"))
+        texts = [path.read_text(encoding="utf-8") for path in (home / "draken").rglob("*.txt")]
+        tags = [tag for tag in report.expects.get("closed_all", "").split(",") if tag]
+        missing = [tag for tag in tags if not any(f"q42{tag}" in text.split() for text in texts)]
+        report.check(f"on yes, Close all saved the text of each of the {len(tags)} terminals", missing or not tags)
+        look = home / ".config/draken/look.toml"
+        kept = look.read_text(encoding="utf-8") if look.is_file() else "no look file"
+        steps = report.expects.get("drum_steps", "?")
+        dark = re.search(r"^drum_opacity = (\S+)$", kept, re.M)
+        report.check(f"the look file has the size of the drum, {steps} steps, and its darkness, which is not the first one",
+                     not (re.search(rf"^drum_steps = {re.escape(steps)}$", kept, re.M)
+                          and dark and abs(float(dark[1]) - 0.69) > 0.05) and kept)
+        report.check("the log of that run has no warning and no error",
+                     [line for line in lines if re.search(r"\b(WARN|ERROR)\b|^no log$", line)])
+        wanted = argparse.Namespace(full_screen=False, only="remembered")
+        drive(program, str(home), wanted, report, shells, name="Draken, started again in the same home,")
+        report.check(f"none of the {len(shells)} programs of these two runs is left over", left_over(shells))
+    finally:
+        left_over(shells)
+        remove(home)
+
+
 def left_over(shells):
     """The programs that still run some seconds after Draken. They are ended: they were started here."""
     end = time.monotonic() + LEAVE_SECS
@@ -397,6 +455,8 @@ def main():
                       help="only the part with every feature that is set by key, menu or panel")
     only.add_argument("--called", action="store_const", const="called", dest="only",
                       help="only the parts with the one list of all terminals and the drum of Draken")
+    only.add_argument("--drum-menu", action="store_const", const="drum_menu", dest="only",
+                      help="only the part of issue 34: the menu, the outlines, Make virtual and the size of the drum")
     only.add_argument("--behind", action="store_const", const="behind", dest="only",
                       help="only the drop on a window that lies behind another")
     only.add_argument("--build", action="store_true", help="only build the copy, and open no window")
@@ -437,13 +497,16 @@ def main():
             report.line(f"note  the saved files and the log are kept in {FAILED}")
         if options.only in (None, "called"):
             begin_in_a_terminal(program, report)
+        if options.only in (None, "drum_menu"):
+            all_virtual_and_remembered(program, report)
     except (CannotRun, OSError) as cause:
         print(f"qa: {cause}", file=sys.stderr)
         return 2
     finally:
         left_over(shells)
         remove(home)
-    report.line(f"\n{report.passed} passed, {len(report.failed)} failed" + "".join(f"\n  {n}" for n in report.failed))
+    ended = f", {report.ended} ended by a later issue" if report.ended else ""
+    report.line(f"\n{report.passed} passed, {len(report.failed)} failed{ended}" + "".join(f"\n  {n}" for n in report.failed))
     return 1 if report.failed else 0
 
 

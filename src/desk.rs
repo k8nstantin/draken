@@ -1,6 +1,7 @@
 //! The desk: every terminal of one window, and every decision about them. It knows no window: it is told what happens,
 //! asked when it wants its next turn, and its orders are carried out.
 
+mod aimed;
 mod answers;
 mod asking;
 mod bar_pull;
@@ -10,12 +11,16 @@ mod commands;
 mod dropping;
 mod edging;
 mod ending;
+mod far;
 mod grabbing;
+mod history;
 mod keyboard;
+mod menus;
 mod moving;
 mod orders;
 mod over;
 mod painting;
+mod panel;
 mod pictures;
 mod pointer;
 mod remembering;
@@ -40,21 +45,21 @@ use crate::config::{Config, FALLBACK_FONT};
 use crate::frame::{Canvas, Frame};
 use crate::lanes::{Job, Known, Lanes, Limits};
 use crate::layout::Layout;
-use crate::look::{Print, Theme};
+use crate::look::{LETTERS, Print, Theme};
 use crate::mood::Mood;
 use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
 use crate::rain::Clock;
 use crate::settings::Settings;
-use crate::shape::OneOf;
 use crate::stack::{Number, Stack};
 use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
 use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
+pub use far::Far;
 use moving::Among;
-pub use moving::{Cargo, Comes, Others, Stood};
-pub use orders::Order;
+pub use moving::{Cargo, Comes, FILLING, Others, Stood};
+pub use orders::{ForOne, Order, SaveFirst};
 use over::Over;
 use pointer::Pointer;
 use sheets::Sheets;
@@ -114,6 +119,8 @@ struct Due {
     exit: Option<Instant>,
     /// The frame of a key that its program has not answered.
     key: Option<Instant>,
+    /// The saved text is looked through.
+    prune: Option<Instant>,
 }
 
 /// Everything Draken is, but its window.
@@ -167,6 +174,8 @@ pub struct Desk {
     /// What closes as soon as its text is saved.
     closing: Option<Closing>,
     sheets: Sheets,
+    /// What is under way and due for the saved text.
+    texts: history::Texts,
     pointer: Pointer,
     /// The window over the screen, with the drum or the map.
     over: Over,
@@ -179,18 +188,18 @@ impl Desk {
     #[must_use]
     pub fn new(ways: Ways, now: Instant) -> Self {
         let mut desk = Self::with(ways, Settings::default(), Config::default(), now);
+        desk.texts.pruning = history::Pruning::AtStart;
         desk.look_at_settings(now);
         desk
     }
 
     /// The desk of a further window. It starts from the settings this one has read, so it reads no file; with
-    /// `theme` it has other colours and another monster.
+    /// `theme` it has letters of another colour.
     #[must_use]
     pub fn another(&self, theme: Option<Theme>, now: Instant) -> Self {
         let mut settings = self.settings.for_another();
-        if let Some(Theme { letters, monster }) = theme {
-            settings.change("letters", letters.code());
-            settings.change("monster", monster.name());
+        if let Some(Theme { letters }) = theme {
+            settings.change(LETTERS, letters.code());
         }
         // What takes effect with the next start only stays as it is in the others.
         let mut config = self.config.clone();
@@ -249,8 +258,9 @@ impl Desk {
             asked: Vec::new(),
             closing: None,
             sheets: Sheets::default(),
+            texts: history::Texts::default(),
             pointer: Pointer::default(),
-            over: Over::new(config.letter_store_max),
+            over: Over::new(config.letter_store_max, config.drum_opacity),
             cursor: None,
             config,
         }
@@ -284,6 +294,7 @@ impl Desk {
     ) {
         self.canvas = Some(canvas);
         self.resized(size, scale, now);
+        self.split_as_ordered(now);
     }
 
     /// Takes the fonts, which take a while to find.
@@ -376,6 +387,7 @@ impl Desk {
         if is_due(self.due.save) {
             self.save_look(now);
         }
+        self.mind_saved(now);
         if is_due(self.pointer.rests) {
             self.grab(now);
         }

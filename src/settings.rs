@@ -6,8 +6,9 @@ use toml::{Table, Value};
 
 use crate::config::Config;
 use crate::lanes::Files;
-use crate::look::WORN;
-use crate::shape::{Refusal, flat};
+use crate::look::{PALETTE, WORN};
+use crate::shape::{GONE, Refusal, flat};
+use crate::theme::Colour;
 
 /// The settings of one window.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,7 +75,9 @@ impl Settings {
         }
         match files.look.as_deref().map(|text| parse("look.toml", text)) {
             Some(Ok(table)) => {
+                // What went is not kept, so that the file Draken writes loses it with the next change.
                 self.kept = flat(&table);
+                self.kept.retain(|name, _| !GONE.contains(&name));
                 self.look.clone_from(&self.kept);
             }
             Some(Err(error)) => wrong.push(error),
@@ -95,6 +98,16 @@ impl Settings {
     #[must_use]
     pub fn of_file(&self) -> Config {
         Config::read(&self.file).0
+    }
+
+    /// The letters and the background that the operator's file names, or the fallback of each: what the palette
+    /// `draken` wears, whatever palette the file names.
+    #[must_use]
+    pub fn own_colours(&self) -> (Colour, Colour) {
+        let mut file = flat(&self.file);
+        file.remove(PALETTE);
+        let config = Config::read(&file).0;
+        (config.letters, config.background)
     }
 
     /// Remembers a value for every window.

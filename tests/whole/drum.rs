@@ -172,7 +172,7 @@ pub fn high(table: &mut Table) -> f32 {
 }
 
 #[test]
-fn cmd_plus_and_minus_size_the_drum_and_the_cluster_keeps_it() {
+fn cmd_plus_and_minus_size_the_drum_and_every_drum_has_that_size() {
     let mut table = terminals(2);
     let letters = table.desk.terminal(2).unwrap().print.points;
     table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
@@ -182,7 +182,7 @@ fn cmd_plus_and_minus_size_the_drum_and_the_cluster_keeps_it() {
     assert!((larger / first - 1.1).abs() < 0.01, "{first} {larger}");
     assert_eq!(chosen(&table), Some(1), "it turns to no other");
     table.press(Key::Escape, "", Mods::CMD);
-    // The same cluster opens it as large again, and a new terminal takes that over.
+    // The same terminal opens it as large again, and so does a new one.
     table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
     assert_eq!(high(&mut table), larger);
     table.press(Key::Escape, "", Mods::CMD);
@@ -190,10 +190,12 @@ fn cmd_plus_and_minus_size_the_drum_and_the_cluster_keeps_it() {
     table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
     assert_eq!(high(&mut table), larger, "a new one");
     table.press(Key::Escape, "", Mods::CMD);
-    // Another cluster has its own.
+    // There is one drum: with another terminal in front it has the same size.
     table.cmd('1');
     table.press(Key::Char('J'), "J", Mods::CMD.with(Mods::SHIFT));
-    assert_eq!(high(&mut table), first, "another one");
+    assert_eq!(high(&mut table), larger, "with another one in front");
+    table.cmd('-');
+    assert_eq!(high(&mut table), first, "one step back");
     table.cmd('-');
     assert!(high(&mut table) < first);
     table.cmd('0');
@@ -235,10 +237,12 @@ fn a_click_on_a_picture_takes_it_and_one_beside_them_takes_none() {
     table.desk.let_go_of_cmd();
     table.click_over([middle[0], middle[1] + 330.0]);
     assert_eq!(table.desk.current(), Some(3), "the one that was clicked");
-    // The right button takes nothing.
+    // The right button takes nothing: it opens the menu on the picture, and the drum stays under it.
     table.cmd('j');
     table.desk.over_pressed(middle, Button::Right, table.now);
     assert!(table.desk.drum().is_some());
+    assert_eq!(table.desk.sheets().len(), 1, "the menu");
+    assert_eq!(table.desk.current(), Some(3), "nothing was taken");
 }
 
 #[test]
@@ -257,21 +261,39 @@ fn a_click_on_the_count_opens_it_and_it_takes_by_itself_after_900_ms() {
 }
 
 #[test]
-fn losing_the_keys_a_question_and_a_drop_close_it_and_take_nothing() {
+fn it_stays_when_the_keys_are_lost_and_under_a_question_and_takes_nothing() {
     let mut table = with_virtuals(2);
     table.cmd('j');
-    // The Mac says first that Cmd is let go, and then that the keys are lost.
+    // The Mac says first that Cmd is let go, and then that the keys are lost: the drum stays over the other app.
     table.desk.let_go_of_cmd();
     table.desk.seen(Seen::Behind, table.now);
     table.turn();
-    assert_eq!((chosen(&table), table.desk.current()), (None, Some(4)));
+    assert_eq!((chosen(&table), table.desk.current()), (Some(3), Some(4)));
+    table.pass(2 * SECOND);
+    assert_eq!(
+        (chosen(&table), table.desk.current()),
+        (Some(3), Some(4)),
+        "nothing is taken by itself"
+    );
+    // The keys come back, and with them the word that Cmd is not held: still nothing is taken.
     table.desk.seen(Seen::InFront, table.now);
+    table.desk.let_go_of_cmd();
     table.turn();
+    assert_eq!((chosen(&table), table.desk.current()), (Some(3), Some(4)));
+    // Cmd is pressed on the drum again and let go: now the one in the middle is taken.
+    table.cmd('j');
+    assert_eq!(chosen(&table), Some(2));
+    table.let_go();
+    table.turn();
+    assert_eq!((chosen(&table), table.desk.current()), (None, Some(2)));
+
+    // A question that opens while the drum is open stands over it, and the drum stays.
     table.cmd('j');
     table.type_text("x");
     table.desk.ask_about_all(table.now);
     table.turn();
-    assert_eq!((chosen(&table), table.desk.current()), (None, Some(4)));
+    assert!(table.desk.drum().is_some() && table.desk.question().is_some());
+    assert_eq!(table.desk.current(), Some(2), "nothing is taken");
 }
 
 #[test]

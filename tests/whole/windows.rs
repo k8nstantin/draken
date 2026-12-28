@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use draken::commands::Command;
-use draken::config::{Effects, Kind};
+use draken::config::Effects;
 use draken::desk::Order;
 use draken::keys::{Key, Mods};
 use draken::outside::ShellEvent;
@@ -15,17 +15,15 @@ use super::support::several::Several;
 const SECOND: Duration = Duration::from_secs(1); // constant: longer than a change waits to be written
 
 /// The colour and the monster of every terminal of a window.
-fn themes(several: &mut Several, window: usize) -> Vec<(String, Kind)> {
+fn themes(several: &mut Several, window: usize) -> Vec<String> {
     let desk = several.desk(window);
     let look = |number: u8| desk.terminal(number).map(|one| one.look);
     let looks = (1..=255).filter_map(look);
-    looks
-        .map(|look| (look.letters.code(), look.monster))
-        .collect()
+    looks.map(|look| look.letters.code()).collect()
 }
 
-fn blue() -> (String, Kind) {
-    ("#4fd8ff".to_owned(), Kind::Squid)
+fn blue() -> String {
+    "#4fd8ff".to_owned()
 }
 
 /// What is remembered of one parameter.
@@ -160,7 +158,7 @@ fn a_theme_stays_in_its_split_and_every_new_window_starts_blue() {
     assert_eq!(themes(&mut several, 1), [blue()]);
     assert_eq!(themes(&mut several, 2), [blue(), blue()]);
     several.cmd('l');
-    let green = ("#00ff41".to_owned(), Kind::Squid);
+    let green = "#00ff41".to_owned();
     assert_eq!(themes(&mut several, 2), [blue(), green.clone()]);
     assert_eq!(themes(&mut several, 1), [blue()]);
     assert_eq!(remembered(&mut several, "letters"), None);
@@ -168,15 +166,14 @@ fn a_theme_stays_in_its_split_and_every_new_window_starts_blue() {
     several.cmd('n');
     assert_eq!(themes(&mut several, 3), [blue()]);
     several.keys_go_to(1);
-    several.cmd('m');
+    several.cmd('l');
     assert_eq!(
-        remembered(&mut several, "monster").as_deref(),
-        Some("\"fang\"")
+        remembered(&mut several, "letters").as_deref(),
+        Some("\"#00ff41\"")
     );
     several.cmd('n');
-    let fang = ("#4fd8ff".to_owned(), Kind::Fang);
-    assert_eq!(themes(&mut several, 4), std::slice::from_ref(&fang));
-    assert_eq!(themes(&mut several, 1), [fang]);
+    assert_eq!(themes(&mut several, 4), std::slice::from_ref(&green));
+    assert_eq!(themes(&mut several, 1), std::slice::from_ref(&green));
     assert_eq!(themes(&mut several, 2), [blue(), green]);
     assert_eq!(themes(&mut several, 3), [blue()]);
 }
@@ -189,12 +186,12 @@ fn with_new_look_on_next_each_window_has_its_own_theme() {
     }
     let wanted = [
         blue(),
-        ("#00ff41".to_owned(), Kind::Slime),
-        ("#ffb000".to_owned(), Kind::Shades),
-        ("#ff4fa3".to_owned(), Kind::Dragon),
-        ("#b9ff00".to_owned(), Kind::Skull),
-        ("#4fd8ff".to_owned(), Kind::Fang),
-        ("#00ff41".to_owned(), Kind::Squid),
+        "#00ff41".to_owned(),
+        "#ffb000".to_owned(),
+        "#ff4fa3".to_owned(),
+        "#b9ff00".to_owned(),
+        "#4fd8ff".to_owned(),
+        "#00ff41".to_owned(),
     ];
     for (number, theme) in (1..).zip(wanted) {
         assert_eq!(themes(&mut several, number), [theme], "window {number}");
@@ -216,8 +213,22 @@ fn what_is_remembered_holds_in_every_window() {
     assert_eq!(remembered(&mut several, "glow"), None);
     // The panel remembers from every window, and it holds in all of them.
     several.cmd(',');
-    several.wheel(-460.0);
-    several.choose(&Act::Set("effects", "clean".into()));
+    // The panel is turned until the choice of the effects is in it, below the nine palettes.
+    let clean = Act::Set("effects", "clean".into());
+    for _ in 0..40 {
+        let sheets = several.desk(2).sheets();
+        let has = |sheet: &draken::sheet::Sheet| {
+            sheet
+                .pieces
+                .iter()
+                .any(|one| one.act.as_ref() == Some(&clean))
+        };
+        if sheets.last().is_some_and(has) {
+            break;
+        }
+        several.wheel(-40.0);
+    }
+    several.choose(&clean);
     several.press(Key::Escape, "", Mods::NONE);
     let effects = [1, 2].map(|number| several.desk(number).config().effects);
     assert_eq!(effects, [Effects::Clean; 2]);
@@ -270,7 +281,7 @@ fn the_settings_file_is_read_by_the_window_with_the_keys_and_holds_in_all() {
     several.pass(5 * SECOND);
     for number in 1..=3 {
         assert_eq!(several.desk(number).config().rain, 0.75);
-        assert_eq!(themes(&mut several, number)[0].0, "#ffb000");
+        assert_eq!(themes(&mut several, number)[0], "#ffb000");
     }
     assert_eq!(several.world.calls("read_settings"), looks + 1);
 }

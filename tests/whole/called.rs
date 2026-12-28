@@ -13,13 +13,13 @@ use draken::turn::Shows;
 use super::drum::{cards, quads};
 use super::support::table::Table;
 
-const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
+pub const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
 const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 /// The middle of the screen of the test in pixels of the window over it: there the called drum rests.
-const MIDDLE: [f32; 2] = [1_280.0, 850.0];
+pub const MIDDLE: [f32; 2] = [1_280.0, 850.0];
 /// The middle of the picture below the one in the middle, and of the one above it.
-const BELOW: [f32; 2] = [1_280.0, 1_290.0];
-const ABOVE: [f32; 2] = [1_280.0, 410.0];
+pub const BELOW: [f32; 2] = [1_280.0, 1_290.0];
+pub const ABOVE: [f32; 2] = [1_280.0, 410.0];
 /// The middles of the arrows: up and down on the left, up and down on the right. And of the words between them.
 const UP: [[f32; 2]; 2] = [[655.0, 798.0], [1_904.0, 798.0]];
 const DOWN: [[f32; 2]; 2] = [[655.0, 902.0], [1_904.0, 902.0]];
@@ -33,14 +33,14 @@ const THREE: Shows = Shows::Terminal(3);
 const NO_TERMINAL: &str = "This is Draken: roll to a terminal, or Cmd T makes a new one";
 
 /// Draken as it starts with the drum: no terminal, and the flight is over.
-fn started() -> Table {
+pub fn started() -> Table {
     let mut table = Table::new("start = \"drum\"");
     table.pass(2 * SECOND);
     table
 }
 
 /// So many terminals without splits, the last one in front, and the called drum open over them after its flight.
-fn called(count: usize) -> Table {
+pub fn called(count: usize) -> Table {
     let mut table = Table::new("ask_save = false");
     for _ in 1..count {
         table.cmd('t');
@@ -51,17 +51,17 @@ fn called(count: usize) -> Table {
 }
 
 /// Cmd Shift D, and the time of the flight.
-fn call(table: &mut Table) {
+pub fn call(table: &mut Table) {
     table.press(Key::Char('D'), "D", SHIFTED);
     table.pass(2 * SECOND);
 }
 
-fn chosen(table: &Table) -> Option<Shows> {
+pub fn chosen(table: &Table) -> Option<Shows> {
     table.desk.drum().and_then(|drum| drum.chosen())
 }
 
 /// Whether the drum that is open is the called one.
-fn is_called(table: &Table) -> bool {
+pub fn is_called(table: &Table) -> bool {
     table.desk.drum().is_some_and(|drum| drum.is_called())
 }
 
@@ -80,27 +80,35 @@ fn ring(table: &mut Table) -> Vec<Shows> {
     all
 }
 
+/// What the called drum goes through with these in it: outlines fill it up to six places behind the front, and one
+/// stands after the last terminal in any case.
+pub fn with_outlines(shown: &[Shows]) -> Vec<Shows> {
+    let terminals = shown.iter().filter(|one| one.number().is_some()).count();
+    let outlines = (0..6_usize.saturating_sub(terminals).max(1)).map(Shows::Empty);
+    shown.iter().copied().chain(outlines).collect()
+}
+
 /// The left button goes down and comes up at a point of the window over the screen.
-fn click(table: &mut Table, at: [f32; 2]) {
+pub fn click(table: &mut Table, at: [f32; 2]) {
     table.click_over(at);
     table.desk.over_released(Button::Left, table.now);
     table.turn();
 }
 
 /// What a part of a frame says, by the count of its letters that are drawn as a notice is.
-fn said(quads: &[Quad]) -> usize {
+pub fn said(quads: &[Quad]) -> usize {
     let is_letter = |quad: &&Quad| quad.paint == Paint::Notice as u32;
     quads.iter().filter(is_letter).count()
 }
 
 /// The layers of a frame that are not tilted: the veil first, then what stands beside the drum.
-fn flat(frame: &Frame) -> Vec<&[Quad]> {
+pub fn flat(frame: &Frame) -> Vec<&[Quad]> {
     let flat = frame.layers.iter().filter(|layer| layer.tilt.is_none());
     flat.map(|layer| quads(frame, layer)).collect()
 }
 
 /// The picture in the middle of the frame over the screen: where its middle is, and the quads it is drawn with.
-fn nearest(frame: &Frame) -> ([f32; 2], &[Quad]) {
+pub fn nearest(frame: &Frame) -> ([f32; 2], &[Quad]) {
     let cards = cards(frame);
     let (_, layer) = cards.last().expect("a picture");
     (layer.tilt.expect("a picture").middle, quads(frame, layer))
@@ -125,7 +133,9 @@ fn it_starts_with_the_called_drum_and_no_terminal_or_with_a_terminal_as_the_sett
     assert_eq!(table.desk.roots().count(), 0);
     assert_eq!(table.world.calls("start_shell"), 0, "no shell is ordered");
     assert!(is_called(&table));
-    assert_eq!(ring(&mut table), [FRONT], "the front alone");
+    let alone = with_outlines(&[FRONT]);
+    assert_eq!(alone.len(), 7, "the front and six outlines");
+    assert_eq!(ring(&mut table), alone);
     assert!(table.frame().quads.is_empty(), "the window shows nothing");
 
     let table = Table::new("start = \"terminal\"");
@@ -138,8 +148,9 @@ fn it_starts_with_the_called_drum_and_no_terminal_or_with_a_terminal_as_the_sett
     assert_eq!(table.notice().as_deref(), Some(named));
     table.pass(2 * SECOND);
     let frame = table.over_frame();
-    assert_eq!(said(flat(&frame)[1]), 33, "its letters, without the spaces");
-    assert_eq!(ring(&mut table), [FRONT]);
+    // Its letters without the spaces, and "spin me" on both sides: the drum always has something to turn to.
+    assert_eq!(said(flat(&frame)[1]), 12 + 33);
+    assert_eq!(ring(&mut table), with_outlines(&[FRONT]));
     assert_eq!(table.desk.roots().count(), 0);
 }
 
@@ -147,7 +158,9 @@ fn it_starts_with_the_called_drum_and_no_terminal_or_with_a_terminal_as_the_sett
 fn cmd_shift_d_calls_it_over_a_terminal_over_a_split_and_while_all_are_hidden() {
     let mut table = called(2);
     assert!(is_called(&table));
-    assert_eq!(ring(&mut table), [FRONT, TWO, ONE], "the front first");
+    let both = with_outlines(&[FRONT, TWO, ONE]);
+    assert_eq!(both.len(), 7, "the front, two terminals and four outlines");
+    assert_eq!(ring(&mut table), both, "the front first");
     table.press(Key::Escape, "", Mods::NONE);
     assert!(table.desk.drum().is_none());
 
@@ -156,7 +169,7 @@ fn cmd_shift_d_calls_it_over_a_terminal_over_a_split_and_while_all_are_hidden() 
     table.settle();
     assert_eq!(table.desk.current(), Some(3));
     call(&mut table);
-    assert_eq!(ring(&mut table), [FRONT, TWO, ONE]);
+    assert_eq!(ring(&mut table), both);
     table.press(Key::Escape, "", Mods::NONE);
 
     // With all hidden the keys call it too, and leaving it sends Draken out of sight again.
@@ -164,7 +177,7 @@ fn cmd_shift_d_calls_it_over_a_terminal_over_a_split_and_while_all_are_hidden() 
     table.turn();
     table.orders.clear();
     call(&mut table);
-    assert_eq!(ring(&mut table), [FRONT, TWO, ONE]);
+    assert_eq!(ring(&mut table), both);
     table.press(Key::Escape, "", Mods::NONE);
     table.settle();
     assert_eq!(table.orders, [Order::Away]);
@@ -217,7 +230,8 @@ fn the_icon_in_the_dock_calls_it_while_terminals_are_displayed() {
     assert!(is_called(&table));
     assert!(table.desk.drum().unwrap().flies(table.now), "it flies in");
     table.pass(2 * SECOND);
-    assert_eq!(ring(&mut table), [FRONT, TWO, ONE], "the front first");
+    let both = with_outlines(&[FRONT, TWO, ONE]);
+    assert_eq!(ring(&mut table), both, "the front first");
     assert_eq!(table.desk.roots().count(), 2, "none is hidden");
 }
 
@@ -272,7 +286,7 @@ fn the_icon_in_the_dock_opens_none_over_a_question_and_one_when_all_are_hidden()
         !table.desk.drum().unwrap().flies(table.now),
         "one drum, not two"
     );
-    assert_eq!(ring(&mut table), [FRONT, TWO, ONE]);
+    assert_eq!(ring(&mut table), with_outlines(&[FRONT, TWO, ONE]));
 }
 
 #[test]
@@ -330,17 +344,19 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     let frame = table.over_frame();
     let (middle, quads) = nearest(&frame);
     assert_eq!(middle, MIDDLE);
-    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 26);
+    // And the last line, "Right click: the menu · ⌘ T: new tab", which has 28 letters.
+    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 26 + 28);
     let white = |quad: &&Quad| quad.paint == Paint::Notice as u32 && quad.ink[..3] == [255; 3];
     let whites = quads.iter().filter(white).count();
     assert_eq!(whites, 6 + 24, "Draken and the phrase, in white");
-    // The terminals have no line of it.
+    // The terminals have no line of it, and an outline has nothing in it: two outlines are seen above the front and
+    // two terminals below it, from the farthest to the nearest.
     let cards = cards(&frame);
-    let others: Vec<usize> = cards[..3]
+    let others: Vec<(f32, usize)> = cards[..4]
         .iter()
-        .map(|(_, layer)| said(super::drum::quads(&frame, layer)))
+        .map(|(at, layer)| (*at, said(super::drum::quads(&frame, layer))))
         .collect();
-    assert_eq!(others, [31, 31, 31]);
+    assert_eq!(others, [(-2.0, 0), (2.0, 31), (-1.0, 0), (1.0, 31)]);
 
     // With splits, a virtual one counted, and one terminal hidden behind the other: "2 terminals · 2 splits · 1 hidden".
     let mut table = Table::new("");
@@ -358,22 +374,74 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     };
     assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
-    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 26);
+    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 26 + 28);
 
     // With none: "No terminal yet · Return or a click makes one".
     let table = started();
     assert_eq!(table.desk.counts(&[]), Counts::default());
     let frame = table.over_frame();
-    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 36);
+    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 36 + 28);
+}
+
+/// How many letters the picture of the front has, at so many pictures from the middle, once the drum rests.
+fn said_on_front(table: &mut Table, away: f32) -> usize {
+    table.pass(SECOND);
+    let frame = table.over_frame();
+    let cards = cards(&frame);
+    let is_there = |(at, _): &&(f32, &draken::frame::Layer)| (at - away).abs() < 0.01;
+    let (_, layer) = cards.iter().find(is_there).expect("the front");
+    said(quads(&frame, layer))
+}
+
+#[test]
+fn every_turn_of_the_drum_gives_the_front_the_next_phrase_and_a_turn_back_does_too() {
+    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 hidden" 26, the last line 28: 72 letters beside
+    // the phrase in its two marks. The phrases of the days 9, 10 and 11 have 22, 63 and 67 letters.
+    let beside = 6 + 4 + 8 + 26 + 28;
+    let mut table = called(3);
+    assert_eq!(table.desk.phrase(), "In war, speed comes first.");
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 22 + 2, "day 9");
+    // One step down: the front stands one above the middle, and says the phrase of day 10.
+    table.press(Key::Down, "", Mods::NONE);
+    assert_eq!(chosen(&table), Some(THREE));
+    assert_eq!(said_on_front(&mut table, -1.0), beside + 63 + 2, "day 10");
+    // The step back up is a turn too: the front is in the middle again, with the phrase of day 11 and not of day 9.
+    table.press(Key::Up, "", Mods::NONE);
+    assert_eq!(chosen(&table), Some(FRONT));
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 67 + 2, "day 11");
+    let eleventh =
+        "A plain, quick campaign has been heard of. A clever, long one has never been seen.";
+    assert_eq!(table.desk.phrase(), eleventh);
+    // Closed and called again it goes on from there: the flight is no turn.
+    table.press(Key::Escape, "", Mods::NONE);
+    assert!(table.desk.drum().is_none());
+    assert_eq!(table.desk.phrase(), eleventh, "while no drum is open");
+    call(&mut table);
+    assert_eq!(chosen(&table), Some(FRONT));
+    assert_eq!(
+        said_on_front(&mut table, 0.0),
+        beside + 67 + 2,
+        "still day 11"
+    );
+    // And the drum of the terminals, which has no front, turns the same drum: one turn more.
+    table.press(Key::Escape, "", Mods::NONE);
+    table.press(Key::Char('J'), "J", SHIFTED);
+    table.pass(SECOND);
+    assert!(table.desk.drum().is_some_and(|drum| !drum.is_called()));
+    table.press(Key::Escape, "", Mods::NONE);
+    call(&mut table);
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 52 + 2, "day 12");
 }
 
 #[test]
 fn the_ring_has_the_front_and_every_terminal_once_and_one_that_closes_leaves_it() {
-    assert_eq!(ring(&mut started()), [FRONT]);
-    assert_eq!(ring(&mut called(1)), [FRONT, ONE]);
+    assert_eq!(ring(&mut started()), with_outlines(&[FRONT]));
+    assert_eq!(ring(&mut called(1)), with_outlines(&[FRONT, ONE]));
     let mut table = called(4);
     let four = Shows::Terminal(4);
-    assert_eq!(ring(&mut table), [FRONT, four, THREE, TWO, ONE]);
+    let all = with_outlines(&[FRONT, four, THREE, TWO, ONE]);
+    assert_eq!(all[5..], [Shows::Empty(0), Shows::Empty(1)], "two outlines");
+    assert_eq!(ring(&mut table), all);
     // Each is there once, with as many as fit beside the one in the middle.
     let frame = table.over_frame();
     let seen: Vec<f32> = cards(&frame).iter().map(|(at, _)| *at).collect();
@@ -382,7 +450,13 @@ fn the_ring_has_the_front_and_every_terminal_once_and_one_that_closes_leaves_it(
     table.ends(1, Some(0));
     table.pass(SECOND);
     assert!(is_called(&table));
-    assert_eq!(ring(&mut table), [FRONT, four, THREE, ONE]);
+    let left = with_outlines(&[FRONT, four, THREE, ONE]);
+    assert_eq!(
+        left.len(),
+        7,
+        "an outline more, in the place of the one that closed"
+    );
+    assert_eq!(ring(&mut table), left);
 }
 
 #[test]
@@ -400,9 +474,11 @@ fn an_arrow_turns_one_picture_on_either_side_and_the_words_do_nothing() {
         assert!(is_called(&table), "nothing is taken, and it stays open");
     }
     assert_eq!(table.desk.current(), Some(2), "nothing was taken");
-    // The other buttons of the mouse do nothing there.
+    // The right button does nothing on an arrow and on the words: it turns nothing and opens no menu.
     table.desk.over_pressed(DOWN[0], Button::Right, table.now);
+    table.desk.over_pressed(WORDS[0], Button::Right, table.now);
     assert_eq!(chosen(&table), Some(FRONT));
+    assert!(table.desk.sheets().is_empty() && is_called(&table));
     // A click right beside an arrow is one beside the pictures: it closes.
     click(&mut table, [UP[0][0] - 40.0, UP[0][1]]);
     assert!(table.desk.drum().is_none());
@@ -513,9 +589,9 @@ fn a_click_takes_a_picture_and_a_move_of_more_than_four_points_drags_the_drum() 
     table.cmd('1');
     table.settle();
     call(&mut table);
-    assert_eq!(ring(&mut table), [FRONT, ONE, TWO]);
+    assert_eq!(ring(&mut table), with_outlines(&[FRONT, ONE, TWO]));
     table.click_over(BELOW);
-    table.desk.over_moved([BELOW[0] + 3.0, BELOW[1]]);
+    table.desk.over_moved([BELOW[0] + 3.0, BELOW[1]], table.now);
     table.desk.over_released(Button::Left, table.now);
     table.turn();
     assert_eq!(
@@ -531,9 +607,11 @@ fn a_click_takes_a_picture_and_a_move_of_more_than_four_points_drags_the_drum() 
     };
     assert_eq!(middle(&mut table), MIDDLE);
     table.click_over(BELOW);
-    table.desk.over_moved([BELOW[0] + 5.0, BELOW[1]]);
+    table.desk.over_moved([BELOW[0] + 5.0, BELOW[1]], table.now);
     assert_eq!(middle(&mut table), [1_285.0, 850.0]);
-    table.desk.over_moved([BELOW[0] + 105.0, BELOW[1] - 50.0]);
+    table
+        .desk
+        .over_moved([BELOW[0] + 105.0, BELOW[1] - 50.0], table.now);
     assert_eq!(middle(&mut table), [1_385.0, 800.0]);
     // The button comes up: nothing is taken, and it stays where it was dragged to.
     table.desk.over_released(Button::Left, table.now);
@@ -550,7 +628,7 @@ fn a_click_takes_a_picture_and_a_move_of_more_than_four_points_drags_the_drum() 
 
     // A press beside the pictures closes it, and a move after that drags nothing.
     table.click_over([100.0, 100.0]);
-    table.desk.over_moved([300.0, 300.0]);
+    table.desk.over_moved([300.0, 300.0], table.now);
     table.desk.over_released(Button::Left, table.now);
     table.turn();
     assert!(table.desk.drum().is_none());
@@ -562,18 +640,20 @@ fn cmd_plus_and_minus_size_it_with_its_front_also_when_no_terminal_is_there() {
     let mut table = started();
     let first = sizes(&mut table);
     let mut smaller = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..12 {
         table.cmd('-');
-        smaller.push(sizes(&mut table));
+        smaller.push(sizes(&mut table)[0]);
     }
     assert_eq!(
-        (first, smaller),
-        (
-            [612.0, 74.0],
-            vec![[556.0, 68.0], [506.0, 62.0], [460.0, 56.0], [460.0, 56.0]]
-        ),
-        "three steps, and no further"
+        first,
+        [612.0, 74.0],
+        "0.36 of the 1700 pixels of the screen"
     );
+    // The eleventh step ends at 0.135 of the screen, half of the smallest of before, which was the third.
+    let wanted = [
+        556.0, 506.0, 460.0, 418.0, 380.0, 345.0, 314.0, 286.0, 260.0, 236.0, 230.0, 230.0,
+    ];
+    assert_eq!(smaller, wanted, "eleven steps, and no further");
     table.cmd('0');
     assert_eq!(sizes(&mut table), [612.0, 74.0], "as at first");
     let mut larger = Vec::new();
@@ -587,7 +667,7 @@ fn cmd_plus_and_minus_size_it_with_its_front_also_when_no_terminal_is_there() {
         "seven steps, and no further"
     );
     assert_eq!(chosen(&table), Some(FRONT), "it turns to no other");
-    // It keeps its size for the next call, and the drums of the terminals keep theirs.
+    // It keeps its size for the next call, and there is one drum: opened with Cmd Shift J it has that size too.
     table.press(Key::Return, "\r", Mods::NONE);
     table.settle();
     call(&mut table);
@@ -596,7 +676,14 @@ fn cmd_plus_and_minus_size_it_with_its_front_also_when_no_terminal_is_there() {
     table.cmd('t');
     table.settle();
     table.press(Key::Char('J'), "J", SHIFTED);
-    assert_eq!(super::drum::high(&mut table), 612.0);
+    assert_eq!(super::drum::high(&mut table), 1_193.0);
+    // The size is the parameter drum_steps, and is remembered with the look for the next start.
+    assert_eq!(table.desk.config().drum_steps, 7);
+    table.pass(2 * SECOND);
+    table.settle();
+    let look = table.world.state.lock().unwrap().look.clone();
+    let look = look.unwrap_or_default();
+    assert!(look.contains("drum_steps = 7"), "{look}");
 }
 
 #[test]

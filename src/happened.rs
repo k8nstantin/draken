@@ -24,7 +24,7 @@ pub fn happened_over(shown: &mut Shown, desk: &mut Desk, event: WindowEvent, now
         desk.over_spoiled();
     } else if let WindowEvent::CursorMoved { position, .. } = event {
         over.at = [position.x, position.y].map(crate::units::narrow);
-        desk.over_moved(over.at);
+        desk.over_moved(over.at, now);
     } else if let WindowEvent::MouseInput { state, button, .. } = event {
         match (state, crate::input::button(button)) {
             (ElementState::Pressed, Some(button)) => {

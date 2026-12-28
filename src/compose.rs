@@ -6,19 +6,22 @@ mod drum;
 mod front;
 mod map;
 mod monsters;
+mod outline;
 mod sheets;
+mod signs;
 mod spin;
 mod strip;
 mod terminal;
 
 pub use drum::{Pictured, Shape, Shot, Side, Turned};
 pub use map::{Dot, Map};
+pub use outline::Emptied;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::cells::letter_quad;
-use crate::config::{Config, Effects, Kind};
+use crate::config::{Config, Effects};
 use crate::curve::BULGE;
 use crate::decode::{Decode, katakana};
 use crate::frame::{Finish, Frame, Layer, Paint, Quad};
@@ -32,7 +35,7 @@ use crate::sheet::Sheet;
 use crate::stack::{Number, Place};
 use crate::stock::{Laid, Stock};
 use crate::store::{Cut, Face, Full, LetterKey, Pen, Store, Text};
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure, whole};
 
 /// Where a terminal stands among its neighbours, and what of its bar follows from that.
@@ -78,18 +81,14 @@ pub struct View<'a> {
     pub letters: Colour,
     /// The colour of its background.
     pub background: Colour,
+    /// Its 16 basic colours.
+    pub palette: Palette,
     /// How solid its letters are.
     pub letters_level: f32,
     /// How solid its background is.
     pub background_level: f32,
-    /// Its monster.
-    pub kind: Kind,
-    /// How that feels.
+    /// How its monster feels.
     pub mood: Mood,
-    /// How long ago the last key was pressed in it.
-    pub since_key: Duration,
-    /// Who its monster was before, and for how long it has been someone else.
-    pub before: Option<(Kind, Duration)>,
     /// Its name in its bar.
     pub title: &'a str,
     /// Whether an agent in it calls for the operator, who has not come to it yet.
@@ -152,6 +151,8 @@ pub struct Scene<'a> {
     pub near: Option<Near>,
     /// Those that call the operator from where they are not seen.
     pub calling: Option<Calling>,
+    /// The places of the terminal in front that stand empty.
+    pub empties: Vec<Emptied>,
 }
 
 /// Puts the frame together. What the frame held before is gone.
@@ -218,7 +219,16 @@ pub fn compose_over(
     };
     stock.laid.retain(|number, _| is_there(number));
     fill(scene, (stock, pen), frame, |composer, layers| match map {
-        _ if !shots.is_empty() => composer.drum(turned, layers),
+        _ if !shots.is_empty() => {
+            composer.drum(turned, layers)?;
+            // What lies over the drum: the menu, the question, the settings panel.
+            let from = composer.quads.len();
+            composer.sheets()?;
+            if composer.quads.len() > from {
+                layers.push(composer.flat(from));
+            }
+            Ok(())
+        }
         Some(map) => composer.map(map, layers),
         None => Ok(()),
     })
@@ -285,6 +295,7 @@ impl Composer<'_> {
         }
         let from = self.quads.len();
         self.borders();
+        self.empties()?;
         self.bars();
         self.lit();
         self.above()?;

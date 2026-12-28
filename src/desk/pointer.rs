@@ -242,6 +242,9 @@ impl Desk {
             self.press_right(mods, now);
             return;
         }
+        if self.bring_back(self.flat()) {
+            return;
+        }
         match self.target() {
             Target::Light(light) if button == Button::Left => self.press_light(light, now),
             Target::Count(number) => self.turn_by_click(number, now),

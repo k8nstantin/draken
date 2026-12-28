@@ -7,13 +7,14 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use draken::commands::Command;
 use draken::desk::{Chance, Desk, NewSession, Order, Ways};
 use draken::error::Error;
 use draken::frame::{Canvas, Frame, Paint, Quad};
 use draken::keys::{Key, Mods, Press};
 use draken::mouse::Button;
 use draken::outside::{Outside, ShellEvent};
-use draken::sheet::{Act, Sheet};
+use draken::sheet::{Act, Sheet, Side};
 use draken::store::{CellSize, Cut, Face, Fonts, Image, LetterKey, Pen, Upload};
 use uuid::Uuid;
 
@@ -116,6 +117,31 @@ pub fn sessions() -> NewSession {
         count.set(count.get() + 1);
         Uuid::from_u128(count.get())
     })
+}
+
+/// The side list of the menu in which a line stands, when it stands in one.
+pub fn side_of(act: &Act) -> Option<Side> {
+    if matches!(act, Act::Command(Command::Split(_) | Command::NewVirtual)) {
+        Some(Side::Split)
+    } else if matches!(act, Act::Letters(_)) {
+        Some(Side::Colour)
+    } else if matches!(act, Act::Palette(_)) {
+        Some(Side::Palette)
+    } else if matches!(act, Act::Folder(_)) {
+        Some(Side::History)
+    } else {
+        None
+    }
+}
+
+/// Where the mouse opens the side list of the menu that has this line, when the sheet does not show the line yet.
+pub fn way_to(sheet: &Sheet, act: &Act) -> Option<[f32; 2]> {
+    let has = sheet
+        .pieces
+        .iter()
+        .any(|piece| piece.act.as_ref() == Some(act));
+    let side = side_of(act).filter(|_| !has)?;
+    Some(place_of(sheet, &Act::Side(side)))
 }
 
 /// Where a click does this: in the middle of its piece, or left of what else stands there.
@@ -385,8 +411,13 @@ impl Table {
         self.turn();
     }
 
-    /// Clicks what the topmost sheet has for this.
+    /// Clicks what the topmost sheet has for this. To a line of a side list of the menu the mouse goes over the line
+    /// that opens the list.
     pub fn choose(&mut self, act: &Act) {
+        let sheets = self.desk.sheets();
+        if let Some(at) = way_to(sheets.last().expect("a sheet"), act) {
+            self.point(at);
+        }
         let sheets = self.desk.sheets();
         self.click(place_of(sheets.last().expect("a sheet"), act));
     }
@@ -422,6 +453,26 @@ impl Table {
     pub fn over_frame(&self) -> Frame {
         let shown = self.over_shown.as_ref().expect("a window over the screen");
         shown.lock().unwrap().last.clone()
+    }
+
+    /// How many frames the window over the screen has shown.
+    pub fn over_frames(&self) -> usize {
+        let shown = self.over_shown.as_ref().expect("a window over the screen");
+        shown.lock().unwrap().frames
+    }
+
+    /// Clicks what the topmost sheet has for this, in the window over the screen.
+    pub fn choose_over(&mut self, act: &Act) {
+        let sheets = self.desk.sheets();
+        if let Some(at) = way_to(sheets.last().expect("a sheet"), act) {
+            self.desk.over_moved(at, self.now);
+        }
+        let sheets = self.desk.sheets();
+        let at = place_of(sheets.last().expect("a sheet"), act);
+        self.desk.over_moved(at, self.now);
+        self.desk.over_pressed(at, Button::Left, self.now);
+        self.desk.over_released(Button::Left, self.now);
+        self.turn();
     }
 
     /// The wheel turns by so many points with Cmd held, over a point of the window.

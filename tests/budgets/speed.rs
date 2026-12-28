@@ -7,9 +7,11 @@ use draken::cluster::Toward;
 use draken::commands::Command;
 use draken::desk::Comes;
 use draken::keys::{Key, Mods, Press};
+use draken::mouse::Button;
 use draken::prompt::MARK;
+use draken::sheet::{Act, Shows, Side};
 
-use super::live::{Live, memory};
+use super::live::{Live, SCREEN, memory};
 
 /// Fills the screen with coloured text, the last rows of it behind monsters and signs, then echoes what is typed.
 const FULL: &str = r#"i=0; while [ $i -lt 95 ]; do
@@ -163,7 +165,7 @@ fn a_trade_of_two_clusters_of_nine_places_is_there_within_a_frame() {
         }
         let before = [&one, &other].map(|live| live.handed.borrow().len());
         let start = Instant::now();
-        let mut hand_over = |live: &mut Live| {
+        let hand_over = |live: &mut Live| {
             let root = live.desk.shows_root().unwrap();
             live.desk.hand_over(root).unwrap()
         };
@@ -301,8 +303,14 @@ fn the_drum_with_25_small_screens_is_cheap() {
 }
 
 fn assert_drum_cheap(live: &mut Live, name: &str) {
+    assert_over_cheap(live, name, &turn_drum);
+}
+
+/// The frames of the window over the screen take the main thread and the chip no longer than they may. Something
+/// changes before each of them: `change` is told how many came so far.
+fn assert_over_cheap(live: &mut Live, name: &str, change: &dyn Fn(&mut Live, usize)) {
     let rounds: Vec<Duration> = (0..5)
-        .map(|_| middle_and_most(drum_frames(live, 50)).0)
+        .map(|_| middle_and_most(over_frames(live, 50, change)).0)
         .collect();
     report(
         &format!("{name}, one frame, the middle of each round"),
@@ -310,7 +318,7 @@ fn assert_drum_cheap(live: &mut Live, name: &str) {
     );
     *live.over_work.borrow_mut() = Some(Vec::new());
     while live.over_work.borrow().as_ref().unwrap().len() < 60 {
-        drum_frames(live, 1);
+        over_frames(live, 1, change);
     }
     let chip = live.over_work.take().unwrap();
     report(
@@ -321,20 +329,151 @@ fn assert_drum_cheap(live: &mut Live, name: &str) {
     assert!(least(&chip) <= Duration::from_millis(8), "{chip:?}");
 }
 
-/// What the main thread did for each of so many frames of a drum that turns without rest.
-fn drum_frames(live: &mut Live, count: usize) -> Vec<Duration> {
+/// The drum turns on by one picture.
+fn turn_drum(live: &mut Live, _: usize) {
     let next = Press {
         key: Key::Down,
         typed: String::new(),
         mods: Mods::CMD,
     };
+    live.desk.key(&next, Instant::now());
+}
+
+/// What the main thread did for each of so many frames of the window over the screen.
+fn over_frames(live: &mut Live, count: usize, change: &dyn Fn(&mut Live, usize)) -> Vec<Duration> {
     let mut work = Vec::with_capacity(count);
+    let mut tries = 0;
     while work.len() < count {
         let before = live.over_handed.borrow().len();
-        live.desk.key(&next, Instant::now());
+        change(live, tries);
+        tries += 1;
+        assert!(tries < 1_000 * (count + 1), "no frame of the drum comes");
         let took = live.turn();
         if live.over_handed.borrow().len() > before {
             live.wait_over();
+            work.push(took);
+        }
+    }
+    work
+}
+
+/// The middle of the piece of the topmost sheet that does this.
+fn place_of(live: &Live, act: &Act) -> [f32; 2] {
+    let sheets = live.desk.sheets();
+    let pieces = &sheets.last().expect("a sheet").pieces;
+    let piece = pieces.iter().find(|one| one.act.as_ref() == Some(act));
+    let [left, top, wide, high] = piece.unwrap_or_else(|| panic!("no {act:?}")).place;
+    [left + wide / 2.0, top + high / 2.0]
+}
+
+/// The lines of the list of the saved text that are in sight: the folder and its days.
+fn days_in_sight(live: &Live) -> Vec<Act> {
+    let sheets = live.desk.sheets();
+    let pieces = sheets.last().into_iter().flat_map(|sheet| &sheet.pieces);
+    let mut days: Vec<Act> = pieces
+        .filter_map(|one| one.act.clone())
+        .filter(|act| matches!(act, Act::Folder(_)))
+        .collect();
+    days.dedup();
+    days
+}
+
+#[test]
+fn the_drum_at_rest_with_the_menu_and_a_history_of_400_days_is_cheap() {
+    // The front and six terminals: seven pictures. Over them the menu, and its list of the saved text, which is as
+    // high as the screen.
+    let mut live = full_clusters("history", 6);
+    live.save_days(400);
+    live.desk.command(Command::CallDrum, Instant::now());
+    live.run_until("the end of the flight", |live| {
+        let drum = live.desk.drum();
+        drum.is_some_and(|drum| !drum.flies(Instant::now()))
+    });
+    let middle = SCREEN.map(|side| draken::units::measure(side as usize) / 2.0);
+    live.desk
+        .over_pressed(middle, Button::Right, Instant::now());
+    live.run_until("the menu", |live| !live.desk.sheets().is_empty());
+    let history = place_of(&live, &Act::Side(Side::History));
+    live.desk.over_moved(history, Instant::now());
+    live.run_until("the folder", |live| days_in_sight(live).len() > 30);
+    let days = days_in_sight(&live);
+    report("lines of the saved text in sight", days.len());
+    let first = live.desk.sheets();
+    let said = first
+        .last()
+        .unwrap()
+        .pieces
+        .iter()
+        .find_map(|one| match &one.shows {
+            Shows::Text(text, _) if text.starts_with("400 days") => Some(text.clone()),
+            _ => None,
+        });
+    assert!(said.is_some(), "the folder counts all of them");
+    // The mouse goes from line to line of the list: each frame has the drum, the menu and the list.
+    let places: Vec<[f32; 2]> = days.iter().map(|day| place_of(&live, day)).collect();
+    let over_lines = move |live: &mut Live, tries: usize| {
+        let at = places[tries % places.len()];
+        live.desk.over_moved(at, Instant::now());
+    };
+    assert_over_cheap(
+        &mut live,
+        "the drum with the menu and 400 days",
+        &over_lines,
+    );
+}
+
+#[test]
+fn a_frame_of_a_terminal_with_the_menu_is_cheap() {
+    let mut live = Live::new("menu", FULL, EVERYTHING);
+    live.run_until("the text", |live| {
+        live.shows("ready") && live.desk.settled()
+    });
+    let now = Instant::now();
+    live.desk.mouse_moved([400.0, 300.0], Mods::NONE, now);
+    live.desk.mouse_pressed(Button::Right, Mods::NONE, now);
+    live.desk.mouse_released(Button::Right, Mods::NONE, now);
+    live.run_until("the menu", |live| !live.desk.sheets().is_empty());
+    // The mouse goes from line to line: each frame has the terminal, its rain and the menu with a lit line.
+    let lines = [
+        Act::Command(Command::NewWindow),
+        Act::Command(Command::NewTerminal),
+        Act::Command(Command::Settings),
+    ];
+    let places: Vec<[f32; 2]> = lines.iter().map(|line| place_of(&live, line)).collect();
+    let rounds: Vec<Duration> = (0..5)
+        .map(|_| middle_and_most(menu_frames(&mut live, 50, &places)).0)
+        .collect();
+    report(
+        "a terminal with the menu, one frame, the middle of each round",
+        format!("{rounds:?}"),
+    );
+    *live.work.borrow_mut() = Some(Vec::new());
+    while live.work.borrow().as_ref().unwrap().len() < 60 {
+        menu_frames(&mut live, 1, &places);
+    }
+    let chip = live.work.take().unwrap();
+    report(
+        "a terminal with the menu, graphics chip, least",
+        format!("{:?}", least(&chip)),
+    );
+    assert!(!live.desk.sheets().is_empty(), "the menu stayed open");
+    assert!(least(&rounds) <= Duration::from_millis(4), "{rounds:?}");
+    assert!(least(&chip) <= Duration::from_millis(8), "{chip:?}");
+}
+
+/// What the main thread did for each of so many frames of a window whose menu the mouse goes over.
+fn menu_frames(live: &mut Live, count: usize, places: &[[f32; 2]]) -> Vec<Duration> {
+    let mut work = Vec::with_capacity(count);
+    let mut tries = 0;
+    while work.len() < count {
+        let before = live.handed.borrow().len();
+        live.desk
+            .mouse_moved(places[tries % places.len()], Mods::NONE, Instant::now());
+        tries += 1;
+        assert!(tries < 1_000 * (count + 1), "no frame with the menu comes");
+        let took = live.turn();
+        if live.handed.borrow().len() > before {
+            live.chip.borrow().wait();
             work.push(took);
         }
     }

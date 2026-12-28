@@ -171,7 +171,13 @@ impl Desk {
     fn compose(&mut self, places: Vec<Place>, now: Instant) {
         let still = self.seen != Seen::InFront;
         let time = self.time(now);
-        let (split, sheets, current) = (self.is_split(), self.sheets(), self.current());
+        // While a drum is open the sheets stand on its window, over the drum.
+        let sheets = if self.over.drum.is_some() {
+            Vec::new()
+        } else {
+            self.sheets()
+        };
+        let (split, current) = (self.is_split(), self.current());
         let seen: Vec<(Number, Room, Site)> = places
             .iter()
             .filter_map(|place| {
@@ -179,7 +185,7 @@ impl Desk {
                 Some((place.number, room, self.site(place.number, &room)))
             })
             .collect();
-        let calling = self.calling();
+        let (calling, empties) = (self.calling(), self.emptied());
         let Some(fonts) = &mut self.fonts else {
             self.frame = opening(self.layout, self.own, &self.config);
             return;
@@ -219,6 +225,7 @@ impl Desk {
             sheets: &sheets,
             near: self.pointer.near,
             calling,
+            empties,
         };
         let frame = &mut self.frame;
         self.stock
@@ -310,12 +317,10 @@ pub(super) fn view<'a>(
         decode: (!still).then_some(&one.decode),
         letters: one.look.letters,
         background: one.look.background,
+        palette: one.look.palette,
         letters_level: level(one.look.letters_level),
         background_level: level(one.look.background_level),
-        kind: one.look.monster,
         mood,
-        since_key: one.since_key(now),
-        before: one.shifted(now).filter(|_| !still),
         title: one.title.as_deref().unwrap_or(NAME),
     }
 }

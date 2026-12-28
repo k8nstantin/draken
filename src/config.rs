@@ -6,18 +6,29 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use crate::choices::{
-    Effects, Kind, MonsterChanges, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab,
-};
+pub use crate::choices::{Effects, Kind, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab};
 use crate::kept::{Bytes, Folder, History, Kept};
+use crate::look::{BACKGROUND, LETTERS};
+use crate::palettes::{follows_letters, table};
 use crate::shape::{
-    Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
+    Between, Check, Choice, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape, Signed,
     Text, Whole, adopt, flat, take, unknown,
 };
 use crate::theme::{Colour, Palette};
+use crate::ttl::{Time, Ttl};
 
 /// The strongest glow, as a multiple of the usual one.
 pub const GLOW_MOST: f32 = 3.0;
+
+/// How solid the dark behind the drum is at first, and from where on the ground of a picture is solid: the veil of
+/// before issue 34, 176 of 255.
+pub const DRUM_OPACITY: f32 = 0.69;
+
+/// So many steps the drum gets smaller at most. constant: the steps of a tenth each from its first height down to half
+/// of the smallest of before issue 34, which `turn` holds.
+pub const DRUM_SMALLEST: i32 = -11;
+/// So many steps the drum gets larger at most. constant: the pictures above and below are still seen on the screen.
+pub const DRUM_LARGEST: i32 = 7;
 
 /// The widest fire in points: the room there is between the edge of a split and its letters.
 pub const FIRE_MOST: f32 = 12.0;
@@ -75,6 +86,7 @@ macro_rules! parameters {
                 $( take(table, stringify!($name), &$check, &mut config.$name, &mut refused); )+
                 unknown(table, Self::NAMES, &mut refused);
                 config.hold_together();
+                config.wear_palette(table);
                 (config, refused)
             }
 
@@ -139,6 +151,8 @@ parameters! {
     glass_opacity: f32 = 0.0, Between(0.0, 1.0), Yes, Glass;
     /// One step of the opacity keys.
     opacity_step: f32 = 0.1, Between(0.01, 0.5), Yes, Glass;
+    /// How solid the dark behind the drum is; Cmd [ and Cmd ] in the drum change it.
+    drum_opacity: f32 = DRUM_OPACITY, Between(0.0, 1.0), Yes, Glass;
     /// Blur what is behind the window.
     glass_blur: bool = false, Flag, Yes, Glass;
     /// Whether a click with Cmd on a Draken window behind brings it to the front.
@@ -151,14 +165,16 @@ parameters! {
     letter_colours: Vec<Colour> = colours(&[0x4f_d8_ff, 0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0xff_ff_ff]), Colours::LIST, Yes, Look;
     /// What Cmd Shift L goes through.
     background_colours: Vec<Colour> = colours(&[0x00_00_00, 0x00_1a_08, 0x0a_0d_1f, 0x1c_00_10, 0x1a_12_00, 0x10_10_10]), Colours::LIST, Yes, Look;
-    /// The 16 basic colours programs get.
-    palette: Palette = Palette::Matrix, Choice, Yes, Look;
+    /// The palette: a background, the letters and the 16 basic colours programs get.
+    palette: Palette = Palette::Draken, Choice, Yes, Look;
     /// The letters of the second, third and further windows, with new_look on next.
     stack_colours: Vec<Colour> = colours(&[0x00_ff_41, 0xff_b0_00, 0xff_4f_a3, 0xb9_ff_00, 0x4f_d8_ff]), Colours::LIST, NewTerminals, Look;
     /// Whether a new window has the theme Draken starts with, or the next one.
     new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
     /// What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once.
     start: Start = Start::Drum, Choice, No, Look;
+    /// How many steps the drum is from its first size; Cmd + and Cmd - in the drum change it.
+    drum_steps: i32 = 0, Signed(DRUM_SMALLEST, DRUM_LARGEST), Yes, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
     /// How wide the edge is that resizes a window, in points; 0 is none.
@@ -181,12 +197,6 @@ parameters! {
     glow_step: f32 = 0.25, Between(0.05, 1.0), Yes, Look;
     /// How much rain falls; 0 is none.
     rain: f32 = 0.45, Between(0.0, 1.0), Yes, Look;
-    /// The monster Draken starts with.
-    monster: Kind = Kind::Squid, Choice, Yes, Monster;
-    /// The monsters of the second, third and further windows, with new_look on next.
-    stack_monsters: Vec<Kind> = vec![Kind::Slime, Kind::Shades, Kind::Dragon, Kind::Skull, Kind::Fang, Kind::Squid], Choices, NewTerminals, Monster;
-    /// When the monster turns into another one.
-    monster_changes: MonsterChanges = MonsterChanges::Never, Choice, Yes, Monster;
     /// Whether the monster moves; its moods show either way.
     monster_moves: bool = true, Flag, Yes, Monster;
     /// Whose prompt is shown.
@@ -227,6 +237,10 @@ parameters! {
     save_timeout_secs: Duration = secs(120), Secs(5, 3_600), No, Saving;
     /// How much old text of each terminal is kept on the disk; 0 is none.
     history_max_bytes: Kept = Kept::Bytes(2 << 30), History(1 << 40), Yes, Saving;
+    /// How long saved text is kept: "forever", or days or hours as "30 days" or "12 hours"; what is older is deleted.
+    history_ttl: Ttl = Ttl::Forever, Time, No, Saving;
+    /// How often the saved text is looked through while it has a time.
+    history_check_secs: Duration = secs(3_600), Secs(60, 86_400), No, Saving;
     /// What always stays free on the disk; before that the oldest text goes.
     disk_free_min_bytes: u64 = 10 << 30, Bytes(1 << 30, 100 << 30), Yes, Saving;
     /// The program to run; empty is the operator's own shell.
@@ -291,6 +305,20 @@ parameters! {
 
 impl Config {
     /// Brings parameters that lean on each other into order.
+    /// A palette other than Draken's own brings its letters and its background where the file names none.
+    fn wear_palette(&mut self, named: &toml::Table) {
+        if follows_letters(self.palette) {
+            return;
+        }
+        let own = table(self.palette);
+        if !named.contains_key(LETTERS) {
+            self.letters = own.letters;
+        }
+        if !named.contains_key(BACKGROUND) {
+            self.background = own.background;
+        }
+    }
+
     fn hold_together(&mut self) {
         self.size_max = self.size_max.max(self.size_min);
         self.font_size = self.font_size.clamp(self.size_min, self.size_max);
@@ -402,6 +430,11 @@ mod tests {
             .filter(|name| !table.contains_key(**name))
             .collect();
         assert!(missing.is_empty(), "{missing:?}");
+        // And nothing else: what went with the monsters would be passed over without a word.
+        let is_known = |name: &&String| Config::NAMES.contains(&name.as_str());
+        let strangers: Vec<_> = table.keys().filter(|name| !is_known(name)).collect();
+        assert!(strangers.is_empty(), "{strangers:?}");
+        assert!(EXAMPLE.contains("palette = \"draken\""));
     }
 
     #[test]
@@ -410,6 +443,42 @@ mod tests {
             let (config, refused) = read(&format!("{name} = 1979-05-27"));
             assert_eq!(refused, [*name]);
             assert_eq!(config, Config::default(), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_time_of_the_history_is_written_back_as_it_was_read() {
+        let written = |config: &Config| {
+            let mut entries = config.entries().into_iter();
+            entries.find(|one| one.name == "history_ttl").unwrap().value
+        };
+        for (text, ttl) in [
+            ("forever", Ttl::Forever),
+            ("30 days", Ttl::Days(30)),
+            ("1 day", Ttl::Days(1)),
+            ("12 hours", Ttl::Hours(12)),
+            ("1 hour", Ttl::Hours(1)),
+        ] {
+            let (config, refused) = read(&format!("history_ttl = \"{text}\""));
+            assert_eq!(refused, Vec::<String>::new(), "{text}");
+            assert_eq!(config.history_ttl, ttl);
+            assert_eq!(written(&config), format!("\"{text}\""));
+        }
+        let fallback = Config::default();
+        assert_eq!(fallback.history_ttl, Ttl::Forever, "nothing is deleted");
+        assert_eq!(fallback.history_check_secs, secs(3_600));
+        let (often, _) = read("history_check_secs = 60");
+        assert_eq!(often.history_check_secs, secs(60));
+        // Both wait for the next start, and the panel has them on the tab of the saving.
+        for about in Config::about() {
+            if about.name.starts_with("history_ttl") || about.name == "history_check_secs" {
+                assert_eq!(
+                    (about.live, about.tab),
+                    (Live::No, Tab::Saving),
+                    "{}",
+                    about.name
+                );
+            }
         }
     }
 
@@ -437,11 +506,44 @@ mod tests {
             "windows_max = 0",
             "windows_max = 65",
             "stack_max = 65",
+            "drum_steps = 8",
+            "drum_steps = -12",
+            "drum_steps = 1.5",
+            "drum_steps = \"small\"",
+            "drum_opacity = -0.1",
+            "drum_opacity = 1.01",
+            "history_ttl = \"0 days\"",
+            "history_ttl = \"-1 days\"",
+            "history_ttl = 30",
+            "history_ttl = \"days\"",
+            "history_ttl = \"5 weeks\"",
+            "history_ttl = \"3651 days\"",
+            "history_ttl = \"87601 hours\"",
+            "history_check_secs = 59",
+            "history_check_secs = 86401",
         ] {
             let (config, refused) = read(wrong);
             assert_eq!(refused.len(), 1, "{wrong}");
             assert_eq!(config, Config::default(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn the_size_of_the_drum_may_lie_below_zero_and_is_written_as_it_is_read() {
+        let (config, refused) = read("drum_steps = -11\ndrum_opacity = 0.0");
+        assert_eq!(refused, [] as [&str; 0]);
+        assert_eq!((config.drum_steps, config.drum_opacity), (-11, 0.0));
+        let written = |name: &str| {
+            let mut entries = config.entries().into_iter();
+            entries.find(|one| one.name == name).unwrap().value
+        };
+        assert_eq!(written("drum_steps"), "-11");
+        let (largest, _) = read("drum_steps = 7\ndrum_opacity = 1");
+        assert_eq!((largest.drum_steps, largest.drum_opacity), (7, 1.0));
+        let fallback = Config::default();
+        assert_eq!((fallback.drum_steps, fallback.drum_opacity), (0, 0.69));
+        let wants = Config::refusal("drum_steps", &toml::Value::Integer(8));
+        assert_eq!(wants.as_deref(), Some("a whole number from -11 to 7"));
     }
 
     #[test]
@@ -477,13 +579,110 @@ mod tests {
 
     #[test]
     fn what_the_preview_page_copies_can_be_pasted() {
-        let (config, refused) = read(
-            "[look]\nletters = \"#4fd8ff\"\nfont_size = 18\nmonster_changes = \"every command\"",
-        );
+        let (config, refused) =
+            read("[look]\nletters = \"#4fd8ff\"\nfont_size = 18\npalette = \"nord\"");
         assert_eq!(refused, Vec::<String>::new());
         assert_eq!(config.letters.code(), "#4fd8ff");
         assert!((config.font_size - 18.0).abs() < 1e-6);
-        assert_eq!(config.monster_changes, MonsterChanges::EveryCommand);
+        // The page itself: the lines it writes, and the same with what it starts with.
+        let page = include_str!("../docs/look.html");
+        let (_, written) = page.split_once("const conf=").unwrap();
+        let named = written
+            .lines()
+            .skip(1)
+            .map_while(|line| line.split_once(" = "));
+        let names: Vec<&str> = named.map(|(name, _)| name).collect();
+        let copied = [
+            "letters",
+            "letters_opacity",
+            "background",
+            "background_opacity",
+            "font",
+            "font_size",
+            "effects",
+            "rain",
+        ];
+        assert_eq!(names, copied);
+        let start = "[look]\nletters = \"#00ff41\"\nletters_opacity = 1.00\nbackground = \"#000000\"\n\
+                     background_opacity = 0.38\nfont = \"Menlo\"\nfont_size = 15\neffects = \"glow\"\nrain = 0.45";
+        let (config, refused) = read(start);
+        assert_eq!(refused, Vec::<String>::new());
+        assert_eq!(config.letters.code(), "#00ff41");
+        assert_eq!(config.font, "Menlo");
+        for page in [
+            page,
+            include_str!("../docs/prompt.html"),
+            include_str!("../docs/split.html"),
+        ] {
+            let small = page.to_lowercase();
+            for gone in [
+                "dragon",
+                "skull",
+                "shades",
+                "fang",
+                "slime",
+                "stack_monsters",
+                "monster_changes",
+            ] {
+                assert!(!small.contains(gone), "{gone}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_nine_palettes_are_read_and_written_by_their_names() {
+        let names = [
+            "draken",
+            "solarized_dark",
+            "solarized_light",
+            "dracula",
+            "nord",
+            "gruvbox_dark",
+            "one_dark",
+            "tokyo_night",
+            "monokai",
+        ];
+        for name in names {
+            let (config, refused) = read(&format!("palette = \"{name}\""));
+            assert_eq!(refused, Vec::<String>::new(), "{name}");
+            let entries = config.entries();
+            let written = entries.iter().find(|entry| entry.name == "palette");
+            assert_eq!(written.unwrap().value, format!("\"{name}\""));
+        }
+        assert_eq!(Config::default().palette, Palette::Draken);
+        // The name of before is read as draken; classic is no palette any more, and it is named as a wrong one is.
+        let (config, refused) = read("palette = \"matrix\"");
+        assert_eq!((config.palette, refused.len()), (Palette::Draken, 0));
+        for gone in ["classic", "purple"] {
+            let (config, refused) = read(&format!("palette = \"{gone}\"\nrain = 0.25"));
+            assert_eq!(refused, ["palette"], "{gone}");
+            assert_eq!(config.palette, Palette::Draken, "{gone}");
+            assert!((config.rain - 0.25).abs() < 1e-6, "the rest is in force");
+        }
+        let about = Config::about();
+        let wants = &about
+            .iter()
+            .find(|one| one.name == "palette")
+            .unwrap()
+            .wants;
+        assert!(wants.ends_with("tokyo_night, monokai"), "{wants}");
+    }
+
+    #[test]
+    fn a_palette_brings_its_letters_and_background_where_the_file_names_none() {
+        let (config, _) = read("palette = \"dracula\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(colours, ["#f8f8f2", "#282a36"]);
+        let (config, _) = read("palette = \"dracula\"\n[look]\nletters = \"#00ff41\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(colours, ["#00ff41", "#282a36"]);
+        let (config, _) = read("background = \"#101010\"");
+        let colours = [config.letters, config.background].map(Colour::code);
+        assert_eq!(
+            colours,
+            ["#4fd8ff", "#101010"],
+            "draken has those of the file"
+        );
     }
 
     #[test]

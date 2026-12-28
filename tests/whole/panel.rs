@@ -28,9 +28,12 @@ fn texts(table: &Table) -> Vec<String> {
     let sheets = table.desk.sheets();
     let pieces = sheets.iter().flat_map(|sheet| &sheet.pieces);
     pieces
-        .filter_map(|piece| match &piece.shows {
-            Shows::Text(text, _) => Some(text.clone()),
-            Shows::Fill(..) | Shows::Patch(_) | Shows::Frame(_) | Shows::Face(..) => None,
+        .filter_map(|piece| {
+            if let Shows::Text(text, _) = &piece.shows {
+                Some(text.clone())
+            } else {
+                None
+            }
         })
         .collect()
 }
@@ -58,10 +61,10 @@ fn another(name: &str, control: &Control, start: &str) -> Value {
         _ if name == "font_size" => Value::Float(20.0),
         _ if name == "save_folder" => Value::from("~/other"),
         _ if name == "font" => Value::from("Monaco"),
+        _ if name == "history_ttl" => Value::from("30 days"),
         Control::Switch => Value::from(start == "false"),
         Control::Colour => Value::from("#123456"),
         Control::Colours => Value::from(vec!["#123456", "#654321"]),
-        Control::Several(_) => Value::from(vec!["fang", "skull"]),
         Control::OneOf(names) => {
             let other = names.iter().find(|one| !start.contains(**one));
             Value::from(*other.unwrap())

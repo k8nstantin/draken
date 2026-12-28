@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use super::{Composer, View};
 use crate::cells::Cells;
-use crate::config::{Kind, Sign};
+use crate::config::Sign;
 use crate::frame::Paint;
-use crate::monster::{Pose, Spot, chomp_colour, draw};
+use crate::monster::{Pose, Spot, draw};
 use crate::mood::Mood;
 use crate::prompt::{Apart, CELLS, ROWS};
 use crate::sign::runes;
@@ -74,12 +74,9 @@ impl Composer<'_> {
         // Each monster has its own rhythm, so that they do not blink together.
         let time = self.scene.time + Duration::from_millis(u64::from(view.number) * 731); // constant: any odd time
         Pose {
-            kind: view.kind,
             mood: if alive { view.mood } else { Mood::Asleep },
             ink: view.letters,
             time: if moves { time } else { Duration::from_secs(5) }, // constant: a moment with open eyes
-            since_key: view.since_key,
-            before: view.before.filter(|_| moves),
         }
     }
 
@@ -153,24 +150,14 @@ impl Composer<'_> {
         Ok(())
     }
 
-    /// The `>>>` that run into the monster while a command runs; the Dragon breathes them out as fire.
+    /// The `>>>` that run into the monster while a command runs.
     fn chomp(&mut self, view: &View<'_>, (column, row): (usize, usize)) -> Result<(), Full> {
-        let fire = view.kind == Kind::Dragon;
-        let part = cycle(self.scene.time, if fire { 70.0 } else { 90.0 } * 2.0);
+        let part = cycle(self.scene.time, 180.0);
         let [x, y] = view.room.grid.at(column, row);
+        let colour = view.letters.toward(Colour::WHITE, 0.35);
         for place in 0..4 {
-            let along = if fire {
-                measure(place) - 1.0 + part
-            } else {
-                measure(place) - part
-            };
+            let along = measure(place) - part;
             let alpha = (along + 1.0).min(3.0 - along).clamp(0.0, 1.0);
-            let colour = chomp_colour(
-                view.kind,
-                place,
-                self.scene.time,
-                view.letters.toward(Colour::WHITE, 0.35),
-            );
             let at = [x + along * view.room.grid.cell[0], y];
             self.letter('>', at, view.print.cut, (colour, alpha, Paint::Letter))?;
         }

@@ -1,7 +1,7 @@
 //! Every feature that a person sets with a key, the menu or the settings panel: the part of specs/qa.xml that was
 //! appended with issue 15 on 2026-12-25. script.rs runs it after the parts before it, with its hands and its eyes.
 
-use super::clusters::{CLUSTERED, PLACES, WATCHED, WAYS, aimed};
+use super::clusters::{CLUSTERED, WATCHED, WAYS, aimed};
 use super::*;
 use crate::cluster::{At, Toward};
 use crate::commands::Command;
@@ -27,12 +27,11 @@ const ESCAPE: (char, &str) = ('\u{1b}', "\u{1b}");
 
 /// How one terminal looks now, on its way too.
 #[derive(Debug, Clone, PartialEq)]
-struct Worn {
+pub(super) struct Worn {
     window: usize,
     number: u8,
     letters: String,
     background: String,
-    monster: &'static str,
     /// How solid its letters are, and its background, in thousandths.
     solid: [i32; 2],
     points: f32,
@@ -94,7 +93,7 @@ pub fn all(qa: &mut Qa) {
 
 // ---- how one terminal looks
 
-fn worn(app: &App) -> Vec<Worn> {
+pub(super) fn worn(app: &App) -> Vec<Worn> {
     let now = Instant::now();
     let mut windows = app.windows.order();
     windows.sort_unstable();
@@ -109,7 +108,6 @@ fn worn(app: &App) -> Vec<Worn> {
                 number,
                 letters: look.letters.code(),
                 background: look.background.code(),
-                monster: look.monster.name(),
                 solid: [&look.letters_level, &look.background_level]
                     .map(|level| (level.now(now, fade) * 1_000.0).round() as i32),
                 points: one.print.points,
@@ -123,13 +121,12 @@ fn worn(app: &App) -> Vec<Worn> {
 fn plain(one: &mut Worn) {
     one.letters = "#4fd8ff".to_owned();
     one.background = "#000000".to_owned();
-    one.monster = "squid";
     one.solid = [1_000, 380];
     one.points = 12.0;
 }
 
 /// The keys that change one terminal, each after the one before it.
-fn dresses() -> [Step<Worn>; 17] {
+fn dresses() -> [Step<Worn>; 16] {
     let option = CMD | Held::Option;
     [
         ("Cmd-] dims the background", ']', CMD, |one| {
@@ -163,9 +160,6 @@ fn dresses() -> [Step<Worn>; 17] {
         }),
         ("Cmd-Shift-L takes the next background", 'L', CMD, |one| {
             one.background = "#001a08".to_owned();
-        }),
-        ("Cmd-M takes the next monster", 'm', CMD, |one| {
-            one.monster = "fang";
         }),
         ("Cmd-= makes the letters larger", '=', CMD, |one| {
             one.points = 13.0;
@@ -221,6 +215,10 @@ fn dimmed(qa: &mut Qa, w: usize) {
             }
             nap(WATCHED);
         }
+        qa.ended(
+            &format!("window {w}, {t}: Cmd-M takes the next monster, and no other changes"),
+            "item 26 of issue 34: one monster stays, and Cmd M is no key",
+        );
         qa.types(
             &format!("window {w}, {t}: it works after all of it"),
             w,
@@ -263,7 +261,7 @@ fn shared(app: &App) -> Vec<Shared> {
     windows.into_iter().map(of).collect()
 }
 
-fn look_file() -> String {
+pub(super) fn look_file() -> String {
     let home = std::env::var("HOME").unwrap();
     let path = std::path::Path::new(&home).join(".config/draken/look.toml");
     // Without a file nothing is remembered.

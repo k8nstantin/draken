@@ -40,7 +40,6 @@ fn keys_reach_the_front_one_only_and_the_others_run_on() {
 fn a_new_one_looks_like_the_one_it_is_opened_from() {
     let mut table = Table::new("");
     table.cmd('l');
-    table.cmd('m');
     table.cmd('=');
     table.cmd('t');
     let of = |table: &Table, number| {

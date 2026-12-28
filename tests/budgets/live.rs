@@ -211,6 +211,21 @@ impl Live {
         fs::write(self.folder.0.join(name), text).unwrap();
     }
 
+    /// Puts so many days of saved text into the folder of the test, each with one file: the folder is the home of
+    /// this desk, so that its `~/draken` lies in it.
+    pub fn save_days(&self, count: u32) {
+        for index in 0..count {
+            let (year, month, day) = (2026 + index / 336, index / 28 % 12 + 1, index % 28 + 1);
+            let folder = self
+                .folder
+                .0
+                .join(format!("draken/{year}-{month:02}-{day:02}"));
+            fs::create_dir_all(&folder).unwrap();
+            let file = folder.join("019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_shop.txt");
+            fs::write(file, "saved\n").unwrap();
+        }
+    }
+
     /// One turn, after waiting as the window would. Answers how long the turn itself took.
     pub fn turn(&mut self) -> Duration {
         let now = Instant::now();

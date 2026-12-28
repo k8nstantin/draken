@@ -14,7 +14,8 @@ use draken::sheet::Act;
 use draken::windows::{WindowNumber, Windows};
 
 use super::table::{
-    Blocks, OTHER_SCREEN, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, with_edge,
+    Blocks, OTHER_SCREEN, PLACE, Paper, SCREEN, Shown, chance, place_of, sessions, way_to,
+    with_edge,
 };
 use super::text::screen;
 use super::world::{Strings, World};
@@ -227,9 +228,36 @@ impl Several {
 
     /// Clicks what the topmost sheet of the window with the keys has for this.
     pub fn choose(&mut self, act: &Act) {
-        let front = self.front();
+        let (front, now) = (self.front(), self.now);
+        let sheets = self.desk(front).sheets();
+        if let Some(at) = way_to(sheets.last().expect("a sheet"), act) {
+            self.desk(front).mouse_moved(at, Mods::NONE, now);
+        }
         let sheets = self.desk(front).sheets();
         self.click(place_of(sheets.last().expect("a sheet"), act));
+    }
+
+    /// The right button goes down at a point of the window over the screen of the window with the keys.
+    pub fn over_right(&mut self, at: [f32; 2]) {
+        let (front, now) = (self.front(), self.now);
+        self.desk(front).over_pressed(at, Button::Right, now);
+        self.settle();
+    }
+
+    /// Clicks what the topmost sheet of the window with the keys has for this, in its window over the screen.
+    pub fn choose_over(&mut self, act: &Act) {
+        let (front, now) = (self.front(), self.now);
+        let sheets = self.desk(front).sheets();
+        if let Some(at) = way_to(sheets.last().expect("a sheet"), act) {
+            self.desk(front).over_moved(at, now);
+        }
+        let sheets = self.desk(front).sheets();
+        let at = place_of(sheets.last().expect("a sheet"), act);
+        let desk = self.desk(front);
+        desk.over_moved(at, now);
+        desk.over_pressed(at, Button::Left, now);
+        desk.over_released(Button::Left, now);
+        self.settle();
     }
 
     /// The wheel turns by so many pixels over the window with the keys.

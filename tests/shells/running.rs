@@ -81,7 +81,7 @@ fn a_program_that_is_not_there_is_named() {
         keeps: super::stage::KEEPS,
         events_max: 16,
         told: draken::outside::ToldColours {
-            palette: draken::theme::Palette::Classic,
+            palette: draken::theme::Palette::Monokai,
             letters: draken::theme::Colour::WHITE,
             background: draken::theme::Colour::BLACK,
         },

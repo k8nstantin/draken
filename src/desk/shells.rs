@@ -10,16 +10,16 @@ use super::moving::Began;
 use super::standing::Kept;
 use super::{Desk, Leaving, Order};
 use crate::cluster::Cluster;
-use crate::config::{MonsterChanges, NAME, Start};
+use crate::config::{NAME, Start};
 use crate::kept::bytes;
 use crate::lanes::Job;
 use crate::look::{Level, Look, Print};
 use crate::mood::{ASKS, Mark, Title, read_title};
 use crate::outside::{Gone, Keeps, Shell, ShellEvent, ShellOrder, Size, ToldColours};
 use crate::pace::Seen;
-use crate::shape::OneOf;
 use crate::stack::Number;
 use crate::terminal::{Call, Life, Terminal};
+use crate::turn::Drum;
 
 /// The longest title that is kept. constant: more never fits the strip.
 const TITLE: usize = 200;
@@ -79,7 +79,7 @@ impl Desk {
                 folder: None,
             },
         };
-        let kept = Kept::new(Cluster::new(number), self.zoom());
+        let kept = Kept::new(Cluster::new(number));
         self.clusters.insert(number, kept);
         self.stack.bring(number);
         self.among.began = Began::Yes;
@@ -127,7 +127,7 @@ impl Desk {
             keeps,
             events_max: self.config.events_max,
             told: ToldColours {
-                palette: self.config.palette,
+                palette: terminal.look.palette,
                 letters: terminal.look.letters,
                 background: terminal.look.background,
             },
@@ -147,12 +147,12 @@ impl Desk {
         Look {
             letters: config.letters,
             background: config.background,
+            palette: config.palette,
             letters_level: Level::at(
                 config.letters_opacity.max(config.letters_start_floor),
                 config.letters_start_floor,
             ),
             background_level: Level::at(config.background_opacity, config.glass_opacity),
-            monster: config.monster,
         }
     }
 
@@ -280,17 +280,9 @@ impl Desk {
 
     fn mark(&mut self, number: Number, mark: Mark, now: Instant) {
         let is_selected = self.current() == Some(number);
-        let shifts =
-            mark == Mark::Run && self.config.monster_changes == MonsterChanges::EveryCommand;
-        let roll = if shifts { (self.ways.chance)() } else { 0 };
         let Some(terminal) = self.terminals.get_mut(&number) else {
             return;
         };
-        if shifts {
-            let (old, new) = (terminal.look.monster, another(terminal.look.monster, roll));
-            terminal.look.monster = new;
-            terminal.before = Some((old, now));
-        }
         if let Mark::End(_) = mark {
             // The mark of the folder follows this one, if there is one to tell.
             terminal.folder = None;
@@ -357,14 +349,18 @@ impl Desk {
     }
 
     /// Closes a terminal, the main one with all its splits. The one that was here before comes up, when it is hidden;
-    /// without one the window goes, and with the last terminal Draken ends.
+    /// without one the window goes, and with the last terminal Draken ends. Under the called drum the window stays
+    /// with nothing in it, and the drum stays open.
     pub(super) fn close(&mut self, number: Number, now: Instant) {
         let front = self.stack.front();
         self.let_go_of(number, now);
         let is_gone = self.stack.front() != front;
-        if self.terminals.is_empty() {
+        let is_left = self.terminals.is_empty() || (is_gone && !self.has_next());
+        if is_left && self.drum().is_some_and(Drum::is_called) {
+            self.stay_with_drum(now);
+        } else if self.terminals.is_empty() {
             self.quit(now);
-        } else if is_gone && !self.has_next() {
+        } else if is_left {
             self.orders.push(Order::PutAway);
         } else {
             self.arrange();
@@ -411,42 +407,6 @@ impl Desk {
             {
                 debug!("focus not told: the program has ended");
             }
-        }
-    }
-}
-
-/// Any monster but this one.
-fn another<T: OneOf + PartialEq + Copy>(current: T, roll: u64) -> T {
-    let others: Vec<T> = T::ALL
-        .iter()
-        .map(|(_, one)| *one)
-        .filter(|one| *one != current)
-        .collect();
-    let count = u64::try_from(others.len()).unwrap_or(u64::MAX);
-    let place = roll
-        .checked_rem(count)
-        .and_then(|place| usize::try_from(place).ok());
-    place
-        .and_then(|place| others.get(place))
-        .copied()
-        .unwrap_or(current)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::Kind;
-
-    #[test]
-    fn a_monster_never_turns_into_itself_and_can_become_every_other() {
-        for (_, kind) in Kind::ALL {
-            let turned: Vec<Kind> = (0..5).map(|roll| another(*kind, roll)).collect();
-            assert!(!turned.contains(kind));
-            assert!(
-                Kind::ALL
-                    .iter()
-                    .all(|(_, other)| other == kind || turned.contains(other))
-            );
         }
     }
 }

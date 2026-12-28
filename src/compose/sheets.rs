@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use super::signs::{dot, head, mark};
 use super::{Composer, finish};
 use crate::frame::{Paint, Quad};
 use crate::monster::{Pose, Spot, draw};
@@ -26,6 +27,19 @@ impl Composer<'_> {
         Ok(())
     }
 
+    /// A colour that shows as it is: in the middle of a large patch the glow adds its share of the patch itself.
+    fn to_look_at(&self, colour: Colour) -> Colour {
+        let glow = finish(self.scene).glow;
+        colour.toward(Colour::BLACK, glow / (1.0 + glow))
+    }
+
+    /// A sign out of its strips.
+    fn strips(&mut self, all: Vec<[f32; 4]>, colour: Colour) {
+        let quads = all.into_iter();
+        self.quads
+            .extend(quads.map(|place| Quad::plain(place, colour, 255, Paint::Always)));
+    }
+
     fn piece(&mut self, piece: &Piece) -> Result<(), Full> {
         let [left, top, wide, high] = piece.place;
         match &piece.shows {
@@ -35,11 +49,15 @@ impl Composer<'_> {
                     .push(Quad::plain(piece.place, *colour, *solid, Paint::Always));
             }
             Shows::Patch(colour) => {
-                // In the middle of a large patch the glow adds its share of the patch itself.
-                let glow = finish(self.scene).glow;
-                let own = colour.toward(Colour::BLACK, glow / (1.0 + glow));
+                let own = self.to_look_at(*colour);
                 self.quads
                     .push(Quad::plain(piece.place, own, 255, Paint::Always));
+            }
+            Shows::Head(toward, colour) => self.strips(head(piece.place, *toward), *colour),
+            Shows::Mark(colour) => self.strips(mark(piece.place), *colour),
+            Shows::Dot(colour) => {
+                let own = self.to_look_at(*colour);
+                self.strips(dot(piece.place), own);
             }
             Shows::Frame(colour) => {
                 let thin = self.scene.layout.scale;
@@ -56,14 +74,11 @@ impl Composer<'_> {
             Shows::Text(text, colour) => {
                 self.line(text, [left, top], (*colour, 1.0, Paint::Notice))?;
             }
-            Shows::Face(kind, ink) => {
+            Shows::Face(_, ink) => {
                 let pose = Pose {
-                    kind: *kind,
                     mood: Mood::Ready,
                     ink: *ink,
                     time: STILL,
-                    since_key: STILL,
-                    before: None,
                 };
                 let pixel = (wide / measure(WIDE)).min(high / measure(HIGH)) * 0.9;
                 let at = [

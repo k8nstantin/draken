@@ -58,8 +58,6 @@ pub enum Command {
     FlipRain,
     /// The click through the glass on or off.
     FlipClickThrough,
-    /// The next monster for this terminal.
-    NextMonster,
     /// Copy what is selected.
     Copy,
     /// Paste.
@@ -72,10 +70,15 @@ pub enum Command {
     Close,
     /// End Draken.
     Quit,
-    /// Hide this terminal with all its splits.
-    PutAway,
+    /// Make what is selected virtual: a split alone, a terminal with all its splits. It runs on, out of sight.
+    MakeVirtual,
     /// Hide Draken, as every Mac app does.
     Hide,
+    /// Make every terminal of every window virtual: all run on, out of sight, and Draken stays with its drum. It has
+    /// no key.
+    MakeVirtualAll,
+    /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
+    CloseAll,
     /// A new window.
     NewWindow,
     /// The next window of Draken to the front.
@@ -142,7 +145,7 @@ fn with_shift(char: char) -> Option<Command> {
         'l' => Command::NextBackgroundColour,
         'j' => Command::TurnTerminals,
         'd' => Command::CallDrum,
-        'm' => Command::PutAway,
+        'm' => Command::MakeVirtual,
         '=' | '+' => Command::Larger,
         _ => return None,
     })
@@ -164,7 +167,6 @@ fn plain(char: char) -> Option<Command> {
         'l' => Command::NextLetterColour,
         'e' => Command::NextEffects,
         'r' => Command::FlipRain,
-        'm' => Command::NextMonster,
         'c' => Command::Copy,
         'v' => Command::Paste,
         'k' => Command::ClearScrollback,
@@ -214,7 +216,6 @@ mod tests {
             ('0', Command::ResetLook, None),
             ('e', Command::NextEffects, None),
             ('r', Command::FlipRain, None),
-            ('m', Command::NextMonster, Some(Command::PutAway)),
             ('c', Command::Copy, None),
             ('v', Command::Paste, None),
             ('k', Command::ClearScrollback, None),
@@ -229,6 +230,9 @@ mod tests {
             assert_eq!(of(Key::Char(char), Mods::SHIFT), shifted, "shift {char}");
         }
         assert_eq!(of(Key::Char('f'), Mods::SHIFT), Some(Command::NextFont));
+        // Cmd M is no key of Draken any more; with Shift it hides the terminal as before.
+        assert_eq!(of(Key::Char('m'), Mods::NONE), None);
+        assert_eq!(of(Key::Char('m'), Mods::SHIFT), Some(Command::MakeVirtual));
         assert_eq!(of(Key::Return, Mods::NONE), Some(Command::FullScreen));
         assert_eq!(of(Key::Return, Mods::SHIFT), Some(Command::Fill));
         for (key, command) in [

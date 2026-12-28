@@ -2,16 +2,22 @@
 
 use std::time::{Duration, Instant};
 
-use crate::config::Kind;
 use crate::store::Cut;
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 use crate::units::share;
+
+/// The name of the parameter of the palette, as the settings file has it. constant: the name of the parameter.
+pub const PALETTE: &str = "palette";
+/// The name of the parameter of the colour of the letters. constant: the name of the parameter.
+pub const LETTERS: &str = "letters";
+/// The name of the parameter of the colour of the background. constant: the name of the parameter.
+pub const BACKGROUND: &str = "background";
 
 /// The parameters each terminal has its own value of. constant: what `Look` and `Print` hold.
 pub const WORN: [&str; 6] = [
-    "letters",
-    "background",
-    "monster",
+    PALETTE,
+    LETTERS,
+    BACKGROUND,
     "letters_opacity",
     "background_opacity",
     "font_size",
@@ -98,12 +104,12 @@ pub struct Look {
     pub letters: Colour,
     /// The colour of its background.
     pub background: Colour,
+    /// Its 16 basic colours, and where its letters and its background are from until a colour is chosen after it.
+    pub palette: Palette,
     /// How solid the letters are.
     pub letters_level: Level,
     /// How solid the background is.
     pub background_level: Level,
-    /// Who lives at its prompt.
-    pub monster: Kind,
 }
 
 /// What tells one terminal from another at a glance.
@@ -111,8 +117,6 @@ pub struct Look {
 pub struct Theme {
     /// The colour of its letters.
     pub letters: Colour,
-    /// Its monster.
-    pub monster: Kind,
 }
 
 /// The letters of a terminal, or those of Draken itself.

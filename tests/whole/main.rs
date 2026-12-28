@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod agents;
 #[cfg(test)]
+mod aimed;
+#[cfg(test)]
 mod called;
 #[cfg(test)]
 mod called_shapes;
@@ -25,9 +27,12 @@ mod glass;
 #[cfg(test)]
 mod grabbing;
 #[cfg(test)]
+mod history;
+#[cfg(test)]
 mod laying;
 #[cfg(test)]
 mod logging;
+mod made_virtual;
 #[cfg(test)]
 mod menu;
 #[cfg(test)]
@@ -37,6 +42,10 @@ mod naming;
 #[cfg(test)]
 mod old_lines;
 #[cfg(test)]
+mod outlines;
+#[cfg(test)]
+mod palettes;
+#[cfg(test)]
 mod panel;
 #[cfg(test)]
 mod picture;
@@ -44,6 +53,8 @@ mod picture;
 mod rightclick;
 #[cfg(test)]
 mod settings;
+#[cfg(test)]
+mod sidelists;
 #[cfg(test)]
 mod signs;
 #[cfg(test)]
@@ -54,6 +65,8 @@ mod stack;
 mod support;
 #[cfg(test)]
 mod through;
+#[cfg(test)]
+mod together;
 #[cfg(test)]
 mod trouble;
 #[cfg(test)]

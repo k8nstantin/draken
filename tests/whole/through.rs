@@ -476,9 +476,12 @@ fn switched_off_no_click_goes_through_the_glass() {
 /// The key that stands in the line of the switch in the open menu.
 fn switch_says(table: &Table) -> String {
     let sheets = table.desk.sheets();
-    let texts = sheets[0].pieces.iter().filter_map(|one| match &one.shows {
-        Shows::Text(text, _) => Some(text.clone()),
-        Shows::Fill(..) | Shows::Patch(_) | Shows::Frame(_) | Shows::Face(..) => None,
+    let texts = sheets[0].pieces.iter().filter_map(|one| {
+        if let Shows::Text(text, _) = &one.shows {
+            Some(text.clone())
+        } else {
+            None
+        }
     });
     let mut after = texts.skip_while(|text| text != "Click through");
     after.nth(1).expect("the line of the switch")
@@ -496,8 +499,8 @@ fn the_line_of_the_menu_flips_the_switch_and_says_how_it_stands() {
     assert!(!table.desk.config().click_through);
     table.right_click(at);
     assert_eq!(switch_says(&table), "off");
-    // Without selected text the arrows reach it as the ninth line.
-    for _ in 0..9 {
+    // The arrows reach it as the fourth line.
+    for _ in 0..4 {
         table.press(Key::Down, "", Mods::NONE);
     }
     table.press(Key::Return, "\r", Mods::NONE);

@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use draken::compose::{Scene, View, compose};
-use draken::config::{Config, Effects, Kind, Sign};
+use draken::config::{Config, Effects, Sign};
 use draken::frame::{Frame, Paint, Quad};
 use draken::keys::{Key, Mods};
 use draken::mood::Mood;
@@ -67,12 +67,10 @@ impl Prompts {
                 decode: None,
                 letters: Colour::hex(0x00_ff_41),
                 background: Colour::BLACK,
+                palette: draken::theme::Palette::Draken,
                 letters_level: self.letters_level,
                 background_level: 0.0,
-                kind: Kind::Dragon,
                 mood: self.mood,
-                since_key: Duration::MAX,
-                before: None,
                 title: "",
             }],
             places: vec![Place {
@@ -93,6 +91,7 @@ impl Prompts {
             sheets: &[],
             near: None,
             calling: None,
+            empties: Vec::new(),
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);

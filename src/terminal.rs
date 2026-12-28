@@ -5,12 +5,11 @@ use std::time::{Duration, Instant};
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::config::{Config, Kind};
+use crate::config::Config;
 use crate::decode::{Decode, Rules};
 use crate::error::Error;
 use crate::lanes::Ticket;
 use crate::look::{Look, Print};
-use crate::monster::shifting;
 use crate::mood::{Mood, Moods};
 use crate::outside::{Scroll, Select, Shell, Size};
 use crate::screen::{Edition, Modes, Screen};
@@ -78,8 +77,6 @@ pub struct Terminal {
     pub title: Option<String>,
     /// The folder its shell stands in, while it waits for a command.
     pub folder: Option<String>,
-    /// Who its monster was before, and since when it is someone else.
-    pub before: Option<(Kind, Instant)>,
     /// Whether an agent in it calls for the operator.
     pub call: Call,
     /// Since when it does, or did last.
@@ -124,7 +121,6 @@ impl Terminal {
             decode: Decode::default(),
             title: None,
             folder: None,
-            before: None,
             call: Call::None,
             called: now,
             used: false,
@@ -368,7 +364,7 @@ impl Terminal {
         (faded < 1.0).then_some((from, faded))
     }
 
-    /// Whether a fade, a flicker, a streak or a shape-shift goes on in it.
+    /// Whether a fade, a flicker or a streak goes on in it.
     #[must_use]
     pub fn moves(&self, now: Instant, config: &Config) -> bool {
         let fade = config.glass_fade_ms;
@@ -376,14 +372,6 @@ impl Terminal {
             || self.look.background_level.moves(now, fade)
             || self.decode.moves(now, config.decode_ms)
             || self.streak(now, config.streak_ms).is_some()
-            || (config.monster_moves && shifting(self.shifted(now)))
-    }
-
-    /// Who its monster was before and for how long it has been someone else.
-    #[must_use]
-    pub fn shifted(&self, now: Instant) -> Option<(Kind, Duration)> {
-        self.before
-            .map(|(kind, since)| (kind, now.saturating_duration_since(since)))
     }
 
     /// How its monster feels.

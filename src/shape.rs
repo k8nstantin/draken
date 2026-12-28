@@ -60,8 +60,6 @@ pub enum Control {
     },
     /// One of these names.
     OneOf(Vec<&'static str>),
-    /// Some of these names.
-    Several(Vec<&'static str>),
     /// A field to type in.
     Text,
     /// An amount of old text.
@@ -110,6 +108,9 @@ pub struct Between(pub f32, pub f32);
 /// A whole number from the first to the second.
 #[derive(Debug)]
 pub struct Whole(pub u32, pub u32);
+/// A whole number from the first to the second, either of which may lie below zero.
+#[derive(Debug)]
+pub struct Signed(pub i32, pub i32);
 /// Milliseconds from the first to the second.
 #[derive(Debug)]
 pub struct Millis(pub u32, pub u32);
@@ -122,9 +123,6 @@ pub struct Flag;
 /// One name of a list of names.
 #[derive(Debug)]
 pub struct Choice;
-/// A list of names, at least one.
-#[derive(Debug)]
-pub struct Choices;
 /// Text of so many bytes, from the first to the second.
 #[derive(Debug)]
 pub struct Text(pub usize, pub usize);
@@ -200,6 +198,23 @@ impl Check<usize> for Whole {
     }
     fn control(&self) -> Control {
         counted(self.0, self.1)
+    }
+}
+
+impl Check<i32> for Signed {
+    fn check(&self, value: &toml::Value) -> Option<i32> {
+        let number = i32::try_from(value.as_integer()?).ok()?;
+        (self.0..=self.1).contains(&number).then_some(number)
+    }
+    fn wants(&self) -> String {
+        format!("a whole number from {} to {}", self.0, self.1)
+    }
+    fn control(&self) -> Control {
+        Control::Number {
+            low: self.0.into(),
+            high: self.1.into(),
+            whole: true,
+        }
     }
 }
 
@@ -284,8 +299,10 @@ fn chosen<T: OneOf>(value: &toml::Value) -> Option<T> {
         .map(|(_, choice)| *choice)
 }
 
+/// The name of every choice. A second name of one, which a file of before may hold, is read and not offered.
 fn names<T: OneOf>() -> impl Iterator<Item = &'static str> {
-    T::ALL.iter().map(|(name, _)| *name)
+    let first = |(name, choice): &&(&'static str, T)| choice.name() == *name;
+    T::ALL.iter().filter(first).map(|(name, _)| *name)
 }
 
 fn listed<T: OneOf>() -> String {
@@ -301,18 +318,6 @@ impl<T: OneOf> Check<T> for Choice {
     }
     fn control(&self) -> Control {
         Control::OneOf(names::<T>().collect())
-    }
-}
-
-impl<T: OneOf> Check<Vec<T>> for Choices {
-    fn check(&self, value: &toml::Value) -> Option<Vec<T>> {
-        list(value, chosen)
-    }
-    fn wants(&self) -> String {
-        format!("a list of 1 to {LIST_MOST} of: {}", listed::<T>())
-    }
-    fn control(&self) -> Control {
-        Control::Several(names::<T>().collect())
     }
 }
 
@@ -372,6 +377,12 @@ impl Shape for usize {
     }
 }
 
+impl Shape for i32 {
+    fn written(&self, _name: &str) -> String {
+        self.to_string()
+    }
+}
+
 impl Shape for bool {
     fn written(&self, _name: &str) -> String {
         self.to_string()
@@ -400,9 +411,14 @@ pub(crate) fn flat(table: &toml::Table) -> toml::Table {
     flat
 }
 
-/// Names what stands in the table and is no parameter.
+/// The parameters that went with the five monsters. constant: a settings file or a look file of before may name them,
+/// and is read without a word about them.
+pub const GONE: [&str; 3] = ["monster", "stack_monsters", "monster_changes"];
+
+/// Names what stands in the table and is no parameter. The names that went are passed over.
 pub(crate) fn unknown(table: &toml::Table, names: &[&str], refused: &mut Vec<Refusal>) {
-    let strangers = table.keys().filter(|key| !names.contains(&key.as_str()));
+    let is_known = |key: &str| names.contains(&key) || GONE.contains(&key);
+    let strangers = table.keys().filter(|key| !is_known(key.as_str()));
     refused.extend(strangers.map(|key| Refusal {
         name: key.clone(),
         wants: "no parameter has this name".to_owned(),

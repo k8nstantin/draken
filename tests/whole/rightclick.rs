@@ -11,19 +11,19 @@ use draken::mouse::{Asked, Button, Writing};
 use draken::outside::Select;
 use draken::pace::Seen;
 use draken::prompt::MARK;
-use draken::sheet::{Act, Piece, Reply, Sheet, Shows};
+use draken::sheet::{Act, Piece, Reply, Sheet, Shows, Side};
 use draken::theme::Colour;
 use uuid::Uuid;
 
 use super::support::several::Several;
-use super::support::table::Table;
+use super::support::table::{Table, place_of};
 use super::support::world::Saved;
 
 const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 /// A place in each of three parts, from which the menu has room to the right or to the left.
 const PARTS: [[f32; 2]; 3] = [[100.0, 30.0], [924.0, 30.0], [2_300.0, 30.0]];
 /// The width of the menu with these letters in the main terminal and in a split, and its height.
-const MENU: [f32; 3] = [272.0, 208.0, 490.0];
+const MENU: [f32; 3] = [272.0, 200.0, 520.0];
 /// What a split in the middle of three can still have below it.
 const DOWN: Command = Command::Split(Toward::Down);
 const RIGHT: Command = Command::Split(Toward::Right);
@@ -67,6 +67,18 @@ fn is_menu(sheet: &Sheet) -> bool {
 
 fn has(sheet: &Sheet, act: &Act) -> bool {
     sheet.pieces.iter().any(|one| one.act.as_ref() == Some(act))
+}
+
+/// What a sheet says, piece by piece.
+fn texts(sheet: &Sheet) -> Vec<&str> {
+    let texts = sheet.pieces.iter().filter_map(|one| {
+        if let Shows::Text(text, _) = &one.shows {
+            Some(text.as_str())
+        } else {
+            None
+        }
+    });
+    texts.collect()
 }
 
 fn says(sheet: &Sheet, text: &str) -> bool {
@@ -123,7 +135,8 @@ fn it_selects_the_part_under_it_and_opens_the_menu_there() {
             );
             let sheet = open_menu(&table);
             let wide = if number == 1 { MENU[0] } else { MENU[1] };
-            assert_eq!(sheet.place, [left, 30.0, wide, MENU[2]]);
+            // The window is 544 high: the menu of fifteen lines has no room under the bar, and is whole inside it.
+            assert_eq!(sheet.place, [left, 12.0, wide, MENU[2]]);
             table.press(Key::Escape, "", Mods::NONE);
             assert!(table.desk.sheets().is_empty());
         }
@@ -139,8 +152,16 @@ fn assert_whole(sheet: &Sheet, [wide, high]: [f32; 2], at: [f32; 2]) {
     assert!(left >= 0.0 && top >= 0.0, "{at:?}");
     assert!(left + w <= wide && top + h <= high, "{at:?}");
     let acts = sheet.pieces.iter().filter(|one| one.act.is_some());
-    // Eleven lines, for Copy and the virtual split are faint, and six colours.
-    assert_eq!(acts.clone().count(), 11 + 6, "{at:?}");
+    // Fifteen lines, of which Copy is grey without selected text, and no row of colours.
+    assert_eq!(acts.clone().count(), 15, "{at:?}");
+    let works = |one: &&Piece| one.act != Some(Act::Nothing);
+    assert_eq!(acts.clone().filter(works).count(), 14, "{at:?}");
+    assert!(
+        !sheet
+            .pieces
+            .iter()
+            .any(|one| matches!(one.shows, Shows::Patch(_)))
+    );
     for piece in acts {
         let [x, y, w, h] = piece.place;
         assert!(w > 0.0 && h > 0.0 && x >= left && y >= top, "{piece:?}");
@@ -241,27 +262,41 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
     table.right_click(PARTS[1]);
     let sheet = open_menu(&table);
     assert!(says(&sheet, "Close this split") && !says(&sheet, "Close this terminal"));
-    let shows = sheet.pieces.iter().filter_map(|one| match &one.shows {
-        Shows::Text(text, _) => Some(text.as_str()),
-        Shows::Face(..) => panic!("a monster in the menu"),
-        Shows::Fill(..) | Shows::Patch(_) | Shows::Frame(_) => None,
-    });
+    assert!(
+        !sheet
+            .pieces
+            .iter()
+            .any(|one| matches!(one.shows, Shows::Face(..)))
+    );
     let wanted = [
-        ["Copy", "⌘C"],
-        ["Paste", "⌘V"],
-        ["Split up", "⌘⇧↑"],
-        ["Split down", "⌘⇧↓"],
-        ["Split left", "⌘⇧←"],
-        ["Split right", "⌘⇧→"],
-        ["New virtual split", "⌘B"],
-        ["New window", "⌘N"],
-        ["New terminal", "⌘T"],
-        ["Save the text", "⌘S"],
-        ["Click through", "on"],
-        ["Settings", "⌘,"],
-        ["Close this split", "⌘W"],
+        vec!["New window", "⌘N"],
+        vec!["Split"],
+        vec!["Make virtual", "⌘⇧M"],
+        vec!["Click through", "on"],
+        vec!["Copy", "⌘C"],
+        vec!["Paste", "⌘V"],
+        vec!["Save the text", "⌘S"],
+        vec!["Palette"],
+        vec!["Color"],
+        vec!["New tab", "⌘T"],
+        vec!["Settings", "⌘,"],
+        vec!["Close this split", "⌘W"],
+        vec!["Make virtual all"],
+        vec!["Close all"],
+        vec!["See history"],
     ];
-    assert_eq!(shows.collect::<Vec<_>>(), wanted.concat());
+    assert_eq!(texts(&sheet), wanted.concat());
+    // The lines of Split stand in its side list, with their keys.
+    table.point(place_of(&sheet, &Act::Side(Side::Split)));
+    let with_side = open_menu(&table);
+    let wanted = [
+        ["Up", "⌘⇧↑"],
+        ["Down", "⌘⇧↓"],
+        ["Left", "⌘⇧←"],
+        ["Right", "⌘⇧→"],
+        ["Virtual", "⌘B"],
+    ];
+    assert_eq!(texts(&with_side)[24..], wanted.concat());
 }
 
 #[test]
@@ -350,11 +385,11 @@ fn selected_text_outlives_it_and_can_be_copied() {
     table.right_click(PARTS[1]);
     let sheet = open_menu(&table);
     assert!(says(&sheet, "Copy") && !has(&sheet, &Act::Command(Command::Copy)));
-    assert_eq!(ink(&sheet, "Paste").code(), "#4fd8ff");
-    assert_ne!(ink(&sheet, "Copy"), ink(&sheet, "Paste"));
+    assert_eq!(ink(&sheet, "Paste"), draken::menu::LETTERS);
+    assert_eq!(ink(&sheet, "Copy"), draken::menu::GREY);
     let [left, top, ..] = sheet.place;
-    // Below the colours, in the middle of the first line.
-    table.click([left + 40.0, top + 42.0 + 17.0]);
+    // In the middle of the fifth line, below the first thin line.
+    table.click([left + 40.0, top + 5.0 + 4.0 * 30.0 + 12.0 + 15.0]);
     table.settle();
     assert_eq!(table.world.calls("write_clipboard"), 1);
     assert_eq!(open_menu(&table), sheet, "it stays open as it was");
@@ -474,9 +509,9 @@ fn a_split_without_a_choice_has_the_theme_of_the_one_it_comes_from() {
         }),
         ("return", |table| {
             table.right_click(PARTS[1]);
-            // Copy is faint, so the third line is Split down.
-            for _ in 0..3 {
-                table.press(Key::Down, "", Mods::NONE);
+            // The second line is Split. Its list opens with its first line that is not grey, which is Up here.
+            for key in [Key::Down, Key::Down, Key::Right, Key::Down] {
+                table.press(key, "", Mods::NONE);
             }
             table.press(Key::Return, "\r", Mods::NONE);
         }),
@@ -513,13 +548,13 @@ fn it_opens_on_the_bar_and_on_the_monsters_as_everywhere() {
         table.cmd('1');
         table.right_click(at);
         assert_eq!(table.desk.current(), Some(2), "{at:?}");
-        // Below the bar, that stays in sight.
-        assert_eq!(open_menu(&table).place[1], 28.0);
+        // Whole inside the window, which is too low for the menu to stand below the bar.
+        assert_eq!(open_menu(&table).place[1], 12.0);
         table.press(Key::Escape, "", Mods::NONE);
     }
-    let monster = [824.0 + 12.0 + 20.0, 40.0 + 30.0];
-    table.right_click(monster);
-    assert_eq!(open_menu(&table).place[0], monster[0], "at the mouse");
+    let inside = [824.0 + 12.0 + 20.0, 40.0 + 30.0];
+    table.right_click(inside);
+    assert_eq!(open_menu(&table).place[0], inside[0], "at the mouse");
     let has_moved = |order: &Order| *order == Order::Drag;
     assert!(!table.orders.iter().any(has_moved));
 }
@@ -573,22 +608,36 @@ fn a_menu_closes_with_its_part_and_reaches_no_other() {
 fn a_direction_that_is_taken_is_faint_and_does_nothing() {
     let mut table = three("");
     table.right_click(PARTS[1]);
+    let split = Act::Side(Side::Split);
+    table.point(place_of(&open_menu(&table), &split));
     let sheet = open_menu(&table);
-    for (text, toward) in [("Split left", Toward::Left), ("Split right", Toward::Right)] {
+    for (text, toward) in [("Left", Toward::Left), ("Right", Toward::Right)] {
         assert!(
             !has(&sheet, &Act::Command(Command::Split(toward))),
             "{text}"
         );
-        assert_ne!(ink(&sheet, text), ink(&sheet, "Split up"), "{text}");
+        assert_ne!(ink(&sheet, text), ink(&sheet, "Up"), "{text}");
     }
     assert!(has(&sheet, &Act::Command(Command::NewVirtual)));
+    // A click on a grey one does nothing, and the menu stays as it is.
+    let grey = sheet
+        .pieces
+        .iter()
+        .rev()
+        .find(|one| one.act == Some(Act::Nothing));
+    let [left, top, wide, high] = grey.unwrap().place;
+    table.click([left + wide / 2.0, top + high / 2.0]);
+    table.settle();
+    assert_eq!(table.seen(), [1, 2, 3]);
+    assert_eq!(open_menu(&table).also, sheet.also);
     table.right_click(PARTS[0]);
+    table.point(place_of(&open_menu(&table), &split));
     let sheet = open_menu(&table);
     assert!(
         !has(&sheet, &Act::Command(Command::NewVirtual)),
         "the main one"
     );
-    assert_eq!(ink(&sheet, "New virtual split"), ink(&sheet, "Copy"));
+    assert_eq!(ink(&sheet, "Virtual"), ink(&sheet, "Copy"));
 }
 
 #[test]

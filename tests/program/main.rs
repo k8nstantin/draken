@@ -2,15 +2,17 @@
 
 #[cfg(test)]
 mod run {
-    use std::fs;
+    use std::fs::{self, File};
     use std::io::Write;
     use std::path::PathBuf;
     use std::process::{Command, Output, Stdio};
     use std::sync::Arc;
+    use std::time::{Duration, SystemTime};
 
     use draken::config::{Config, Places};
     use draken::engine;
     use draken::error::Error;
+    use draken::history::{Day, Prune, Pruned};
     use draken::mac::Mac;
     use draken::outside::Outside;
 
@@ -124,6 +126,59 @@ mod run {
         assert_eq!(home.draken(&["--nonsense"]).status.code(), Some(1));
         let help = String::from_utf8(home.draken(&["--help"]).stdout).unwrap();
         assert!(help.contains("agent-hooks") && home.is_empty());
+    }
+
+    #[test]
+    fn the_saved_text_is_read_and_pruned_under_the_home_and_what_is_gone_is_not_opened() {
+        let home = Home::new("saved");
+        let mac = Mac::new(Places::under(home.0.clone()), engine::start);
+        assert_eq!(mac.read_saved("~/draken").unwrap(), None);
+        let none = Prune {
+            folder: "~/draken".to_owned(),
+            older_than: Duration::from_secs(86_400),
+            running: Vec::new(),
+        };
+        assert_eq!(mac.prune_saved(&none).unwrap(), Pruned::default());
+        assert!(home.is_empty(), "looking makes no folder");
+        let day = home.0.join("draken/2020-01-02");
+        fs::create_dir_all(&day).unwrap();
+        let old = day.join("019b5120-7c3e-7a41-9d52-3f8e6b1c0a77_shop.txt");
+        let young = day.join("019b5164-e0b8-7f06-8c19-a4d27e905b3c.txt");
+        fs::write(&old, "old text\n").unwrap();
+        fs::write(&young, "young\n").unwrap();
+        // A date of 1971: older than any time, whatever the clock of the Mac says.
+        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(365 * 86_400);
+        let file = File::options().write(true).open(&old).unwrap();
+        file.set_modified(long_ago).unwrap();
+        let held = Day {
+            name: "2020-01-02".to_owned(),
+            files: 2,
+            bytes: 15,
+        };
+        assert_eq!(mac.read_saved("~/draken").unwrap(), Some(vec![held]));
+        let pruned = mac.prune_saved(&none).unwrap();
+        assert_eq!((pruned.deleted, pruned.young, pruned.seen()), (1, 1, 2));
+        assert!(!old.exists() && young.exists());
+        // A folder that is gone, and a name that is no day, are refused before the Finder is asked.
+        for (folder, day) in [
+            ("~/draken", Some("2020-01-03")),
+            ("~/draken", Some("../..")),
+            ("~/draken", Some("2020-01-02/..")),
+            ("~/nowhere", None),
+        ] {
+            let opened = mac.open_folder(folder, day);
+            assert!(
+                matches!(
+                    opened,
+                    Err(Error::File {
+                        doing: "opening",
+                        ..
+                    })
+                ),
+                "{folder} {day:?}"
+            );
+        }
+        fs::remove_dir_all(home.0.join("draken")).unwrap();
     }
 
     #[test]

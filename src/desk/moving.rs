@@ -5,16 +5,22 @@ use std::time::Instant;
 
 use tracing::info;
 
+use super::far::Far;
 use super::standing::Kept;
 use super::{Desk, Order};
 use crate::cluster::Reach;
+use crate::commands::Command;
 use crate::frame::Frame;
+use crate::lanes::Ticket;
 use crate::layout::{holds, places};
 use crate::list::{Numbers, order};
 use crate::pace::Seen;
 use crate::stack::Number;
 use crate::terminal::{Life, Terminal};
-use crate::turn::{Shows, Through};
+use crate::turn::{Drum, Shows, Through};
+
+/// What is said of what cannot be done while a window fills the screen. constant: the words of the notice.
+pub const FILLING: &str = "Leave the full screen first";
 
 /// The other windows, to look at what they have.
 pub type Others<'a> = &'a [&'a Desk];
@@ -54,8 +60,14 @@ pub(super) struct Among {
     pub(super) began: Began,
     /// The main terminals that were in front here, the last one first.
     before: Vec<Number>,
-    /// The main terminals of the other windows.
-    elsewhere: Vec<Number>,
+    /// The main terminals of the other windows, and what is known of each.
+    pub(super) elsewhere: Vec<Far>,
+    /// The shells whose text is saved for a line that another window ordered.
+    pub(super) for_other: Vec<Ticket>,
+    /// What was said of such a line, for the window that ordered it.
+    pub(super) word: Option<String>,
+    /// A split that was ordered for a main terminal before its window had opened.
+    pub(super) split_due: Option<(Number, Command)>,
     /// Those of this window that stand in the pictures of another one, and whether that waits for something new.
     lent: (Vec<Number>, bool),
     /// Whether one of those has changed.
@@ -89,8 +101,8 @@ pub enum Comes {
 impl Desk {
     /// Every main terminal of Draken in the order in which this window turns through them.
     pub(super) fn all_in_order(&self) -> Vec<Number> {
-        let own = self.clusters.keys().chain(&self.among.elsewhere);
-        let all: Vec<Number> = own.copied().collect();
+        let far = self.among.elsewhere.iter().map(|far| far.root);
+        let all: Vec<Number> = self.clusters.keys().copied().chain(far).collect();
         order(self.stack.front(), &self.among.before, &all)
     }
 
@@ -125,22 +137,9 @@ impl Desk {
         self.stack.order().iter().take_while(was_here).count()
     }
 
-    /// Whether no other window has a terminal.
-    pub(super) const fn is_alone(&self) -> bool {
-        self.among.elsewhere.is_empty()
-    }
-
     /// Something in the pictures of the drum has changed in another window.
     pub const fn has_news(&mut self) {
         self.over.changed = true;
-    }
-
-    /// Notes which main terminals the other windows have.
-    pub fn know_of(&mut self, elsewhere: Vec<Number>) {
-        if self.among.elsewhere != elsewhere {
-            self.among.elsewhere = elsewhere;
-            self.pacing.changed = true;
-        }
     }
 
     /// Notes the rooms of all screens, in points.
@@ -310,7 +309,7 @@ impl Desk {
     /// Hides the terminal in front with all its splits; everything in them runs on.
     pub(super) fn put_away(&mut self, now: Instant) {
         if self.pointer.filling {
-            self.say("Leave the full screen first", now);
+            self.say(FILLING, now);
             return;
         }
         self.note_where_it_stood();
@@ -358,6 +357,10 @@ impl Desk {
                 self.among.away = Away::Called;
                 self.call_drum(now);
             }
+            // Another window displays something: this one is of no use any more, and what it keeps goes there.
+            Away::Called if self.over.drum.is_none() && self.any_displayed() => {
+                self.orders.push(Order::PutAway);
+            }
             Away::Called if self.over.drum.is_none() => {
                 info!(
                     "the called drum was left with none taken: Draken goes out of sight until it is called"
@@ -394,8 +397,12 @@ impl Desk {
         self.front_changed();
     }
 
-    /// A new terminal while all are hidden: it is shown, where the last one stood.
+    /// A new terminal from the drum, also while all are hidden: it is shown, where the last one stood, and the drum
+    /// closes. With no number left Draken says so, and the drum stays.
     pub(super) fn open_after_away(&mut self, now: Instant) {
+        if self.free_number(now).is_none() {
+            return;
+        }
         self.close_drum(now);
         self.among.away = Away::No;
         self.open_terminal(now);
@@ -403,26 +410,47 @@ impl Desk {
 
     /// Takes a main terminal, wherever it is. One of another window is fetched.
     pub(super) fn take_root(&mut self, root: Number) {
-        if self.is_away() {
+        if self.is_away() && self.has(root) {
             self.come_back(root);
         } else if let Some(kept) = self.clusters.get(&root) {
             if let Some(number) = kept.cluster.selected() {
                 self.select(number);
             }
-        } else if self.among.elsewhere.contains(&root) {
+        } else if self.far_one(root).is_some() {
             self.orders.push(Order::Fetch(root));
         }
     }
 
-    /// Displays the one in the middle of the drum in a window of its own.
-    pub(super) fn take_beside(&mut self, now: Instant) {
-        let chosen = self.drum().and_then(|drum| {
-            let is_root = drum.through() == Through::Terminals;
-            drum.chosen().and_then(Shows::number).filter(|_| is_root)
-        });
-        let Some(root) = chosen else { return };
+    /// Cmd N on a drum: the terminal in the middle is displayed in a window of its own. With the front or an outline
+    /// in the middle there is none, and a new one comes.
+    pub(super) fn new_window_on_drum(&mut self, now: Instant) {
+        match self.drum().and_then(|drum| drum.chosen()) {
+            Some(Shows::Terminal(root)) => self.show_beside(root, now),
+            Some(Shows::Front | Shows::Empty(_)) => self.new_window_for_none(now),
+            None => {}
+        }
+    }
+
+    /// A new window where the drum shows no terminal: with a new terminal while one is displayed, and as a new tab
+    /// does it while none is.
+    pub(super) fn new_window_for_none(&mut self, now: Instant) {
+        if self.any_displayed() {
+            self.close_drum(now);
+            self.orders.push(Order::NewWindow);
+        } else {
+            self.open_after_away(now);
+        }
+    }
+
+    /// Displays a main terminal that the drum shows in a window of its own, and closes the drum. A split that the
+    /// drum of a place shows stays where it is.
+    pub(super) fn show_beside(&mut self, root: Number, now: Instant) {
+        let through = self.drum().map(Drum::through);
+        if through != Some(Through::Terminals) {
+            return;
+        }
         self.close_drum(now);
-        if self.is_away() {
+        if self.is_away() && self.has(root) {
             self.come_back(root);
         } else {
             self.orders.push(Order::Beside(root));

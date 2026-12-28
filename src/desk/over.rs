@@ -8,23 +8,30 @@ use tracing::warn;
 use super::turning::Open;
 use super::{Desk, Others};
 use crate::compose::{Dot, Map, Scene, compose_over};
+use crate::config::{Config, DRUM_OPACITY};
 use crate::frame::{Canvas, Frame};
 use crate::layout::Layout;
+use crate::look::Level;
 use crate::mouse::Button;
 use crate::pace::{Motion, Seen, State, wait};
 use crate::rain::Clock;
 use crate::stock::Stock;
-use crate::turn::Zoom;
 
 /// How far the map stays from the corner of the screen, in points. constant: the look of the map.
 const FROM_CORNER: f32 = 14.0;
+/// Two darknesses of the drum that are no further apart are the same. constant: half of the last digit that is
+/// remembered.
+const NEAR: f32 = 0.000_5;
 
 /// The window over the screen, and what stands in it.
 pub(super) struct Over {
     /// The drum, while it is open.
     pub(super) drum: Option<Open>,
-    /// How large the called drum is: it is the drum of no cluster, and keeps its size for itself while Draken runs.
-    pub(super) zoom: Zoom,
+    /// How often the drums turned that were open here and are closed. The phrase of the front goes on from there.
+    turned: u32,
+    /// How solid the dark behind the drum is, on its way from one value to the next. The keys of the transparency move
+    /// it while a drum is open, and its goal is remembered for every window.
+    pub(super) level: Level,
     /// Since when the wheel turns without being heard, after the drum closed.
     pub(super) spent: Option<Instant>,
     /// Something changed that its last frame does not show.
@@ -46,11 +53,12 @@ pub(super) struct Over {
 }
 
 impl Over {
-    /// None, with room for so many letters.
-    pub(super) fn new(most: usize) -> Self {
+    /// None, with room for so many letters, and a drum that is so solid when it comes.
+    pub(super) fn new(most: usize, solid: f32) -> Self {
         Self {
             drum: None,
-            zoom: Zoom::default(),
+            turned: 0,
+            level: Level::at(solid, DRUM_OPACITY),
             spent: None,
             changed: false,
             ordered: None,
@@ -63,6 +71,45 @@ impl Over {
             failures: 0,
             under_way: false,
         }
+    }
+
+    /// Puts a drum here. One that is open goes first, and its turns are kept.
+    pub(super) fn open(&mut self, open: Open) {
+        self.shut();
+        self.drum = Some(open);
+    }
+
+    /// Takes the drum away and keeps how often it turned. Answers whether one was open.
+    pub(super) fn shut(&mut self) -> bool {
+        let Some(open) = self.drum.take() else {
+            return false;
+        };
+        self.turned = self.turned.wrapping_add(open.drum.times_turned());
+        true
+    }
+
+    /// How often the drum has turned in this window since Draken started, the open one counted.
+    pub(super) fn times_turned(&self) -> u32 {
+        let open = self.drum.as_ref();
+        let open = open.map_or(0, |open| open.drum.times_turned());
+        self.turned.wrapping_add(open)
+    }
+}
+
+impl Over {
+    /// The settings were read at the start: the drum rests at their darkness.
+    pub(super) fn begin(&mut self, config: &Config) {
+        self.level = Level::at(config.drum_opacity, DRUM_OPACITY);
+    }
+
+    /// The drum goes to the darkness of the settings, when a key here or another window gave another one.
+    pub(super) fn follow(&mut self, config: &Config, now: Instant) {
+        let apart = (self.level.target() - config.drum_opacity).abs();
+        if apart > NEAR {
+            self.level
+                .go(config.drum_opacity, now, config.glass_fade_ms);
+        }
+        self.changed = true;
     }
 }
 
@@ -124,7 +171,7 @@ impl Desk {
         self.over.changed |= self.pacing.changed && is_open;
         self.over.changed |= self.over.map != map;
         self.over.map = map;
-        let arrived = self.over.under_way && !self.drum().is_some_and(|drum| drum.moves(now));
+        let arrived = self.over.under_way && !self.drum_moves(now);
         self.over.changed |= arrived;
     }
 
@@ -161,7 +208,17 @@ impl Desk {
     /// A button of the mouse went down in the window over the screen, at a place in pixels.
     pub fn over_pressed(&mut self, at: [f32; 2], button: Button, now: Instant) {
         if self.over.drum.is_some() {
-            self.press_on_drum(at, button, now);
+            // What lies over the drum takes the press first, as it does before a terminal. A right press beside the
+            // menu has closed the menu alone: on a picture it opens there again, and elsewhere the drum stays.
+            let had_menu = self.has_menu();
+            let stage = self.stage();
+            let on_picture = self
+                .drum()
+                .is_some_and(|drum| drum.at(at, &stage, now).is_some());
+            if !self.pressed_on_sheet(button, at, now) && (on_picture || !had_menu) {
+                self.press_on_drum(at, button, now);
+            }
+            self.over.changed = true;
             return;
         }
         let (Some(map), Some(size)) = (&self.over.map, self.over.size) else {
@@ -181,12 +238,12 @@ impl Desk {
         self.over.size?;
         self.over.canvas.as_ref()?;
         let motion = match self.drum() {
-            Some(drum) if drum.moves(now) => Motion::Quick,
+            Some(_) if self.drum_moves(now) => Motion::Quick,
             Some(_) if self.config.monster_moves => Motion::Slow,
             Some(_) | None => Motion::Still,
         };
         let state = State {
-            seen: self.seen,
+            seen: self.seen.with_drum(self.over.drum.is_some()),
             failures: self.over.failures,
             changed: self.over.changed,
             motion,
@@ -211,7 +268,7 @@ impl Desk {
         };
         self.over.last = Some(now);
         self.over.changed = false;
-        self.over.under_way = self.drum().is_some_and(|drum| drum.moves(now));
+        self.over.under_way = self.drum_moves(now);
         for number in self.pictured(others, now) {
             if let Some(terminal) = self.terminals.get_mut(&number) {
                 terminal.refresh(now, &self.config);
@@ -233,6 +290,12 @@ impl Desk {
         let mut stock = std::mem::replace(&mut self.over.stock, Stock::new(0));
         let mut frame = std::mem::take(&mut self.over.frame);
         let turned = self.turned_drum(others, now);
+        // While a drum is open the menu, the question and the panel stand on its window.
+        let sheets = if self.over.drum.is_some() {
+            self.sheets()
+        } else {
+            Vec::new()
+        };
         let scene = Scene {
             config: &self.config,
             layout: self.layout_over(size),
@@ -249,9 +312,10 @@ impl Desk {
             glitch: (0.0, 0),
             in_front: true,
             notice: None,
-            sheets: &[],
+            sheets: &sheets,
             near: None,
             calling: None,
+            empties: Vec::new(),
         };
         let shows = (&turned, self.over.map.as_ref());
         stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));

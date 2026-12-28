@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use super::Composer;
-use crate::config::Kind;
 use crate::frame::Paint;
 use crate::front::{Ink, Line, Says, cells, lay};
 use crate::monster::{Pose, Spot, draw};
@@ -27,7 +26,6 @@ impl Composer<'_> {
         let laid = lay(says, [wide, high], own.cell[0] / own.cell[1].max(1.0));
         let (at, pixel) = laid.octopus;
         let pose = Pose {
-            kind: Kind::Squid,
             mood: if says.flies {
                 Mood::Working
             } else {
@@ -39,8 +37,6 @@ impl Composer<'_> {
             } else {
                 Duration::ZERO
             },
-            since_key: Duration::MAX,
-            before: None,
         };
         let spot = Spot {
             at: [left + at[0], top + at[1]],

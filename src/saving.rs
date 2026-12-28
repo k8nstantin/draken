@@ -8,14 +8,12 @@ use std::process::Command;
 
 use crate::config::DATE;
 use crate::error::Error;
+use crate::history::{ENDING, GAP};
 use crate::outside::SaveOrder;
 
 /// The most bytes of a folder's name in the name of a file. constant: with the uuid, a number and the
 /// ending it fits the 255 bytes of any Mac disk.
 const NAME: usize = 200;
-/// What stands between the parts of a file's name, and for each white space of a folder's name. constant: a name with a
-/// space in it is several words to a shell.
-const GAP: char = '_';
 /// How many files of one session and one folder are told apart by a number. constant: no hand saves as often in a day.
 const SAME: usize = 1_000;
 
@@ -94,9 +92,9 @@ fn title(order: &SaveOrder) -> String {
 fn claim(day: &Path, title: &str) -> io::Result<PathBuf> {
     for number in 1..=SAME {
         let name = if number == 1 {
-            format!("{title}.txt")
+            format!("{title}{ENDING}")
         } else {
-            format!("{title}{GAP}{number}.txt")
+            format!("{title}{GAP}{number}{ENDING}")
         };
         let place = day.join(name);
         match new_file(&place) {

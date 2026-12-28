@@ -26,7 +26,7 @@ impl Desk {
         let through = drum.through();
         let cards = drum.cards(&self.stage(), now).into_iter();
         let shown = cards.flat_map(|card| match (through, card.shows) {
-            (Through::Terminals | Through::Place(_), Shows::Front) => Vec::new(),
+            (Through::Terminals | Through::Place(_), Shows::Front | Shows::Empty(_)) => Vec::new(),
             (Through::Terminals, Shows::Terminal(root)) => self
                 .owner_of(root, others)
                 .map_or_else(Vec::new, |desk| desk.seen_of(root)),
@@ -60,6 +60,7 @@ impl Desk {
         Turned {
             shots: self.shots(others, now),
             come: self.drum().map_or(1.0, |drum| drum.come(now)),
+            solid: self.over.level.now(now, self.config.glass_fade_ms),
             arrows: self.arrows(now),
             said: self.notice().filter(|_| is_called),
         }
@@ -78,6 +79,7 @@ impl Desk {
                 (Through::Terminals | Through::Place(_), Shows::Front) => {
                     Side::Front(self.says(others, drum.flies(now)))
                 }
+                (Through::Terminals | Through::Place(_), Shows::Empty(_)) => Side::Empty,
                 (Through::Terminals, Shows::Terminal(root)) => Side::Terminal(
                     self.owner_of(root, others)
                         .and_then(|desk| desk.picture_of(root, now))?,
@@ -102,10 +104,17 @@ impl Desk {
         shots
     }
 
-    /// What the front says now: the phrase of the day, and the report of the whole list.
+    /// The phrase of the front now: that of the day when Draken starts, and the next one with every turn of the drum
+    /// in this window.
+    #[must_use]
+    pub fn phrase(&self) -> &'static str {
+        phrase(self.ways.outside.day(), self.over.times_turned())
+    }
+
+    /// What the front says now: its phrase, and the report of the whole list.
     fn says(&self, others: Others<'_>, flies: bool) -> Says {
         Says {
-            phrase: phrase(self.ways.outside.day()),
+            phrase: self.phrase(),
             report: report(self.counts(others)),
             flies,
         }
@@ -145,7 +154,7 @@ impl Desk {
             self.small_view(place.number()?, [left, top, wide, high], now)
         };
         let splits = cluster.count().saturating_sub(1);
-        let hidden = cluster.count().saturating_sub(cluster.places().len());
+        let hidden = cluster.count().saturating_sub(cluster.seen());
         let says = match (splits, hidden) {
             (0, _) => "no splits".to_owned(),
             (1, 0) => "1 split".to_owned(),

@@ -36,39 +36,17 @@ const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.
 const kana=n=>KANA[Math.floor(hash(n)*KANA.length)];
 const mix=(a,b,t)=>a+(b-a)*t,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const lighter=(h,t)=>`rgb(${rgb(h).map(v=>Math.round(mix(v,255,t)))})`;
-// Each body is the left half of 18 x 14 pixels, mirrored. x hole, + light, - dark. eyes: column, row, width, height. mouth: column, row, width
+// The body of the octopus is the left half of 18 x 14 pixels, mirrored. eyes: column, row, width, height.
 const HOLE='#02140a',tone=(h,t)=>{const c=h[0]==='#'?rgb(h):h.match(/\d+/g).map(Number);return`rgb(${c.map(v=>Math.round(mix(v,t>0?255:0,Math.abs(t))))})`};
-const MONS=[
-{name:'Dragon',fire:1,look:'slit',eyes:[[3,5,4,2],[11,5,4,2]],mouth:[5,10,8],half:['#........','##.....#.','.##...###','..#######','..#######','.########','#########','.########','..#######','...####x#','...######','....#####','.....####','......###']},
-{name:'Skull',look:'hollow',eyes:[[2,4,5,4],[11,4,5,4]],half:['...######','..#######','.########','#########','#########','#########','#########','#########','.#######x','..######x','...######','...#x#x#x','...#x#x#x','....#x#x#'],move:(a,b,q,busy)=>[0,b>10&&busy?Math.abs(Math.sin(q/110))*2:0]},
-{name:'Shades',look:'shades',eyes:[[3,5,5,2],[10,5,5,2]],mouth:[7,9,4],half:['....-----','...------','..-------','..--+++++','..-++++++','..xxxxxxx','..+xxxxxx','..+++++++','...++++++','...++++++','....+++++','..###--xx','.####--#x','#####--#x']},
-{name:'Squid',look:'glow',eyes:[[3,4,2,2],[6,2,2,2],[6,5,2,2],[10,2,2,2],[10,5,2,2],[13,4,2,2]],half:['.....####','...######','..#######','.########','.########','.########','..#######','...######','.#.#.##.#','#..#.#..#','#.#..#.#.','.#.#..#.#','.#..#.#..','..#..#..#'],move:(a,b,q,busy)=>[b>7?Math.round(Math.sin(q/(busy?80:320)+b*.8+a)):0,0]},
-{name:'Fang',look:'ball',eyes:[[6,5,2,2],[10,5,2,2]],mouth:[6,8,6],half:['.........','#.....#..','##....##.','###...###','####.####','#########','#########','#########','.########','..#.#####','.....####','......###','.......##','.........'],move:(a,b,q,busy)=>{const d=a<5?5-a:a>12?a-12:0;return[0,Math.round(Math.sin(q/(busy?65:260))*d*.55)]}},
-{name:'Slime',look:'ball',eyes:[[4,4,4,4],[11,5,3,3]],mouth:[5,9,8],half:['.........','.....####','...######','..#######','.########','.########','#########','#########','#########','#########','#########','#########','##.###.##','#...#...#'],move:(a,b,q,busy)=>[Math.sin(q/(busy?90:420)+b*.45)*.45,Math.sin(q/(busy?90:420))*.6*(14-b)/14]}];
-for(const M of MONS){const r=M.half.map(h=>h+[...h].reverse().join('')),at=(a,b)=>r[b]?.[a]??'.';M.dots=[];r.forEach((s,b)=>[...s].forEach((k,a)=>{if(k!=='.')M.dots.push([a,b,k,at(a,b-1)==='.',at(a,b+1)==='.'||(b>1&&at(a+1,b)==='.'&&a>9)])}))}
-function monster(c,k,x,y,p,mood,t,ink,key){
- const M=MONS[k],q=calm.matches?0:t,busy=mood==='working',sad=mood==='failed',alpha=c.globalAlpha;let ox=0,oy=0;
+const MON={eyes:[[3,4,2,2],[6,2,2,2],[6,5,2,2],[10,2,2,2],[10,5,2,2],[13,4,2,2]],half:['.....####','...######','..#######','.########','.########','.########','..#######','...######','.#.#.##.#','#..#.#..#','#.#..#.#.','.#.#..#.#','.#..#.#..','..#..#..#'],move:(a,b,q,busy)=>b>7?Math.round(Math.sin(q/(busy?80:320)+b*.8+a)):0};
+{const r=MON.half.map(h=>h+[...h].reverse().join('')),at=(a,b)=>r[b]?.[a]??'.';MON.dots=[];r.forEach((s,b)=>[...s].forEach((k,a)=>{if(k!=='.')MON.dots.push([a,b,at(a,b-1)==='.',at(a,b+1)==='.'||(b>1&&at(a+1,b)==='.'&&a>9)])}))}
+function monster(c,x,y,p,mood,t,ink){
+ const q=calm.matches?0:t,busy=mood==='working',sad=mood==='failed',alpha=c.globalAlpha;let ox=0,oy=0;
  if(mood==='done')oy=-Math.abs(Math.sin(q/120))*2.6;if(mood==='needs you')oy=-Math.max(0,Math.sin(q/170))*1.8;if(mood==='asleep')oy=Math.sin(q/700)*.4;if(sad){ox=Math.sin(q/26)*.6;ink='#ff4a3d'}
  const hi=tone(ink,.5),lo=tone(ink,-.42),dot=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+(a+ox)*p,y+(b+oy)*p,w*p+.35,h*p+.35)};
- for(const[a,b,s,top,low]of M.dots){const[u,v]=M.move?M.move(a,b,q,busy):[0,0];dot(a+u,b+v,1,1,s==='x'?HOLE:s==='+'?hi:s==='-'?lo:top?hi:low?lo:ink)}
- const shut=mood==='asleep'||(mood==='ready'&&q%3600<130),side=mood==='typing'||busy?1:(Math.sin(q/900)+1)/2;
- M.eyes.forEach(([a,b,w,h],n)=>{
-  if(M.look==='shades'){if(sad)dot(a+1.5,b+.4,2,1.2,'#ff2a1a');else if(mood==='needs you')dot(a+1,b+.3,3,1.3,'#fff');else if(!shut){const g=q/(busy?260:1100)%2.4;if(g<1)dot(a+g*(w-1),b+.2,.9,1.6,hi)}return}
-  if(M.look==='glow'){dot(a-.3,b-.3,w+.6,h+.6,HOLE);c.globalAlpha=alpha*(shut?.2:.65+.35*Math.sin(q/(busy?70:260)+n*1.3));dot(a,b,w,h,sad?'#fff':'#ff5146');c.globalAlpha=alpha;return}
-  if(shut)return dot(a,b+Math.floor(h/2),w,.9,HOLE);
-  if(mood==='done'){dot(a,b+1,.9,1,HOLE);dot(a+.8,b+.3,w-1.6,.9,HOLE);return dot(a+w-.9,b+1,.9,1,HOLE)}
-  if(M.look==='slit'){dot(a,b,w,h,'#ffe45c');dot(a+.6+side*(w-2.2),b,1,h,HOLE)}
-  else if(M.look==='hollow'){dot(a,b,w,h,HOLE);const z=mood==='needs you'?2.6:1.7;dot(a+.5+side*(w-1-z),b+(h-z)/2,z,z,sad?'#fff':hi)}
-  else{dot(a,b,w,h,'#fff');const z=w>2?1.7:1.1;dot(a+side*(w-z),b+h-z-(mood==='ready'?.2:0),z,z,HOLE)}
-  if(sad)dot(n?a:a-.3,b-.2,w+.3,.9,lo)});
- if(M.mouth){const[a,b,w]=M.mouth,teeth=(d)=>{for(let i=0;i<w;i+=2)dot(a+i+.2,b,1,d,'#fff')};
-  if(busy){const o=.7+Math.abs(Math.sin(q/110))*2.4;dot(a,b,w,o,HOLE);if(M.look!=='shades')teeth(Math.min(1,o*.5))}
-  else if(mood==='needs you')dot(a+w/2-1.2,b-.2,2.4,2.2,HOLE);
-  else if(mood==='typing')dot(a,b,w,t-key<110?1.7:.7,HOLE);
-  else if(mood==='done'){dot(a,b,w,1.3,HOLE);dot(a-.8,b-.7,1,1,HOLE);dot(a+w-.2,b-.7,1,1,HOLE);if(M.look!=='shades')teeth(.6)}
-  else if(sad)for(let i=0;i<w;i++)dot(a+i,b+(i%2?.7:0),1,.8,HOLE);
-  else if(mood==='asleep')dot(a+w/2-.7,b,1.4,.9,HOLE);
-  else{dot(a,b,w,.8,HOLE);if(M.look!=='shades'){dot(a+.4,b,1,1.7,'#fff');dot(a+w-1.4,b,1,1.7,'#fff')}}}
+ for(const[a,b,top,low]of MON.dots)dot(a+MON.move(a,b,q,busy),b,1,1,top?hi:low?lo:ink);
+ const shut=mood==='asleep'||(mood==='ready'&&q%3600<130);
+ MON.eyes.forEach(([a,b,w,h],n)=>{dot(a-.3,b-.3,w+.6,h+.6,HOLE);c.globalAlpha=alpha*(shut?.2:.65+.35*Math.sin(q/(busy?70:260)+n*1.3));dot(a,b,w,h,sad?'#fff':'#ff5146');c.globalAlpha=alpha});
  if(mood==='needs you'){dot(19,-3.5-oy,1.9,5.2,hi);dot(19,2.7-oy,1.9,1.9,hi)}
  if(mood==='asleep'){c.fillStyle=ink;c.font=`${p*4.5}px ui-monospace,monospace`;const f=q/900%1;c.globalAlpha=alpha*(1-f);c.fillText('z',x+18*p+f*p*3,y-f*p*5);c.globalAlpha=alpha}
 }
@@ -117,7 +95,7 @@ function frame(now){const t=calm.matches?5400:now+4000;if(mood==='typing'&&t-key
   const c=cv.getContext('2d');c.setTransform(z,0,0,z,0,0);c.clearRect(0,0,r.width,r.height);
   const S=real?17:r.width/14.6,ch=S*1.32,q=ch/14,p=ch*2/14;c.font=`${S}px Menlo,monospace`;c.textBaseline='top';const cw=c.measureText('M').width,y=(r.height+ch*2)/2-ch,x=4;
   c.shadowColor=ink;c.shadowBlur=S*.28;c.fillStyle=ink;c.globalAlpha=.8;c.fillText('~',x,y);c.globalAlpha=1;
-  c.shadowColor=mood==='failed'?RED:ink;monster(c,0,x+2*cw,y-ch*.95,p,mood,t,ink,key);
+  c.shadowColor=mood==='failed'?RED:ink;monster(c,x+2*cw,y-ch*.95,p,mood,t,ink);
   const sx=x+8*cw,col=mood==='failed'?RED:ink;c.save();c.translate(sx,y);c.shadowColor=col;
   s[2]((a,b,w,h,k)=>{c.fillStyle=k;c.fillRect(a*q,b*q,w*q+.25,h*q+.25)},t,mood,col,t-key,c,q);c.restore();
   const n=mood==='typing'?Math.floor(t/170)%(TEXT.length+6):0,tx=TEXT.slice(0,n);c.font=`${S}px Menlo,monospace`;c.textBaseline='top';c.shadowColor=ink;c.fillStyle=ink;c.fillText(tx,sx+4*cw,y);c.fillRect(sx+(4+tx.length)*cw,y-1,cw,ch*.9);c.shadowBlur=0});

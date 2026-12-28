@@ -6,7 +6,7 @@ use std::time::Instant;
 use tracing::info;
 
 use crate::config::{NAME, NewLook};
-use crate::desk::{Cargo, Comes, Desk, Order, Showing, Stood, Ways};
+use crate::desk::{Comes, Desk, Far, Order, Showing, Stood, Ways};
 use crate::layout::Layout;
 use crate::look::Theme;
 use crate::pace::{Seen, sooner};
@@ -25,9 +25,9 @@ pub fn title(number: WindowNumber) -> String {
     }
 }
 
-struct Window {
-    number: WindowNumber,
-    desk: Desk,
+pub(crate) struct Window {
+    pub(crate) number: WindowNumber,
+    pub(crate) desk: Desk,
     /// Where its left top is on the screens of the Mac, in points.
     place: [f32; 2],
 }
@@ -35,12 +35,14 @@ struct Window {
 /// The windows of Draken.
 pub struct Windows {
     /// From the front to the back, in the order in which they last had the keys.
-    order: Vec<Window>,
+    pub(crate) order: Vec<Window>,
     /// The numbers in the order in which the windows opened.
     ages: Vec<WindowNumber>,
     fonts: Option<Box<dyn Fonts>>,
     /// The terminals that stand in the pictures of another window.
     lends: Vec<Number>,
+    /// The window that ordered a line of the menu for a terminal of another one: it hears what is said of it.
+    pub(crate) speaks_to: Option<WindowNumber>,
 }
 
 /// So many rounds of orders are carried out in one turn. constant: a trade takes two, and one more never hurts.
@@ -56,6 +58,7 @@ impl Windows {
             ages: vec![1],
             fonts: None,
             lends: Vec::new(),
+            speaks_to: None,
         }
     }
 
@@ -176,6 +179,7 @@ impl Windows {
             }
             self.tell_of_each_other();
         }
+        self.pass_words(now);
         left
     }
 
@@ -214,15 +218,10 @@ impl Windows {
         let first = first
             .map(|(_, number)| number)
             .or_else(|| self.ages.first().copied());
-        let all: Vec<(WindowNumber, Vec<Number>)> = self
-            .order
-            .iter()
-            .map(|one| (one.number, one.desk.roots().collect()))
-            .collect();
+        let tells = |one: &mut Window| (one.number, one.desk.far());
+        let all: Vec<(WindowNumber, Vec<Far>)> = self.order.iter_mut().map(tells).collect();
         for one in &mut self.order {
-            let others = all.iter().filter(|(number, _)| *number != one.number);
-            let elsewhere = others.flat_map(|(_, roots)| roots.iter().copied());
-            one.desk.know_of(elsewhere.collect());
+            one.desk.know_of(of_others(&all, one.number));
             one.desk.set_first(Some(one.number) == first);
         }
     }
@@ -237,7 +236,7 @@ impl Windows {
             return;
         };
         let Some(coming) = self.hand_over(from, root) else {
-            self.say(to, "It starts or closes just now: try again", now);
+            self.say(to, BUSY, now);
             return;
         };
         if is_shown {
@@ -296,7 +295,7 @@ impl Windows {
             return;
         }
         let Some(cargo) = self.hand_over(from, root) else {
-            self.say(number, "It starts or closes just now: try again", now);
+            self.say(number, BUSY, now);
             return;
         };
         let Some((new, mut desk)) = self.another(number, now) else {
@@ -305,51 +304,6 @@ impl Windows {
         };
         desk.receive_at(cargo, Comes::InFront, stood);
         self.add(new, desk, left);
-    }
-
-    /// Hides what a window shows. Another window keeps all its terminals, and this one goes; the last one stays, empty.
-    fn put_away(&mut self, number: WindowNumber, now: Instant) {
-        let other = self.order.iter().find(|one| one.number != number);
-        let Some(other) = other.map(|one| one.number) else {
-            if let Some(desk) = self.desk_mut(number) {
-                desk.go_away(now);
-            }
-            return;
-        };
-        let roots: Vec<Number> = self
-            .desk(number)
-            .map_or_else(Vec::new, |desk| desk.order().to_vec());
-        for root in roots {
-            if let Some(cargo) = self.hand_over(number, root) {
-                self.receive(other, cargo, Comes::Hidden);
-            }
-        }
-        let is_empty = self
-            .desk(number)
-            .is_some_and(|desk| desk.order().is_empty());
-        if is_empty {
-            if let Some(desk) = self.desk_mut(number) {
-                desk.quit(now);
-            }
-        } else {
-            self.say(number, "One starts or closes just now: try again", now);
-        }
-    }
-
-    fn hand_over(&mut self, number: WindowNumber, root: Number) -> Option<Cargo> {
-        self.desk_mut(number)?.hand_over(root)
-    }
-
-    fn receive(&mut self, number: WindowNumber, cargo: Cargo, comes: Comes) {
-        if let Some(desk) = self.desk_mut(number) {
-            desk.receive(cargo, comes);
-        }
-    }
-
-    fn say(&mut self, number: WindowNumber, text: &str, now: Instant) {
-        if let Some(desk) = self.desk_mut(number) {
-            desk.say(text, now);
-        }
     }
 
     /// Does what concerns more than one window; the rest is left to the app.
@@ -389,13 +343,11 @@ impl Windows {
                     left.push((window, Order::Front));
                 }
             }
-            Order::Quit if self.order.iter().any(|one| one.desk.worth_asking()) => {
-                if let Some(desk) = self.desk_mut(number) {
-                    desk.ask_about_all(now);
-                }
-            }
-            Order::Quit => self.close_all(false, now),
+            Order::Quit => self.quit(number, now),
             Order::CloseAll(save) => self.close_all(save, now),
+            Order::CloseAndStay(save) => self.close_and_stay(number, save, now),
+            Order::HideAll => self.hide_all(number, now),
+            Order::ForOne(root, line) => self.for_one(number, (root, line), now),
             Order::Exit => {
                 info!(number, "window closed");
                 self.order.retain(|one| one.number != number);
@@ -431,18 +383,14 @@ impl Windows {
             desk.say(format!("{count} windows are the most"), now);
             return None;
         }
-        let (colours, monsters) = (&config.stack_colours, &config.stack_monsters);
-        // The first window has the start theme, so the second one has the first of the lists.
+        // The first window has the start theme, so the second one has the first of the list.
         let place = number
             .checked_sub(2)
             .filter(|_| config.new_look == NewLook::Next);
-        let theme = place.and_then(|place| {
-            let colour = colours.iter().cycle().nth(place)?;
-            Some(Theme {
-                letters: *colour,
-                monster: *monsters.iter().cycle().nth(place)?,
-            })
-        });
+        let colour = |place| config.stack_colours.iter().cycle().nth(place);
+        let theme = place
+            .and_then(colour)
+            .map(|colour| Theme { letters: *colour });
         let mut desk = desk.another(theme, now);
         if let Some(fonts) = &self.fonts {
             desk.take_fonts(fonts.another(), now);
@@ -457,12 +405,6 @@ impl Windows {
         self.order.insert(0, window(number, desk));
         self.ages.push(number);
         self.tell_of_each_other();
-    }
-
-    fn close_all(&mut self, save: bool, now: Instant) {
-        for one in &mut self.order {
-            one.desk.close_all(save, now);
-        }
     }
 
     /// When the windows want their next turn, if nothing happens before.
@@ -490,4 +432,13 @@ const fn window(number: WindowNumber, desk: Desk) -> Window {
         desk,
         place: [0.0, 0.0],
     }
+}
+
+/// What is said of a terminal that cannot change its window at this moment. constant: the words of the notice.
+pub(crate) const BUSY: &str = "It starts or closes just now: try again";
+
+/// What a window is told of the terminals of the others: what every other window tells of its own.
+fn of_others<T: Clone>(all: &[(WindowNumber, Vec<T>)], own: WindowNumber) -> Vec<T> {
+    let others = all.iter().filter(|(number, _)| *number != own);
+    others.flat_map(|(_, far)| far.iter().cloned()).collect()
 }

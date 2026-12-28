@@ -82,8 +82,13 @@ fn letters(frame: &Frame) -> usize {
     frame.quads.iter().filter(is_letter).count()
 }
 
-/// The operator hides the terminal in front with its splits.
+/// The operator hides the terminal in front with its splits: Cmd Shift M with its main terminal selected. With a split
+/// selected the key makes that split alone virtual, since issue 34.
 pub fn hide(several: &mut Several) {
+    let front = several.front();
+    if let Some(root) = several.desk(front).shows_root() {
+        several.desk(front).select(root);
+    }
     several.press(Key::Char('M'), "M", Mods::CMD.with(Mods::SHIFT));
 }
 

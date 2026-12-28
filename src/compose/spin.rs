@@ -44,7 +44,7 @@ impl Composer<'_> {
             2.0 * cell_high,
         ];
         self.quads
-            .push(Quad::plain(plate, VEIL.0, 255, Paint::Always));
+            .push(Quad::plain(plate, VEIL, 255, Paint::Always));
         let ink = self.scene.config.letters;
         self.line(text, [left, top], (ink, 1.0, Paint::Notice))
     }

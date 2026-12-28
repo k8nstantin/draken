@@ -14,9 +14,11 @@ use uuid::Uuid;
 use crate::config::{EXAMPLE, FALLBACK_SHELL, IDENTIFIER, NAME, OPEN, Places};
 use crate::error::Error;
 use crate::front::day_of;
+use crate::history::{Day, Prune, Pruned, Rule, is_day};
 use crate::mood::MARK_VARIABLE;
 use crate::outside::{Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake};
 use crate::prompt::ZSH_PART;
+use crate::saved;
 use crate::saving;
 use crate::shape::OneOf;
 
@@ -137,6 +139,24 @@ fn failed(doing: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
     move |cause| Error::File { doing, path, cause }
 }
 
+/// Lets the Mac open a file or a folder with the program that it has for it; `how` is a mark for that program.
+fn open(how: Option<&str>, path: &Path) -> Result<(), Error> {
+    let refused = |cause| Error::Program {
+        program: OPEN.to_owned(),
+        cause,
+    };
+    let status = Command::new(OPEN)
+        .args(how)
+        .arg(path)
+        .status()
+        .map_err(refused)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(refused(io::Error::other(status.to_string())))
+    }
+}
+
 /// Reads a small file; `None` when there is none.
 fn read(path: &Path, most_bytes: usize) -> Result<Option<String>, Error> {
     let file = match File::open(path) {
@@ -207,20 +227,34 @@ impl Outside for Mac {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(failed("making", path)(error)),
         }
-        let refused = |cause| Error::Program {
-            program: OPEN.to_owned(),
-            cause,
+        open(Some("-t"), path)
+    }
+
+    fn read_saved(&self, folder: &str) -> Result<Option<Vec<Day>>, Error> {
+        saved::read(&self.places.folder(folder))
+    }
+
+    fn prune_saved(&self, order: &Prune) -> Result<Pruned, Error> {
+        let rule = Rule {
+            older_than: order.older_than,
+            now: SystemTime::now(),
+            running: &order.running,
         };
-        let status = Command::new(OPEN)
-            .arg("-t")
-            .arg(path)
-            .status()
-            .map_err(refused)?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(refused(io::Error::other(status.to_string())))
-        }
+        saved::prune(&self.places.folder(&order.folder), &rule)
+    }
+
+    fn open_folder(&self, folder: &str, day: Option<&str>) -> Result<(), Error> {
+        let mut path = self.places.folder(folder);
+        path.extend(day);
+        // Only the folder of a day is ever opened under it: a name of another shape could lead anywhere. And the
+        // folder is asked for first, so that one that is gone is told with its cause: the Mac's program says only
+        // that it failed.
+        let asked = match day {
+            Some(day) if !is_day(day) => Err(io::ErrorKind::InvalidInput.into()),
+            Some(_) | None => fs::metadata(&path),
+        };
+        asked.map_err(failed("opening", &path))?;
+        open(None, &path)
     }
 
     fn read_look(&self, most_bytes: usize) -> Result<Option<String>, Error> {

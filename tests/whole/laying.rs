@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use draken::compose::{Scene, View, compose};
-use draken::config::{Config, Kind};
+use draken::config::Config;
 use draken::decode::{Decode, Rules};
 use draken::frame::Frame;
 use draken::look::Print;
@@ -80,12 +80,10 @@ impl Page {
             decode: Some(&self.decode),
             letters: self.letters,
             background: Colour::BLACK,
+            palette: draken::theme::Palette::Draken,
             letters_level: 1.0,
             background_level: 0.0,
-            kind: Kind::Skull,
             mood: Mood::Ready,
-            since_key: Duration::MAX,
-            before: None,
             title: "",
         };
         let scene = Scene {
@@ -112,6 +110,7 @@ impl Page {
             sheets: &[],
             near: None,
             calling: None,
+            empties: Vec::new(),
         };
         let mut fonts = Blocks(Vec::new());
         fonts.set("", 1.2);

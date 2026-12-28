@@ -55,7 +55,7 @@ impl Composer<'_> {
             });
         let (grid, cut) = (view.room.grid, view.print.cut);
         let colours = Colours {
-            palette: scene.config.palette,
+            palette: view.palette,
             letters: view.letters,
             background: view.background,
         };

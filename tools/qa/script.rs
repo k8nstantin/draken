@@ -41,6 +41,8 @@ use crate::terminal::Life;
 mod called;
 #[path = "clusters.rs"]
 mod clusters;
+#[path = "drum_menu_look.rs"]
+mod drum_menu_look;
 #[path = "features.rs"]
 mod features;
 #[path = "one_list.rs"]
@@ -143,6 +145,15 @@ fn all_parts(qa: &mut Qa) {
         called::in_a_terminal(qa);
         return end(qa);
     }
+    // The two runs of issue 34 that have a home of their own.
+    if std::env::var("QA_ONLY").as_deref() == Ok("all_virtual") {
+        drum_menu_look::alone(qa);
+        return end(qa);
+    }
+    if std::env::var("QA_ONLY").as_deref() == Ok("remembered") {
+        drum_menu_look::remembered(qa);
+        return end(qa);
+    }
     called::start(qa);
     if let Ok(which) = std::env::var("QA_ONLY") {
         clusters::alone(qa, &which);
@@ -172,6 +183,7 @@ fn all_parts(qa: &mut Qa) {
     features::all(qa);
     one_list::all(qa);
     called::all(qa);
+    drum_menu_look::all(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);
@@ -1823,6 +1835,12 @@ impl Qa {
         assert!(self.until(COMES, is), "{what} does not come");
     }
 
+    /// A check of before that tries what Draken no longer does, on purpose: it is left out, and counted apart from
+    /// passed and failed. What ended it stands after its name.
+    fn ended(&self, name: &str, by: &str) {
+        println!("ended {name} | {by}");
+    }
+
     fn check(&mut self, name: impl Into<String>, right: bool, seen: impl Debug) {
         let name = name.into();
         if right {
@@ -1945,10 +1963,11 @@ impl Qa {
         if self.front() == w {
             return;
         }
-        self.ask(move |app, _| {
-            raise(&app.shown[&w].window);
-            in_front(app, w);
-        });
+        self.ask(move |app, _| raise(&app.shown[&w].window));
+        // A window that was covered, as every window is behind one that fills the screen, is seen again a moment after
+        // it is raised, when the Mac says so. Until then Draken cannot hold it for the one in front.
+        self.until(COMES, move |app| !app.shown[&w].covered);
+        self.ask(move |app, _| in_front(app, w));
         self.wait("a window that is brought to the front", move |app| {
             app.windows.order()[0] == w
         });

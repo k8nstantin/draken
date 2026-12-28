@@ -11,8 +11,9 @@ use crate::cluster::{At, Cluster, Place};
 use crate::commands::{Command, command};
 use crate::keys::{Key, Mods, Press};
 use crate::mouse::Button;
+use crate::settings::short;
 use crate::stack::Number;
-use crate::turn::{Drum, Hold, STEP, Shows, Stage, Through, Zoom};
+use crate::turn::{Drum, Hold, STEP, Shows, Stage, Through, Zoom, called_ring};
 
 /// The drum while it is open.
 pub(super) struct Open {
@@ -59,11 +60,10 @@ impl Desk {
         numbers.into_iter().map(Shows::Terminal).collect()
     }
 
-    /// All that the called drum goes through, as it is now: the front, and every terminal of the list after it.
+    /// All that the called drum goes through, as it is now: the front, every terminal of the list after it, and
+    /// outlines for the places that are left.
     pub(super) fn ring_with_front(&self) -> Vec<Shows> {
-        let mut ring = vec![Shows::Front];
-        ring.extend(self.ring(Through::Terminals));
-        ring
+        called_ring(&self.all_in_order())
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
@@ -96,7 +96,8 @@ impl Desk {
         drum.step(by, now);
         self.mouse_left();
         self.over.changed = true;
-        self.over.drum = Some(Open::new(drum, self.middle_of(through)));
+        let open = Open::new(drum, self.middle_of(through));
+        self.over.open(open);
     }
 
     /// Where the middle of the drum is wanted: at the place it goes through, and with terminals halfway down the screen.
@@ -153,6 +154,9 @@ impl Desk {
     pub(super) fn wheel_opens_drum(&mut self, pixels: f32, mods: Mods, now: Instant) -> bool {
         if mods != Mods::CMD {
             return false;
+        }
+        if self.bring_back(self.flat()) {
+            return true;
         }
         let at = self.pointed().and_then(|number| self.at_of(number));
         if let Some(at) = at {
@@ -212,33 +216,93 @@ impl Desk {
             self.take_chosen(now);
         } else if press.key == Key::Escape {
             self.close_drum(now);
-        } else {
-            let (through, is_called) = (open.drum.through(), open.drum.is_called());
-            match command(press) {
-                Some(Command::NewWindow) => self.take_beside(now),
-                Some(Command::NewTerminal) if self.is_away() || is_called => {
-                    self.open_after_away(now);
-                }
-                Some(_) | None => self.size_drum(through, press),
-            }
+        } else if let Some(command) = command(press) {
+            self.command_on_drum(command, now);
         }
         self.over.changed = true;
         true
     }
 
-    /// The keys that size the letters size the drum while it is open, and the cluster in front keeps it so.
-    fn size_drum(&mut self, through: Through, press: &Press) {
-        let zoom = match command(press) {
-            Some(Command::Larger) => self.zoom().larger(through),
-            Some(Command::Smaller) => self.zoom().smaller(through),
-            Some(Command::ResetLook) => Zoom::default(),
-            Some(_) | None => return,
-        };
-        self.keep_zoom(zoom);
+    /// What a command does while a drum is open, by its key or by its line of the menu: a new tab comes where the
+    /// drum is, the one in the middle gets a window of its own, the settings panel opens over the drum, and the keys
+    /// of the size and of the transparency change the drum itself.
+    pub(super) fn command_on_drum(&mut self, command: Command, now: Instant) {
+        if command == Command::NewWindow {
+            self.new_window_on_drum(now);
+        } else if command == Command::NewTerminal {
+            self.open_after_away(now);
+        } else if command == Command::Settings {
+            self.flip_panel();
+        } else if matches!(command, Command::CloseAll | Command::MakeVirtualAll) {
+            self.command(command, now);
+        } else if command == Command::MakeVirtual {
+            self.virtual_in_middle(now);
+        } else {
+            self.dress_drum(command, now);
+        }
+        self.over.changed = true;
     }
 
-    /// The left button went down at a point of the screen, in pixels: a picture there is taken, and beside them the
-    /// drum closes. What letting go of Cmd takes is not taken first: the press is where the keys go away from the window.
+    /// Cmd Shift M on a drum does what "Make virtual" does on the picture in the middle: on a terminal that one goes
+    /// out of sight, and on the front and on an outline nothing.
+    fn virtual_in_middle(&mut self, now: Instant) {
+        match self.drum().and_then(|drum| drum.chosen()) {
+            Some(Shows::Terminal(number)) => self.virtual_on_picture(number, now),
+            Some(Shows::Front | Shows::Empty(_)) | None => {}
+        }
+    }
+
+    /// How large the drum is: one size, wherever it comes and whatever it goes through.
+    pub(super) fn zoom(&self) -> Zoom {
+        Zoom::of(self.config.drum_steps)
+    }
+
+    /// While the drum is open, the keys that size the letters size the drum, and those of the transparency make the
+    /// drum itself darker or clearer. Both are remembered for every window and for the next start.
+    fn dress_drum(&mut self, command: Command, now: Instant) {
+        let old = self.zoom();
+        let zoom = if command == Command::Larger {
+            old.larger()
+        } else if command == Command::Smaller {
+            old.smaller()
+        } else if command == Command::ResetLook {
+            Zoom::default()
+        } else {
+            self.shade_drum(command, now);
+            return;
+        };
+        if zoom != old {
+            self.remember("drum_steps", i64::from(zoom.steps()), now);
+        }
+    }
+
+    /// Cmd [ makes the drum darker and Cmd ] clearer, by a step of the opacity keys; Cmd G makes it solid, and then
+    /// brings back the last value that was not.
+    fn shade_drum(&mut self, command: Command, now: Instant) {
+        let (step, fade) = (self.config.opacity_step, self.config.glass_fade_ms);
+        let level = &mut self.over.level;
+        if command == Command::FlipBackground {
+            level.flip(now, fade);
+        } else if command == Command::BackgroundDarker {
+            level.step(step, now, fade);
+        } else if command == Command::BackgroundClearer {
+            level.step(-step, now, fade);
+        } else {
+            return;
+        }
+        let solid = short(level.target());
+        self.remember("drum_opacity", solid, now);
+    }
+
+    /// Whether the drum is on its way: it turns or flies, or gets darker or clearer.
+    pub(super) fn drum_moves(&self, now: Instant) -> bool {
+        let fades = self.over.level.moves(now, self.config.glass_fade_ms);
+        self.drum().is_some_and(|drum| drum.moves(now) || fades)
+    }
+
+    /// A button went down at a point of the screen, in pixels: the left one takes a picture there, the right one opens
+    /// the menu on it, and beside the pictures the drum closes. What letting go of Cmd takes is not taken first: the
+    /// press is where the keys go away from the window.
     pub(super) fn press_on_drum(&mut self, at: [f32; 2], button: Button, now: Instant) {
         let stage = self.stage();
         let Some(open) = &self.over.drum else {
@@ -249,23 +313,33 @@ impl Desk {
             return;
         }
         let (shows, through) = (open.drum.at(at, &stage, now), open.drum.through());
-        match shows.and_then(Shows::number) {
-            Some(_) if button != Button::Left => {}
-            Some(number) => {
+        match (shows, shows.and_then(Shows::number)) {
+            (Some(shows), _) if button == Button::Right => self.open_menu_on_drum(shows, at),
+            (Some(_), _) if button != Button::Left => {}
+            (_, Some(number)) => {
                 self.close_drum(now);
                 self.take(through, number, now);
             }
-            None => self.close_drum(now),
+            (_, None) => self.close_drum(now),
         }
     }
 
     /// The operator let go of Cmd: the one in the middle is taken, in the next turn or before the next key or wheel.
     ///
-    /// The Mac says the same when the window loses the keys, and that it lost them only after it. Then the drum has
-    /// closed before the turn, and nothing is taken.
+    /// The Mac says the same when the window loses the keys, and that it lost them only after it. Then
+    /// `keys_left_drum` has taken that back before the turn, and nothing is taken.
     pub const fn let_go_of_cmd(&mut self) {
         if let Some(open) = &mut self.over.drum {
             open.let_go = open.drum.is_held();
+        }
+    }
+
+    /// Another app took the keys: the drum stays open over it. What the Mac said of Cmd with that takes nothing, and a
+    /// drum that Cmd held waits for the operator.
+    pub(super) const fn keys_left_drum(&mut self) {
+        if let Some(open) = &mut self.over.drum {
+            open.let_go = false;
+            open.drum.leave();
         }
     }
 
@@ -302,16 +376,33 @@ impl Desk {
         }
     }
 
+    /// Takes the terminal of a picture as a click on that picture does, and closes the drum. Answers whether this
+    /// window displays it then.
+    pub(super) fn take_picture(&mut self, number: Number, now: Instant) -> bool {
+        let Some(open) = &self.over.drum else {
+            return false;
+        };
+        let through = open.drum.through();
+        if open.drum.is_called() {
+            self.take_called(Shows::Terminal(number), now);
+        } else {
+            self.close_drum(now);
+            self.take(through, number, now);
+        }
+        !self.is_away() && self.root_of(number) == self.stack.front()
+    }
+
     /// Closes the drum, and changes nothing more.
     pub(super) fn close_drum(&mut self, now: Instant) {
-        if self.over.drum.take().is_some() {
+        if self.over.shut() {
             self.over.spent = Some(now);
             self.pacing.changed = true;
+            self.close_menu_of_drum(None);
         }
     }
 
     /// What is due for the drum in a turn: it takes the one in the middle, and what has closed leaves it. It closes when
-    /// nothing is left to turn to, and when a question opens.
+    /// nothing is left to turn to. A question that opens stands over it.
     pub(super) fn mind_drum(&mut self, now: Instant) {
         self.take_let_go(now);
         let Some(drum) = self.drum() else {
@@ -326,13 +417,12 @@ impl Desk {
         } else {
             self.ring(drum.through())
         };
-        // While nothing is shown no question is seen: it comes with the terminal.
-        let is_asked = !self.asked.is_empty() && !self.is_away();
         if let Some(open) = &mut self.over.drum
-            && (!open.drum.go_on_with(&ring, now) || is_asked)
+            && !open.drum.go_on_with(&ring, now)
         {
             self.close_drum(now);
         }
+        self.close_menu_of_drum(self.over.drum.is_some().then_some(&ring));
     }
 
     /// The room the pictures have, in pixels of the window over the screen.

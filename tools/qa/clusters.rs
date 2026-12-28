@@ -5,7 +5,7 @@ use super::*;
 use crate::cluster::{At, Toward};
 use crate::commands::Command;
 use crate::shape::OneOf;
-use crate::sheet::Act;
+use crate::sheet::{Act, Side};
 use crate::turn::Shows;
 
 /// The arrow keys as the Mac names them, left, right, up and down, with their codes.
@@ -122,6 +122,9 @@ pub fn alone(qa: &mut Qa, which: &str) {
     }
     if which == "behind" {
         return super::drop_behind(qa);
+    }
+    if which == "drum_menu" {
+        return super::drum_menu_look::all(qa);
     }
     for w in CLUSTERED {
         open(qa, w);
@@ -269,11 +272,11 @@ fn inherits(qa: &mut Qa, w: usize, (new, old): (u8, u8)) {
         [new, old].map(|t| {
             let one = desk.terminal(t).unwrap();
             let look = &one.look;
-            (look.letters.code(), look.monster.name(), one.print.points)
+            (look.letters.code(), look.palette.name(), one.print.points)
         })
     });
     qa.check(
-        format!("window {w}: {new} has the colour, the monster and the letters of {old}"),
+        format!("window {w}: {new} has the colour, the palette and the letters of {old}"),
         looks[0] == looks[1],
         looks,
     );
@@ -557,7 +560,7 @@ fn drum_size(qa: &mut Qa, w: usize) {
     let stays = qa.ask(move |app, _| points(app)) == letters;
     qa.check(
         format!("window {w}: it gets smaller up to an end, and the letters of the terminal stay as they are"),
-        least < first && least > 0.6 * first && stays,
+        least < first && least > 0.3 * first && stays,
         (first, least, stays),
     );
 }
@@ -926,6 +929,21 @@ fn glass(qa: &mut Qa) {
     qa.release(over);
 }
 
+/// Where a piece of the menu that fits can be clicked, in the menu itself or in its side list that is open, in the
+/// points of its window.
+pub(super) fn spot_of(app: &App, w: usize, fits: &dyn Fn(&Act) -> bool) -> Option<Point> {
+    let sheets = app.windows.desk(w)?.sheets();
+    let sheet = sheets.last()?;
+    let mut pieces = sheet.pieces.iter();
+    let piece = pieces.find(|piece| piece.act.as_ref().is_some_and(fits))?;
+    let [left, top, wide, high] = piece.place;
+    let mut places = [0.5, 0.1]
+        .map(|part| [left + wide * part, top + high / 2.0])
+        .into_iter();
+    let flat = places.find(|flat| sheet.at(*flat) == piece.act.as_ref())?;
+    Some(aimed(app, w, flat))
+}
+
 /// Where the mouse has to be, in points of the window, for a place in the flat picture: the glass bulges.
 pub fn aimed(app: &App, w: usize, flat: [f32; 2]) -> Point {
     let desk = app.windows.desk(w).unwrap();
@@ -1098,7 +1116,7 @@ impl Qa {
         &mut self,
         w: usize,
         t: u8,
-        wanted: impl Fn(&Act) -> bool + Send + 'static,
+        wanted: impl Fn(&Act) -> bool + Send + Sync + 'static,
     ) -> bool {
         let middle = self.center(w, t);
         self.go(w, middle);
@@ -1108,18 +1126,22 @@ impl Qa {
             return false;
         }
         nap(WATCHED);
-        let spot = self.ask(move |app, _| {
-            let sheets = app.windows.desk(w).unwrap().sheets();
-            let sheet = sheets.last()?;
-            let mut pieces = sheet.pieces.iter();
-            let piece = pieces.find(|piece| piece.act.as_ref().is_some_and(&wanted))?;
-            let [left, top, wide, high] = piece.place;
-            let mut places = [0.5, 0.1]
-                .map(|part| [left + wide * part, top + high / 2.0])
-                .into_iter();
-            let flat = places.find(|flat| sheet.at(*flat) == piece.act.as_ref())?;
-            Some(aimed(app, w, flat))
-        });
+        let wanted = std::sync::Arc::new(wanted);
+        let asked = wanted.clone();
+        let mut spot = self.ask(move |app, _| spot_of(app, w, &*asked));
+        // Since issue 34 the lines of Split, the palettes and the colours stand in side lists: each is opened by a
+        // click on its line, until what is wanted is there.
+        for side in [Side::Split, Side::Palette, Side::Colour] {
+            if spot.is_some() {
+                break;
+            }
+            let line = self.ask(move |app, _| spot_of(app, w, &|act| *act == Act::Side(side)));
+            let Some(line) = line else { continue };
+            self.click(w, line, NONE);
+            nap(WATCHED);
+            let asked = wanted.clone();
+            spot = self.ask(move |app, _| spot_of(app, w, &*asked));
+        }
         if let Some(spot) = spot {
             self.click(w, spot, NONE);
         }

@@ -1,10 +1,11 @@
 //! What Draken shows above the terminals: the menu, the question and the settings panel are each one list of pieces.
 //! The picture draws the list, and the mouse is asked against the same one.
 
+use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::config::{Kind, Tab};
 use crate::control::Slide;
-use crate::theme::Colour;
+use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure};
 
 /// How solid the ground under Draken's own letters is, of 255. constant: the look of the menu.
@@ -21,6 +22,19 @@ pub enum Reply {
     Stay,
 }
 
+/// A list beside a line of the menu that has more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// Where a split comes, and a virtual one.
+    Split,
+    /// The palettes.
+    Palette,
+    /// The colours of the letters.
+    Colour,
+    /// The saved text, day by day.
+    History,
+}
+
 /// What a click on a piece does.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Act {
@@ -28,6 +42,14 @@ pub enum Act {
     Command(Command),
     /// Another colour of the letters.
     Letters(Colour),
+    /// Another palette.
+    Palette(Palette),
+    /// Opens the side list of a line of the menu.
+    Side(Side),
+    /// Opens a folder of the saved text in the Finder: that of a day by its name, or the folder of all days.
+    Folder(Option<String>),
+    /// Nothing: a grey line of the menu, and the ground of its side list. It keeps a click from what lies below.
+    Nothing,
     /// Answers the question.
     Answer(Reply),
     /// Another tab of the panel.
@@ -57,6 +79,12 @@ pub enum Shows {
     Text(String, Colour),
     /// A monster, as large as fits.
     Face(Kind, Colour),
+    /// An arrow head that points this way and fills its place: at a line with a side list, and where a list goes on.
+    Head(Toward, Colour),
+    /// A check mark: this one is in use.
+    Mark(Colour),
+    /// A round dot of a colour to look at.
+    Dot(Colour),
 }
 
 /// One piece.
@@ -70,11 +98,37 @@ pub struct Piece {
     pub act: Option<Act>,
 }
 
+/// What a sheet lies on: the colour of its ground, how solid that is of 255, and the colour of the line around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plate {
+    /// The colour of the ground.
+    pub ground: Colour,
+    /// How solid the ground is, of 255.
+    pub solid: u8,
+    /// The colour of the line around it.
+    pub line: Colour,
+}
+
+impl Plate {
+    /// The plate of a sheet that wears the colour of a terminal: next to black with a touch of that colour, and the
+    /// line around it in the colour itself.
+    #[must_use]
+    pub fn of(ink: Colour) -> Self {
+        Self {
+            ground: ink.hollow(),
+            solid: GROUND,
+            line: ink,
+        }
+    }
+}
+
 /// One list of pieces on its ground.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {
     /// Left, top, width and height of its ground in pixels.
     pub place: [f32; 4],
+    /// A second ground: that of the side list of a menu.
+    pub also: Option<[f32; 4]>,
     /// The pieces, the topmost last.
     pub pieces: Vec<Piece>,
 }
@@ -84,16 +138,41 @@ fn inside([left, top, width, height]: [f32; 4], [x, y]: [f32; 2]) -> bool {
 }
 
 impl Sheet {
-    /// A sheet with nothing but its ground and the line around it.
+    /// A sheet with nothing but its ground and the line around it, in the colour of a terminal.
     #[must_use]
     pub fn new(place: [f32; 4], ink: Colour) -> Self {
+        Self::on(place, Plate::of(ink))
+    }
+
+    /// A sheet with nothing but its ground and the line around it, as its plate has them.
+    #[must_use]
+    pub fn on(place: [f32; 4], plate: Plate) -> Self {
         let mut sheet = Self {
             place,
+            also: None,
             pieces: Vec::new(),
         };
-        sheet.put(place, Shows::Fill(ink.hollow(), GROUND));
-        sheet.put(place, Shows::Frame(ink));
+        sheet.put(place, Shows::Fill(plate.ground, plate.solid));
+        sheet.put(place, Shows::Frame(plate.line));
         sheet
+    }
+
+    /// Gives it a second ground with the line around it, over what it has. A click on that ground reaches nothing
+    /// below it.
+    pub fn lay_beside(&mut self, place: [f32; 4], plate: Plate) {
+        self.also = Some(place);
+        self.pieces.push(Piece {
+            place,
+            shows: Shows::Fill(plate.ground, plate.solid),
+            act: Some(Act::Nothing),
+        });
+        self.put(place, Shows::Frame(plate.line));
+    }
+
+    /// Whether a place lies on its second ground.
+    #[must_use]
+    pub fn holds_beside(&self, at: [f32; 2]) -> bool {
+        self.also.is_some_and(|place| inside(place, at))
     }
 
     /// Adds a piece that only shows.
@@ -108,7 +187,7 @@ impl Sheet {
     /// Whether a place lies on its ground.
     #[must_use]
     pub fn holds(&self, at: [f32; 2]) -> bool {
-        inside(self.place, at)
+        inside(self.place, at) || self.holds_beside(at)
     }
 
     /// What a click at a place does.

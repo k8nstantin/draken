@@ -299,8 +299,10 @@ fn in_a_window_of_its_own(qa: &mut Qa, w: usize) {
             && count == windows + 1,
         (found, said, count),
     );
-    // Draken opens 16 windows and the part after this one needs one: this one is hidden again.
+    // Draken opens 16 windows and the part after this one needs one: this one is hidden again. Since issue 34 the key
+    // is for what is selected, a split too: the main terminal is selected first, and the key hides it with its splits.
     qa.bring(m);
+    qa.click_on(m, hidden);
     qa.keys(&[('M', "M")], CMD);
     let goes = qa.until(COMES, move |app| {
         !app.shown.contains_key(&m) && shows(app, hidden).is_none()
@@ -308,7 +310,7 @@ fn in_a_window_of_its_own(qa: &mut Qa, w: usize) {
     let kept = qa.ask(|app, _| roots(app)).contains(&hidden);
     qa.check(
         format!(
-            "window {m}: Cmd-Shift-M hides {hidden} again: its window goes, and the list keeps it"
+            "window {m}: Cmd-Shift-M with the main terminal selected hides {hidden} again: its window goes, and the list keeps it"
         ),
         goes && kept,
         (goes, kept),

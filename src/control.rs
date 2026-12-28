@@ -79,7 +79,6 @@ pub fn slider(name: &str, control: &Control, value: &Value) -> Option<(Range, f6
         | Control::Colours
         | Control::Switch
         | Control::OneOf(_)
-        | Control::Several(_)
         | Control::Text => None,
     }
 }
@@ -202,7 +201,7 @@ pub fn typed(control: &Control, text: &str) -> Value {
         Control::Number { .. } => text.trim().parse().map_or_else(|_| raw(), Value::Float),
         Control::Kept => text.trim().parse().map_or_else(|_| raw(), Value::Integer),
         Control::Switch => text.trim().parse().map_or_else(|_| raw(), Value::Boolean),
-        Control::Colours | Control::Several(_) => {
+        Control::Colours => {
             let items = text
                 .split(',')
                 .map(str::trim)
