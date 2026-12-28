@@ -284,7 +284,7 @@ fn a_terminal_goes_out_of_sight_with_all_its_splits_by_the_line_as_by_the_key() 
 
 #[test]
 fn the_picture_of_a_terminal_on_the_drum_counts_a_split_that_is_virtual_alone() {
-    // The words under the picture of the terminal, in letters: "1 split, screen 1", then "1 split, 1 virtual, screen 1".
+    // The words under the picture of the terminal, in letters: "1 split, screen 1", then with ", 1 virtual" in them.
     let words = |table: &mut Table| {
         super::called::call(table);
         let frame = table.over_frame();

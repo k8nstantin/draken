@@ -66,7 +66,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 
 - **Each split is its own.** Large letters for the agent you talk to, small ones for the logs, and a color for each.
 - **Nine palettes.** Draken, Solarized Dark, Solarized Light, Dracula, Nord, Gruvbox Dark, One Dark, Tokyo Night and Monokai. A palette brings its background, its letters and the 16 basic colors that programs use. Choose one in the menu or in the settings panel: it dresses that terminal with all its splits, and a new tab or split of it takes it over. `palette` in the settings file is the one Draken starts with.
-- **Everything is a right click away.** One plain list, the same on a terminal and in the drum: new window, split, click through, copy, paste, save, palette, color, new tab, settings, close, hide all, close all and the history. What cannot work where you clicked is grey.
+- **Everything is a right click away.** One plain list, the same on a terminal and in the drum: new window, split, click through, copy, paste, save, palette, color, new tab, settings, close, make virtual, close all and the history. What cannot work where you clicked is grey.
 - **One monster.** The octopus sits at the prompt and at the top of every split, and it shows how the agent in it is doing.
 - **As calm or as wild as you like.** The rain, the glow and the fire can be turned down or off.
 

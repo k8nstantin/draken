@@ -610,7 +610,7 @@ mod tests {
     }
 
     #[test]
-    fn copy_is_grey_without_selected_text_and_hide_all_and_close_all_without_a_terminal() {
+    fn copy_is_grey_without_selected_text_and_make_virtual_and_close_all_without_a_terminal() {
         let without = Known {
             has_text: false,
             ..known()
