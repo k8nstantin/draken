@@ -383,6 +383,56 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 36 + 28);
 }
 
+/// How many letters the picture of the front has, at so many pictures from the middle, once the drum rests.
+fn said_on_front(table: &mut Table, away: f32) -> usize {
+    table.pass(SECOND);
+    let frame = table.over_frame();
+    let cards = cards(&frame);
+    let is_there = |(at, _): &&(f32, &draken::frame::Layer)| (at - away).abs() < 0.01;
+    let (_, layer) = cards.iter().find(is_there).expect("the front");
+    said(quads(&frame, layer))
+}
+
+#[test]
+fn every_turn_of_the_drum_gives_the_front_the_next_phrase_and_a_turn_back_does_too() {
+    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 hidden" 26, the last line 28: 72 letters beside
+    // the phrase in its two marks. The phrases of the days 9, 10 and 11 have 22, 63 and 67 letters.
+    let beside = 6 + 4 + 8 + 26 + 28;
+    let mut table = called(3);
+    assert_eq!(table.desk.phrase(), "In war, speed comes first.");
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 22 + 2, "day 9");
+    // One step down: the front stands one above the middle, and says the phrase of day 10.
+    table.press(Key::Down, "", Mods::NONE);
+    assert_eq!(chosen(&table), Some(THREE));
+    assert_eq!(said_on_front(&mut table, -1.0), beside + 63 + 2, "day 10");
+    // The step back up is a turn too: the front is in the middle again, with the phrase of day 11 and not of day 9.
+    table.press(Key::Up, "", Mods::NONE);
+    assert_eq!(chosen(&table), Some(FRONT));
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 67 + 2, "day 11");
+    let eleventh =
+        "A plain, quick campaign has been heard of. A clever, long one has never been seen.";
+    assert_eq!(table.desk.phrase(), eleventh);
+    // Closed and called again it goes on from there: the flight is no turn.
+    table.press(Key::Escape, "", Mods::NONE);
+    assert!(table.desk.drum().is_none());
+    assert_eq!(table.desk.phrase(), eleventh, "while no drum is open");
+    call(&mut table);
+    assert_eq!(chosen(&table), Some(FRONT));
+    assert_eq!(
+        said_on_front(&mut table, 0.0),
+        beside + 67 + 2,
+        "still day 11"
+    );
+    // And the drum of the terminals, which has no front, turns the same drum: one turn more.
+    table.press(Key::Escape, "", Mods::NONE);
+    table.press(Key::Char('J'), "J", SHIFTED);
+    table.pass(SECOND);
+    assert!(table.desk.drum().is_some_and(|drum| !drum.is_called()));
+    table.press(Key::Escape, "", Mods::NONE);
+    call(&mut table);
+    assert_eq!(said_on_front(&mut table, 0.0), beside + 52 + 2, "day 12");
+}
+
 #[test]
 fn the_ring_has_the_front_and_every_terminal_once_and_one_that_closes_leaves_it() {
     assert_eq!(ring(&mut started()), with_outlines(&[FRONT]));

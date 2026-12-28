@@ -39,7 +39,8 @@ impl Desk {
         drum.fly(Begins::by((self.ways.chance)()), now);
         self.mouse_left();
         self.over.changed = true;
-        self.over.drum = Some(Open::new(drum, self.middle_of_screen()));
+        let open = Open::new(drum, self.middle_of_screen());
+        self.over.open(open);
     }
 
     /// The called drum by its key. Not while something covers the terminals or the mouse holds something.

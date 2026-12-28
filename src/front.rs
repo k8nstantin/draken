@@ -63,11 +63,13 @@ pub fn day_of(secs: u64, ahead_secs: i64) -> u64 {
     u64::try_from(there.div_euclid(DAY_SECS)).unwrap_or(0)
 }
 
-/// The phrase of a day, counted from 1970-01-01.
+/// The phrase of a day, counted from 1970-01-01, after the drum has turned so often: with no turn the phrase of the
+/// day, and with each turn the next one in their order, the first after the last.
 #[must_use]
-pub fn phrase(day: u64) -> &'static str {
+pub fn phrase(day: u64, turns: u32) -> &'static str {
     let count = u64::try_from(PHRASES.len()).unwrap_or(1).max(1);
-    let place = usize::try_from(day % count).unwrap_or(0);
+    let on = (day % count + u64::from(turns) % count) % count;
+    let place = usize::try_from(on).unwrap_or(0);
     PHRASES.get(place).copied().unwrap_or(NAME)
 }
 
@@ -112,7 +114,7 @@ pub fn report(counts: Counts) -> String {
 /// What the front says at a moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Says {
-    /// The phrase of the day.
+    /// The phrase: that of the day at first, and another one with every turn of the drum.
     pub phrase: &'static str,
     /// The report.
     pub report: String,
@@ -248,13 +250,33 @@ mod tests {
 
     #[test]
     fn each_day_has_its_phrase_and_after_fourteen_they_come_again() {
-        assert_eq!(phrase(0), PHRASES[0]);
-        assert_eq!(phrase(13), PHRASES[13]);
-        assert_eq!(phrase(14), PHRASES[0]);
-        assert_eq!(phrase(20_449), "In war, speed comes first.");
-        assert_eq!(phrase(u64::MAX), PHRASES[1]);
+        assert_eq!(phrase(0, 0), PHRASES[0]);
+        assert_eq!(phrase(13, 0), PHRASES[13]);
+        assert_eq!(phrase(14, 0), PHRASES[0]);
+        assert_eq!(phrase(20_449, 0), "In war, speed comes first.");
+        assert_eq!(phrase(u64::MAX, 0), PHRASES[1]);
         assert_eq!(PHRASES.len(), 14);
         assert_eq!(longest().chars().count(), 87);
+    }
+
+    #[test]
+    fn each_turn_of_the_drum_takes_the_next_phrase_and_after_fourteen_turns_the_first_again() {
+        // Day 9 has the tenth phrase. No two of the fourteen are the same, so each turn says something new.
+        let day = 9;
+        for turns in 0..=14_u32 {
+            let place = (9 + usize::try_from(turns).unwrap()) % 14;
+            assert_eq!(phrase(day, turns), PHRASES[place], "{turns} turns");
+            assert_ne!(phrase(day, turns), phrase(day, turns + 1), "{turns}");
+        }
+        assert_eq!(phrase(day, 14), phrase(day, 0));
+        // A day more is as one turn more, and the largest numbers stay inside the list.
+        assert_eq!(phrase(day + 1, 3), phrase(day, 4));
+        // The largest day is the second of a round and the largest count the fourth: the fifth phrase.
+        assert_eq!(phrase(u64::MAX, u32::MAX), PHRASES[4]);
+        let mut all = PHRASES.to_vec();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), 14);
     }
 
     #[test]

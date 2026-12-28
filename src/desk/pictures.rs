@@ -104,10 +104,17 @@ impl Desk {
         shots
     }
 
-    /// What the front says now: the phrase of the day, and the report of the whole list.
+    /// The phrase of the front now: that of the day when Draken starts, and the next one with every turn of the drum
+    /// in this window.
+    #[must_use]
+    pub fn phrase(&self) -> &'static str {
+        phrase(self.ways.outside.day(), self.over.times_turned())
+    }
+
+    /// What the front says now: its phrase, and the report of the whole list.
     fn says(&self, others: Others<'_>, flies: bool) -> Says {
         Says {
-            phrase: phrase(self.ways.outside.day()),
+            phrase: self.phrase(),
             report: report(self.counts(others)),
             flies,
         }

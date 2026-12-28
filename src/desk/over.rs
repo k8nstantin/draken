@@ -27,6 +27,8 @@ const NEAR: f32 = 0.000_5;
 pub(super) struct Over {
     /// The drum, while it is open.
     pub(super) drum: Option<Open>,
+    /// How often the drums turned that were open here and are closed. The phrase of the front goes on from there.
+    turned: u32,
     /// How solid the dark behind the drum is, on its way from one value to the next. The keys of the transparency move
     /// it while a drum is open, and its goal is remembered for every window.
     pub(super) level: Level,
@@ -55,6 +57,7 @@ impl Over {
     pub(super) fn new(most: usize, solid: f32) -> Self {
         Self {
             drum: None,
+            turned: 0,
             level: Level::at(solid, DRUM_OPACITY),
             spent: None,
             changed: false,
@@ -68,6 +71,28 @@ impl Over {
             failures: 0,
             under_way: false,
         }
+    }
+
+    /// Puts a drum here. One that is open goes first, and its turns are kept.
+    pub(super) fn open(&mut self, open: Open) {
+        self.shut();
+        self.drum = Some(open);
+    }
+
+    /// Takes the drum away and keeps how often it turned. Answers whether one was open.
+    pub(super) fn shut(&mut self) -> bool {
+        let Some(open) = self.drum.take() else {
+            return false;
+        };
+        self.turned = self.turned.wrapping_add(open.drum.times_turned());
+        true
+    }
+
+    /// How often the drum has turned in this window since Draken started, the open one counted.
+    pub(super) fn times_turned(&self) -> u32 {
+        let open = self.drum.as_ref();
+        let open = open.map_or(0, |open| open.drum.times_turned());
+        self.turned.wrapping_add(open)
     }
 }
 

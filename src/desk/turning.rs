@@ -96,7 +96,8 @@ impl Desk {
         drum.step(by, now);
         self.mouse_left();
         self.over.changed = true;
-        self.over.drum = Some(Open::new(drum, self.middle_of(through)));
+        let open = Open::new(drum, self.middle_of(through));
+        self.over.open(open);
     }
 
     /// Where the middle of the drum is wanted: at the place it goes through, and with terminals halfway down the screen.
@@ -393,7 +394,7 @@ impl Desk {
 
     /// Closes the drum, and changes nothing more.
     pub(super) fn close_drum(&mut self, now: Instant) {
-        if self.over.drum.take().is_some() {
+        if self.over.shut() {
             self.over.spent = Some(now);
             self.pacing.changed = true;
             self.close_menu_of_drum(None);

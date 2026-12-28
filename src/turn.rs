@@ -198,6 +198,8 @@ pub struct Drum {
     flight: Option<Flight>,
     /// What the wheel has turned towards the next one, in points.
     turned: f32,
+    /// How often it turned since it opened. Its flight is no turn.
+    times: u32,
     hold: Hold,
 }
 
@@ -222,6 +224,7 @@ impl Drum {
             takes: TURNS,
             flight: None,
             turned: 0.0,
+            times: 0,
             hold,
         })
     }
@@ -277,7 +280,8 @@ impl Drum {
         self.ring.get(self.index(self.at)).copied()
     }
 
-    /// Goes so many pictures further down, or up when it is below zero.
+    /// Goes so many pictures further down, or up when it is below zero. Every turn of the drum goes through here, and
+    /// each is counted once, be it of one picture or of several.
     pub fn step(&mut self, by: i32, now: Instant) {
         // The way there begins where the drum is now, also in the middle of another one.
         self.from = self.stands(now);
@@ -286,6 +290,13 @@ impl Drum {
         self.since = now;
         self.takes = TURNS;
         self.turned = 0.0;
+        self.times = self.times.wrapping_add(u32::from(by != 0));
+    }
+
+    /// How often it turned since it opened.
+    #[must_use]
+    pub const fn times_turned(&self) -> u32 {
+        self.times
     }
 
     /// The wheel turned by so many points; above zero is away from the operator, to the picture above.
@@ -603,6 +614,23 @@ mod tests {
             drum.turn(points, ms(at));
             assert_eq!(chosen(&drum), Some(wanted), "{points} {at}");
         }
+        // Three turns of the wheel were far enough and late enough: the others are no turn.
+        assert_eq!(drum.times_turned(), 3);
+    }
+
+    #[test]
+    fn it_counts_each_turn_once_down_up_or_over_several_pictures_and_none_for_its_flight() {
+        let (mut flown, now) = called(3);
+        assert_eq!(flown.times_turned(), 0, "opened and flying");
+        for (by, times) in [(1, 1), (-1, 2), (3, 3), (0, 3), (-2, 4)] {
+            flown.step(by, now + LATER);
+            assert_eq!(flown.times_turned(), times, "a step of {by}");
+        }
+        // The step back up brought the picture of before, and was a turn all the same.
+        let (mut drum, now) = drum(&[1, 2, 3], 1).unwrap();
+        drum.step(1, now);
+        drum.step(-1, now);
+        assert_eq!((chosen(&drum), drum.times_turned()), (Some(1), 2));
     }
 
     #[test]

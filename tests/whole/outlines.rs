@@ -97,13 +97,14 @@ fn an_outline_has_a_broken_frame_in_grey_and_nothing_in_it() {
     }
     let always = |quad: &&Quad| quad.paint == Paint::Always as u32;
     assert_eq!(drawn.iter().filter(always).count(), drawn.len());
-    // The outlines beside it are as empty, and the front has its lines.
+    // The outlines beside it are as empty, and the front has its lines: 82 letters beside the phrase, and after the
+    // one turn of the drum the phrase of day 10 in its marks, 63 and 2, where that of day 9 had 22 and 2.
     let cards = cards(&frame);
     let letters: Vec<usize> = cards
         .iter()
         .map(|(_, layer)| said(quads(&frame, layer)))
         .collect();
-    assert_eq!(letters, [0, 0, 0, 106, 0], "the front is the one below");
+    assert_eq!(letters, [0, 0, 0, 82 + 65, 0], "the front is the one below");
 }
 
 #[test]
