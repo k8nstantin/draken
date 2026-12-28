@@ -12,16 +12,16 @@ file: src/bar.rs 9e2aa5608570568f3bcc14aa5a924cf2e9847793bafbf21d3481b8763d0347a
 file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbde11
 file: src/cells.rs 0ead204379128f300f8b4cbeb87fb52e835b1cd869fe4b132a92e3ae91943056
 file: src/choices.rs db52acdbd7b6277585ed89c16150166d2878bbe84ac34f76310d8132901cc030
-file: src/cluster.rs 937b8e4f80cbcd7b2c6e850ead5c9b003f8c9d5f69d5ea3a0eb0066eee94b3e0
-file: src/commands.rs 3b72654781cd3bafdd51a7470a0247c29e38083b083f1ec121a54606e67b60b3
-file: src/compose.rs 36fbff7338e5079b847b4e20470a62c7d94c7300d00de483a57a1672c4b3e25d
+file: src/cluster.rs 115d9de7b7a65aa2d43eb17ed9c53fd867b4dad0703526bbb64f59726839cd59
+file: src/commands.rs 4bd7e3ef240a23d82b1c9ae9a8e18a57d2fea786ed06df9cd6aa9ba220f52e50
+file: src/compose.rs 5295b63d8b54e1734ae94ae9f613b52045a4f5c4f674eb63bcb25d18c162e775
 file: src/compose/above.rs 8d9446a6bc384f2b2c961df2651d18197d29b69a5b29ffaf926f5933519c57ef
 file: src/compose/borders.rs 1befdaeb4cb720ed83c8528c9712f78080cd8a7e09d2c96618eeee4812f71c7e
 file: src/compose/drum.rs 23a6122c2f07477b0f42256480e5cca87293a7c688a24e89ea3491b89f1f96d1
 file: src/compose/front.rs d35a06e3e8f5ee969a2c91a075550182efd8d0007f94dd3c163d667ee0095fa4
 file: src/compose/map.rs b2da57af66484ee30ddfc5fce412163f9b615938235abf970380eb013d6a0857
 file: src/compose/monsters.rs 85876923657217e10b88a733a2c339e95838ae77b3ca3f8589be66871b381466
-file: src/compose/outline.rs 13cd012e39a78d2d1c2bf593d9bf38891129a42784d8d41d8733fe13c875a8d5
+file: src/compose/outline.rs e9b12e2dbfa9e5b58cca7ca093ec8ad9137f278bd9318bd27653e19a5570b275
 file: src/compose/sheets.rs 5e0b6346da5487bf36676425300aad311ac0e14c6ba822c6b5cdbcf8f88b4128
 file: src/compose/signs.rs 377affb33b90e47697bdbea3af2ebadeb673cc613e2bf9b577fe5399ca9393ef
 file: src/compose/spin.rs 467ae89d3e600a87b9878491c0a04eaca2c3e1b7bd0722dfeba53074c63fad0e
@@ -33,36 +33,36 @@ file: src/copying.rs 82eaa95910f50b6d88b03a38095b542ba4fdef8d8f56ce8d2b6136400fc
 file: src/curve.rs b19d17f4061a818ab0d461af6d4e3073c95b8bf52fc7903b0468f636e3ad792f
 file: src/decode.rs 680bb5a9ba7290e112b0742c5550ba617b5528a91478733d44b4ad6ea0837fc5
 file: src/desk.rs de4c453a4edd51320c9b460b7b3b04f5d380b6775891de1ee7cf491b07f69051
-file: src/desk/aimed.rs 6eb14772e925f3be6eda50be88b1faeec655f9ddd793d842f4e745340980c92f
+file: src/desk/aimed.rs 01ffbb443aadce70b413de5b6d9ca46a820c744cf298c4ffbb7031661c9c66cd
 file: src/desk/answers.rs 60510d21e36ae4a6efd8986d3e80513672a518436ea900461a545ac9b1fbf220
 file: src/desk/asking.rs 57920b5d2f0f7f2156077989ff1173ebb7061bbc7467f062ed1077c9fcc26331
 file: src/desk/bar_pull.rs 6bc09f4c1253de4fe2d9f02ec6bbaa7a0a351d6f00d1216feb723babcee41273
 file: src/desk/called.rs acdb11b730bbe0e585dc387ab3073fc6f650e59a93cdd2083aa4c4d6a3302eb0
 file: src/desk/calling.rs c62bac226926b45da6c759a5e37f27e43c9bb806d5f43ac0acb220a4008dedae
-file: src/desk/commands.rs 20d132dff160f90c885696fcc6885dd40885c804cfd1d25664149f8fdc763b7c
+file: src/desk/commands.rs 20639f455a73eaa96f1b6561ee8d7a807df9f1446bf415985d71aea76091602a
 file: src/desk/dropping.rs 51c154ae00c4795f12e07855b05793fa97c5bf96d122f8094b3057134d315ba5
 file: src/desk/edging.rs 959bd9e756d1858f3f26e126367026a38849f8f6e86edb1701b49eb8f008c82d
 file: src/desk/ending.rs 9b1186350d4bfbf3f5d1f400f8c4720277b026a714486bd90ff496a6f49c536c
-file: src/desk/far.rs 7611e72a6efbf24b7c74164a4b89c333ff73f38fb411bfe952a66968c1b8a70f
+file: src/desk/far.rs 9f4bdbb742213f1056cf854006519f2823ab45c5a50d823d293fe4df92eba641
 file: src/desk/grabbing.rs 866e6426666191e060851c0f313369feeae8c398c26163d5c94e75867b173456
 file: src/desk/history.rs 07c19d3e83e1a3e2af73bf8293a79a70180d9adff427ec5be2c606c69e1aca34
 file: src/desk/keyboard.rs ad87a6b47015c64315452a589d5dfaee037fcd398fa461c52a884804746236ff
-file: src/desk/menus.rs 65d9af5f51b2211c5b2e61b9c11ed4d139907349acb8a4b1f98b03b4e4cf3731
+file: src/desk/menus.rs 506885703dfbd1cf3721442541f6be14353c763c89f305ac2f275307356c266a
 file: src/desk/moving.rs 82c2860c9b296468313f12f0879e98f009923c45c9ce8b5d663cc846ebe31276
 file: src/desk/orders.rs 5db5976e432db07d3f52fcad4f55f7549320371bac64c9ec1f8040326c376f8f
-file: src/desk/over.rs 520886f97050e302eb9173c5d7d454c9c97f9dca8038beac55fbe47522deff42
-file: src/desk/painting.rs 01a090daf2b605fc137342dcfe86ced7f5611155a5167191fabecf7161d44084
+file: src/desk/over.rs 865ea98ed691f954b3a5eab42c9ea7452030161b35e14d3d76e5f0d369e181dd
+file: src/desk/painting.rs e5a7d7a716561c3d2b432f2d6c0fac2604111f1cc97c0aa729f0d73ea6931947
 file: src/desk/panel.rs 60bc1c097ad7c1e276b83e6e904a3c7db3feff644df953e77a55d1b56609cd52
-file: src/desk/pictures.rs 3f0388b8e3c8e99b5f2d0b444bea049dc1b9103051ce16b618e13a4ea418d173
-file: src/desk/pointer.rs 9295522a8953db319a052b2c27d6e324ad74acad97fd6a555eb3bb49b2c87916
+file: src/desk/pictures.rs 2e00f1c87c234c3ce5321e0e6b61349c598ba195d2c2c340d41d5552f1b0e6c0
+file: src/desk/pointer.rs f3ce64b66bd4c5380b1c36089034ed6d5c168eabdf5e0a1051e2ed35f3cf3a6b
 file: src/desk/remembering.rs 1d705256fc117588046296e9dc0804930896587f2e04a9c043705c24b8ca8b32
-file: src/desk/rooms.rs 29b0e65c725d069438738b1a8e0db1cc168942addb908afc094e63ba98561f8f
-file: src/desk/sheets.rs 490d02cc2f0899f4dc8220aaf3dd44c9ff875846d43b2d78ca8f6a54959b3157
+file: src/desk/rooms.rs 7d4017dde85b62b7e85691af29ae3f819a327b24ff776f8db58d5a064655df68
+file: src/desk/sheets.rs 5233110c2dd81c7550c51d7b6a38436cc53021a413be9bfff2ac182bbeed503c
 file: src/desk/shells.rs 5b34cf6b505deeea130b8f1f816c82fd256dc77387ebdbbcbb29802b31b181b4
 file: src/desk/standing.rs 816dc5fe5a4d31ff8398ed7701de3d1345cd736f715f225440a2274c21b3bd53
 file: src/desk/through.rs 33c72665fad50688bd67c4a74fe57c1e589a93f90205f9c48a8284e78d1c8fda
 file: src/desk/timing.rs c2c8518f111b149a737314fb3d6179da89bc0e60262d91d7e0cfa11a8e6030fb
-file: src/desk/turning.rs 3b00845d46edf1ee712f6b3354b3ab82cc9adf77c2ca6a81419fd7407501f801
+file: src/desk/turning.rs 46eebe32e659ec85db21657452bf2ecb708c81a655be04514da071da9f5f457f
 file: src/desk/wheel.rs e7c233102985c2ec6da529f440411797e7fa860818d8016828b03361442ef3df
 file: src/dock.rs 4a84cd7ed747d05c92bdfb4f40aa6bf77dd52a802c72ed5716c286f22b1e779b
 file: src/engine.rs cff85b414af062b1c1ee7f3f78c89d21524ffcbd46fd0dba846ab914a812d78c
@@ -93,13 +93,13 @@ file: src/layout.rs 07fb00aa0381ef9fe3f2beac90228c1286c310a40fd92ce16b3f3f4fa597
 file: src/letters.rs c8e58db9f4fdc6fb5b30fc4ce7243a58fbec2287265dccf9c7c2abb108d5c74e
 file: src/lib.rs 3759ab59c772bc4312d3f2e581efc03efc06e17dbb43805e399ebcdecabb9e16
 file: src/lights.rs 269c9085de1ad8bc874df3ccb32ad4cf85bf5d4f7e2c5edec86258934d92ed11
-file: src/lines.rs a636159588247913c53c3a96f641c5e9d49ae8134da0fb67b80f2514ce63eba9
+file: src/lines.rs 7902999956053d6402ee18cad81f9847bed9e20f75529872ab7c9211288851d2
 file: src/list.rs 26bdfab8cfa52c120b8ff99eab006fa09df2dbdb156d98b1aa3f4a65ef678469
 file: src/log.rs 9f09861e898b6c46e471171fa5767a575e5290442878ce8e6f1a4212589deb0e
 file: src/look.rs fea878ad379799acc5b9d867306f9fb85c30ab702d1f7c2edb076d51e0b7a359
 file: src/mac.rs b41b530c525264fa09630a75ea1f1512d2a245de58b9a00cf498308207b6a3ab
 file: src/main.rs d6515dd5e0b0d983a678f0b058d632afe339a4d64a733276c419b5ace1a02eb0
-file: src/menu.rs 9182acab7b5882e6d0c77db3500d4fabd76714fd301c628a41e22061547fdd0a
+file: src/menu.rs 71991516da3e9f6918cb3f9d1864cf7e0c36cc3898512c60224e94fc01b3bbbb
 file: src/monster.rs 2b6080a33128ba9f028fcb24d5f994fa39c7a46fd92f5a10568407181c8295e4
 file: src/mood.rs 931849d4f2a9d099c04678356e7a3e7bf1fa875a10805f2d136e01365c78acbb
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
@@ -138,7 +138,7 @@ file: src/strips.rs 166f60fdc40bc180d02679711fc3e517427632b3fdb48a99f3a5f6f4feb5
 file: src/tell.rs 8f191a66e9c7ed179005d8f39cb223b75bcab6c7910b9cb7d0bbf09a187bb5f8
 file: src/terminal.rs 05f244765ef9503e4c30d99055346913bb74a2c8ea6bf9d4c750ee9e38595e53
 file: src/theme.rs b9a671ba6de9cc4567ceda50083aa77e58f6f30e17483c218130a015c6674cd1
-file: src/together.rs eefbb00eb0233696e983ca6a797962a5d7064f323209887a761c5fe1233ad5e6
+file: src/together.rs 01b2d64a7914ec47f7e9212563db9e33e378be71187bf9759f66a47e9b349e72
 file: src/ttl.rs 3a6a99de50132d22af9955e2f70a2e4d8854febd2435ad04995eb4fa3b39fdb3
 file: src/turn.rs 4064b1579c3c2f531b41d20d8e3361405071f5baf0747a4e477003ea33667341
 file: src/units.rs 9afa46bf3d0fcacca9608a2e03cb762fb09de55e07f592d6c8872fef6d2860ab
@@ -155,7 +155,7 @@ file: tests/shells/running.rs f37f9b799ac8c54081135210eea918c8ff0b69404d36e06e54
 file: tests/shells/stage.rs 887d8d05e27036b792d7f92533d127c007c5e97b60941ac822f29b1e5c9f99dc
 file: tests/shells/widths.rs fcfa657a1bcda87e021929d83c0b259e32e277090e481ed95d1aa86b2cded420
 file: tests/whole/agents.rs 3140cf898ef9f1cee75d5f1843e30e4dcbedb75e58f05082562faf0a34b0c20a
-file: tests/whole/aimed.rs 4b69907728b287e43b2afc0144227672133914fd5f2e586bcb3d69ef52f17a5a
+file: tests/whole/aimed.rs a2189bf5ed256a84d28b7b2b68ae6cc0d708b803c9cb08472606ea4cd49844d0
 file: tests/whole/called.rs 0d42cef45b1ab6af59cfafa075f05af36c8695f7c9a8f20f1751215bd659df34
 file: tests/whole/called_shapes.rs e76f5a393a1dd6f88f290fb536338ca08b3f0697fcb841f9a024b56a09103cf7
 file: tests/whole/called_taken.rs 8f883aa67c2363ce7730b1f1a589511cfc2bee4260beab9da540c871f564d081
@@ -168,21 +168,22 @@ file: tests/whole/frames.rs 9dd61a3cdb0961f8e05c634f1b2a7a19cf0226c3bd28f75d929f
 file: tests/whole/glass.rs 9ed502fbcff1c27df1754a75670312eb9f6564f795b3b58ba644628d32ce462d
 file: tests/whole/grabbing.rs d6a1d339e9ecf176682f6141c620574bc8b24514eb11af4770a0cc42b9f7f0e4
 file: tests/whole/history.rs e54a0284d56c67f92d8ffc7bd616d73a9e53c7b9d45ec950003804ac64af048e
-file: tests/whole/laying.rs eb212b0559a077280241d38707e1d8ccd424f4dcb0240c74d5dea702f3bfc282
+file: tests/whole/laying.rs 012b679ef33dc0d1b05e2801864107d4f53b81f247d90695bab310e590151f79
 file: tests/whole/logging.rs ac64bd466523a078a7d178790bfdcc03bdffcd6be15743d3f77b6e538de4a645
-file: tests/whole/main.rs 6ca3c03013e1ddfd1b3057ce42226ef917a12a1b1f3ee35f1234bcfe03f950e8
+file: tests/whole/made_virtual.rs 9f7c3fb44b56898afb51b2ad3a5ffa0c3d6b33a3eb0b90d3f9db6af9258c2a80
+file: tests/whole/main.rs f6e4b8252d2656c6769a2ccb8c7b1f92b3eb7126cb0f36a8c51b63a5d68bb9e7
 file: tests/whole/menu.rs 8deb880b760a2c2ed5ccb886c9f4872b3255202efcb3a3267bfa736c899f14d6
-file: tests/whole/moving.rs 5bc23c5b509eac2a5daf38be89369a4d8c8bfd6e7d149133408349ae516ae126
+file: tests/whole/moving.rs 87326aea3dfbcf6b26b522f275584b3b423eb3ef7b2da36c5a8f532aabfb31c1
 file: tests/whole/naming.rs 903a0aef09abbcfd1a132ea82afefdc8e0ae88b3cae644272ccc82f5001d5804
 file: tests/whole/old_lines.rs b6b99c3c9bc4e4473086048955e02aec75987090b711acb38bc7680cd3011430
 file: tests/whole/outlines.rs 6a66d2cf89e46494eff8b51236e470681fd9726122044137226919865c499f07
 file: tests/whole/palettes.rs 018ad5058f144bccb893f9cd66d8ab3cb97882d024f2d0235b7cd544ac3f284a
 file: tests/whole/panel.rs 0b7d80ebfdc9e08a9bdc62e30dee0fa7c15c5e4c89839823e74fab7b632149d6
-file: tests/whole/picture.rs dd6faf35adf4f3e3a01f1abf400a5d90aae1f0dd277b00f214329e68414da2fb
-file: tests/whole/rightclick.rs db3becb787edb3c92d847986924cba3854effc3057c3685fa6f17379b96a613c
+file: tests/whole/picture.rs ad6263782fa7a2a49a0073a6e4d47cd892dd5328beb3016c80ccae68c80a755a
+file: tests/whole/rightclick.rs 212c9f82a787e91af66f99dbd25e2036c9180abb95f83c8f25755ca28b1a8ea6
 file: tests/whole/settings.rs ec2babdcbf90735c5ad67520561516e30cb8ca317ed33ee9650896cd73087fa7
-file: tests/whole/sidelists.rs a8544fa1def1c9b04b19fd1d6f071e1b8fbb8ebcfde1550df14c677254aa8b4b
-file: tests/whole/signs.rs 51793617278382e4fc9f62cb897f6279bc9db6e11ac5010d41a77c490a8fa417
+file: tests/whole/sidelists.rs a4d342368a6bec2d7ecd0ac09e1558ab7201f4f86aeb99e45f9c761585073e85
+file: tests/whole/signs.rs d55d3e9d7291e27589427e4704ac00ba4a132736e47fae165a600cc472059702
 file: tests/whole/splits.rs 5590dad9f4d39e5107b8feee9229599ec959dbecd95c5b6067a7d0892bb64ba7
 file: tests/whole/stack.rs a0052366a49da230d0150fa87dcbbd4c459f3cbbb7fa9eeca7d94d360039a0cf
 file: tests/whole/support/chip.rs f11ab5a3c0f42ac2c3027e394f3f1f40ca4db4958d1da3ecd978c14cc948f998
@@ -193,7 +194,7 @@ file: tests/whole/support/table.rs c92917572af07fee6b91e2511994df3313744ee507e6e
 file: tests/whole/support/text.rs a24318761f4df19e863a59c2ecaa1cb30705189232cc4b77bd53d34a35938bba
 file: tests/whole/support/world.rs 84ec5351f73160779e78c4dda1b81329b719b95413d9c6953bcadc000190b307
 file: tests/whole/through.rs 93d57cca8a04e6340a6e58ac8399b8167f7d013ef0c8fb860424fb31a2c471df
-file: tests/whole/together.rs ef8511a382bf49ff1e072447f4cde97f7f4889607fdb7841f5b8975f5593397f
+file: tests/whole/together.rs e37510b5ffc2eff73abfef7c0c203d8d49171fe1e24a2489f36cb9427dde56ed
 file: tests/whole/trouble.rs a4b51cd68676efa438c0eacfdd1e2c8d35c2239c6afb541a393c5767fd81b824
 file: tests/whole/typing.rs 03b0dbac0e44e33e7628fee77a931ae0b823e914be067ed8c59924a02f976e9a
 file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601d2450cb124d22
@@ -204,7 +205,7 @@ file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601
 - [ok] dependencies-point-one-way: src/windows.rs:8 the use lines before and after were compared by a script: none is new and one is gone, log no longer uses config; issue 7 added two since, answered in reviews/7_written_once.md; the use lines of all 68 top modules were sorted by a script again, and there is no cycle; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; the use lines of all 77 top modules were sorted by a script again on 2026-12-26 with issue 32, and there is no cycle; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [ok] names-say-what-it-is: src/config.rs:399 NAME is the name as it is seen, title is what a window is called; every other name is the old one with draken in the place of kterm; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [ok] types-say-what-it-is: src/windows.rs:21 it takes the number of a window by its type; the counts of functions with a bool or with two alike side by side are the same as before, 19 and 31; issue 5 added one function with a bool since, behind in src/windows.rs, answered in reviews/5_click_through.md; issue 3 added fills_screen in src/desk/grabbing.rs, answered in reviews/3_grab_anywhere.md; counted again by a script before and after issues 20, 22 and 11: as many functions with a bool as before, 19, and as many with two alike side by side; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
-- [ok] no-second-copy: src/desk/painting.rs:323 window, terminal, notice and what programs are told all use NAME; the title of a window is made in one place; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
+- [ok] no-second-copy: src/desk/painting.rs:324 window, terminal, notice and what programs are told all use NAME; the title of a window is made in one place; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [ok] written-once: src/config.rs:351 the small name stands where the old one stood: in the paths of Places, in save_folder, in the beginning of a mark and in the zsh part, which cannot read a constant; the real zsh of tests/shells fails when the last two differ; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [not here] units-in-the-name: the change adds no number, and neither do the two license lines; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 added no number; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; the fix of fault 1 of issue 32 on 2026-12-27, one guard in src/desk/standing.rs and one test, was read for this and adds nothing of the kind; item 20 of issue 32, built on 2026-12-27 (the listener for the icon in the Dock in src/dock.rs, the news Dock in src/app.rs, dock_clicked in src/desk/called.rs, and unsafe_code from forbid to deny in Cargo.toml), was read for this: it is answered in the review of issue 32 and changes nothing that this spec built; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [not here] errors-are-typed: the change makes, returns and compares no error, and the license lines are no code; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only: no error is made, returned or compared; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; the fix of fault 1 of issue 32 on 2026-12-27, one guard in src/desk/standing.rs and one test, was read for this and adds nothing of the kind; item 20 of issue 32, built on 2026-12-27 (the listener for the icon in the Dock in src/dock.rs, the news Dock in src/app.rs, dock_clicked in src/desk/called.rs, and unsafe_code from forbid to deny in Cargo.toml), was read for this: it is answered in the review of issue 32 and changes nothing that this spec built; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
@@ -212,7 +213,7 @@ file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601
 - [ok] secrets-stay-out-of-the-code: src/mood.rs:52 the variable of the token has a new name only; it still goes into the shell's environment and into no log line; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] use-what-the-workspace-holds: src/main.rs:63 the name of the crate and of the program are taken from what cargo tells the compiler and not written again; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [not here] public-names-only: no library is newly used, and no code was copied from one; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; the fixes of issue 11 answer this for their own lines in reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; taking the call by the right button out again on 2026-12-26 removed code only: no library is newly used and nothing was copied; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; the fix of fault 1 of issue 32 on 2026-12-27, one guard in src/desk/standing.rs and one test, was read for this and adds nothing of the kind; item 20 of issue 32, built on 2026-12-27 (the listener for the icon in the Dock in src/dock.rs, the news Dock in src/app.rs, dock_clicked in src/desk/called.rs, and unsafe_code from forbid to deny in Cargo.toml), was read for this: it is answered in the review of issue 32 and changes nothing that this spec built; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
-- [ok] borrow-before-clone: src/desk/painting.rs:323 nothing new is made in a frame; a title is made once, when a window opens; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
+- [ok] borrow-before-clone: src/desk/painting.rs:324 nothing new is made in a frame; a title is made once, when a window opens; issues 22 and 11 changed files since, and answer this for their own change in reviews/22_wide_edge.md and reviews/11_drop_anything.md; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [ok] a-log-answers-what-happened: src/log.rs:51 the same lines are written as before, now by draken and into ~/Library/Logs/draken/draken.log; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] a-failure-log-says-what-next: src/mac.rs:95 no warn or error is new; two of them say the new name in their `next`; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 adds no warn and no error, and a count on 2026-12-26 finds 30 such calls in src, as before it; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
 - [ok] logs-hold-no-content: tests/whole/logging.rs:47 no field of a log line changed, and this test still finds nothing typed or seen in the log; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 32 changed files since, and answers this for its own change in reviews/32_draken_is_the_drum.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
