@@ -45,8 +45,8 @@ impl Desk {
                 }
                 None => {}
             },
-            Act::Folder(_)
-            | Act::Side(_)
+            Act::Folder(day) => self.open_folder(day.clone(), now),
+            Act::Side(_)
             | Act::Nothing
             | Act::Answer(_)
             | Act::Tab(_)

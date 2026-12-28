@@ -61,6 +61,7 @@ fn another(name: &str, control: &Control, start: &str) -> Value {
         _ if name == "font_size" => Value::Float(20.0),
         _ if name == "save_folder" => Value::from("~/other"),
         _ if name == "font" => Value::from("Monaco"),
+        _ if name == "history_ttl" => Value::from("30 days"),
         Control::Switch => Value::from(start == "false"),
         Control::Colour => Value::from("#123456"),
         Control::Colours => Value::from(vec!["#123456", "#654321"]),

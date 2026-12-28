@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::config::Prompt;
 use crate::error::Error;
+use crate::history::{Day, Prune, Pruned};
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
 
@@ -260,6 +261,22 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When it cannot be written whole; then no file is left.
     fn save(&self, order: &SaveOrder) -> Result<String, Error>;
+    /// What the folder of the saved text holds, by the name the settings give it: each day with the count and the
+    /// size of its files, in no order; `None` when there is no such folder.
+    ///
+    /// # Errors
+    /// When the folder or one of its days cannot be read.
+    fn read_saved(&self, folder: &str) -> Result<Option<Vec<Day>>, Error>;
+    /// Deletes the saved text that is older than the time of an order, and answers what came of it in counts.
+    ///
+    /// # Errors
+    /// When the folder cannot be read.
+    fn prune_saved(&self, order: &Prune) -> Result<Pruned, Error>;
+    /// Opens a folder of the saved text in the Finder: that of a day by its name, or the folder of all days.
+    ///
+    /// # Errors
+    /// When the folder is not there or the Finder cannot be asked.
+    fn open_folder(&self, folder: &str, day: Option<&str>) -> Result<(), Error>;
     /// Starts a shell.
     ///
     /// # Errors

@@ -13,6 +13,7 @@ mod edging;
 mod ending;
 mod far;
 mod grabbing;
+mod history;
 mod keyboard;
 mod menus;
 mod moving;
@@ -118,6 +119,8 @@ struct Due {
     exit: Option<Instant>,
     /// The frame of a key that its program has not answered.
     key: Option<Instant>,
+    /// The saved text is looked through.
+    prune: Option<Instant>,
 }
 
 /// Everything Draken is, but its window.
@@ -171,6 +174,8 @@ pub struct Desk {
     /// What closes as soon as its text is saved.
     closing: Option<Closing>,
     sheets: Sheets,
+    /// What is under way and due for the saved text.
+    texts: history::Texts,
     pointer: Pointer,
     /// The window over the screen, with the drum or the map.
     over: Over,
@@ -183,6 +188,7 @@ impl Desk {
     #[must_use]
     pub fn new(ways: Ways, now: Instant) -> Self {
         let mut desk = Self::with(ways, Settings::default(), Config::default(), now);
+        desk.texts.look = history::Look::AtStart;
         desk.look_at_settings(now);
         desk
     }
@@ -252,6 +258,7 @@ impl Desk {
             asked: Vec::new(),
             closing: None,
             sheets: Sheets::default(),
+            texts: history::Texts::default(),
             pointer: Pointer::default(),
             over: Over::new(config.letter_store_max, config.drum_opacity),
             cursor: None,
@@ -380,6 +387,7 @@ impl Desk {
         if is_due(self.due.save) {
             self.save_look(now);
         }
+        self.mind_saved(now);
         if is_due(self.pointer.rests) {
             self.grab(now);
         }

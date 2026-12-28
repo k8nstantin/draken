@@ -24,6 +24,7 @@ impl Desk {
             self.lanes.late_at(),
             self.due.check,
             self.due.save,
+            self.due.prune,
             self.due.exit,
             self.due.key,
             self.pointer.rests,

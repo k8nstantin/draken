@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::error::Error;
+use crate::history::{Day, Prune, Pruned};
 use crate::outside::{Outside, SaveOrder, Shell, ShellOrder, Wake};
 
 /// Tells one shell of a terminal from the next.
@@ -51,6 +52,17 @@ pub enum Job {
     StartShell(Ticket, Box<ShellOrder>),
     /// Save the text of this terminal.
     Save(Ticket, SaveOrder),
+    /// Read what the folder of the saved text holds; the folder is named as the settings name it.
+    ReadSaved(String),
+    /// Delete the saved text that is older than a time.
+    PruneSaved(Prune),
+    /// Open a folder of the saved text in the Finder: that of a day, or the folder of all days.
+    OpenFolder {
+        /// The folder of all days, as the settings name it.
+        folder: String,
+        /// The day, by the name of its folder.
+        day: Option<String>,
+    },
     /// Read the clipboard for this terminal.
     ReadClipboard(Ticket),
     /// Put text on the clipboard.
@@ -89,6 +101,12 @@ pub enum Answer {
     ShellStarted(Ticket, Result<Box<dyn Shell>, Error>),
     /// The text of a terminal was saved, and this is where.
     Saved(Ticket, Result<String, Error>),
+    /// What the folder of the saved text holds; `None` when there is no such folder.
+    SavedRead(Result<Option<Vec<Day>>, Error>),
+    /// The saved text was looked through, and this came of it.
+    SavedPruned(Result<Pruned, Error>),
+    /// A folder of the saved text was opened.
+    FolderOpened(Result<(), Error>),
     /// The clipboard for a terminal.
     ClipboardRead(Ticket, Result<Option<String>, Error>),
     /// Text was put on the clipboard.
@@ -150,8 +168,10 @@ impl Job {
             | Self::WriteLook(_)
             | Self::OpenSettings
             | Self::WriteZshPart
+            | Self::OpenFolder { .. }
             | Self::StartShell(..) => LaneName::Files,
-            Self::Save(..) => LaneName::Saving,
+            // One at a time: no text is looked at while one is written.
+            Self::Save(..) | Self::ReadSaved(_) | Self::PruneSaved(_) => LaneName::Saving,
             Self::ReadClipboard(_) | Self::WriteClipboard(_) => LaneName::Clipboard,
             Self::ShowNotice { .. } => LaneName::Notices,
         }
@@ -169,6 +189,11 @@ impl Job {
                 Answer::ShellStarted(ticket, outside.start_shell(&order, Arc::clone(wake)))
             }
             Self::Save(ticket, order) => Answer::Saved(ticket, outside.save(&order)),
+            Self::ReadSaved(folder) => Answer::SavedRead(outside.read_saved(&folder)),
+            Self::PruneSaved(order) => Answer::SavedPruned(outside.prune_saved(&order)),
+            Self::OpenFolder { folder, day } => {
+                Answer::FolderOpened(outside.open_folder(&folder, day.as_deref()))
+            }
             Self::ReadClipboard(ticket) => Answer::ClipboardRead(ticket, outside.read_clipboard()),
             Self::WriteClipboard(text) => Answer::ClipboardWritten(outside.write_clipboard(text)),
             Self::ShowNotice { title, text } => {

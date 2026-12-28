@@ -6,9 +6,7 @@ use super::sheets::{Aim, Opened};
 use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
-use crate::lines::{
-    Cursor, Known, Line, Nav, Outcome, Place, Terminals, Whose, fixed, side, step, turn,
-};
+use crate::lines::{Cursor, Known, Nav, Outcome, Place, Terminals, Whose, fixed, side, step, turn};
 use crate::menu::{lights_up, room};
 use crate::pace::Seen;
 use crate::sheet::{Act, Sheet, Side};
@@ -100,7 +98,7 @@ impl Desk {
             || of.number().is_some_and(|number| self.has_text(number));
         self.sheets.menu = Some(Opened { of, at, has_text });
         self.sheets.cursor = Cursor::default();
-        self.sheets.history = vec![Line::grey("Reading the folder")];
+        self.texts.wanted = true;
         self.pacing.changed = true;
     }
 
@@ -159,7 +157,7 @@ impl Desk {
     }
 
     /// How many lines a side list has, how many of them stay in their place, and for how many there is room.
-    fn sizes(&self, open: Opened, of: Side) -> (usize, usize, usize) {
+    pub(super) fn sizes(&self, open: Opened, of: Side) -> (usize, usize, usize) {
         let count = side(of, &self.known(open)).len();
         (count, fixed(of), room(self.ground(), of))
     }
@@ -172,7 +170,17 @@ impl Desk {
         }
         cursor.side = Some(of);
         cursor.lit = Some(Act::Side(of));
-        self.pacing.changed = true;
+        self.menu_changed();
+    }
+
+    /// The menu looks different now: the window that shows it is drawn again. While a drum is open that is the window
+    /// of the drum, and the terminals under it, which have nothing of the menu on them, are left as they are.
+    fn menu_changed(&mut self) {
+        if self.over.drum.is_some() {
+            self.over.changed = true;
+        } else {
+            self.pacing.changed = true;
+        }
     }
 
     /// The mouse moved over the open menu. A side list opens when the mouse comes onto its line, stays while the mouse
@@ -194,7 +202,7 @@ impl Desk {
             None => {}
         }
         if self.sheets.cursor != old {
-            self.pacing.changed = true;
+            self.menu_changed();
         }
     }
 
@@ -207,7 +215,7 @@ impl Desk {
         let turned = turn(self.sheets.cursor.turned, by, self.sizes(open, of));
         if turned != self.sheets.cursor.turned {
             self.sheets.cursor.turned = turned;
-            self.pacing.changed = true;
+            self.menu_changed();
         }
     }
 

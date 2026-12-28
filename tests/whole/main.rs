@@ -27,6 +27,8 @@ mod glass;
 #[cfg(test)]
 mod grabbing;
 #[cfg(test)]
+mod history;
+#[cfg(test)]
 mod laying;
 #[cfg(test)]
 mod logging;

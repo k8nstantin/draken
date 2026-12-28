@@ -15,20 +15,20 @@ const SECOND: Duration = Duration::from_secs(1); // constant: some frames
 const LIMIT: Duration = Duration::from_secs(10); // constant: far above any write
 
 /// A log in a folder that is gone after the test.
-struct Book {
+pub struct Book {
     folder: PathBuf,
-    log: Log,
+    pub log: Log,
 }
 
 impl Book {
-    fn new(name: &str, most_bytes: usize) -> Self {
+    pub fn new(name: &str, most_bytes: usize) -> Self {
         let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("{name}-{}", std::process::id()));
         let log = Log::start(folder.join("draken.log"), most_bytes, 100_000);
         Self { folder, log }
     }
 
-    fn read(&self) -> String {
+    pub fn read(&self) -> String {
         assert!(self.log.finish(LIMIT));
         fs::read_to_string(self.folder.join("draken.log")).unwrap()
     }

@@ -14,6 +14,7 @@ use crate::shape::{
     Text, Whole, adopt, flat, take, unknown,
 };
 use crate::theme::{Colour, Palette};
+use crate::ttl::{Time, Ttl};
 use crate::turn::{LARGEST, SMALLEST};
 
 /// The strongest glow, as a multiple of the usual one.
@@ -230,6 +231,10 @@ parameters! {
     save_timeout_secs: Duration = secs(120), Secs(5, 3_600), No, Saving;
     /// How much old text of each terminal is kept on the disk; 0 is none.
     history_max_bytes: Kept = Kept::Bytes(2 << 30), History(1 << 40), Yes, Saving;
+    /// How long saved text is kept: "forever", or days or hours as "30 days" or "12 hours"; what is older is deleted.
+    history_ttl: Ttl = Ttl::Forever, Time, No, Saving;
+    /// How often the saved text is looked through while it has a time.
+    history_check_secs: Duration = secs(3_600), Secs(60, 86_400), No, Saving;
     /// What always stays free on the disk; before that the oldest text goes.
     disk_free_min_bytes: u64 = 10 << 30, Bytes(1 << 30, 100 << 30), Yes, Saving;
     /// The program to run; empty is the operator's own shell.
@@ -436,6 +441,42 @@ mod tests {
     }
 
     #[test]
+    fn the_time_of_the_history_is_written_back_as_it_was_read() {
+        let written = |config: &Config| {
+            let mut entries = config.entries().into_iter();
+            entries.find(|one| one.name == "history_ttl").unwrap().value
+        };
+        for (text, ttl) in [
+            ("forever", Ttl::Forever),
+            ("30 days", Ttl::Days(30)),
+            ("1 day", Ttl::Days(1)),
+            ("12 hours", Ttl::Hours(12)),
+            ("1 hour", Ttl::Hours(1)),
+        ] {
+            let (config, refused) = read(&format!("history_ttl = \"{text}\""));
+            assert_eq!(refused, Vec::<String>::new(), "{text}");
+            assert_eq!(config.history_ttl, ttl);
+            assert_eq!(written(&config), format!("\"{text}\""));
+        }
+        let fallback = Config::default();
+        assert_eq!(fallback.history_ttl, Ttl::Forever, "nothing is deleted");
+        assert_eq!(fallback.history_check_secs, secs(3_600));
+        let (often, _) = read("history_check_secs = 60");
+        assert_eq!(often.history_check_secs, secs(60));
+        // Both wait for the next start, and the panel has them on the tab of the saving.
+        for about in Config::about() {
+            if about.name.starts_with("history_ttl") || about.name == "history_check_secs" {
+                assert_eq!(
+                    (about.live, about.tab),
+                    (Live::No, Tab::Saving),
+                    "{}",
+                    about.name
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_value_out_of_its_range_is_refused() {
         for wrong in [
             "rain = 1.5",
@@ -465,6 +506,15 @@ mod tests {
             "drum_steps = \"small\"",
             "drum_opacity = -0.1",
             "drum_opacity = 1.01",
+            "history_ttl = \"0 days\"",
+            "history_ttl = \"-1 days\"",
+            "history_ttl = 30",
+            "history_ttl = \"days\"",
+            "history_ttl = \"5 weeks\"",
+            "history_ttl = \"3651 days\"",
+            "history_ttl = \"87601 hours\"",
+            "history_check_secs = 59",
+            "history_check_secs = 86401",
         ] {
             let (config, refused) = read(wrong);
             assert_eq!(refused.len(), 1, "{wrong}");

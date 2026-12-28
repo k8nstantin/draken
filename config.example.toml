@@ -137,6 +137,10 @@ save_folder = "~/draken"
 save_timeout_secs = 120
 # How much old text of each terminal is kept on the disk; 0 is none. "unlimited" keeps all there is room for.
 history_max_bytes = 2147483648
+# How long saved text is kept: "forever", or days or hours as "30 days" or "12 hours"; what is older is deleted. (restart)
+history_ttl = "forever"
+# How often the saved text is looked through while it has a time. (restart)
+history_check_secs = 3600
 # What always stays free on the disk; before that the oldest text goes.
 disk_free_min_bytes = 10737418240
 

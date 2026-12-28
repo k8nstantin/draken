@@ -5,6 +5,7 @@
 use std::time::Instant;
 
 use tracing::info;
+use uuid::Uuid;
 
 use super::asking::Closes;
 use super::moving::{Away, Began};
@@ -35,6 +36,8 @@ pub struct Far {
     pub palette: Option<Palette>,
     /// Whether its window displays it.
     pub displayed: bool,
+    /// The sessions of all its terminals: their saved text stays while they run.
+    pub sessions: Vec<Uuid>,
 }
 
 impl Desk {
@@ -47,6 +50,8 @@ impl Desk {
             let numbers = self.clusters.get(&root).map(|kept| kept.cluster.numbers());
             let numbers: Vec<Number> = numbers.into_iter().flatten().collect();
             let used = |number: &Number| self.terminals.get(number).is_some_and(|one| one.used);
+            let session = |number: &Number| self.terminals.get(number).map(|one| one.session);
+            let sessions = numbers.iter().filter_map(session).collect();
             all.push(Far {
                 root,
                 count: numbers.len(),
@@ -58,6 +63,7 @@ impl Desk {
                 letters: self.terminals.get(&root).map(|one| one.look.letters),
                 palette: self.terminals.get(&root).map(|one| one.look.palette),
                 displayed: shown == Some(root),
+                sessions,
             });
         }
         all

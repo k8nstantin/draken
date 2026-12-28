@@ -15,20 +15,20 @@ const UP: Act = Act::Command(Command::Split(Toward::Up));
 const DOWN: Act = Act::Command(Command::Split(Toward::Down));
 const SPLIT: Act = Act::Side(Side::Split);
 
-fn open(settings: &str) -> Table {
+pub fn open(settings: &str) -> Table {
     let mut table = Table::new(settings);
     table.right_click(SPOT);
     table
 }
 
 /// The menu, which is the only sheet.
-fn menu(table: &Table) -> Sheet {
+pub fn menu(table: &Table) -> Sheet {
     let mut sheets = table.desk.sheets();
     assert_eq!(sheets.len(), 1);
     sheets.remove(0)
 }
 
-fn is_open(table: &Table) -> bool {
+pub fn is_open(table: &Table) -> bool {
     !table.desk.sheets().is_empty()
 }
 
@@ -37,7 +37,7 @@ fn has(sheet: &Sheet, act: &Act) -> bool {
 }
 
 /// What a sheet says, piece by piece.
-fn texts(sheet: &Sheet) -> Vec<String> {
+pub fn texts(sheet: &Sheet) -> Vec<String> {
     let texts = sheet.pieces.iter().filter_map(|one| {
         if let Shows::Text(text, _) = &one.shows {
             Some(text.clone())
@@ -49,7 +49,7 @@ fn texts(sheet: &Sheet) -> Vec<String> {
 }
 
 /// The lines that are lit: filled, and with something to do.
-fn lit(sheet: &Sheet) -> Vec<Act> {
+pub fn lit(sheet: &Sheet) -> Vec<Act> {
     let filled = |one: &&Piece| matches!(one.shows, Shows::Fill(_, 255)) && one.act.is_some();
     let lit = sheet.pieces.iter().filter(filled);
     lit.filter_map(|one| one.act.clone()).collect()
@@ -281,12 +281,12 @@ fn thirty() -> (Table, Vec<String>) {
 }
 
 /// What the lines of the open side list say.
-fn shown(table: &Table) -> Vec<String> {
+pub fn shown(table: &Table) -> Vec<String> {
     texts(&menu(table))[22..].to_vec()
 }
 
 /// The arrow heads that tell where a side list goes on. The first four are those of the lines with a list.
-fn heads(table: &Table) -> Vec<Toward> {
+pub fn heads(table: &Table) -> Vec<Toward> {
     let sheet = menu(table);
     let more = sheet.pieces.iter().filter_map(|one| {
         if let Shows::Head(toward, _) = one.shows {
@@ -344,17 +344,4 @@ fn the_arrows_take_a_long_list_along_with_the_lit_line() {
     assert_eq!(shown(&table), codes[..17], "and around to the first");
     assert_eq!(heads(&table), [Toward::Down]);
     assert_eq!(table.sent(0), "");
-}
-
-#[test]
-fn the_list_of_the_history_says_that_the_folder_is_read() {
-    let mut table = open("");
-    table.point(place_of(&menu(&table), &Act::Side(Side::History)));
-    let sheet = menu(&table);
-    assert_eq!(texts(&sheet)[22..], ["Reading the folder"]);
-    // Its one line is grey: the arrow to the right opens the list and leaves its own line lit.
-    table.press(Key::Right, "", Mods::NONE);
-    assert_eq!(lit(&menu(&table)), [Act::Side(Side::History)]);
-    table.press(Key::Return, "\r", Mods::NONE);
-    assert!(is_open(&table), "there is nothing to do yet");
 }

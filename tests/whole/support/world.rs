@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime};
 
 use draken::error::Error;
+use draken::history::{Day, Prune, Pruned};
 use draken::outside::{
     Keeps, Outside, SaveOrder, Scroll, Select, Shell, ShellEvent, ShellOrder, Size, ToldColours,
     Wake, WholeText,
@@ -142,6 +143,15 @@ pub struct State {
     pub notices: Vec<String>,
     pub shells: Vec<Strings>,
     pub saved: Vec<Saved>,
+    /// The days in the folder of the saved text; `None` when there is no such folder.
+    pub days: Option<Vec<Day>>,
+    /// The folders that were read for the menu, as they were named.
+    pub read_folders: Vec<String>,
+    /// The orders to delete old saved text, and what the world answers to each.
+    pub prunes: Vec<Prune>,
+    pub pruned: Pruned,
+    /// The folders that were opened: that of all days as it was named, and the day.
+    pub opened: Vec<(String, Option<String>)>,
 }
 
 /// The world.
@@ -271,6 +281,27 @@ impl Outside for World {
             text: String::from_utf8(text).unwrap(),
         });
         Ok(format!("the file {}", saved.len()))
+    }
+
+    fn read_saved(&self, folder: &str) -> Result<Option<Vec<Day>>, Error> {
+        self.file("read_saved")?;
+        let mut state = self.state.lock().unwrap();
+        state.read_folders.push(folder.to_owned());
+        Ok(state.days.clone())
+    }
+
+    fn prune_saved(&self, order: &Prune) -> Result<Pruned, Error> {
+        self.file("prune_saved")?;
+        let mut state = self.state.lock().unwrap();
+        state.prunes.push(order.clone());
+        Ok(state.pruned.clone())
+    }
+
+    fn open_folder(&self, folder: &str, day: Option<&str>) -> Result<(), Error> {
+        self.file("open_folder")?;
+        let opened = (folder.to_owned(), day.map(str::to_owned));
+        self.state.lock().unwrap().opened.push(opened);
+        Ok(())
     }
 
     fn start_shell(&self, order: &ShellOrder, _: Wake) -> Result<Box<dyn Shell>, Error> {
