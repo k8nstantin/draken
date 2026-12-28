@@ -8,7 +8,6 @@ use crate::cluster::{At, Cluster, Reach};
 use crate::grab::LEAST;
 use crate::layout::{Ground, holds, places};
 use crate::stack::Number;
-use crate::turn::{Drum, Zoom};
 
 /// The fewest columns and rows that a pulled edge leaves a terminal. constant: with fewer nothing can be read.
 const FEWEST: [usize; 2] = [10, 3];
@@ -18,8 +17,6 @@ pub(super) struct Kept {
     pub(super) cluster: Cluster,
     /// In points: above zero where the screen had no room on the right or below, and the view slid.
     slid: [f32; 2],
-    /// How large the drum is that is opened from here.
-    zoom: Zoom,
     /// How large its places are, in pixels. It keeps that wherever it goes; none before its window has a size.
     pub(super) place: Option<[f32; 2]>,
     /// Where the main one stood when it was hidden, in points.
@@ -27,11 +24,10 @@ pub(super) struct Kept {
 }
 
 impl Kept {
-    pub(super) const fn new(cluster: Cluster, zoom: Zoom) -> Self {
+    pub(super) const fn new(cluster: Cluster) -> Self {
         Self {
             cluster,
             slid: [0.0, 0.0],
-            zoom,
             place: None,
             stood: None,
         }
@@ -124,25 +120,6 @@ impl Desk {
 
     pub(super) fn cluster_mut(&mut self) -> Option<&mut Cluster> {
         self.kept_mut().map(|kept| &mut kept.cluster)
-    }
-
-    /// How large the drum is: the called one has a size of its own, another one that of the cluster in front, and as
-    /// at first while there is none.
-    pub(super) fn zoom(&self) -> Zoom {
-        if self.drum().is_some_and(Drum::is_called) {
-            self.over.zoom
-        } else {
-            self.kept().map_or_else(Zoom::default, |kept| kept.zoom)
-        }
-    }
-
-    /// Keeps that: with Draken for the called drum, else with the cluster in front.
-    pub(super) fn keep_zoom(&mut self, zoom: Zoom) {
-        if self.drum().is_some_and(Drum::is_called) {
-            self.over.zoom = zoom;
-        } else if let Some(kept) = self.kept_mut() {
-            kept.zoom = zoom;
-        }
     }
 
     /// Whether the terminal in front has splits.

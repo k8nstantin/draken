@@ -76,8 +76,8 @@ impl Desk {
         [left + wide / 2.0, top + high / 2.0]
     }
 
-    /// The arrows beside the called drum once it has flown in, in pixels of the window over the screen. With the front
-    /// alone it has none: there is nothing to turn to.
+    /// The arrows beside the called drum once it has flown in, in pixels of the window over the screen. It always has
+    /// them: an outline stands behind the front even when no terminal does.
     pub(super) fn arrows(&self, now: Instant) -> Option<[Arrows; 2]> {
         let drum = self.drum()?;
         let stage = self.stage();
@@ -91,8 +91,9 @@ impl Desk {
         })
     }
 
-    /// The left button went down on the called drum, at a point in pixels: an arrow turns it, the words between the
-    /// arrows do nothing, a picture is held for a click or a drag, and beside them it closes.
+    /// A button went down on the called drum, at a point in pixels. The left one: an arrow turns it, the words between
+    /// the arrows do nothing, a picture is held for a click or a drag. The right one opens the menu on a picture, and
+    /// does nothing on an arrow and on the words. Beside all of them the drum closes.
     pub(super) fn press_on_called(&mut self, at: [f32; 2], button: Button, now: Instant) {
         let (stage, both) = (self.stage(), self.arrows(now));
         let Some(open) = &mut self.over.drum else {
@@ -101,6 +102,7 @@ impl Desk {
         let spin = both.and_then(|both| hit(&both, at));
         let on = open.drum.at(at, &stage, now);
         match (spin, on) {
+            (None, Some(on)) if button == Button::Right => self.open_menu_on_drum(on, at),
             (Some(_), _) | (None, Some(_)) if button != Button::Left => {}
             (Some(Hit::Words), _) => {}
             (Some(Hit::Arrow(spin)), _) => {
@@ -119,9 +121,12 @@ impl Desk {
         }
     }
 
-    /// The mouse moved in the window over the screen, to a point in pixels: with the button down on a picture and more
-    /// than a few points away, it drags the called drum.
-    pub fn over_moved(&mut self, at: [f32; 2]) {
+    /// The mouse moved in the window over the screen, to a point in pixels: a sheet over the drum takes it first, and
+    /// with the button down on a picture and more than a few points away, it drags the called drum.
+    pub fn over_moved(&mut self, at: [f32; 2], now: Instant) {
+        if self.over.drum.is_some() && self.moved_on_sheet(at, now) {
+            return;
+        }
         let scale = self.layout.scale;
         let [left, top, wide, high] = self.screen();
         let Some(open) = &mut self.over.drum else {
@@ -148,6 +153,7 @@ impl Desk {
         if button != Button::Left {
             return;
         }
+        self.let_go_of_slider();
         let open = self.over.drum.as_mut();
         let pressed = open.and_then(|open| open.pressed.take());
         if let Some(Pressed {
@@ -159,13 +165,14 @@ impl Desk {
     }
 
     /// Takes what a picture of the called drum shows. The front is no terminal: it makes one when the list has none, and
-    /// else stays where it is.
+    /// else stays where it is. An outline becomes a terminal, where Cmd T on this drum puts one.
     pub(super) fn take_called(&mut self, shows: Shows, now: Instant) {
         self.last_input = now;
         match shows {
             Shows::Front if self.clusters.is_empty() && self.is_alone() => {
                 self.open_after_away(now);
             }
+            Shows::Empty(_) => self.open_after_away(now),
             Shows::Front => self.say(NOT_A_TERMINAL, now),
             Shows::Terminal(root) => {
                 self.close_drum(now);

@@ -171,7 +171,13 @@ impl Desk {
     fn compose(&mut self, places: Vec<Place>, now: Instant) {
         let still = self.seen != Seen::InFront;
         let time = self.time(now);
-        let (split, sheets, current) = (self.is_split(), self.sheets(), self.current());
+        // While a drum is open the sheets stand on its window, over the drum.
+        let sheets = if self.over.drum.is_some() {
+            Vec::new()
+        } else {
+            self.sheets()
+        };
+        let (split, current) = (self.is_split(), self.current());
         let seen: Vec<(Number, Room, Site)> = places
             .iter()
             .filter_map(|place| {

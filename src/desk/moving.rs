@@ -394,8 +394,12 @@ impl Desk {
         self.front_changed();
     }
 
-    /// A new terminal while all are hidden: it is shown, where the last one stood.
+    /// A new terminal from the drum, also while all are hidden: it is shown, where the last one stood, and the drum
+    /// closes. With no number left Draken says so, and the drum stays.
     pub(super) fn open_after_away(&mut self, now: Instant) {
+        if self.free_number(now).is_none() {
+            return;
+        }
         self.close_drum(now);
         self.among.away = Away::No;
         self.open_terminal(now);

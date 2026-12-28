@@ -18,17 +18,29 @@ use crate::panel::{Facts, Panel};
 use crate::sheet::{Act, Sheet};
 use crate::stack::Number;
 use crate::terminal::Terminal;
+use crate::turn::Shows;
 use crate::units::floor;
 
 /// Stands for the panel where the clipboard is asked for. constant: no shell has it, they are counted from 1.
 pub(super) const FIELD: Ticket = 0;
 
+/// Where the menu was opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Aim {
+    /// On a terminal, which is the selected one.
+    Terminal(Number),
+    /// On the picture that the drum shows of a terminal.
+    Picture(Number),
+    /// On no terminal: on the front of the drum, or on an outline.
+    Nothing,
+}
+
 /// The menu while it is open.
 #[derive(Clone, Copy)]
 struct Opened {
-    /// The terminal it belongs to, which is the selected one.
-    of: Number,
     /// Where it opened.
+    of: Aim,
+    /// The point at which it opened.
     at: [f32; 2],
     /// Whether text of that terminal was selected then.
     has_text: bool,
@@ -51,14 +63,33 @@ impl Desk {
         !self.asked.is_empty() || self.sheets.menu.is_some() || self.sheets.panel.is_some()
     }
 
+    /// What the sheets stand in: the window, or the screen while a drum is open, whose window they stand on then.
+    /// They have the colour of the terminal that the menu is for, of the selected one without a menu, and that of
+    /// Draken where there is none.
     fn ground(&self) -> Ground {
-        let front = self.current().and_then(|front| self.terminals.get(&front));
+        let of = match self.sheets.menu.map(|open| open.of) {
+            Some(Aim::Terminal(number) | Aim::Picture(number)) => Some(number),
+            Some(Aim::Nothing) => None,
+            None => self.current(),
+        };
+        let of = of.and_then(|number| self.terminals.get(&number));
+        let ink = of.map_or(self.config.letters, |one| one.look.letters);
+        let (scale, cell) = (self.layout.scale, self.own.cell);
+        if let (Some(_), Some([wide, high])) = (&self.over.drum, self.over.size) {
+            return Ground {
+                inside: [0.0, 0.0, wide, high],
+                strip: 0.0,
+                scale,
+                cell,
+                ink,
+            };
+        }
         Ground {
             inside: self.layout.inside(),
             strip: self.layout.edge + self.layout.strip(),
-            scale: self.layout.scale,
-            cell: self.own.cell,
-            ink: front.map_or(self.config.letters, |front| front.look.letters),
+            scale,
+            cell,
+            ink,
         }
     }
 
@@ -131,11 +162,20 @@ impl Desk {
     /// What the open menu offers.
     fn offer(&self, open: Opened) -> Offer<'_> {
         let colours = &self.config.letter_colours;
+        let on_terminal = matches!(open.of, Aim::Terminal(_));
         Offer {
             colours,
             has_text: open.has_text,
-            whose: self.whose(),
-            taken: self.taken(),
+            whose: if on_terminal {
+                self.whose()
+            } else {
+                Whose::Alone
+            },
+            taken: if on_terminal {
+                self.taken()
+            } else {
+                Toward::ALL.to_vec()
+            },
             click_through: self.config.click_through,
         }
     }
@@ -147,7 +187,7 @@ impl Desk {
         let shell = self.front_mut().and_then(Terminal::shell);
         let has_text = shell.is_some_and(|shell| shell.selected().is_some());
         self.sheets.menu = Some(Opened {
-            of: number,
+            of: Aim::Terminal(number),
             at,
             has_text,
         });
@@ -156,6 +196,38 @@ impl Desk {
         if self.seen != Seen::InFront {
             self.orders.push(Order::Front);
         }
+    }
+
+    /// Opens the menu on the drum, at a point of its window in pixels: for the terminal of a picture, and for none on
+    /// the front and on an outline. The drum stays open under it.
+    pub(super) fn open_menu_on_drum(&mut self, shows: Shows, at: [f32; 2]) {
+        self.sheets.menu = Some(Opened {
+            of: shows.number().map_or(Aim::Nothing, Aim::Picture),
+            at,
+            has_text: false,
+        });
+        self.sheets.lit = None;
+        self.pacing.changed = true;
+    }
+
+    /// The drum closed, or what it goes through changed: a menu that was opened on it for something that is gone
+    /// closes with it.
+    pub(super) fn close_menu_of_drum(&mut self, ring: Option<&[Shows]>) {
+        let stays = match self.sheets.menu.map(|open| open.of) {
+            Some(Aim::Picture(number)) => {
+                ring.is_some_and(|ring| ring.contains(&Shows::Terminal(number)))
+            }
+            Some(Aim::Nothing) => ring.is_some(),
+            Some(Aim::Terminal(_)) | None => true,
+        };
+        if !stays {
+            self.close_menu();
+        }
+    }
+
+    /// Whether the menu is open.
+    pub(super) const fn has_menu(&self) -> bool {
+        self.sheets.menu.is_some()
     }
 
     pub(super) fn close_menu(&mut self) {
@@ -167,7 +239,11 @@ impl Desk {
     /// The menu of a terminal that is not the selected one any more closes: no line of it may reach another one.
     pub(super) fn close_menu_of_another(&mut self) {
         let front = self.current();
-        if self.sheets.menu.is_some_and(|open| Some(open.of) != front) {
+        let of_another = |open: Opened| match open.of {
+            Aim::Terminal(of) => Some(of) != front,
+            Aim::Picture(_) | Aim::Nothing => false,
+        };
+        if self.sheets.menu.is_some_and(of_another) {
             self.close_menu();
         }
     }
@@ -225,11 +301,12 @@ impl Desk {
             }
             return true;
         }
+        let in_strip = self.over.drum.is_none() && at[1] < self.layout.edge + self.layout.strip();
         if self.sheets.menu.is_some() {
             if !held {
                 self.close_menu();
             }
-        } else if !held && at[1] < self.layout.edge + self.layout.strip() {
+        } else if !held && in_strip {
             // Beside the panel the strip stays in use: the window can be moved, and another terminal selected.
             return false;
         } else {
@@ -367,7 +444,11 @@ impl Desk {
         match act {
             Act::Command(command) => {
                 self.close_menu();
-                self.command(command, now);
+                if self.over.drum.is_some() {
+                    self.command_on_drum(command, now);
+                } else {
+                    self.command(command, now);
+                }
             }
             Act::Letters(colour) => self.dress(|look| look.letters = colour, now),
             Act::Answer(reply) => self.reply(reply, now),

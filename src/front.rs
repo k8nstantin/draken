@@ -13,6 +13,8 @@ pub const SAGE: &str = "孙子 Sun Tzu";
 pub const NOT_A_TERMINAL: &str = "This is Draken: roll to a terminal, or Cmd T makes a new one";
 /// What the report says while the list has no terminal.
 const NONE_YET: &str = "No terminal yet · Return or a click makes one";
+/// The last line of the front: what the mouse and one key do on the drum.
+pub const HINT: &str = "Right click: the menu · ⌘ T: new tab";
 
 /// The phrases of Sun Tzu, one for each day in turn. constant: the fourteen of the clickable sample 4.
 const PHRASES: [&str; 14] = [
@@ -33,12 +35,14 @@ const PHRASES: [&str; 14] = [
 ];
 
 /// Where each part begins and how high it is, as shares of the height of the picture: the octopus, the name, the two
-/// lines of names, the phrase and the report. constant: the look of the front in the clickable sample 4.
+/// lines of names, the phrase, the report and the line under it. constant: the look of the front in the clickable
+/// samples 4 and 5.
 const OCTOPUS: [f32; 2] = [0.06, 0.30];
 const NAMED: [f32; 2] = [0.40, 0.12]; // constant: see `OCTOPUS`
 const MASTERED: [f32; 2] = [0.545, 0.075]; // constant: see `OCTOPUS`
 const SAID_BY: [f32; 2] = [0.635, 0.075]; // constant: see `OCTOPUS`
-const REPORTED: [f32; 2] = [0.895, 0.045]; // constant: see `OCTOPUS`
+const REPORTED: [f32; 2] = [0.865, 0.045]; // constant: see `OCTOPUS`
+const HINTED: [f32; 2] = [0.925, 0.045]; // constant: see `OCTOPUS`
 /// Where the phrase begins. Its letters are half as high as those of the line above it.
 const PHRASED: f32 = 0.735; // constant: see `OCTOPUS`
 /// How far one line of the phrase is below the last, in heights of its letters.
@@ -216,6 +220,7 @@ pub fn lay(says: &Says, [wide, high]: [f32; 2], aspect: f32) -> Laid {
     ];
     lines.extend(phrase);
     lines.push(line(&says.report, REPORTED, Ink::Faint));
+    lines.push(line(HINT, HINTED, Ink::Faint));
     Laid {
         octopus: (octopus, pixel),
         lines,
@@ -354,13 +359,15 @@ mod tests {
                 ("AI 大师", 75.0, [718.0, 545.0]),
                 ("孙子 Sun Tzu", 75.0, [605.0, 635.0]),
                 ("“In war, speed comes first.”", 38.0, [556.0, 735.0]),
-                ("1 terminal · 0 splits · 0 hidden", 45.0, [443.0, 895.0]),
+                ("1 terminal · 0 splits · 0 hidden", 45.0, [443.0, 865.0]),
+                ("Right click: the menu · ⌘ T: new tab", 45.0, [389.0, 925.0]),
             ]
         );
         let inks: Vec<Ink> = laid.lines.iter().map(|line| line.ink).collect();
+        let faint = Ink::Faint;
         assert_eq!(
             inks,
-            [Ink::Bright, Ink::Own, Ink::Own, Ink::Bright, Ink::Faint]
+            [Ink::Bright, Ink::Own, Ink::Own, Ink::Bright, faint, faint]
         );
         let (at, pixel) = laid.octopus;
         assert_eq!(at, [682.0, 60.0]);
@@ -369,7 +376,7 @@ mod tests {
 
     #[test]
     fn every_phrase_stands_inside_the_picture_at_the_least_and_the_most_size() {
-        for high in [270.0, 360.0, 702.0, 1_143.0] {
+        for high in [100.0, 146.0, 270.0, 360.0, 702.0, 1_143.0] {
             let wide = high * 1.75;
             for text in PHRASES {
                 let laid = lay(
@@ -409,6 +416,11 @@ mod tests {
                 "then looks for a win.”"
             ]
         );
-        assert_eq!(laid.lines.len(), 6);
+        assert_eq!(laid.lines.len(), 7);
+        assert_eq!(laid.lines[6].text, HINT, "the last line");
+        assert_eq!(
+            laid.lines[5].high, laid.lines[6].high,
+            "as large as the report"
+        );
     }
 }

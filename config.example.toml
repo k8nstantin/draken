@@ -18,6 +18,8 @@ background_opacity = 0.38
 glass_opacity = 0.0
 # One step of the opacity keys.
 opacity_step = 0.1
+# How solid the dark behind the drum is; Cmd [ and Cmd ] in the drum change it.
+drum_opacity = 0.69
 # Blur what is behind the window.
 glass_blur = false
 # Whether a click with Cmd on a Draken window behind brings it to the front.
@@ -38,6 +40,8 @@ stack_colours = ["#00ff41", "#ffb000", "#ff4fa3", "#b9ff00", "#4fd8ff"]
 new_look = "start"
 # What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once. (restart)
 start = "drum"
+# How many steps the drum is from its first size; Cmd + and Cmd - in the drum change it.
+drum_steps = 0
 # How wide the fire around the selected split is, in points; 0 makes it a plain line.
 fire_width = 6.0
 # How wide the edge is that resizes a window, in points; 0 is none.

@@ -14,7 +14,7 @@ pub(super) const REST: Duration = Duration::from_millis(200); // constant: longe
 impl Desk {
     /// The wheel turned by so many pixels; above zero is away from the operator.
     pub fn wheel(&mut self, pixels: f32, mods: Mods, now: Instant) {
-        if self.wheel_on_drum(pixels, mods, now) || self.wheel_on_sheet(pixels) {
+        if self.wheel_on_sheet(pixels) || self.wheel_on_drum(pixels, mods, now) {
             return;
         }
         if mods.has(Mods::CMD) && mods.has(Mods::OPTION) {

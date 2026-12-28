@@ -79,7 +79,7 @@ impl Desk {
                 folder: None,
             },
         };
-        let kept = Kept::new(Cluster::new(number), self.zoom());
+        let kept = Kept::new(Cluster::new(number));
         self.clusters.insert(number, kept);
         self.stack.bring(number);
         self.among.began = Began::Yes;

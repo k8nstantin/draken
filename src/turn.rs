@@ -23,16 +23,20 @@ const RESTS: Duration = Duration::from_millis(900); // constant: see `STEP`
 const ANGLE: f32 = 34.0 * PI / 180.0; // constant: see `STEP`
 /// The most pictures above and below the one in the middle.
 const MOST: usize = 3; // constant: see `STEP`
-/// How high the picture in the middle is before the operator sizes it, as a share of the screen: that of a terminal with
-/// its splits, and of one split.
-const HIGH: [f32; 2] = [0.36, 0.27]; // constant: see `STEP`
+/// How high the picture in the middle is before the operator sizes it, as a share of the screen: the same whatever the
+/// drum goes through.
+const HIGH: f32 = 0.36; // constant: see `STEP`
 /// How much larger one step makes the pictures. constant: small enough to stop where it is right.
 const LARGER: f32 = 1.1;
-/// So many steps those two get smaller: both end at the height of one split in the sample. constant: a drum that cannot
-/// be read is of no use.
-const SMALLEST: [i32; 2] = [-3, 0];
-/// So many steps they get larger. constant: those above and below are still seen on the screen.
-const LARGEST: i32 = 7;
+/// The least height of the picture in the middle, as a share of the screen. constant: the operator's own number, half
+/// of the smallest before issue 34.
+const LEAST: f32 = 0.135;
+/// So many steps it gets smaller: the last one ends at `LEAST`. constant: the steps of `LARGER` from `HIGH` down to it.
+pub const SMALLEST: i32 = -11;
+/// So many steps it gets larger. constant: those above and below are still seen on the screen.
+pub const LARGEST: i32 = 7;
+/// The places behind the front of the called drum, at least. constant: tried by the operator in the clickable sample 5.
+const PLACES: usize = 6;
 /// How wide a picture is, for its height.
 const WIDE: f32 = 1.75; // constant: see `STEP`
 /// How far the eye is from the picture in the middle, in heights of it.
@@ -49,16 +53,6 @@ pub enum Through {
     Place(At),
 }
 
-impl Through {
-    /// Which of the two is meant, of the terminals and of the splits.
-    const fn of<T: Copy>(self, [terminals, splits]: [T; 2]) -> T {
-        match self {
-            Self::Terminals => terminals,
-            Self::Place(_) => splits,
-        }
-    }
-}
-
 /// What a picture of the drum shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shows {
@@ -66,6 +60,8 @@ pub enum Shows {
     Front,
     /// A terminal, with its splits or alone.
     Terminal(Number),
+    /// An outline: an empty place of the called drum, the so-manieth of them. Taking it makes a terminal.
+    Empty(usize),
 }
 
 impl Shows {
@@ -73,10 +69,23 @@ impl Shows {
     #[must_use]
     pub const fn number(self) -> Option<Number> {
         match self {
-            Self::Front => None,
+            Self::Front | Self::Empty(_) => None,
             Self::Terminal(number) => Some(number),
         }
     }
+}
+
+/// All that the called drum goes through: the front, every terminal of the list, and an outline for each place that is
+/// left of those behind the front; one at least, so that a new terminal is always on the drum.
+#[must_use]
+pub fn called_ring(terminals: &[Number]) -> Vec<Shows> {
+    let empty = PLACES.saturating_sub(terminals.len()).max(1);
+    let terminals = terminals.iter().copied().map(Shows::Terminal);
+    let front = std::iter::once(Shows::Front);
+    front
+        .chain(terminals)
+        .chain((0..empty).map(Shows::Empty))
+        .collect()
 }
 
 /// Whether a ring has something to turn to: more than one picture, or the front, which stands alone too.
@@ -89,26 +98,28 @@ fn turns(ring: &[Shows]) -> bool {
 pub struct Zoom(i32);
 
 impl Zoom {
-    /// The steps that count for a drum: that of the splits does not get as much smaller.
-    fn steps(self, through: Through) -> i32 {
-        self.0.clamp(through.of(SMALLEST), LARGEST)
+    /// So many steps from the first size, held between the smallest and the largest.
+    #[must_use]
+    pub fn of(steps: i32) -> Self {
+        Self(steps.clamp(SMALLEST, LARGEST))
     }
 
-    /// One step larger, up to the largest.
+    /// The steps from the first size.
     #[must_use]
-    pub fn larger(self, through: Through) -> Self {
-        Self((self.steps(through) + 1).min(LARGEST))
+    pub const fn steps(self) -> i32 {
+        self.0
+    }
+
+    /// One step larger. At the largest it stays as it is.
+    #[must_use]
+    pub fn larger(self) -> Self {
+        Self::of(self.0.saturating_add(1))
     }
 
     /// One step smaller. At the smallest it stays as it is.
     #[must_use]
-    pub fn smaller(self, through: Through) -> Self {
-        let steps = self.steps(through);
-        if steps == through.of(SMALLEST) {
-            self
-        } else {
-            Self(steps - 1)
-        }
+    pub fn smaller(self) -> Self {
+        Self::of(self.0.saturating_sub(1))
     }
 }
 
@@ -121,6 +132,9 @@ pub enum Hold {
     Free,
     /// Nothing does, and nothing is taken by itself: the operator called for the drum, and may look around.
     Open,
+    /// It did when another app took the keys: whether it is let go is not heard there, so nothing is taken until Cmd
+    /// is pressed on the drum again.
+    Left,
 }
 
 /// A picture on the drum.
@@ -292,6 +306,13 @@ impl Drum {
         }
     }
 
+    /// Another app took the keys: a drum that Cmd holds waits for the operator from now on.
+    pub const fn leave(&mut self) {
+        if matches!(self.hold, Hold::Held) {
+            self.hold = Hold::Left;
+        }
+    }
+
     /// Whether letting go of Cmd takes the one in the middle.
     #[must_use]
     pub const fn is_held(&self) -> bool {
@@ -338,7 +359,7 @@ impl Drum {
     /// The width and the height of a picture that is not tilted, in pixels.
     #[must_use]
     pub fn size(&self, stage: &Stage) -> [f32; 2] {
-        let part = self.through.of(HIGH) * LARGER.powi(stage.zoom.steps(self.through));
+        let part = (HIGH * LARGER.powi(stage.zoom.steps())).max(LEAST);
         let high = (stage.screen[1] * part).min(stage.screen[0] / WIDE);
         [(high * WIDE).round(), high.round()]
     }
@@ -483,7 +504,6 @@ mod tests {
 
     #[test]
     fn each_step_makes_it_a_tenth_larger_or_smaller_between_two_ends() {
-        let place = Through::Place(At::ROOT);
         let high = |through: Through, steps: i32| {
             let drum = Drum::open(
                 (through, of(&[1, 2, 3])),
@@ -495,34 +515,59 @@ mod tests {
             let mut zoom = Zoom::default();
             for _ in 0..steps.abs() {
                 zoom = if steps > 0 {
-                    zoom.larger(through)
+                    zoom.larger()
                 } else {
-                    zoom.smaller(through)
+                    zoom.smaller()
                 };
             }
             drum.size(&Stage { zoom, ..STAGE })[1]
         };
-        let of = |through: Through, steps: &[i32]| -> Vec<f32> {
+        let of = |through: Through| -> Vec<f32> {
+            let steps = [-13, -11, -10, -3, -1, 0, 1, 2, 7, 9];
             steps.iter().map(|steps| high(through, *steps)).collect()
         };
-        let terminals = of(Through::Terminals, &[-9, -3, -1, 0, 1, 2, 7, 9]);
-        assert_eq!(
-            terminals,
-            [270.0, 270.0, 327.0, 360.0, 396.0, 436.0, 702.0, 702.0]
-        );
-        assert_eq!(
-            of(place, &[-9, 0, 1, 7, 9]),
-            [270.0, 270.0, 297.0, 526.0, 526.0]
-        );
+        // Half of the smallest of before, 0.135 of the screen, is the eleventh step down; the tenth is 0.1388.
+        let wanted = [
+            135.0, 135.0, 139.0, 270.0, 327.0, 360.0, 396.0, 436.0, 702.0, 702.0,
+        ];
+        assert_eq!(of(Through::Terminals), wanted);
+        let place = Through::Place(At::ROOT);
+        assert_eq!(of(place), wanted, "one size, whatever it goes through");
     }
 
     #[test]
-    fn the_smallest_drum_of_splits_leaves_that_of_the_terminals_as_it_is() {
-        let place = Through::Place(At::ROOT);
-        let small = Zoom(-1).smaller(Through::Terminals);
-        assert_eq!(small, Zoom(-2));
-        assert_eq!(small.smaller(place), Zoom(-2), "smaller makes none larger");
-        assert_eq!(small.larger(place), Zoom(1), "the first step is seen");
+    fn the_size_is_held_between_its_two_ends_and_a_step_beyond_changes_nothing() {
+        assert_eq!(Zoom::of(-40), Zoom::of(SMALLEST));
+        assert_eq!(Zoom::of(40), Zoom::of(LARGEST));
+        assert_eq!(Zoom::of(SMALLEST).smaller().steps(), -11);
+        assert_eq!(Zoom::of(LARGEST).larger().steps(), 7);
+        assert_eq!(Zoom::of(-1).smaller().steps(), -2);
+        assert_eq!(Zoom::default().steps(), 0);
+    }
+
+    #[test]
+    fn the_called_drum_has_six_places_behind_its_front_and_one_outline_at_least() {
+        for (count, empty) in [(0, 6), (1, 5), (5, 1), (6, 1), (9, 1)] {
+            let terminals: Vec<Number> = (1..=count).collect();
+            let mut wanted = vec![Shows::Front];
+            wanted.extend(of(&terminals));
+            wanted.extend((0..empty).map(Shows::Empty));
+            assert_eq!(called_ring(&terminals), wanted, "{count} terminals");
+        }
+    }
+
+    #[test]
+    fn an_outline_gives_way_to_a_terminal_that_comes_and_the_drum_goes_on() {
+        let now = Instant::now();
+        let ring = called_ring(&[1]);
+        let mut drum =
+            Drum::open((Through::Terminals, ring), Shows::Empty(4), Hold::Open, now).unwrap();
+        assert_eq!(drum.chosen(), Some(Shows::Empty(4)));
+        // A second terminal takes the place of the last outline: the next one that is still there comes to the middle.
+        assert!(drum.go_on_with(&called_ring(&[1, 2]), now));
+        assert_eq!(drum.chosen(), Some(Shows::Front));
+        assert_eq!(drum.count(), 7);
+        assert_eq!(Shows::Empty(0).number(), None);
     }
 
     #[test]
@@ -561,6 +606,28 @@ mod tests {
             drum.turn(points, ms(at));
             assert_eq!(chosen(&drum), Some(wanted), "{points} {at}");
         }
+    }
+
+    #[test]
+    fn a_held_drum_that_the_keys_left_takes_nothing_until_cmd_is_pressed_on_it_again() {
+        let (mut drum, _) = drum(&[1, 2], 1).unwrap();
+        assert!(drum.is_held());
+        drum.leave();
+        assert!(!drum.is_held(), "letting go of Cmd takes nothing");
+        assert_eq!(drum.takes_at(), None, "and nothing is taken by itself");
+        assert!(!drum.is_called(), "it is no called drum for that");
+        drum.hold(Hold::Held);
+        assert!(drum.is_held(), "Cmd holds it again");
+        // One that takes by itself, and the called one, are as they were.
+        drum.hold(Hold::Free);
+        drum.leave();
+        assert!(drum.takes_at().is_some());
+        let now = Instant::now();
+        let ring = called_ring(&[1]);
+        let mut called =
+            Drum::open((Through::Terminals, ring), Shows::Front, Hold::Open, now).unwrap();
+        called.leave();
+        assert!(called.is_called());
     }
 
     #[test]

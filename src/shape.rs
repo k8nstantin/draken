@@ -110,6 +110,9 @@ pub struct Between(pub f32, pub f32);
 /// A whole number from the first to the second.
 #[derive(Debug)]
 pub struct Whole(pub u32, pub u32);
+/// A whole number from the first to the second, either of which may lie below zero.
+#[derive(Debug)]
+pub struct Signed(pub i32, pub i32);
 /// Milliseconds from the first to the second.
 #[derive(Debug)]
 pub struct Millis(pub u32, pub u32);
@@ -200,6 +203,23 @@ impl Check<usize> for Whole {
     }
     fn control(&self) -> Control {
         counted(self.0, self.1)
+    }
+}
+
+impl Check<i32> for Signed {
+    fn check(&self, value: &toml::Value) -> Option<i32> {
+        let number = i32::try_from(value.as_integer()?).ok()?;
+        (self.0..=self.1).contains(&number).then_some(number)
+    }
+    fn wants(&self) -> String {
+        format!("a whole number from {} to {}", self.0, self.1)
+    }
+    fn control(&self) -> Control {
+        Control::Number {
+            low: self.0.into(),
+            high: self.1.into(),
+            whole: true,
+        }
     }
 }
 
@@ -367,6 +387,12 @@ impl Shape for u32 {
 }
 
 impl Shape for usize {
+    fn written(&self, _name: &str) -> String {
+        self.to_string()
+    }
+}
+
+impl Shape for i32 {
     fn written(&self, _name: &str) -> String {
         self.to_string()
     }

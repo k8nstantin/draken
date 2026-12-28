@@ -144,6 +144,7 @@ impl Desk {
         let config = &self.config;
         self.lanes = start_lanes(&self.ways, config);
         self.stock = Stock::new(config.letter_store_max);
+        self.over.begin(config);
         for entry in config.entries() {
             info!(name = entry.name, value = entry.value, "parameter");
         }

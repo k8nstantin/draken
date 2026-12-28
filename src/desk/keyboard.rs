@@ -15,7 +15,8 @@ impl Desk {
         if self.wake_from_rain(now) {
             return;
         }
-        if self.key_on_drum(press, now) || self.key_on_sheet(press, now) {
+        // What lies over the drum takes the key before the drum does.
+        if self.key_on_sheet(press, now) || self.key_on_drum(press, now) {
             return;
         }
         if let Some(command) = command(press) {

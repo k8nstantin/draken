@@ -424,6 +424,22 @@ impl Table {
         shown.lock().unwrap().last.clone()
     }
 
+    /// How many frames the window over the screen has shown.
+    pub fn over_frames(&self) -> usize {
+        let shown = self.over_shown.as_ref().expect("a window over the screen");
+        shown.lock().unwrap().frames
+    }
+
+    /// Clicks what the topmost sheet has for this, in the window over the screen.
+    pub fn choose_over(&mut self, act: &Act) {
+        let sheets = self.desk.sheets();
+        let at = place_of(sheets.last().expect("a sheet"), act);
+        self.desk.over_moved(at, self.now);
+        self.desk.over_pressed(at, Button::Left, self.now);
+        self.desk.over_released(Button::Left, self.now);
+        self.turn();
+    }
+
     /// The wheel turns by so many points with Cmd held, over a point of the window.
     pub fn cmd_wheel(&mut self, at: [f32; 2], points: f32) {
         self.point(at);

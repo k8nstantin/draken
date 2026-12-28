@@ -15,6 +15,15 @@ pub enum Seen {
     InFront,
 }
 
+impl Seen {
+    /// What counts for the window over the screen: an open drum lies over every other window, so it is paced as a
+    /// window in front whichever app has the keys.
+    #[must_use]
+    pub const fn with_drum(self, is_open: bool) -> Self {
+        if is_open { Self::InFront } else { self }
+    }
+}
+
 /// What moves by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motion {
@@ -116,6 +125,24 @@ mod tests {
         assert_eq!(ms(state(Seen::InFront, false, Motion::Quick)), Some(16));
         assert_eq!(ms(state(Seen::InFront, false, Motion::Slow)), Some(33));
         assert_eq!(ms(state(Seen::InFront, false, Motion::Still)), None);
+    }
+
+    #[test]
+    fn an_open_drum_is_paced_as_a_window_in_front_whoever_has_the_keys() {
+        for seen in ALL_SEEN {
+            assert_eq!(seen.with_drum(true), Seen::InFront);
+            assert_eq!(seen.with_drum(false), seen, "the map alone changes nothing");
+        }
+        // The drum turns behind another app as fast as in front, and not at the pace of a window behind.
+        let turning = |seen: Seen| State {
+            seen,
+            failures: 0,
+            changed: false,
+            motion: Motion::Quick,
+        };
+        assert_eq!(ms(turning(Seen::Behind)), None);
+        assert_eq!(ms(turning(Seen::Behind.with_drum(true))), Some(16));
+        assert_eq!(ms(turning(Seen::Not.with_drum(true))), Some(16));
     }
 
     #[test]

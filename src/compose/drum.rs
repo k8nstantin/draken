@@ -1,9 +1,11 @@
 //! The pictures of the drum: terminals and splits with their real cells in smaller letters.
 
 use super::monsters::Shown;
+use super::outline::{GREY, GROUND, frame};
 use super::{Composer, Site, View};
 use crate::cells::{Cells, Colours, Grid, Painter};
 use crate::cluster::Reach;
+use crate::config::DRUM_OPACITY;
 use crate::fire::outline;
 use crate::frame::{Layer, Paint, Quad};
 use crate::front::Says;
@@ -24,8 +26,8 @@ use crate::units::{floor, measure, whole};
 
 /// How high the head of a picture is, in heights of a letter. constant: the look of the drum.
 const HEAD: f32 = 1.6;
-/// What the screen behind the drum is darkened with, and how much of 255. constant: see `HEAD`.
-pub(super) const VEIL: (Colour, u8) = (Colour::hex(0x06_0a_12), 176);
+/// What the screen behind the drum is darkened with. constant: see `HEAD`.
+pub(super) const VEIL: Colour = Colour::hex(0x06_0a_12);
 /// How wide the frame of the picture in the middle is, and that of the others, in points. constant: see `HEAD`.
 const FRAME: [f32; 2] = [3.0, 1.0];
 /// The light around the picture in the middle: so many lines, each so many points wide. constant: see `HEAD`.
@@ -65,6 +67,8 @@ pub enum Side<'a> {
     Front(Says),
     /// A terminal with its splits, or one alone.
     Terminal(Pictured<'a>),
+    /// An outline: an empty place of the called drum.
+    Empty,
 }
 
 impl<'a> Side<'a> {
@@ -72,7 +76,7 @@ impl<'a> Side<'a> {
     #[must_use]
     pub fn views(&self) -> &[View<'a>] {
         match self {
-            Self::Front(_) => &[],
+            Self::Front(_) | Self::Empty => &[],
             Self::Terminal(pictured) => &pictured.views,
         }
     }
@@ -82,8 +86,10 @@ impl<'a> Side<'a> {
 pub struct Turned<'a> {
     /// Its pictures, the nearest last.
     pub shots: Vec<Shot<'a>>,
-    /// How far it has come on its flight, from 0 to 1: so dark is the screen behind it.
+    /// How far it has come on its flight, from 0 to 1: so much of its darkness the screen behind it has.
     pub come: f32,
+    /// How solid the dark behind it is, from 0 to 1. Under the first value the grounds of its pictures let through too.
+    pub solid: f32,
     /// The arrows beside it, when it has them.
     pub arrows: Option<[Arrows; 2]>,
     /// What Draken says meanwhile, when the operator called for the drum: the bar of the terminals is behind the veil,
@@ -113,14 +119,14 @@ impl Composer<'_> {
     ) -> Result<(), Full> {
         let from = self.quads.len();
         let [wide, high] = self.scene.layout.window;
-        let (dark, solid) = VEIL;
-        let solid = u8::try_from(whole(f32::from(solid) * turned.come)).unwrap_or(solid);
-        let veil = Quad::plain([0.0, 0.0, wide, high], dark, solid, Paint::Always);
+        let solid = part(u8::MAX, turned.solid.clamp(0.0, 1.0) * turned.come);
+        let veil = Quad::plain([0.0, 0.0, wide, high], VEIL, solid, Paint::Always);
         self.quads.push(veil);
         layers.push(self.flat(from));
+        let grounds = (turned.solid / DRUM_OPACITY).clamp(0.0, 1.0);
         for shot in &turned.shots {
             let from = self.quads.len();
-            self.shot(shot)?;
+            self.shot(shot, grounds)?;
             let solid = shot.card.solid;
             let (at, scale, tilt) = shot.card.seen();
             layers.push(Layer {
@@ -145,10 +151,12 @@ impl Composer<'_> {
         Ok(())
     }
 
-    /// The colour of a picture's frame, and that of its letters: the front has the colour of Draken.
+    /// The colour of a picture's frame, and that of its letters: the front has the colour of Draken, and an outline
+    /// its grey.
     fn inks(&self, shows: &Side<'_>) -> Option<(Colour, Colour)> {
         match shows {
             Side::Front(_) => Some((self.scene.config.letters, self.scene.config.letters)),
+            Side::Empty => Some((GREY, GREY)),
             Side::Terminal(shows) => {
                 let letters = shows.views.first()?.letters;
                 let ink = if shows.calls { Colour::ALARM } else { letters };
@@ -157,7 +165,8 @@ impl Composer<'_> {
         }
     }
 
-    fn shot(&mut self, shot: &Shot<'_>) -> Result<(), Full> {
+    /// One picture where it rests. Its ground is so much of what it is in a drum of the first darkness.
+    fn shot(&mut self, shot: &Shot<'_>, grounds: f32) -> Result<(), Full> {
         let scale = self.scene.layout.scale;
         let Some((ink, letters)) = self.inks(&shot.shows) else {
             return Ok(());
@@ -175,13 +184,17 @@ impl Composer<'_> {
                 outline(around, thick * scale, ink, light, &mut self.quads);
             }
         }
-        let ground = letters.hollow();
-        self.quads
-            .push(Quad::plain(place, ground, 255, Paint::Always));
+        let (ground, solid) = match &shot.shows {
+            Side::Empty => GROUND,
+            Side::Front(_) | Side::Terminal(_) => (letters.hollow(), u8::MAX),
+        };
+        let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always);
+        self.quads.push(ground);
         let [thick, thin] = FRAME;
         match &shot.shows {
             Side::Front(says) => self.front(says, place)?,
-            Side::Terminal(shows) => self.screens(shows, place, shot.texts)?,
+            Side::Terminal(shows) => self.screens(shows, place, (shot.texts, grounds))?,
+            Side::Empty => {}
         }
         let shade = u8::try_from(whole(255.0 * dark(away))).unwrap_or(u8::MAX);
         if shade > 0 {
@@ -189,16 +202,21 @@ impl Composer<'_> {
                 .push(Quad::plain(place, Colour::BLACK, shade, Paint::Always));
         }
         let line = if is_middle { thick } else { thin } * scale;
-        outline(place, line, ink, 255, &mut self.quads);
+        if matches!(shot.shows, Side::Empty) {
+            frame(place, line, &mut self.quads);
+        } else {
+            outline(place, line, ink, 255, &mut self.quads);
+        }
         Ok(())
     }
 
-    /// The small screens of a terminal in the place of its picture, under their head. Only so many have their text.
+    /// The small screens of a terminal in the place of its picture, under their head. Only so many have their text,
+    /// and their grounds are so much of solid.
     fn screens(
         &mut self,
         shows: &Pictured<'_>,
         [left, top, wide, high]: [f32; 4],
-        texts: usize,
+        (texts, grounds): (usize, f32),
     ) -> Result<(), Full> {
         let Some(first) = shows.views.first() else {
             return Ok(());
@@ -218,21 +236,22 @@ impl Composer<'_> {
                 }
                 Shape::Alone => last_rows(view, inner),
             };
-            self.small_screen(&small, (index < texts).then_some(rows))?;
+            self.small_screen(&small, (index < texts).then_some(rows), grounds)?;
         }
-        self.card_head(shows, first, [left, top, wide, above])
+        self.card_head(shows, (first, grounds), [left, top, wide, above])
     }
 
-    /// The monster, the name, and what is said of it.
+    /// The monster, the name, and what is said of it, on a ground that is so much of solid.
     fn card_head(
         &mut self,
         shows: &Pictured<'_>,
-        view: &View<'_>,
+        (view, grounds): (&View<'_>, f32),
         [left, top, wide, high]: [f32; 4],
     ) -> Result<(), Full> {
         let cell = self.scene.own.cell;
         let ground = view.letters.toward(Colour::BLACK, 0.82);
-        let ground = Quad::plain([left, top, wide, high], ground, 255, Paint::Always);
+        let solid = part(u8::MAX, grounds);
+        let ground = Quad::plain([left, top, wide, high], ground, solid, Paint::Always);
         self.quads.push(ground);
         let pixel = high * 0.8 / measure(HIGH);
         let face = [
@@ -268,10 +287,16 @@ impl Composer<'_> {
         Ok(())
     }
 
-    /// One small screen: its background, its cells and its monsters. Of its rows only these are drawn, and none when it
-    /// is one too many.
-    fn small_screen(&mut self, view: &View<'_>, rows: Option<Rows>) -> Result<(), Full> {
-        let ground = Quad::plain(view.room.place, view.background, 255, Paint::Always);
+    /// One small screen: its background, so much of solid, its cells and its monsters. Of its rows only these are
+    /// drawn, and none when it is one too many.
+    fn small_screen(
+        &mut self,
+        view: &View<'_>,
+        rows: Option<Rows>,
+        grounds: f32,
+    ) -> Result<(), Full> {
+        let solid = part(u8::MAX, grounds);
+        let ground = Quad::plain(view.room.place, view.background, solid, Paint::Always);
         self.quads.push(ground);
         if let Some(rows) = rows {
             self.small_cells(view, rows)?;
@@ -339,6 +364,11 @@ impl Composer<'_> {
         self.laid.insert(view.number, laid);
         Ok(())
     }
+}
+
+/// So much of a value of 255.
+fn part(of: u8, share: f32) -> u8 {
+    u8::try_from(whole(f32::from(of) * share)).unwrap_or(of)
 }
 
 /// Makes the cells of a terminal those of a small picture.

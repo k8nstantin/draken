@@ -12,12 +12,17 @@ pub use crate::choices::{
 use crate::kept::{Bytes, Folder, History, Kept};
 use crate::shape::{
     Between, Check, Choice, Choices, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape,
-    Text, Whole, adopt, flat, take, unknown,
+    Signed, Text, Whole, adopt, flat, take, unknown,
 };
 use crate::theme::{Colour, Palette};
+use crate::turn::{LARGEST, SMALLEST};
 
 /// The strongest glow, as a multiple of the usual one.
 pub const GLOW_MOST: f32 = 3.0;
+
+/// How solid the dark behind the drum is at first, and from where on the ground of a picture is solid: the veil of
+/// before issue 34, 176 of 255.
+pub const DRUM_OPACITY: f32 = 0.69;
 
 /// The widest fire in points: the room there is between the edge of a split and its letters.
 pub const FIRE_MOST: f32 = 12.0;
@@ -139,6 +144,8 @@ parameters! {
     glass_opacity: f32 = 0.0, Between(0.0, 1.0), Yes, Glass;
     /// One step of the opacity keys.
     opacity_step: f32 = 0.1, Between(0.01, 0.5), Yes, Glass;
+    /// How solid the dark behind the drum is; Cmd [ and Cmd ] in the drum change it.
+    drum_opacity: f32 = DRUM_OPACITY, Between(0.0, 1.0), Yes, Glass;
     /// Blur what is behind the window.
     glass_blur: bool = false, Flag, Yes, Glass;
     /// Whether a click with Cmd on a Draken window behind brings it to the front.
@@ -159,6 +166,8 @@ parameters! {
     new_look: NewLook = NewLook::Start, Choice, NewTerminals, Look;
     /// What Draken shows when it starts: the drum with Draken itself on its front, or a terminal at once.
     start: Start = Start::Drum, Choice, No, Look;
+    /// How many steps the drum is from its first size; Cmd + and Cmd - in the drum change it.
+    drum_steps: i32 = 0, Signed(SMALLEST, LARGEST), Yes, Look;
     /// How wide the fire around the selected split is, in points; 0 makes it a plain line.
     fire_width: f32 = 6.0, Between(0.0, FIRE_MOST), Yes, Look;
     /// How wide the edge is that resizes a window, in points; 0 is none.
@@ -437,11 +446,35 @@ mod tests {
             "windows_max = 0",
             "windows_max = 65",
             "stack_max = 65",
+            "drum_steps = 8",
+            "drum_steps = -12",
+            "drum_steps = 1.5",
+            "drum_steps = \"small\"",
+            "drum_opacity = -0.1",
+            "drum_opacity = 1.01",
         ] {
             let (config, refused) = read(wrong);
             assert_eq!(refused.len(), 1, "{wrong}");
             assert_eq!(config, Config::default(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn the_size_of_the_drum_may_lie_below_zero_and_is_written_as_it_is_read() {
+        let (config, refused) = read("drum_steps = -11\ndrum_opacity = 0.0");
+        assert_eq!(refused, [] as [&str; 0]);
+        assert_eq!((config.drum_steps, config.drum_opacity), (-11, 0.0));
+        let written = |name: &str| {
+            let mut entries = config.entries().into_iter();
+            entries.find(|one| one.name == name).unwrap().value
+        };
+        assert_eq!(written("drum_steps"), "-11");
+        let (largest, _) = read("drum_steps = 7\ndrum_opacity = 1");
+        assert_eq!((largest.drum_steps, largest.drum_opacity), (7, 1.0));
+        let fallback = Config::default();
+        assert_eq!((fallback.drum_steps, fallback.drum_opacity), (0, 0.69));
+        let wants = Config::refusal("drum_steps", &toml::Value::Integer(8));
+        assert_eq!(wants.as_deref(), Some("a whole number from -11 to 7"));
     }
 
     #[test]

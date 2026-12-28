@@ -250,7 +250,7 @@ impl Desk {
             closing: None,
             sheets: Sheets::default(),
             pointer: Pointer::default(),
-            over: Over::new(config.letter_store_max),
+            over: Over::new(config.letter_store_max, config.drum_opacity),
             cursor: None,
             config,
         }

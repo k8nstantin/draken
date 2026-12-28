@@ -176,6 +176,7 @@ impl Desk {
         if old.glass_blur != self.config.glass_blur {
             self.orders.push(Order::Blur(self.config.glass_blur));
         }
+        self.over.follow(&self.config, now);
         let is_kept = |config: &Config| (config.history_max_bytes, config.disk_free_min_bytes);
         if is_kept(old) != is_kept(&self.config) {
             let keeps = self.keeps();

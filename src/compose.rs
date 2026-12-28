@@ -6,6 +6,7 @@ mod drum;
 mod front;
 mod map;
 mod monsters;
+mod outline;
 mod sheets;
 mod spin;
 mod strip;
@@ -218,7 +219,16 @@ pub fn compose_over(
     };
     stock.laid.retain(|number, _| is_there(number));
     fill(scene, (stock, pen), frame, |composer, layers| match map {
-        _ if !shots.is_empty() => composer.drum(turned, layers),
+        _ if !shots.is_empty() => {
+            composer.drum(turned, layers)?;
+            // What lies over the drum: the menu, the question, the settings panel.
+            let from = composer.quads.len();
+            composer.sheets()?;
+            if composer.quads.len() > from {
+                layers.push(composer.flat(from));
+            }
+            Ok(())
+        }
         Some(map) => composer.map(map, layers),
         None => Ok(()),
     })
