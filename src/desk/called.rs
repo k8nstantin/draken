@@ -70,6 +70,21 @@ impl Desk {
         self.call_drum(now);
     }
 
+    /// This window shows nothing more, and the called drum is open over it: one that is open stays as it is, and else
+    /// it opens as at the start of Draken. Leaving it sends Draken out of sight.
+    pub fn stay_with_drum(&mut self, now: Instant) {
+        info!("the window shows nothing, and the called drum stays");
+        self.close_menu();
+        self.among.away = Away::Called;
+        self.among.began = Began::Yes;
+        if !self.drum().is_some_and(Drum::is_called) {
+            self.close_drum(now);
+            self.call_drum(now);
+        }
+        self.over.changed = true;
+        self.paint(now);
+    }
+
     /// The middle of the screen, in points.
     pub(super) fn middle_of_screen(&self) -> [f32; 2] {
         let [left, top, wide, high] = self.screen();

@@ -1,6 +1,7 @@
 //! The saved text on a desk: the reading for the side list of the menu, the folder that a click opens, and the look
 //! that deletes what is older than the time of the history.
 
+use std::io;
 use std::time::{Duration, Instant};
 
 use tracing::{debug, info, warn};
@@ -10,32 +11,44 @@ use super::Desk;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned, READING, UNREADABLE, lines};
 use crate::lanes::Job;
-use crate::lines::{Line, turn};
+use crate::lines::Line;
 use crate::sheet::{Act, Side};
+
+/// What follows a look that did not go well, as the log says it. constant: the words of the log.
+const AGAIN: &str = "looked through again later";
 
 /// What a desk holds of the saved text beside the lines of the menu.
 #[derive(Default)]
 pub(super) struct Texts {
     /// The menu opened, and its reading is not asked for yet.
     pub(super) wanted: bool,
-    /// A reading for the menu is under way.
-    reading: bool,
+    /// Since when a reading for the menu is under way.
+    reading: Option<Instant>,
     /// Where the look through the saved text stands.
-    pub(super) look: Look,
-    /// What was last said of a look that failed. It is said once for as long as it stays the same.
-    trouble: Option<String>,
+    pub(super) pruning: Pruning,
+    /// What went wrong with the last look.
+    trouble: Option<Trouble>,
+}
+
+/// What went wrong with a look. It is said once for as long as it stays the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trouble {
+    /// The folder was not looked through.
+    NotLooked,
+    /// So many texts could not be deleted, the first of them for this reason.
+    NotDeleted(u64, Option<io::ErrorKind>),
 }
 
 /// Where the look through the saved text stands.
 #[derive(Default, PartialEq, Eq)]
-pub(super) enum Look {
+pub(super) enum Pruning {
     /// It is due as soon as the window is open: in the window that Draken began with.
     AtStart,
     /// It is due at its time.
     #[default]
     Waits,
-    /// One is under way.
-    UnderWay,
+    /// One is under way since then.
+    UnderWay(Instant),
 }
 
 impl Desk {
@@ -62,14 +75,14 @@ impl Desk {
         if self.sheets.history.is_empty() {
             self.sheets.history = vec![Line::grey(READING)];
         }
-        if self.texts.reading {
+        if self.texts.reading.is_some() {
             return;
         }
         match self
             .lanes
             .give(Job::ReadSaved(self.config.save_folder.clone()), now)
         {
-            Ok(()) => self.texts.reading = true,
+            Ok(()) => self.texts.reading = Some(now),
             // That the disk does not answer was said when it began.
             Err(error) => {
                 debug!(%error, next = "read when the menu opens again", "saved text not read");
@@ -79,9 +92,20 @@ impl Desk {
 
     /// The answer of a reading: the lines of the side list. A list that is shorter now stops at its new last line.
     pub(super) fn saved_read(&mut self, read: Result<Option<Vec<Day>>, Error>, now: Instant) {
-        self.texts.reading = false;
+        let took = self
+            .texts
+            .reading
+            .take()
+            .map(|since| now.saturating_duration_since(since));
         self.sheets.history = match read {
-            Ok(days) => lines(&self.config.save_folder, days.as_deref()),
+            Ok(days) => {
+                let (days, took_ms) = (days.as_deref(), took.map(|took| took.as_millis()));
+                debug!(
+                    days = days.map(<[Day]>::len),
+                    took_ms, "saved text read for the menu"
+                );
+                lines(&self.config.save_folder, days)
+            }
             Err(error) => {
                 self.failed(UNREADABLE, &error, now);
                 vec![Line::grey(UNREADABLE)]
@@ -96,7 +120,7 @@ impl Desk {
         };
         let lit_is_gone = matches!(&cursor.lit, Some(act @ Act::Folder(_)) if !is_there(act));
         if let (Some(open), Some(Side::History)) = (self.sheets.menu, cursor.side) {
-            let turned = turn(cursor.turned, 0, self.sizes(open, Side::History));
+            let turned = self.turned_list(open, Side::History).further(0);
             self.sheets.cursor.turned = turned;
         }
         if lit_is_gone {
@@ -125,12 +149,12 @@ impl Desk {
             return;
         }
         let every = self.config.history_check_secs;
-        let wait = match self.texts.look {
-            Look::UnderWay => return,
-            Look::AtStart => Duration::ZERO,
-            Look::Waits => every,
+        let wait = match self.texts.pruning {
+            Pruning::UnderWay(_) => return,
+            Pruning::AtStart => Duration::ZERO,
+            Pruning::Waits => every,
         };
-        self.texts.look = Look::Waits;
+        self.texts.pruning = Pruning::Waits;
         if *self.due.prune.get_or_insert(now + wait) > now {
             return;
         }
@@ -141,11 +165,11 @@ impl Desk {
         };
         self.due.prune = match self.lanes.give(Job::PruneSaved(order), now) {
             Ok(()) => {
-                self.texts.look = Look::UnderWay;
+                self.texts.pruning = Pruning::UnderWay(now);
                 None
             }
             Err(error) => {
-                info!(%error, next = "looked through again later", "saved text not looked through");
+                info!(%error, next = AGAIN, "saved text not looked through");
                 Some(now + every)
             }
         };
@@ -154,9 +178,13 @@ impl Desk {
     /// What came of a look: what was deleted is said, and what failed is said once for as long as it stays the same.
     /// The log has the counts. Neither has the name of a file.
     pub(super) fn saved_pruned(&mut self, pruned: Result<Pruned, Error>, now: Instant) {
-        self.texts.look = Look::Waits;
-        self.due.prune = Some(now + self.config.history_check_secs);
-        let (deleted, trouble) = match pruned {
+        let took = match std::mem::take(&mut self.texts.pruning) {
+            Pruning::UnderWay(since) => now.saturating_duration_since(since),
+            Pruning::AtStart | Pruning::Waits => Duration::ZERO,
+        };
+        let every = self.config.history_check_secs;
+        self.due.prune = Some(now + every);
+        let (deleted, trouble, words) = match pruned {
             Ok(pruned) => {
                 info!(
                     deleted = pruned.deleted,
@@ -164,25 +192,26 @@ impl Desk {
                     running = pruned.running,
                     foreign = pruned.foreign,
                     failed = pruned.failed,
+                    took_ms = took.as_millis(),
+                    next_secs = every.as_secs(),
                     "saved text looked through"
                 );
+                let trouble =
+                    (pruned.failed > 0).then_some(Trouble::NotDeleted(pruned.failed, pruned.why));
                 (
                     pruned.said(self.config.history_ttl),
+                    trouble,
                     pruned.said_of_failed(),
                 )
             }
-            Err(error) => (
-                None,
-                Some(format!("The saved text is not looked through: {error}")),
-            ),
+            Err(error) => {
+                let words = format!("The saved text is not looked through: {error}");
+                (None, Some(Trouble::NotLooked), Some(words))
+            }
         };
-        let news = trouble.clone().filter(|_| trouble != self.texts.trouble);
-        if let Some(trouble) = &news {
-            warn!(
-                what = trouble,
-                next = "looked through again later",
-                "saved text not deleted"
-            );
+        let news = words.filter(|_| trouble != self.texts.trouble);
+        if let Some(what) = &news {
+            warn!(what, next = AGAIN, "saved text not deleted");
         }
         self.texts.trouble = trouble;
         let said: Vec<String> = deleted.into_iter().chain(news).collect();

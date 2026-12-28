@@ -74,6 +74,16 @@ impl Kept {
     }
 }
 
+/// A count with the word for what is counted, as it is written and said: `1 day`, `30 days`.
+#[must_use]
+pub fn counted(count: u64, one: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {one}s")
+    }
+}
+
 /// So many bytes in words.
 #[must_use]
 pub fn bytes(count: u64) -> String {

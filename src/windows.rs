@@ -12,7 +12,6 @@ use crate::look::Theme;
 use crate::pace::{Seen, sooner};
 use crate::stack::Number;
 use crate::store::Fonts;
-use crate::together::of_others;
 
 /// A window, by the number it keeps as long as it is open, counted from 1.
 pub type WindowNumber = usize;
@@ -237,7 +236,7 @@ impl Windows {
             return;
         };
         let Some(coming) = self.hand_over(from, root) else {
-            self.say(to, "It starts or closes just now: try again", now);
+            self.say(to, BUSY, now);
             return;
         };
         if is_shown {
@@ -296,7 +295,7 @@ impl Windows {
             return;
         }
         let Some(cargo) = self.hand_over(from, root) else {
-            self.say(number, "It starts or closes just now: try again", now);
+            self.say(number, BUSY, now);
             return;
         };
         let Some((new, mut desk)) = self.another(number, now) else {
@@ -433,4 +432,13 @@ const fn window(number: WindowNumber, desk: Desk) -> Window {
         desk,
         place: [0.0, 0.0],
     }
+}
+
+/// What is said of a terminal that cannot change its window at this moment. constant: the words of the notice.
+pub(crate) const BUSY: &str = "It starts or closes just now: try again";
+
+/// What a window is told of the terminals of the others: what every other window tells of its own.
+fn of_others<T: Clone>(all: &[(WindowNumber, Vec<T>)], own: WindowNumber) -> Vec<T> {
+    let others = all.iter().filter(|(number, _)| *number != own);
+    others.flat_map(|(_, far)| far.iter().cloned()).collect()
 }

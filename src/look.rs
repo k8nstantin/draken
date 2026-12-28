@@ -6,11 +6,18 @@ use crate::store::Cut;
 use crate::theme::{Colour, Palette};
 use crate::units::share;
 
+/// The name of the parameter of the palette, as the settings file has it. constant: the name of the parameter.
+pub const PALETTE: &str = "palette";
+/// The name of the parameter of the colour of the letters. constant: the name of the parameter.
+pub const LETTERS: &str = "letters";
+/// The name of the parameter of the colour of the background. constant: the name of the parameter.
+pub const BACKGROUND: &str = "background";
+
 /// The parameters each terminal has its own value of. constant: what `Look` and `Print` hold.
 pub const WORN: [&str; 6] = [
-    "palette",
-    "letters",
-    "background",
+    PALETTE,
+    LETTERS,
+    BACKGROUND,
     "letters_opacity",
     "background_opacity",
     "font_size",

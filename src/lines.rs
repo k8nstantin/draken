@@ -75,17 +75,33 @@ pub struct Line {
 }
 
 impl Line {
-    /// A plain line, which is grey when it cannot work.
+    /// A line that does something.
     #[must_use]
-    pub fn plain(says: &str, key: &str, act: Act, works: bool) -> Self {
+    pub fn does(says: &str, act: Act) -> Self {
         Self {
             says: says.to_owned(),
-            key: key.to_owned(),
-            act: works.then_some(act),
+            key: String::new(),
+            act: Some(act),
             side: None,
             in_use: None,
             dot: None,
         }
+    }
+
+    /// The same with this at its right end.
+    #[must_use]
+    pub fn keyed(mut self, key: &str) -> Self {
+        key.clone_into(&mut self.key);
+        self
+    }
+
+    /// The same, grey where it cannot work: there it does nothing.
+    #[must_use]
+    pub fn only_where(mut self, works: bool) -> Self {
+        if !works {
+            self.act = None;
+        }
+        self
     }
 
     /// A grey line that only says something.
@@ -101,10 +117,10 @@ impl Line {
         }
     }
 
-    fn with_side(says: &str, side: Side, works: bool) -> Self {
+    fn with_side(says: &str, side: Side) -> Self {
         Self {
             side: Some(side),
-            ..Self::plain(says, "", Act::Side(side), works)
+            ..Self::does(says, Act::Side(side))
         }
     }
 }
@@ -148,9 +164,7 @@ const fn closes(whose: Whose) -> &'static str {
 #[must_use]
 pub fn lines(known: &Known<'_>) -> Vec<Line> {
     let on_one = known.place != Place::Nothing;
-    let command = |says: &str, key: &str, command: Command, works: bool| {
-        Line::plain(says, key, Act::Command(command), works)
-    };
+    let command = |says: &str, command: Command| Line::does(says, Act::Command(command));
     // On a picture a window of its own is for a main terminal; on the front and on an outline it is a new one.
     let window = known.place != Place::Picture || known.whose != Whose::Split;
     let (hides, closes_all) = match known.terminals {
@@ -159,21 +173,34 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
         Terminals::Displayed => (true, true),
     };
     let through = if known.click_through { ON } else { OFF };
+    let (copy, close) = (Command::Copy, Command::Close);
     vec![
-        command("New window", "⌘N", Command::NewWindow, window),
-        Line::with_side("Split", Side::Split, on_one),
-        command("Click through", through, Command::FlipClickThrough, on_one),
-        command("Copy", "⌘C", Command::Copy, on_one && known.has_text),
-        command("Paste", "⌘V", Command::Paste, on_one),
-        command("Save the text", "⌘S", Command::Save, on_one),
-        Line::with_side("Palette", Side::Palette, on_one),
-        Line::with_side("Color", Side::Colour, on_one),
-        command("New tab", "⌘T", Command::NewTerminal, true),
-        command("Settings", "⌘,", Command::Settings, true),
-        command(closes(known.whose), "⌘W", Command::Close, on_one),
-        command("Hide all", "", Command::HideAll, hides),
-        command("Close all", "", Command::CloseAll, closes_all),
-        Line::with_side("See history", Side::History, true),
+        command("New window", Command::NewWindow)
+            .keyed("⌘N")
+            .only_where(window),
+        Line::with_side("Split", Side::Split).only_where(on_one),
+        command("Click through", Command::FlipClickThrough)
+            .keyed(through)
+            .only_where(on_one),
+        command("Copy", copy)
+            .keyed("⌘C")
+            .only_where(on_one && known.has_text),
+        command("Paste", Command::Paste)
+            .keyed("⌘V")
+            .only_where(on_one),
+        command("Save the text", Command::Save)
+            .keyed("⌘S")
+            .only_where(on_one),
+        Line::with_side("Palette", Side::Palette).only_where(on_one),
+        Line::with_side("Color", Side::Colour).only_where(on_one),
+        command("New tab", Command::NewTerminal).keyed("⌘T"),
+        command("Settings", Command::Settings).keyed("⌘,"),
+        command(closes(known.whose), close)
+            .keyed("⌘W")
+            .only_where(on_one),
+        command("Hide all", Command::HideAll).only_where(hides),
+        command("Close all", Command::CloseAll).only_where(closes_all),
+        Line::with_side("See history", Side::History),
     ]
 }
 
@@ -201,18 +228,18 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
     match side {
         Side::Split => {
             let free = |toward: Toward| !known.taken.contains(&toward);
-            let split = |says: &str, key: &str, toward: Toward| {
+            let split = |says: &str, toward: Toward| {
                 let act = Act::Command(Command::Split(toward));
-                Line::plain(says, key, act, free(toward))
+                Line::does(says, act).only_where(free(toward))
             };
             let is_split = known.whose == Whose::Split;
-            let virtual_one = Act::Command(Command::NewVirtual);
+            let virtual_one = Line::does("Virtual", Act::Command(Command::NewVirtual));
             vec![
-                split("Up", "⌘⇧↑", Toward::Up),
-                split("Down", "⌘⇧↓", Toward::Down),
-                split("Left", "⌘⇧←", Toward::Left),
-                split("Right", "⌘⇧→", Toward::Right),
-                Line::plain("Virtual", "⌘B", virtual_one, is_split),
+                split("Up", Toward::Up).keyed("⌘⇧↑"),
+                split("Down", Toward::Down).keyed("⌘⇧↓"),
+                split("Left", Toward::Left).keyed("⌘⇧←"),
+                split("Right", Toward::Right).keyed("⌘⇧→"),
+                virtual_one.keyed("⌘B").only_where(is_split),
             ]
         }
         Side::Palette => {
@@ -225,7 +252,7 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
             }
             let line = |palette: Palette| Line {
                 in_use: Some(known.palette == Some(palette)),
-                ..Line::plain(&palette_name(palette), "", Act::Palette(palette), true)
+                ..Line::does(&palette_name(palette), Act::Palette(palette))
             };
             all.into_iter().map(line).collect()
         }
@@ -233,7 +260,7 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
             let line = |colour: &Colour| Line {
                 in_use: Some(known.letters == Some(*colour)),
                 dot: Some(*colour),
-                ..Line::plain(&colour_name(*colour), "", Act::Letters(*colour), true)
+                ..Line::does(&colour_name(*colour), Act::Letters(*colour))
             };
             known.colours.iter().map(line).collect()
         }
@@ -263,47 +290,66 @@ pub struct Shown {
     pub below: bool,
 }
 
-/// How far a list of so many lines can be turned, in a room for so many, of which the first `fixed` stay.
-const fn most(count: usize, fixed: usize, room: usize) -> usize {
-    let window = if room > fixed { room - fixed } else { 1 };
-    (count.saturating_sub(fixed)).saturating_sub(window)
+/// A list in the room it has, turned so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TurnedList {
+    /// How many lines the list has.
+    pub count: usize,
+    /// How many of them, at its top, stay in their place while it is turned.
+    pub fixed: usize,
+    /// For how many lines there is room.
+    pub room: usize,
+    /// By how many lines it is turned.
+    pub turned: usize,
 }
 
-/// Which lines of a list of so many show in a room for so many lines, when it is turned so far. The first `fixed`
-/// always show, and are not counted here. A list that has room shows all, and one that is turned too far stops at its
-/// last line.
-#[must_use]
-pub fn shown(count: usize, fixed: usize, room: usize, turned: usize) -> Shown {
-    let most = most(count, fixed, room);
-    let turned = turned.min(most);
-    let window = room.saturating_sub(fixed).max(1);
-    Shown {
-        first: fixed + turned,
-        count: window.min(count.saturating_sub(fixed)),
-        above: turned > 0,
-        below: turned < most,
+impl TurnedList {
+    /// How far the list can be turned.
+    const fn most(self) -> usize {
+        let window = if self.room > self.fixed {
+            self.room - self.fixed
+        } else {
+            1
+        };
+        (self.count.saturating_sub(self.fixed)).saturating_sub(window)
     }
-}
 
-/// Turns a list by so many lines; above zero is on to its end. It stops at its first and at its last line.
-#[must_use]
-pub fn turn(turned: usize, by: isize, (count, fixed, room): (usize, usize, usize)) -> usize {
-    let most = most(count, fixed, room);
-    turned.min(most).saturating_add_signed(by).min(most)
-}
+    /// Which lines show. The first `fixed` always show, and are not counted here. A list that has room shows all, and
+    /// one that is turned too far stops at its last line.
+    #[must_use]
+    pub fn shown(self) -> Shown {
+        let most = self.most();
+        let turned = self.turned.min(most);
+        let window = self.room.saturating_sub(self.fixed).max(1);
+        Shown {
+            first: self.fixed + turned,
+            count: window.min(self.count.saturating_sub(self.fixed)),
+            above: turned > 0,
+            below: turned < most,
+        }
+    }
 
-/// Turns a list as little as it takes for one of its lines to show.
-#[must_use]
-pub fn follow(turned: usize, line: usize, (count, fixed, room): (usize, usize, usize)) -> usize {
-    let now = shown(count, fixed, room, turned);
-    if line < fixed {
-        now.first - fixed
-    } else if line < now.first {
-        line - fixed
-    } else if line >= now.first + now.count {
-        line + 1 - now.count - fixed
-    } else {
-        now.first - fixed
+    /// How far it is turned after so many lines more; above zero is on to its end. It stops at its first and at its
+    /// last line.
+    #[must_use]
+    pub fn further(self, by: isize) -> usize {
+        let most = self.most();
+        self.turned.min(most).saturating_add_signed(by).min(most)
+    }
+
+    /// How far it is turned when it is turned as little as it takes for one of its lines to show.
+    #[must_use]
+    pub fn to_show(self, line: usize) -> usize {
+        let now = self.shown();
+        if line < self.fixed {
+            now.first - self.fixed
+        } else if line < now.first {
+            line - self.fixed
+        } else if line >= now.first + now.count {
+            line + 1 - now.count - self.fixed
+        } else {
+            now.first - self.fixed
+        }
     }
 }
 
@@ -348,14 +394,15 @@ pub enum Outcome {
     Passes,
 }
 
-/// The next line that is not grey, from the lit one on, around the end; the first one when none of them is lit.
-fn next(list: &[Line], lit: Option<&Act>, up: bool) -> Option<(usize, Act)> {
+/// The next line that is not grey, from the lit one on, around the end; the first one when none of them is lit. With
+/// the arrow up it is the one before, and the last one.
+fn next(list: &[Line], lit: Option<&Act>, toward: Nav) -> Option<(usize, Act)> {
     let mut acts: Vec<(usize, &Act)> = list
         .iter()
         .enumerate()
         .filter_map(|(at, line)| Some((at, line.act.as_ref()?)))
         .collect();
-    if up {
+    if toward == Nav::Up {
         acts.reverse();
     }
     let at = lit.and_then(|lit| acts.iter().position(|(_, act)| *act == lit));
@@ -365,7 +412,7 @@ fn next(list: &[Line], lit: Option<&Act>, up: bool) -> Option<(usize, Act)> {
 
 /// Opens a side list by a key: its first line that is not grey is lit, and its own line where it has none.
 fn opened(side_list: Side, known: &Known<'_>) -> Cursor {
-    let first = next(&side(side_list, known), None, false);
+    let first = next(&side(side_list, known), None, Nav::Down);
     Cursor {
         lit: Some(first.map_or(Act::Side(side_list), |(_, act)| act)),
         side: Some(side_list),
@@ -383,19 +430,24 @@ pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, room: usize) -> Outcom
     match (nav, cursor.side, on_side) {
         (Nav::Up | Nav::Down, Some(open), _) => {
             let list = side(open, known);
-            let found = next(&list, cursor.lit.as_ref(), nav == Nav::Up);
+            let found = next(&list, cursor.lit.as_ref(), nav);
             let Some((at, act)) = found else {
                 return Outcome::Stays(cursor.clone());
             };
-            let sizes = (list.len(), fixed(open), room);
+            let turned = TurnedList {
+                count: list.len(),
+                fixed: fixed(open),
+                room,
+                turned: cursor.turned,
+            };
             Outcome::Stays(Cursor {
                 lit: Some(act),
                 side: Some(open),
-                turned: follow(cursor.turned, at, sizes),
+                turned: turned.to_show(at),
             })
         }
         (Nav::Up | Nav::Down, None, _) => {
-            let found = next(&lines(known), cursor.lit.as_ref(), nav == Nav::Up);
+            let found = next(&lines(known), cursor.lit.as_ref(), nav);
             Outcome::Stays(Cursor {
                 lit: found.map(|(_, act)| act),
                 ..Cursor::default()
@@ -451,10 +503,10 @@ mod tests {
     }
 
     fn days(count: usize) -> Vec<Line> {
-        let folder = Line::plain("~/draken", "", Act::Folder(None), true);
+        let folder = Line::does("~/draken", Act::Folder(None));
         let day = |day: usize| {
             let name = format!("day {day}");
-            Line::plain(&name, "1 file", Act::Folder(Some(name.clone())), true)
+            Line::does(&name, Act::Folder(Some(name.clone()))).keyed("1 file")
         };
         std::iter::once(folder).chain((0..count).map(day)).collect()
     }
@@ -700,48 +752,62 @@ mod tests {
     #[test]
     fn a_list_that_has_room_shows_all_and_one_that_has_not_is_turned_between_its_ends() {
         // Twenty days under the folder, in a room for ten lines: the folder and the nine newest.
-        let sizes = (21, 1, 10);
+        let list = |turned| TurnedList {
+            count: 21,
+            fixed: 1,
+            room: 10,
+            turned,
+        };
         let all = Shown {
             first: 1,
             count: 9,
             above: false,
             below: true,
         };
-        assert_eq!(shown(21, 1, 10, 0), all);
-        assert_eq!(turn(0, 1, sizes), 1, "a line at a time");
+        assert_eq!(list(0).shown(), all);
+        assert_eq!(list(0).further(1), 1, "a line at a time");
         let middle = Shown {
             first: 6,
             count: 9,
             above: true,
             below: true,
         };
-        assert_eq!(shown(21, 1, 10, 5), middle);
+        assert_eq!(list(5).shown(), middle);
         // It stops at its last line, and at its first.
-        assert_eq!(turn(5, 100, sizes), 11);
-        assert_eq!(turn(11, 1, sizes), 11);
+        assert_eq!(list(5).further(100), 11);
+        assert_eq!(list(11).further(1), 11);
         let end = Shown {
             first: 12,
             count: 9,
             above: true,
             below: false,
         };
-        assert_eq!(shown(21, 1, 10, 11), end);
-        assert_eq!(shown(21, 1, 10, 99), end, "turned too far");
-        assert_eq!(turn(11, -100, sizes), 0);
-        assert_eq!(turn(0, -1, sizes), 0);
+        assert_eq!(list(11).shown(), end);
+        assert_eq!(list(99).shown(), end, "turned too far");
+        assert_eq!(list(11).further(-100), 0);
+        assert_eq!(list(0).further(-1), 0);
     }
 
     #[test]
     fn thirty_colours_in_a_room_for_ten_are_turned_and_a_list_that_has_room_is_not() {
         // The first ten, and the last ten at its end.
-        let thirty = |turned| {
-            let now = shown(30, 0, 10, turned);
+        let of = |count, fixed, room| {
+            move |turned| TurnedList {
+                count,
+                fixed,
+                room,
+                turned,
+            }
+        };
+        let thirty = of(30, 0, 10);
+        let shows = |turned| {
+            let now = thirty(turned).shown();
             (now.first, now.count, now.above, now.below)
         };
-        assert_eq!(thirty(0), (0, 10, false, true));
-        assert_eq!(thirty(7), (7, 10, true, true));
-        assert_eq!(thirty(20), (20, 10, true, false));
-        assert_eq!(turn(18, 5, (30, 0, 10)), 20);
+        assert_eq!(shows(0), (0, 10, false, true));
+        assert_eq!(shows(7), (7, 10, true, true));
+        assert_eq!(shows(20), (20, 10, true, false));
+        assert_eq!(thirty(18).further(5), 20);
         // A list that has room is not turned at all.
         let whole = Shown {
             first: 0,
@@ -749,14 +815,14 @@ mod tests {
             above: false,
             below: false,
         };
-        assert_eq!(shown(6, 0, 10, 0), whole);
-        assert_eq!(shown(6, 0, 10, 3), whole);
-        assert_eq!(turn(0, 1, (6, 0, 10)), 0);
+        assert_eq!(of(6, 0, 10)(0).shown(), whole);
+        assert_eq!(of(6, 0, 10)(3).shown(), whole);
+        assert_eq!(of(6, 0, 10)(0).further(1), 0);
         // A list that was shortened while it was turned to its end stops at its new last line.
-        assert_eq!(shown(15, 1, 10, 11).first, 6);
+        assert_eq!(of(15, 1, 10)(11).shown().first, 6);
         // A room for one line still shows one.
-        assert_eq!(shown(5, 1, 1, 0).count, 1);
-        assert_eq!(shown(0, 0, 10, 0).count, 0);
+        assert_eq!(of(5, 1, 1)(0).shown().count, 1);
+        assert_eq!(of(0, 0, 10)(0).shown().count, 0);
     }
 
     #[test]
@@ -766,18 +832,21 @@ mod tests {
             history: &history,
             ..known()
         };
-        let sizes = (401, 1, 10);
+        let all = |turned| TurnedList {
+            count: 401,
+            fixed: 1,
+            room: 10,
+            turned,
+        };
         let mut turned = 0;
         let mut seen = vec![false; 401];
-        loop {
-            let now = shown(401, 1, 10, turned);
+        // A line at a time: it is at its end after fewer turns than it has lines.
+        for _ in 0..401 {
+            let now = all(turned).shown();
             (now.first..now.first + now.count).for_each(|line| seen[line] = true);
-            let next = turn(turned, 1, sizes);
-            if next == turned {
-                break;
-            }
-            turned = next;
+            turned = all(turned).further(1);
         }
+        assert_eq!(all(turned).further(1), turned, "it stops at its last line");
         assert_eq!(seen.iter().filter(|seen| **seen).count(), 400);
         // The arrow down goes through the folder and all days, and the list follows the lit line.
         let mut cursor = Cursor {
@@ -795,7 +864,7 @@ mod tests {
                 panic!("the menu stays open");
             };
             assert_eq!(next.lit, Some(Act::Folder(Some(format!("day {day}")))));
-            let now = shown(401, 1, 10, next.turned);
+            let now = all(next.turned).shown();
             let line = day + 1;
             assert!((now.first..now.first + now.count).contains(&line), "{day}");
             cursor = next;

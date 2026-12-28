@@ -347,6 +347,7 @@ fn over_frames(live: &mut Live, count: usize, change: &dyn Fn(&mut Live, usize))
         let before = live.over_handed.borrow().len();
         change(live, tries);
         tries += 1;
+        assert!(tries < 1_000 * (count + 1), "no frame of the drum comes");
         let took = live.turn();
         if live.over_handed.borrow().len() > before {
             live.wait_over();
@@ -469,6 +470,7 @@ fn menu_frames(live: &mut Live, count: usize, places: &[[f32; 2]]) -> Vec<Durati
         live.desk
             .mouse_moved(places[tries % places.len()], Mods::NONE, Instant::now());
         tries += 1;
+        assert!(tries < 1_000 * (count + 1), "no frame with the menu comes");
         let took = live.turn();
         if live.handed.borrow().len() > before {
             live.chip.borrow().wait();

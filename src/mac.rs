@@ -245,15 +245,15 @@ impl Outside for Mac {
 
     fn open_folder(&self, folder: &str, day: Option<&str>) -> Result<(), Error> {
         let mut path = self.places.folder(folder);
-        if let Some(day) = day {
-            path.push(day);
-            // Only the folder of a day is ever opened under it: a name of another shape could lead anywhere.
-            if !is_day(day) {
-                return Err(failed("opening", &path)(io::ErrorKind::InvalidInput.into()));
-            }
-        }
-        // Asked first, so that a folder that is gone is told with its cause: the Mac's program says only that it failed.
-        fs::metadata(&path).map_err(failed("opening", &path))?;
+        path.extend(day);
+        // Only the folder of a day is ever opened under it: a name of another shape could lead anywhere. And the
+        // folder is asked for first, so that one that is gone is told with its cause: the Mac's program says only
+        // that it failed.
+        let asked = match day {
+            Some(day) if !is_day(day) => Err(io::ErrorKind::InvalidInput.into()),
+            Some(_) | None => fs::metadata(&path),
+        };
+        asked.map_err(failed("opening", &path))?;
         open(None, &path)
     }
 

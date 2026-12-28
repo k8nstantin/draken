@@ -1,6 +1,4 @@
-//! Colours: what they are, the names of the palettes, and which colour a cell's ink stands for.
-
-use crate::palettes::{follows_letters, table};
+//! Colours: what they are, the names of the palettes, and the inks a program asks for.
 
 /// One solid colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -72,7 +70,8 @@ impl Colour {
     }
 }
 
-/// The letters, the background and the 16 basic colours that a terminal has. `palettes` holds the table of each.
+/// The letters, the background and the 16 basic colours that a terminal has. `palettes` holds the table of each, and
+/// which colour an ink stands for in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Palette {
     /// Draken's own: the letters and the background of the settings, and greens with a real red, yellow and blue so
@@ -111,74 +110,9 @@ pub enum Ink {
     Exact(Colour),
 }
 
-/// How far the black, the white, the grey and the bright white of the palette `draken` are from the letters: first a
-/// share of the way to white, then one to black. constant: with green letters they are the ones of the first design.
-const NEUTRAL: [(u8, f32, f32); 4] = [
-    (0, 0.5, 0.9216),
-    (7, 0.7216, 0.0),
-    (8, 0.594, 0.498),
-    (15, 0.9137, 0.0),
-];
-
-/// How much of a colour is left when a program asks for it dimmed.
-const DIM_SHARE: f32 = 0.38;
-
-impl Palette {
-    /// One of the 256 colours: the 16 basic ones, the 6 x 6 x 6 cube, then 24 greys.
-    #[must_use]
-    pub fn listed(self, number: u8) -> Colour {
-        if let Some(colour) = table(self).basic.get(usize::from(number)) {
-            return *colour;
-        }
-        if number >= 232 {
-            let grey = 8 + 10 * (number - 232);
-            return Colour {
-                red: grey,
-                green: grey,
-                blue: grey,
-            };
-        }
-        let step = |digit: u8| if digit == 0 { 0 } else { 55 + 40 * digit };
-        let cube = number - 16;
-        Colour {
-            red: step(cube / 36),
-            green: step(cube / 6 % 6),
-            blue: step(cube % 6),
-        }
-    }
-
-    /// The colour of an ink; `letters` and `paper` are the terminal's own.
-    #[must_use]
-    pub fn colour(self, ink: Ink, letters: Colour, paper: Colour) -> Colour {
-        match ink {
-            Ink::Letters => letters,
-            Ink::Paper => paper,
-            Ink::Listed(number) => self.tinted(number, letters),
-            Ink::Dimmed(number) => self
-                .tinted(number, letters)
-                .toward(Colour::BLACK, DIM_SHARE),
-            Ink::Exact(colour) => colour,
-        }
-    }
-
-    /// One of the 256 colours in a terminal whose letters have this colour. Black, grey and white mean nothing to a
-    /// program, so in the palette `draken` they are of the colour of the letters; the others stay what they are, and
-    /// in every other palette all do.
-    fn tinted(self, number: u8, letters: Colour) -> Colour {
-        let neutral = NEUTRAL.iter().find(|(index, _, _)| *index == number);
-        match neutral.filter(|_| follows_letters(self)) {
-            Some((_, white, black)) => letters
-                .toward(Colour::WHITE, *white)
-                .toward(Colour::BLACK, *black),
-            None => self.listed(number),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shape::OneOf;
 
     #[test]
     fn a_colour_is_read_only_as_six_hex_digits() {
@@ -207,68 +141,11 @@ mod tests {
     }
 
     #[test]
-    fn the_256_colours_are_the_usual_ones_past_the_first_16() {
-        let of = |number| Palette::Draken.listed(number).code();
-        assert_eq!(of(16), "#000000");
-        assert_eq!(of(21), "#0000ff");
-        assert_eq!(of(196), "#ff0000");
-        assert_eq!(of(231), "#ffffff");
-        assert_eq!(of(232), "#080808");
-        assert_eq!(of(255), "#eeeeee");
-        assert_eq!(of(2), "#00ff41");
-        assert_eq!(Palette::Dracula.listed(1).code(), "#ff5555");
-    }
-
-    #[test]
     fn a_mix_goes_from_one_colour_to_the_other() {
         let (black, white) = (Colour::BLACK, Colour::WHITE);
         assert_eq!(black.toward(white, 0.0), black);
         assert_eq!(black.toward(white, 1.0), white);
         assert_eq!(black.toward(white, 0.5).code(), "#808080");
         assert_eq!(black.toward(white, 7.0), white);
-    }
-
-    #[test]
-    fn the_neutral_colours_follow_the_letters_and_no_other_does() {
-        let shown = |palette: Palette, number, letters| {
-            palette.colour(Ink::Listed(number), letters, Colour::BLACK)
-        };
-        let (green, blue) = (Colour::hex(0x00_ff_41), Colour::hex(0x4f_d8_ff));
-        for number in 0..=255 {
-            let first = Palette::Draken.listed(number);
-            let now = shown(Palette::Draken, number, green);
-            let far = [
-                first.red.abs_diff(now.red),
-                first.green.abs_diff(now.green),
-                first.blue.abs_diff(now.blue),
-            ];
-            assert!(far.iter().all(|by| *by <= 2), "{number}: {first:?} {now:?}");
-            let bluish = shown(Palette::Draken, number, blue);
-            if [0, 7, 8, 15].contains(&number) {
-                assert!(bluish.blue >= bluish.green && bluish.green > bluish.red);
-            } else {
-                assert_eq!(bluish, first, "{number}");
-            }
-            // In every other palette no colour follows anything, and past the 16 all palettes are the same.
-            for (_, other) in Palette::ALL
-                .iter()
-                .filter(|(_, one)| *one != Palette::Draken)
-            {
-                assert_eq!(shown(*other, number, blue), other.listed(number));
-                if number > 15 {
-                    assert_eq!(other.listed(number), first, "{number}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn an_ink_of_the_terminal_follows_its_own_colours() {
-        let (green, paper) = (Colour::hex(0x00_ff_41), Colour::hex(0x01_02_03));
-        let colour = |ink| Palette::Dracula.colour(ink, green, paper);
-        assert_eq!(colour(Ink::Letters), green);
-        assert_eq!(colour(Ink::Paper), paper);
-        assert_eq!(colour(Ink::Exact(Colour::WHITE)), Colour::WHITE);
-        assert_eq!(colour(Ink::Dimmed(15)).code(), "#9e9e9e");
     }
 }

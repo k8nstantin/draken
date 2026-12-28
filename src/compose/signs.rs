@@ -17,9 +17,9 @@ fn strips(long: f32) -> usize {
     floor(long.round()).max(1)
 }
 
-/// The middle of strip `at` of `count`, from -1 at one end to 1 at the other.
-fn across(at: usize, count: usize) -> f32 {
-    (2.0 * measure(at) + 1.0) / measure(count) - 1.0
+/// The middle of each of so many strips, from -1 at one end to 1 at the other.
+fn across(count: usize) -> impl Fn(usize) -> f32 {
+    move |at| (2.0 * measure(at) + 1.0) / measure(count) - 1.0
 }
 
 /// An arrow head that fills a place and points one way: its strips, the longest in the middle.
@@ -33,7 +33,7 @@ pub(super) fn head([left, top, wide, high]: [f32; 4], toward: Toward) -> Vec<[f3
     let (thick, all) = (if lies { high } else { wide }, 0..count);
     let each = thick / measure(count);
     let strip = |at: usize| {
-        let length = long * (1.0 - across(at, count).abs());
+        let length = long * (1.0 - across(count)(at).abs());
         let from = measure(at) * each;
         match toward {
             Toward::Right => [left, top + from, length, each],
@@ -50,7 +50,7 @@ pub(super) fn dot([left, top, wide, high]: [f32; 4]) -> Vec<[f32; 4]> {
     let count = strips(high);
     let each = high / measure(count);
     let strip = |at: usize| {
-        let away = across(at, count);
+        let away = across(count)(at);
         let length = wide * (1.0 - away * away).max(0.0).sqrt();
         let y = top + measure(at) * each;
         [left + (wide - length) / 2.0, y, length, each]

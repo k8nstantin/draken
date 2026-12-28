@@ -8,6 +8,7 @@ use std::time::Duration;
 
 pub use crate::choices::{Effects, Kind, NewLook, OptionAsAlt, Prompt, Sign, Start, Tab};
 use crate::kept::{Bytes, Folder, History, Kept};
+use crate::look::{BACKGROUND, LETTERS};
 use crate::palettes::{follows_letters, table};
 use crate::shape::{
     Between, Check, Choice, Colours, Control, Flag, Live, Millis, Refusal, Secs, Shape, Signed,
@@ -305,10 +306,10 @@ impl Config {
             return;
         }
         let own = table(self.palette);
-        if !named.contains_key("letters") {
+        if !named.contains_key(LETTERS) {
             self.letters = own.letters;
         }
-        if !named.contains_key("background") {
+        if !named.contains_key(BACKGROUND) {
             self.background = own.background;
         }
     }

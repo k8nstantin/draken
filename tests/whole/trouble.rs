@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use draken::commands::Command;
-use draken::desk::Order;
+use draken::desk::{Order, SaveFirst};
 use draken::keys::{Key, Mods};
 use draken::outside::ShellEvent;
 use draken::sheet::Act;
@@ -175,7 +175,7 @@ fn a_shell_that_ends_badly_leaves_its_screen_and_return_starts_another() {
 fn a_program_that_ignores_the_hang_up_does_not_keep_draken() {
     let mut table = Table::new("");
     table.shell(0).lock().unwrap().ignores_hang_up = true;
-    table.desk.close_all(false, table.now);
+    table.desk.close_all(SaveFirst::No, table.now);
     table.pass(SECOND);
     assert!(!table.orders.contains(&Order::Exit), "it gets its time");
     table.pass(SECOND + SECOND / 10);
@@ -186,7 +186,7 @@ fn a_program_that_ignores_the_hang_up_does_not_keep_draken() {
 fn what_the_keys_changed_is_written_before_the_end() {
     let mut table = Table::new("");
     table.cmd('l');
-    table.desk.close_all(false, table.now);
+    table.desk.close_all(SaveFirst::No, table.now);
     table.settle();
     assert_eq!(table.world.calls("write_look"), 1);
     assert!(table.orders.contains(&Order::Exit));

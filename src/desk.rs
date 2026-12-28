@@ -45,7 +45,7 @@ use crate::config::{Config, FALLBACK_FONT};
 use crate::frame::{Canvas, Frame};
 use crate::lanes::{Job, Known, Lanes, Limits};
 use crate::layout::Layout;
-use crate::look::{Print, Theme};
+use crate::look::{LETTERS, Print, Theme};
 use crate::mood::Mood;
 use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
@@ -58,8 +58,8 @@ use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
 pub use far::Far;
 use moving::Among;
-pub use moving::{Cargo, Comes, Others, Stood};
-pub use orders::{ForOne, Order};
+pub use moving::{Cargo, Comes, FILLING, Others, Stood};
+pub use orders::{ForOne, Order, SaveFirst};
 use over::Over;
 use pointer::Pointer;
 use sheets::Sheets;
@@ -188,7 +188,7 @@ impl Desk {
     #[must_use]
     pub fn new(ways: Ways, now: Instant) -> Self {
         let mut desk = Self::with(ways, Settings::default(), Config::default(), now);
-        desk.texts.look = history::Look::AtStart;
+        desk.texts.pruning = history::Pruning::AtStart;
         desk.look_at_settings(now);
         desk
     }
@@ -199,7 +199,7 @@ impl Desk {
     pub fn another(&self, theme: Option<Theme>, now: Instant) -> Self {
         let mut settings = self.settings.for_another();
         if let Some(Theme { letters }) = theme {
-            settings.change("letters", letters.code());
+            settings.change(LETTERS, letters.code());
         }
         // What takes effect with the next start only stays as it is in the others.
         let mut config = self.config.clone();

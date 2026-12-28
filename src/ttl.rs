@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use toml::Value;
 
+use crate::kept::counted;
 use crate::shape::{Check, Control, Shape};
 
 /// The word for no end. constant: the settings file and the panel write the same.
@@ -12,6 +13,9 @@ const FOREVER: &str = "forever";
 const DAYS_MOST: u32 = 3_650;
 /// The most hours. constant: the same ten years in hours.
 const HOURS_MOST: u32 = 87_600;
+/// The units as the settings file has them, for one; an s follows for more. constant: the words of the file.
+const DAY: &str = "day";
+const HOUR: &str = "hour";
 /// The seconds of an hour and of a day. constant: the clock.
 const HOUR_SECS: u64 = 3_600;
 const DAY_SECS: u64 = 24 * HOUR_SECS;
@@ -43,10 +47,8 @@ impl Ttl {
     pub fn told(self) -> String {
         match self {
             Self::Forever => FOREVER.to_owned(),
-            Self::Days(1) => "1 day".to_owned(),
-            Self::Days(days) => format!("{days} days"),
-            Self::Hours(1) => "1 hour".to_owned(),
-            Self::Hours(hours) => format!("{hours} hours"),
+            Self::Days(days) => counted(u64::from(days), DAY),
+            Self::Hours(hours) => counted(u64::from(hours), HOUR),
         }
     }
 
@@ -61,9 +63,10 @@ impl Ttl {
             return None;
         }
         let count: u32 = count.parse().ok()?;
-        match unit {
-            "day" | "days" if (1..=DAYS_MOST).contains(&count) => Some(Self::Days(count)),
-            "hour" | "hours" if (1..=HOURS_MOST).contains(&count) => Some(Self::Hours(count)),
+        // One s may follow the unit, whatever the count is.
+        match unit.strip_suffix('s').unwrap_or(unit) {
+            DAY if (1..=DAYS_MOST).contains(&count) => Some(Self::Days(count)),
+            HOUR if (1..=HOURS_MOST).contains(&count) => Some(Self::Hours(count)),
             _ => None,
         }
     }

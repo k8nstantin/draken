@@ -10,6 +10,10 @@ use tracing::warn;
 use crate::error::Error;
 use crate::history::{Day, Fate, Found, Pruned, Rule, fate, is_day};
 
+/// What was being done when the disk refused, as the error says it. constant: the words of the error.
+const READ: &str = "reading";
+const LOOK: &str = "looking into";
+
 fn failed<'a>(doing: &'static str, path: &'a Path) -> impl Fn(io::Error) -> Error + 'a {
     move |cause| Error::File {
         doing,
@@ -32,14 +36,14 @@ fn top_of(folder: &Path) -> Result<Option<Top>, Error> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(failed("reading", folder)(error)),
+        Err(error) => return Err(failed(READ, folder)(error)),
     };
     let mut top = Top::default();
     // bounded-by: what lies directly in one folder
     for entry in entries {
-        let entry = entry.map_err(failed("reading", folder))?;
+        let entry = entry.map_err(failed(READ, folder))?;
         // A link is no folder here: what kind it is, is asked of the link itself.
-        let kind = entry.file_type().map_err(failed("looking into", folder))?;
+        let kind = entry.file_type().map_err(failed(LOOK, folder))?;
         let name = entry.file_name();
         match name.to_str().filter(|name| kind.is_dir() && is_day(name)) {
             Some(name) => top.days.push((name.to_owned(), entry.path())),
@@ -69,9 +73,9 @@ fn count(name: &str, day: &Path) -> Result<Day, Error> {
         bytes: 0,
     };
     // bounded-by: what lies directly in the folder of one day
-    for entry in fs::read_dir(day).map_err(failed("reading", day))? {
-        let entry = entry.map_err(failed("reading", day))?;
-        let about = entry.metadata().map_err(failed("looking into", day))?;
+    for entry in fs::read_dir(day).map_err(failed(READ, day))? {
+        let entry = entry.map_err(failed(READ, day))?;
+        let about = entry.metadata().map_err(failed(LOOK, day))?;
         if about.is_file() {
             held.files += 1;
             held.bytes = held.bytes.saturating_add(about.len());
@@ -100,23 +104,22 @@ pub fn prune(folder: &Path, rule: &Rule<'_>) -> Result<Pruned, Error> {
 fn prune_day(day: &Path, rule: &Rule<'_>, pruned: &mut Pruned) {
     let entries = match fs::read_dir(day) {
         Ok(entries) => entries,
-        Err(error) => return pruned.count_failed(|| error.to_string()),
+        Err(error) => return pruned.count_failed(error.kind()),
     };
-    let (seen, deleted) = (pruned.seen(), pruned.deleted);
+    let before = pruned.clone();
     // bounded-by: what lies directly in the folder of one day
     for entry in entries {
         match prune_one(entry, rule) {
             Ok(fate) => pruned.count(fate),
-            Err(error) => pruned.count_failed(|| error.to_string()),
+            Err(error) => pruned.count_failed(error.kind()),
         }
     }
-    let (seen, deleted) = (pruned.seen() - seen, pruned.deleted - deleted);
-    if deleted == 0 || deleted < seen {
+    if !pruned.emptied_since(&before) {
         return;
     }
     // It refuses a folder that is not empty, so nothing that came in the meantime is lost.
     if let Err(error) = fs::remove_dir(day) {
-        warn!(%error, next = "it stays", "the empty folder of a day is not removed");
+        warn!(%error, next = "the folder stays", "the empty folder of a day is not removed");
     }
 }
 
@@ -341,8 +344,8 @@ mod tests {
         fs::set_permissions(&day, Permissions::from_mode(0o700)).unwrap();
         assert_eq!((pruned.deleted, pruned.failed, pruned.seen()), (1, 1, 2));
         assert!(folder.has(&held) && !folder.has(&free));
-        let why = pruned.why.unwrap();
-        assert!(why.contains("denied"), "{why}");
-        assert!(!why.contains(ONE) && !why.contains("2026"), "{why}");
+        assert_eq!(pruned.why, Some(io::ErrorKind::PermissionDenied));
+        let said = pruned.said_of_failed().unwrap();
+        assert_eq!(said, "1 saved text could not be deleted: permission denied");
     }
 }

@@ -2,7 +2,7 @@
 //! the ground it is given.
 
 use crate::cluster::Toward;
-use crate::lines::{COUNT, Cursor, Known, Line, SEAMS, fixed, lines, shown, side};
+use crate::lines::{COUNT, Cursor, Known, Line, SEAMS, Shown, TurnedList, fixed, lines, side};
 use crate::sheet::{Act, Piece, Sheet, Shows, Side, chosen, middle, width_of};
 use crate::theme::Colour;
 use crate::units::{floor, measure};
@@ -233,6 +233,30 @@ fn wide_of(list: &[Line], letter: f32) -> f32 {
     Before::of(list).letters() * letter + says + between + key
 }
 
+/// Which lines of a side list of so many show on this ground.
+fn in_sight(count: usize, open: Side, ground: Ground, cursor: &Cursor) -> Shown {
+    let turned = TurnedList {
+        count,
+        fixed: fixed(open).min(count),
+        room: room(ground, open),
+        turned: cursor.turned,
+    };
+    turned.shown()
+}
+
+/// Where a side list of this size stands: right of the row of its line, left of it where there is no room, and all
+/// of it inside the window.
+fn beside_row(row: [f32; 4], [wide, high]: [f32; 2], ground: Ground) -> [f32; 4] {
+    let [from, _, most_wide, _] = ground.inside;
+    let right = row[0] + row[2];
+    let x = if right + wide > from + most_wide {
+        row[0] - wide
+    } else {
+        right
+    };
+    held([x, row[1] - EDGE * unit(ground)], [wide, high], ground)
+}
+
 /// The side list beside the row of its line: right of it, left of it where there is no room, and all of it inside
 /// the window. One with more lines than the window has room for is as high as the window; of its lines those show
 /// that it is turned to, under the ones that stay in their place, and an arrow head tells where it goes on.
@@ -244,7 +268,7 @@ fn put_side(
     cursor: &Cursor,
 ) {
     let Ground {
-        inside: [from, _, most_wide, most_high],
+        inside: [_, _, most_wide, most_high],
         scale,
         cell,
         ink,
@@ -253,7 +277,7 @@ fn put_side(
     let list = side(open, known);
     let fixed = fixed(open).min(list.len());
     let room = room(ground, open);
-    let now = shown(list.len(), fixed, room, cursor.turned);
+    let now = in_sight(list.len(), open, ground, cursor);
     let has_seam = fixed > 0 && list.len() > fixed;
     let before = Before::of(&list);
     let wide = (wide_of(&list, cell[0]) + 2.0 * SIDE * scale).min(most_wide);
@@ -264,13 +288,7 @@ fn put_side(
     } else {
         (lines + seam + 2.0 * EDGE * unit).min(most_high)
     };
-    let right = row[0] + row[2];
-    let x = if right + wide > from + most_wide {
-        row[0] - wide
-    } else {
-        right
-    };
-    let place = held([x, row[1] - EDGE * unit], [wide, high], ground);
+    let place = beside_row(row, [wide, high], ground);
     sheet.lay_beside(place, ink);
     let [left, top, ..] = place;
     let mut y = top + EDGE * unit;
@@ -278,8 +296,8 @@ fn put_side(
         put_more(sheet, [left, top, wide, EDGE * unit], ground, Toward::Up);
     }
     let first = list.iter().take(fixed);
-    let turned = list.iter().skip(now.first).take(now.count);
-    for (at, line) in first.chain(turned).enumerate() {
+    let rest = list.iter().skip(now.first).take(now.count);
+    for (at, line) in first.chain(rest).enumerate() {
         if at == fixed && has_seam {
             let strip = [left, y, wide, seam];
             if now.above {
@@ -380,10 +398,10 @@ mod tests {
     }
 
     fn days(count: usize) -> Vec<Line> {
-        let folder = Line::plain("~/draken", "400 days", Act::Folder(None), true);
+        let folder = Line::does("~/draken", Act::Folder(None)).keyed("400 days");
         let day = |day: usize| {
             let name = format!("2026-{day:04}");
-            Line::plain(&name, "18 files", Act::Folder(Some(name.clone())), true)
+            Line::does(&name, Act::Folder(Some(name.clone()))).keyed("18 files")
         };
         std::iter::once(folder).chain((0..count).map(day)).collect()
     }

@@ -2,9 +2,9 @@
 
 **The Mac terminal for working with a team of AI agents.** Run them side by side in one window, see at once which one needs you, and keep a record of every session.
 
-![Three splits in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
+![A terminal with a split at each side, in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
 
-*Agent 1 builds. Agent 2 reviews and has a question: see the `!` at the top right. The tests run beside them.*
+*Agent 1 builds. Agent 2 reviews and has a question: see the `!` at its face in the bar. The tests run beside them.*
 
 ## Why use it
 

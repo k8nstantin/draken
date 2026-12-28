@@ -11,6 +11,7 @@ use crate::config::Config;
 use crate::control::typed;
 use crate::keys::{Key, Mods, Press};
 use crate::lanes::Job;
+use crate::look::{BACKGROUND, LETTERS, PALETTE};
 use crate::panel::{Facts, Panel};
 use crate::units::floor;
 
@@ -124,7 +125,7 @@ impl Desk {
         if good {
             self.remember(name, value, now);
             // A palette dresses the selected terminal with all its splits, as the menu does it.
-            if name == "palette" {
+            if name == PALETTE {
                 self.wear_palette_of_panel(now);
             } else {
                 self.wear_in_front(name, now);
@@ -136,10 +137,10 @@ impl Desk {
     /// Gives a parameter back the value it has without what was changed in Draken.
     pub(super) fn unset(&mut self, name: &'static str, now: Instant) {
         self.settings.forget_one(name);
-        if name == "palette" {
+        if name == PALETTE {
             // Its letters and its background came with it, and go with it.
-            self.settings.forget_one("letters");
-            self.settings.forget_one("background");
+            self.settings.forget_one(LETTERS);
+            self.settings.forget_one(BACKGROUND);
         }
         self.take_changed(now);
         self.wear_in_front(name, now);

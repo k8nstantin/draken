@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use super::asking::Closes;
+use super::asking::{Closes, NO_TEXT};
 use super::far::splits;
 use super::orders::ForOne;
 use super::sheets::Aim;
@@ -134,7 +134,7 @@ impl Desk {
         } else if command == Command::Save {
             let saves = self.save(ticket, now);
             if saves.is_none() {
-                self.say("There is no text to save", now);
+                self.say(NO_TEXT, now);
             }
             return saves == Some(true);
         }

@@ -1,11 +1,12 @@
 //! What Draken decides about the saved text from names, sizes and dates alone, with no disk and no clock at hand:
 //! what the side list of the menu says of it, and whether a time deletes a file.
 
+use std::io;
 use std::time::{Duration, SystemTime};
 
 use uuid::Uuid;
 
-use crate::kept::bytes;
+use crate::kept::{bytes, counted};
 use crate::lines::Line;
 use crate::sheet::Act;
 use crate::ttl::Ttl;
@@ -51,12 +52,9 @@ pub fn is_day(name: &str) -> bool {
     parts.next().is_none() && (1..=12).contains(&month) && (1..=31).contains(&day)
 }
 
-fn counted(count: u64, one: &str) -> String {
-    if count == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{count} {one}s")
-    }
+/// What a folder holds, as its line says it: `18 files · 47.5 KiB`.
+fn holds(count: u64, of: &str, size_bytes: u64) -> String {
+    format!("{} · {}", counted(count, of), bytes(size_bytes))
 }
 
 /// The side list: the folder as the settings name it with all that it holds, then every day, the newest first.
@@ -65,25 +63,21 @@ fn counted(count: u64, one: &str) -> String {
 pub fn lines(folder: &str, days: Option<&[Day]>) -> Vec<Line> {
     let Some(days) = days.filter(|days| !days.is_empty()) else {
         // A folder that is not there cannot be opened; an empty one can.
-        return vec![Line::plain(
-            folder,
-            NOTHING,
-            Act::Folder(None),
-            days.is_some(),
-        )];
+        let line = Line::does(folder, Act::Folder(None)).keyed(NOTHING);
+        return vec![line.only_where(days.is_some())];
     };
-    let all = days
+    let all_bytes = days
         .iter()
         .fold(0_u64, |sum, day| sum.saturating_add(day.bytes));
     let count = u64::try_from(days.len()).unwrap_or(u64::MAX);
-    let holds = format!("{} · {}", counted(count, "day"), bytes(all));
+    let all = holds(count, "day", all_bytes);
     let mut newest_first: Vec<&Day> = days.iter().collect();
     newest_first.sort_by(|one, other| other.name.cmp(&one.name));
     let of_day = |day: &Day| {
-        let holds = format!("{} · {}", counted(day.files, "file"), bytes(day.bytes));
-        Line::plain(&day.name, &holds, Act::Folder(Some(day.name.clone())), true)
+        let holds = holds(day.files, "file", day.bytes);
+        Line::does(&day.name, Act::Folder(Some(day.name.clone()))).keyed(&holds)
     };
-    let first = Line::plain(folder, &holds, Act::Folder(None), true);
+    let first = Line::does(folder, Act::Folder(None)).keyed(&all);
     std::iter::once(first)
         .chain(newest_first.into_iter().map(of_day))
         .collect()
@@ -177,7 +171,7 @@ pub struct Pruned {
     /// Could not be looked at or deleted.
     pub failed: u64,
     /// Why the first of those could not.
-    pub why: Option<String>,
+    pub why: Option<io::ErrorKind>,
 }
 
 impl Pruned {
@@ -192,9 +186,17 @@ impl Pruned {
     }
 
     /// Counts one thing that could not be looked at or deleted, and keeps why the first could not.
-    pub fn count_failed(&mut self, why: impl FnOnce() -> String) {
+    pub fn count_failed(&mut self, why: io::ErrorKind) {
         self.failed += 1;
-        self.why.get_or_insert_with(why);
+        self.why.get_or_insert(why);
+    }
+
+    /// Whether everything that was seen since these counts was deleted, and something was: the folder of a day that
+    /// was gone through since then is empty, as far as this look knows.
+    #[must_use]
+    pub const fn emptied_since(&self, before: &Self) -> bool {
+        let deleted = self.deleted - before.deleted;
+        deleted > 0 && deleted == self.seen() - before.seen()
     }
 
     /// Everything the look saw.
@@ -217,7 +219,10 @@ impl Pruned {
     /// What the operator is told of what could not be deleted; nothing when all went.
     #[must_use]
     pub fn said_of_failed(&self) -> Option<String> {
-        let why = self.why.as_deref().unwrap_or("the disk does not say why");
+        let said = |kind: io::ErrorKind| kind.to_string();
+        let why = self
+            .why
+            .map_or_else(|| "the disk does not say why".to_owned(), said);
         match self.failed {
             0 => None,
             1 => Some(format!("1 saved text could not be deleted: {why}")),
@@ -434,6 +439,26 @@ mod tests {
     }
 
     #[test]
+    fn a_day_is_empty_when_all_that_was_seen_in_it_was_deleted() {
+        let before = Pruned {
+            deleted: 4,
+            young: 2,
+            ..Pruned::default()
+        };
+        let after = |deleted, young, failed| Pruned {
+            deleted: before.deleted + deleted,
+            young: before.young + young,
+            failed,
+            ..Pruned::default()
+        };
+        assert!(after(3, 0, 0).emptied_since(&before));
+        assert!(!after(0, 0, 0).emptied_since(&before), "nothing was in it");
+        assert!(!after(3, 1, 0).emptied_since(&before), "a young one stays");
+        assert!(!after(3, 0, 1).emptied_since(&before), "one could not go");
+        assert!(!after(0, 2, 0).emptied_since(&before));
+    }
+
+    #[test]
     fn what_was_deleted_is_said_in_counts() {
         let pruned = |deleted, failed| Pruned {
             deleted,
@@ -441,7 +466,7 @@ mod tests {
             running: 2,
             foreign: 1,
             failed,
-            why: (failed > 0).then(|| "Permission denied (os error 13)".to_owned()),
+            why: (failed > 0).then_some(io::ErrorKind::PermissionDenied),
         };
         assert_eq!(pruned(0, 0).said(Ttl::Days(30)), None);
         assert_eq!(pruned(0, 0).said_of_failed(), None);
@@ -455,11 +480,11 @@ mod tests {
         );
         assert_eq!(
             pruned(4, 1).said_of_failed().as_deref(),
-            Some("1 saved text could not be deleted: Permission denied (os error 13)")
+            Some("1 saved text could not be deleted: permission denied")
         );
         assert_eq!(
             pruned(4, 3).said_of_failed().as_deref(),
-            Some("3 saved texts could not be deleted: Permission denied (os error 13)")
+            Some("3 saved texts could not be deleted: permission denied")
         );
         assert_eq!(pruned(4, 3).seen(), 13);
     }

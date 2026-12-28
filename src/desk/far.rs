@@ -1,21 +1,17 @@
 //! What a desk knows of the main terminals of other windows, and what it does when the windows act together: it tells
-//! of its own, stays with the called drum when all are hidden or closed, and does a line of the menu that was ordered
-//! for one of its terminals.
+//! of its own, and does a line of the menu that was ordered for one of its terminals.
 
 use std::time::Instant;
 
-use tracing::info;
 use uuid::Uuid;
 
 use super::asking::Closes;
-use super::moving::{Away, Began};
 use super::orders::ForOne;
 use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::stack::Number;
 use crate::theme::{Colour, Palette};
-use crate::turn::Drum;
 
 /// What a window knows of a main terminal that another window has.
 #[derive(Debug, Clone, PartialEq)]
@@ -119,21 +115,6 @@ impl Desk {
         if !self.is_away() {
             self.note_where_it_stood();
         }
-    }
-
-    /// This window shows nothing more, and the called drum is open over it: one that is open stays as it is, and else
-    /// it opens as at the start of Draken. Leaving it sends Draken out of sight.
-    pub fn stay_with_drum(&mut self, now: Instant) {
-        info!("the window shows nothing, and the called drum stays");
-        self.close_menu();
-        self.among.away = Away::Called;
-        self.among.began = Began::Yes;
-        if !self.drum().is_some_and(Drum::is_called) {
-            self.close_drum(now);
-            self.call_drum(now);
-        }
-        self.over.changed = true;
-        self.paint(now);
     }
 
     /// Does a line of the menu for a main terminal of this window, where it is. A split is made when the terminal is

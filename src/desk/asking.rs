@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use tracing::info;
 
-use super::orders::ForOne;
+use super::orders::{ForOne, SaveFirst};
 use super::{Desk, Order};
 use crate::error::Error;
 use crate::keys::{Key, Mods, Press};
@@ -45,6 +45,9 @@ pub(super) struct Closing {
     now: Ticket,
 }
 
+/// What is said where a terminal has nothing to save. constant: the words of the notice.
+pub(super) const NO_TEXT: &str = "There is no text to save";
+
 impl Desk {
     /// Whether closing would lose something the operator worked on.
     #[must_use]
@@ -83,14 +86,14 @@ impl Desk {
     }
 
     /// Closes this window with all its terminals; saves their text before, if that is wanted.
-    pub fn close_all(&mut self, save: bool, now: Instant) {
+    pub fn close_all(&mut self, save: SaveFirst, now: Instant) {
         self.asked.clear();
         self.begin_closing(Closes::All, save, now);
     }
 
     /// Closes every terminal of this window; saves their text before, if that is wanted. The window stays with nothing
     /// in it and opens the called drum, as the first window does at the start.
-    pub fn close_all_and_stay(&mut self, save: bool, now: Instant) {
+    pub fn close_all_and_stay(&mut self, save: SaveFirst, now: Instant) {
         self.asked.clear();
         self.begin_closing(Closes::AllAndStay, save, now);
     }
@@ -115,7 +118,7 @@ impl Desk {
             self.asked.push(what);
             self.close_menu();
         } else {
-            self.begin_closing(what, false, now);
+            self.begin_closing(what, SaveFirst::No, now);
         }
     }
 
@@ -176,19 +179,19 @@ impl Desk {
         }
         let what = self.asked.remove(0);
         self.pacing.changed = true;
-        match (reply, what) {
-            (Reply::Stay, _) => {}
-            (Reply::Yes | Reply::No, Closes::All) => {
-                self.orders.push(Order::CloseAll(reply == Reply::Yes));
-            }
-            (Reply::Yes | Reply::No, Closes::AllAndStay) => {
-                self.orders.push(Order::CloseAndStay(reply == Reply::Yes));
-            }
-            (Reply::Yes | Reply::No, _) => self.begin_closing(what, reply == Reply::Yes, now),
+        let save = match reply {
+            Reply::Stay => return,
+            Reply::Yes => SaveFirst::Yes,
+            Reply::No => SaveFirst::No,
+        };
+        match what {
+            Closes::All => self.orders.push(Order::CloseAll(save)),
+            Closes::AllAndStay => self.orders.push(Order::CloseAndStay(save)),
+            Closes::One(_) | Closes::Far(_) => self.begin_closing(what, save, now),
         }
     }
 
-    pub(super) fn begin_closing(&mut self, what: Closes, save: bool, now: Instant) {
+    pub(super) fn begin_closing(&mut self, what: Closes, save: SaveFirst, now: Instant) {
         let own = match what {
             Closes::One(ticket) => self.with_splits(ticket),
             Closes::All | Closes::AllAndStay => self.numbers(),
@@ -200,7 +203,7 @@ impl Desk {
         };
         let all = self.terminals.iter();
         let left = all
-            .filter(|(number, one)| save && one.used && own.contains(number))
+            .filter(|(number, one)| save == SaveFirst::Yes && one.used && own.contains(number))
             .map(|(_, one)| one.ticket);
         self.closing = Some(Closing {
             what,
@@ -268,7 +271,7 @@ impl Desk {
     pub(super) fn save_front(&mut self, now: Instant) {
         let ticket = self.front_mut().map(|one| one.ticket);
         if ticket.and_then(|ticket| self.save(ticket, now)).is_none() {
-            self.say("There is no text to save", now);
+            self.say(NO_TEXT, now);
         }
     }
 

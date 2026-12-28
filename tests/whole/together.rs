@@ -50,6 +50,7 @@ fn ring(several: &mut Several) -> Vec<Shows> {
     let mut all = Vec::new();
     while let Some(next) = chosen(several) {
         all.push(next);
+        assert!(all.len() < 100, "the drum comes around to its front");
         several.press(Key::Down, "", Mods::NONE);
         if chosen(several) == Some(Shows::Front) {
             break;

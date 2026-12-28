@@ -33,12 +33,6 @@ const SCALE: u32 = 2;
 const CORNER: f32 = 20.0;
 /// The room around a window, left and above it.
 const GROUND: [usize; 2] = [60, 50];
-/// The three buttons of a window of the Mac.
-const BUTTONS: [[f32; 3]; 3] = [
-    [255.0, 95.0, 87.0],
-    [254.0, 188.0, 46.0],
-    [40.0, 200.0, 64.0],
-];
 
 const BUILDER: &str = include_str!("builder.txt");
 const REVIEWER: &str = include_str!("reviewer.txt");
@@ -51,10 +45,12 @@ fn main() {
     let into = env::args().nth(1).expect("the folder for the pictures");
     let save = |ground: Ground, name: &str| ground.save(&format!("{into}/{name}.bmp"));
 
-    let mut window = Window::new([1240, 560], 0.75, 14.0);
-    window.split_for(&[BUILDER, REVIEWER, TESTS]);
-    window.table.says(0, "done");
-    window.table.says(1, "needs-you");
+    // A split is as large as the terminal it comes from: the window grows to three of them.
+    let mut window = Window::new([414, 560], 0.75, 14.0);
+    window.stands(HOME);
+    window.beside(REVIEWER, &[(LEFT, BUILDER), (RIGHT, TESTS)]);
+    window.table.says(1, "done");
+    window.table.says(0, "needs-you");
     window.table.click([1200.0, 900.0]);
     save(alone(&window.picture(2.0)), "splits");
 
@@ -70,8 +66,9 @@ fn main() {
     ground.lay(&front.picture(2.0), [740, 500]);
     save(ground, "see-through");
 
-    let mut window = Window::new([1000, 640], 0.75, 14.0);
-    window.split_for(&[AGENT, CODE]);
+    let mut window = Window::new([500, 640], 0.75, 14.0);
+    window.stands(AT_LEFT);
+    window.beside(AGENT, &[(RIGHT, CODE)]);
     window.table.pass(Duration::from_secs(1));
     window.table.right_click([1130.0, 330.0]);
     save(alone(&window.picture(1.0)), "menu");
@@ -96,9 +93,15 @@ fn main() {
 
 const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
 const BOTH: Mods = Mods::CMD.with(Mods::OPTION);
+/// The key that makes a split at one side of the main terminal, and the key that leads back to the main one.
+type Side = [(Key, Mods); 2];
+const LEFT: Side = [(Key::Left, SHIFTED), (Key::Right, BOTH)];
+const RIGHT: Side = [(Key::Right, SHIFTED), (Key::Left, BOTH)];
 /// The screen that the called drum is drawn on, in points, and where the main terminal stands on it.
 const SCREEN: [f32; 4] = [0.0, 0.0, 1_600.0, 1_000.0];
 const HOME: [f32; 2] = [590.0, 360.0];
+/// Where a window stands that gets a split at its right alone.
+const AT_LEFT: [f32; 2] = [80.0, 200.0];
 
 /// The called drum over a session of three terminals: one with a split at each of its sides, one with a split at its
 /// right and one below it, and one alone.
@@ -110,8 +113,7 @@ struct Called {
 impl Called {
     fn new() -> Self {
         let mut window = Window::new([420, 280], 0.85, 12.0);
-        window.table.desk.stands_on(SCREEN);
-        window.table.desk.moved(HOME);
+        window.stands(HOME);
         // A split, and back to the main one for the next.
         let plus = [
             (Key::Right, SHIFTED),
@@ -220,16 +222,24 @@ impl Window {
         Self { table, glass }
     }
 
-    /// One split for each text. Each terminal counts as used, so that quitting asks.
-    fn split_for(&mut self, texts: &[&str]) {
-        for index in 0..texts.len() {
-            if index > 0 {
-                self.table.split();
-            }
+    /// The window stands at this corner of the screen of the pictures, which has room for its splits around it.
+    fn stands(&mut self, corner: [f32; 2]) {
+        self.table.desk.stands_on(SCREEN);
+        self.table.desk.moved(corner);
+    }
+
+    /// A main terminal with its text, and a split with its text at each of these sides; the main one is selected in
+    /// the end. Each terminal counts as used, so that quitting asks.
+    fn beside(&mut self, main: &str, sides: &[(Side, &str)]) {
+        self.table.type_text("x");
+        for ([split, back], _) in sides {
+            self.steps(&[split.clone()]);
             self.table.type_text("x");
+            self.steps(&[back.clone()]);
         }
-        for (index, text) in texts.iter().enumerate() {
-            self.show(index, text);
+        self.show(0, main);
+        for (index, (_, text)) in sides.iter().enumerate() {
+            self.show(index + 1, text);
         }
     }
 
@@ -336,7 +346,8 @@ impl Ground {
         }
     }
 
-    /// Lays a window on it, with its shadow, its round corners, its edge and its buttons.
+    /// Lays a window on it, with its shadow, its round corners and its edge. Its three buttons are Draken's own, in the
+    /// bar of the main terminal: those of the Mac are hidden unless the window fills the screen.
     fn lay(&mut self, window: &Picture, [left, top]: [usize; 2]) {
         for (index, here) in self.pixels.iter_mut().enumerate() {
             let x = (index % self.wide) as f32 - left as f32 + 0.5;
@@ -360,10 +371,6 @@ impl Ground {
                 [0, 1, 2].map(|part| (f32::from(seen[part]) + here[part] * clear).min(255.0));
             if far > -2.0 {
                 colour = colour.map(|part| part * 0.75 + 38.0);
-            }
-            for (button, light) in BUTTONS.iter().enumerate() {
-                let away = (x - (40.0 + 40.0 * button as f32)).hypot(y - 28.0);
-                colour = mix(colour, *light, (12.5 - away).clamp(0.0, 1.0));
             }
             *here = mix(*here, colour, inside);
         }

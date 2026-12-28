@@ -1,6 +1,7 @@
 //! The saved text: what the side list of See history says, the folder that a click opens, and the look that deletes
 //! what is older than the time of the history.
 
+use std::io;
 use std::time::Duration;
 
 use draken::cluster::Toward;
@@ -345,6 +346,58 @@ fn a_click_on_the_folder_opens_it_beside_a_saving_that_is_held() {
 }
 
 #[test]
+fn a_folder_that_never_opens_is_said_in_time_and_gets_no_second_order() {
+    let mut table = history("", Some(days(2)));
+    table.world.goes("open_folder", Goes::Nowhere);
+    table.choose(&folder("2026-01-02"));
+    table.pass(LONG);
+    let said = table.notice().unwrap_or_default();
+    assert!(said.contains("did not answer in time"), "{said}");
+    table.type_text("on");
+    assert_eq!(table.sent(0), "on", "the window goes on");
+    // A helper that does not answer gets no more work: a second click opens nothing.
+    table.right_click(SPOT);
+    table.turn();
+    table.choose(&Act::Folder(None));
+    table.pass(SECOND);
+    assert_eq!(table.world.calls("open_folder"), 1);
+    assert!(!is_open(&table));
+    table.world.goes("open_folder", Goes::Well);
+    table.settle();
+    assert_eq!(
+        opened(&table),
+        [("~/draken".to_owned(), Some("2026-01-02".to_owned()))],
+        "what was ordered first, and nothing else"
+    );
+}
+
+#[test]
+fn a_reading_that_never_answers_is_said_in_time_and_the_list_has_it_when_it_comes() {
+    let mut table = Table::new(QUIET);
+    holds(&table, Some(days(2)));
+    table.world.goes("read_saved", Goes::Nowhere);
+    open_list(&mut table);
+    // A job of this helper may take 120 seconds: then the disk is said to take long, and the window goes on.
+    table.pass(2 * MINUTE - 3 * SECOND);
+    assert_eq!(table.notice(), None);
+    table.pass(4 * SECOND);
+    assert_eq!(
+        table.notice().as_deref(),
+        Some("the disk the text is saved on did not answer in time")
+    );
+    assert_eq!(shown(&table), ["Reading the folder"]);
+    // The menu opened once more asks for no second reading while the first is under way.
+    table.press(Key::Escape, "", Mods::NONE);
+    table.press(Key::Escape, "", Mods::NONE);
+    open_list(&mut table);
+    table.pass(SECOND);
+    assert_eq!(table.world.calls("read_saved"), 1);
+    table.world.goes("read_saved", Goes::Well);
+    table.settle();
+    assert_eq!(names(&table), ["~/draken", "2026-01-02", "2026-01-01"]);
+}
+
+#[test]
 fn a_folder_that_is_gone_is_said_with_the_cause() {
     let mut table = history("", Some(days(2)));
     table.world.goes("open_folder", Goes::Wrong);
@@ -500,7 +553,7 @@ fn what_was_deleted_is_said_in_counts_and_what_failed_is_said_once() {
         running: 1,
         foreign: 2,
         failed,
-        why: (failed > 0).then(|| "Permission denied (os error 13)".to_owned()),
+        why: (failed > 0).then_some(io::ErrorKind::PermissionDenied),
     };
     answers(&table, pruned(12, 0));
     next_look(&mut table);
@@ -511,7 +564,7 @@ fn what_was_deleted_is_said_in_counts_and_what_failed_is_said_once() {
     answers(&table, pruned(1, 3));
     next_look(&mut table);
     let both = "1 saved text older than 30 days is deleted; \
-                3 saved texts could not be deleted: Permission denied (os error 13)";
+                3 saved texts could not be deleted: permission denied";
     assert_eq!(table.notice().as_deref(), Some(both));
     // The same three still cannot be deleted: that was said.
     answers(&table, pruned(0, 3));
@@ -525,7 +578,7 @@ fn what_was_deleted_is_said_in_counts_and_what_failed_is_said_once() {
     next_look(&mut table);
     assert_eq!(
         table.notice().as_deref(),
-        Some("3 saved texts could not be deleted: Permission denied (os error 13)")
+        Some("3 saved texts could not be deleted: permission denied")
     );
 }
 
@@ -669,14 +722,18 @@ fn the_log_has_the_counts_of_a_look_and_no_name_of_a_file() {
         running: 1,
         foreign: 2,
         failed: 3,
-        why: Some("Permission denied (os error 13)".to_owned()),
+        why: Some(io::ErrorKind::PermissionDenied),
     };
     answers(&table, pruned);
     next_look(&mut table);
     drop(kept);
     let text = book.read();
-    let counts = "deleted=12 young=5 running=1 foreign=2 failed=3";
+    let counts = "deleted=12 young=5 running=1 foreign=2 failed=3 took_ms=";
     assert!(text.contains(counts), "{text}");
+    assert!(
+        text.contains("next_secs=60"),
+        "when the next one comes: {text}"
+    );
     assert!(
         text.contains("3 saved texts could not be deleted"),
         "{text}"

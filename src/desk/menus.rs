@@ -6,7 +6,9 @@ use super::sheets::{Aim, Opened};
 use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
-use crate::lines::{Cursor, Known, Nav, Outcome, Place, Terminals, Whose, fixed, side, step, turn};
+use crate::lines::{
+    Cursor, Known, Nav, Outcome, Place, Terminals, TurnedList, Whose, fixed, side, step,
+};
 use crate::menu::{lights_up, room};
 use crate::pace::Seen;
 use crate::sheet::{Act, Sheet, Side};
@@ -156,10 +158,14 @@ impl Desk {
         }
     }
 
-    /// How many lines a side list has, how many of them stay in their place, and for how many there is room.
-    pub(super) fn sizes(&self, open: Opened, of: Side) -> (usize, usize, usize) {
-        let count = side(of, &self.known(open)).len();
-        (count, fixed(of), room(self.ground(), of))
+    /// A side list in the room it has, turned as far as it is now.
+    pub(super) fn turned_list(&self, open: Opened, of: Side) -> TurnedList {
+        TurnedList {
+            count: side(of, &self.known(open)).len(),
+            fixed: fixed(of),
+            room: room(self.ground(), of),
+            turned: self.sheets.cursor.turned,
+        }
     }
 
     /// A click on a line with a side list opens that, as the mouse on it did before.
@@ -212,7 +218,7 @@ impl Desk {
         let (Some(open), Some(of)) = (self.sheets.menu, self.sheets.cursor.side) else {
             return;
         };
-        let turned = turn(self.sheets.cursor.turned, by, self.sizes(open, of));
+        let turned = self.turned_list(open, of).further(by);
         if turned != self.sheets.cursor.turned {
             self.sheets.cursor.turned = turned;
             self.menu_changed();

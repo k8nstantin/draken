@@ -8,7 +8,7 @@ use tracing::info;
 use super::{Desk, Order};
 use crate::config::Config;
 use crate::lanes::{Job, Known};
-use crate::look::WORN;
+use crate::look::{BACKGROUND, LETTERS, PALETTE, WORN};
 use crate::outside::ToldColours;
 use crate::palettes::{follows_letters, table};
 use crate::settings::{Settings, short};
@@ -62,9 +62,9 @@ impl Desk {
         let Some(look) = first.map(|first| first.look) else {
             return;
         };
-        self.settings.change("palette", look.palette.name());
-        self.settings.change("letters", look.letters.code());
-        self.settings.change("background", look.background.code());
+        self.settings.change(PALETTE, look.palette.name());
+        self.settings.change(LETTERS, look.letters.code());
+        self.settings.change(BACKGROUND, look.background.code());
         self.settings
             .change("letters_opacity", short(look.letters_level.target()));
         let solid = short(look.background_level.target());
@@ -128,8 +128,8 @@ impl Desk {
     pub(super) fn wear_palette_of_panel(&mut self, now: Instant) {
         let palette = self.config.palette;
         let (letters, background) = self.colours_of(palette);
-        self.settings.remember("letters", letters.code());
-        self.settings.remember("background", background.code());
+        self.settings.remember(LETTERS, letters.code());
+        self.settings.remember(BACKGROUND, background.code());
         self.take_changed(now);
         if let Some(front) = self.current() {
             let all = self.with_its_splits(front);
@@ -147,7 +147,7 @@ impl Desk {
 
     /// Gives terminals what one parameter says of their look now. Others change nothing here.
     fn wear(&mut self, name: &str, numbers: &[Number], now: Instant) {
-        if name == "palette" {
+        if name == PALETTE {
             self.dress_in(numbers, self.config.palette);
             return;
         }
@@ -158,8 +158,8 @@ impl Desk {
             };
             let look = &mut terminal.look;
             match name {
-                "letters" => look.letters = config.letters,
-                "background" => look.background = config.background,
+                LETTERS => look.letters = config.letters,
+                BACKGROUND => look.background = config.background,
                 "letters_opacity" => look.letters_level.go(config.letters_opacity, now, fade),
                 "background_opacity" => {
                     look.background_level

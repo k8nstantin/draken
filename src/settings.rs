@@ -6,7 +6,7 @@ use toml::{Table, Value};
 
 use crate::config::Config;
 use crate::lanes::Files;
-use crate::look::WORN;
+use crate::look::{PALETTE, WORN};
 use crate::shape::{GONE, Refusal, flat};
 use crate::theme::Colour;
 
@@ -105,7 +105,7 @@ impl Settings {
     #[must_use]
     pub fn own_colours(&self) -> (Colour, Colour) {
         let mut file = flat(&self.file);
-        file.remove("palette");
+        file.remove(PALETTE);
         let config = Config::read(&file).0;
         (config.letters, config.background)
     }

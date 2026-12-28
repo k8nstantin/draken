@@ -19,6 +19,9 @@ use crate::stack::Number;
 use crate::terminal::{Life, Terminal};
 use crate::turn::{Drum, Shows, Through};
 
+/// What is said of what cannot be done while a window fills the screen. constant: the words of the notice.
+pub const FILLING: &str = "Leave the full screen first";
+
 /// The other windows, to look at what they have.
 pub type Others<'a> = &'a [&'a Desk];
 
@@ -306,7 +309,7 @@ impl Desk {
     /// Hides the terminal in front with all its splits; everything in them runs on.
     pub(super) fn put_away(&mut self, now: Instant) {
         if self.pointer.filling {
-            self.say("Leave the full screen first", now);
+            self.say(FILLING, now);
             return;
         }
         self.note_where_it_stood();

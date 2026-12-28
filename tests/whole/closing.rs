@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use draken::desk::Order;
+use draken::desk::{Order, SaveFirst};
 use draken::keys::{Key, Mods};
 use uuid::Uuid;
 
@@ -193,13 +193,13 @@ fn ending_asks_once_for_all_and_saves_what_was_used() {
     let all = "Save the text of all terminals before they close?";
     assert_eq!(table.desk.question().as_deref(), Some(all));
     table.press(Key::Return, "\r", Mods::NONE);
-    assert!(table.orders.contains(&Order::CloseAll(true)));
+    assert!(table.orders.contains(&Order::CloseAll(SaveFirst::Yes)));
     assert_eq!(
         table.desk.order().len(),
         3,
         "not before all windows are told"
     );
-    table.desk.close_all(true, table.now);
+    table.desk.close_all(SaveFirst::Yes, table.now);
     table.settle();
     let mut texts = texts(&table);
     texts.sort();
@@ -281,7 +281,7 @@ fn a_save_that_fails_or_hangs_leaves_the_terminal_open_and_calls_nothing_saved()
 fn ending_stays_when_one_of_the_texts_is_not_saved() {
     let mut table = two("");
     table.world.goes("save", Goes::Wrong);
-    table.desk.close_all(true, table.now);
+    table.desk.close_all(SaveFirst::Yes, table.now);
     table.settle();
     assert_eq!(table.desk.order(), [2, 1]);
     assert!(!table.orders.contains(&Order::Exit));

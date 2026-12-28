@@ -5,6 +5,7 @@ use crate::commands::Command;
 use crate::config::{About, Config, Entry, Tab};
 use crate::control::{Slide, field, read, slider, step, told};
 use crate::keys::Key;
+use crate::look::LETTERS;
 use crate::menu::Ground;
 use crate::shape::{Control, Live, OneOf};
 use crate::sheet::{Act, Sheet, Shows, shortened};
@@ -280,7 +281,7 @@ impl Panel {
                 }
             }
             Control::Colour => {
-                let colours = if name == "letters" {
+                let colours = if name == LETTERS {
                     &config.letter_colours
                 } else {
                     &config.background_colours

@@ -5,9 +5,19 @@ use std::time::Instant;
 
 use tracing::info;
 
-use crate::desk::{Cargo, Comes, ForOne};
+use crate::desk::{Cargo, Comes, FILLING, ForOne, SaveFirst};
 use crate::stack::Number;
-use crate::windows::{WindowNumber, Windows};
+use crate::windows::{BUSY, WindowNumber, Windows};
+
+/// What is said when not every terminal could change its window. constant: the words of the notice.
+const ONE_BUSY: &str = "One starts or closes just now: try again";
+
+/// From which window the terminals go, and to which.
+#[derive(Clone, Copy)]
+struct Hands {
+    from: WindowNumber,
+    to: WindowNumber,
+}
 
 impl Windows {
     /// Cmd Q: where something would be lost the operator is asked once for all, and else every window closes and
@@ -18,12 +28,12 @@ impl Windows {
                 desk.ask_about_all(now);
             }
         } else {
-            self.close_all(false, now);
+            self.close_all(SaveFirst::No, now);
         }
     }
 
     /// Every window closes with its terminals, and Draken ends.
-    pub(crate) fn close_all(&mut self, save: bool, now: Instant) {
+    pub(crate) fn close_all(&mut self, save: SaveFirst, now: Instant) {
         for one in &mut self.order {
             one.desk.close_all(save, now);
         }
@@ -31,8 +41,13 @@ impl Windows {
 
     /// "Close all": every terminal of every window closes, and every window but this one is done with. This one stays
     /// with nothing in it and opens the called drum. A window whose text cannot be saved stays as it is, and says why.
-    pub(crate) fn close_and_stay(&mut self, number: WindowNumber, save: bool, now: Instant) {
-        info!(number, save, "every terminal closes, and one window stays");
+    pub(crate) fn close_and_stay(&mut self, number: WindowNumber, save: SaveFirst, now: Instant) {
+        info!(
+            number,
+            windows = self.order.len(),
+            ?save,
+            "every terminal closes, and one window stays"
+        );
         for one in &mut self.order {
             if one.number == number {
                 one.desk.close_all_and_stay(save, now);
@@ -46,21 +61,33 @@ impl Windows {
     /// the called drum; the others are done with. Not while a window fills the screen.
     pub(crate) fn hide_all(&mut self, number: WindowNumber, now: Instant) {
         if self.order.iter().any(|one| one.desk.is_filling()) {
-            self.say(number, "Leave the full screen first", now);
+            self.say(number, FILLING, now);
             return;
         }
         let others = self.order.iter().filter(|one| one.number != number);
         let others: Vec<WindowNumber> = others.map(|one| one.number).collect();
         let mut all_came = true;
-        for other in others {
-            all_came &= self.empty_into(other, number, now);
+        for from in &others {
+            all_came &= self.empty(
+                Hands {
+                    from: *from,
+                    to: number,
+                },
+                now,
+            );
         }
+        info!(
+            number,
+            windows = others.len() + 1,
+            all_came,
+            "every terminal goes out of sight, into one window"
+        );
         if let Some(desk) = self.desk_mut(number) {
             desk.note_for_hiding();
             desk.stay_with_drum(now);
         }
         if !all_came {
-            self.say(number, "One starts or closes just now: try again", now);
+            self.say(number, ONE_BUSY, now);
         }
     }
 
@@ -73,14 +100,18 @@ impl Windows {
             }
             return;
         };
-        if !self.empty_into(number, other, now) {
-            self.say(number, "One starts or closes just now: try again", now);
+        let hands = Hands {
+            from: number,
+            to: other,
+        };
+        if !self.empty(hands, now) {
+            self.say(number, ONE_BUSY, now);
         }
     }
 
     /// Hands every main terminal of one window to another, which keeps them hidden; the window that is empty then is
     /// done with. Answers whether all of them could go: one that starts or closes just now stays where it is.
-    fn empty_into(&mut self, from: WindowNumber, to: WindowNumber, now: Instant) -> bool {
+    fn empty(&mut self, Hands { from, to }: Hands, now: Instant) -> bool {
         let roots = self.desk_mut(from).map_or_else(Vec::new, |desk| {
             desk.note_for_hiding();
             desk.order().to_vec()
@@ -107,7 +138,7 @@ impl Windows {
     ) {
         let mut all = self.order.iter_mut();
         let Some(owner) = all.find(|one| one.desk.has(root)) else {
-            self.say(number, "It starts or closes just now: try again", now);
+            self.say(number, BUSY, now);
             return;
         };
         owner.desk.do_for(root, line, now);
@@ -144,10 +175,4 @@ impl Windows {
             desk.say(text, now);
         }
     }
-}
-
-/// What a window is told of the terminals of the others: what every other window tells of its own.
-pub(crate) fn of_others<T: Clone>(all: &[(WindowNumber, Vec<T>)], own: WindowNumber) -> Vec<T> {
-    let others = all.iter().filter(|(number, _)| *number != own);
-    others.flat_map(|(_, far)| far.iter().cloned()).collect()
 }
