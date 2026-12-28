@@ -154,6 +154,9 @@ impl Desk {
         if mods != Mods::CMD {
             return false;
         }
+        if self.bring_back(self.flat()) {
+            return true;
+        }
         let at = self.pointed().and_then(|number| self.at_of(number));
         if let Some(at) = at {
             let by = if pixels > 0.0 { -1 } else { 1 };
@@ -229,12 +232,24 @@ impl Desk {
             self.open_after_away(now);
         } else if command == Command::Settings {
             self.flip_panel();
-        } else if matches!(command, Command::HideAll | Command::CloseAll) {
+        } else if command == Command::CloseAll {
             self.command(command, now);
+        } else if command == Command::MakeVirtual {
+            self.virtual_in_middle(now);
         } else {
             self.dress_drum(command, now);
         }
         self.over.changed = true;
+    }
+
+    /// Cmd Shift M on a drum does what "Make virtual" does on the picture in the middle: on the front every terminal
+    /// goes out of sight, on a terminal that one, and on an outline nothing.
+    fn virtual_in_middle(&mut self, now: Instant) {
+        match self.drum().and_then(|drum| drum.chosen()) {
+            Some(Shows::Front) => self.hide_all(),
+            Some(Shows::Terminal(number)) => self.virtual_on_picture(number, now),
+            Some(Shows::Empty(_)) | None => {}
+        }
     }
 
     /// How large the drum is: one size, wherever it comes and whatever it goes through.

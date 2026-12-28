@@ -100,7 +100,8 @@ impl Desk {
         self.pointer.filling
     }
 
-    /// "Hide all": every terminal of every window goes out of sight and runs on, and nothing is asked.
+    /// "Make virtual" on the front of the drum: every terminal of every window goes out of sight and runs on, and
+    /// nothing is asked.
     pub(super) fn hide_all(&mut self) {
         self.orders.push(Order::HideAll);
     }
@@ -130,6 +131,11 @@ impl Desk {
                 self.among.split_due = Some((root, command));
                 if self.canvas.is_some() {
                     self.split_as_ordered(now);
+                }
+            }
+            ForOne::Does(Command::MakeVirtual) => {
+                if self.shows_root() == Some(root) {
+                    self.put_away(now);
                 }
             }
             ForOne::Does(command) => {

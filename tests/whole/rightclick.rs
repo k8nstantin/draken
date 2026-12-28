@@ -279,7 +279,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         vec!["New tab", "⌘T"],
         vec!["Settings", "⌘,"],
         vec!["Close this split", "⌘W"],
-        vec!["Hide all"],
+        vec!["Make virtual", "⌘⇧M"],
         vec!["Close all"],
         vec!["See history"],
     ];
@@ -294,7 +294,7 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         ["Right", "⌘⇧→"],
         ["Virtual", "⌘B"],
     ];
-    assert_eq!(texts(&with_side)[22..], wanted.concat());
+    assert_eq!(texts(&with_side)[23..], wanted.concat());
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! What all windows do together by a line of the menu: Close all, Hide all, and a line on a picture of the drum for a
-//! terminal that another window has.
+//! What all windows do together by a line of the menu: Close all, Make virtual on the front of the drum and on a
+//! picture, and a line on a picture of the drum for a terminal that another window has.
 
 use draken::cluster::Toward;
 use draken::commands::Command;
@@ -23,7 +23,7 @@ const MIDDLE: [f32; 2] = [1_280.0, 850.0];
 const INSIDE: [f32; 2] = [100.0, 100.0];
 const ALL: &str = "Save the text of all terminals before they close?";
 const CLOSE_ALL: Act = Act::Command(Command::CloseAll);
-const HIDE_ALL: Act = Act::Command(Command::HideAll);
+const MAKE_VIRTUAL: Act = Act::Command(Command::MakeVirtual);
 
 /// Cmd Shift D in the window with the keys, and the time of the flight.
 fn call(several: &mut Several) {
@@ -168,9 +168,9 @@ fn close_all_from_the_drum_leaves_the_drum_open() {
     several.press(Key::Return, "\r", Mods::NONE);
     assert_all_closed(&mut several, 1);
     assert_eq!(several.world.calls("save"), 2);
-    // Without a terminal the line is grey, and Hide all too.
+    // Without a terminal the line is grey, and Make virtual too.
     menu_on(&mut several, Shows::Front);
-    assert!(is_grey(&mut several, "Close all") && is_grey(&mut several, "Hide all"));
+    assert!(is_grey(&mut several, "Close all") && is_grey(&mut several, "Make virtual"));
 }
 
 #[test]
@@ -201,11 +201,12 @@ fn cmd_q_ends_draken_as_before() {
 }
 
 #[test]
-fn hide_all_hides_the_one_terminal_and_the_drum_remains() {
+fn make_virtual_on_the_front_hides_the_one_terminal_and_the_drum_remains() {
     let mut several = Several::new("");
     let stood = several.places[&1];
-    several.right_click(INSIDE);
-    several.choose(&HIDE_ALL);
+    call(&mut several);
+    menu_on(&mut several, Shows::Front);
+    several.choose_over(&MAKE_VIRTUAL);
     several.pass(2 * SECOND);
     assert_eq!(several.desk(1).question(), None, "nothing is asked");
     assert_eq!(shown(&mut several), [], "none is displayed");
@@ -220,9 +221,9 @@ fn hide_all_hides_the_one_terminal_and_the_drum_remains() {
     assert_eq!(several.desk(1).counts(&[]), hidden);
     let goes = |(_, order): &(usize, Order)| matches!(order, Order::Away | Order::Hide);
     assert!(!several.orders.iter().any(goes), "the drum remains");
-    // With all hidden the line is grey.
+    // With all hidden the line is grey, and on an outline it always is.
     menu_on(&mut several, Shows::Front);
-    assert!(is_grey(&mut several, "Hide all") && !is_grey(&mut several, "Close all"));
+    assert!(is_grey(&mut several, "Make virtual") && !is_grey(&mut several, "Close all"));
     several.press(Key::Escape, "", Mods::NONE);
     // A take displays it where it stood.
     roll_to(&mut several, Shows::Terminal(1));
@@ -233,7 +234,7 @@ fn hide_all_hides_the_one_terminal_and_the_drum_remains() {
 }
 
 #[test]
-fn hide_all_brings_the_terminals_of_three_windows_into_one() {
+fn make_virtual_on_the_front_brings_the_terminals_of_three_windows_into_one() {
     let mut several = two_and_a_hidden_one();
     several.cmd('n');
     several.settle();
@@ -241,8 +242,9 @@ fn hide_all_brings_the_terminals_of_three_windows_into_one() {
     // The third window stands at another place than the others.
     several.windows.moved(3, [300.0, 200.0]);
     several.keys_go_to(2);
-    several.right_click(INSIDE);
-    several.choose(&HIDE_ALL);
+    call(&mut several);
+    menu_on(&mut several, Shows::Front);
+    several.choose_over(&MAKE_VIRTUAL);
     several.pass(2 * SECOND);
     assert_eq!(roots(&mut several), [(2, vec![1, 2, 3, 4])], "one window");
     assert_eq!(shown(&mut several), []);
@@ -267,11 +269,11 @@ fn hide_all_brings_the_terminals_of_three_windows_into_one() {
 }
 
 #[test]
-fn hide_all_from_the_drum_leaves_the_drum_open() {
+fn make_virtual_on_the_front_leaves_the_drum_open() {
     let mut several = two_and_a_hidden_one();
     call(&mut several);
-    menu_on(&mut several, Shows::Terminal(2));
-    several.choose_over(&HIDE_ALL);
+    menu_on(&mut several, Shows::Front);
+    several.choose_over(&MAKE_VIRTUAL);
     several.pass(SECOND);
     assert_eq!(roots(&mut several), [(1, vec![1, 2, 3])]);
     assert_eq!(shown(&mut several), []);
@@ -280,22 +282,22 @@ fn hide_all_from_the_drum_leaves_the_drum_open() {
 }
 
 #[test]
-fn hide_all_hides_none_while_a_window_fills_the_screen() {
+fn make_virtual_on_the_front_hides_none_while_a_window_fills_the_screen() {
     let mut several = two();
     several.desk(2).fills_screen(true);
-    several.right_click(INSIDE);
-    several.choose(&HIDE_ALL);
+    call(&mut several);
+    menu_on(&mut several, Shows::Front);
+    several.choose_over(&MAKE_VIRTUAL);
     several.pass(SECOND);
     assert_eq!(shown(&mut several), [(1, 1), (2, 2)]);
     assert_eq!(
         several.desk(1).notice(),
         Some("Leave the full screen first")
     );
-    assert!(!is_called(&several, 1));
 }
 
 #[test]
-fn hide_all_leaves_one_that_closes_just_now_and_says_so() {
+fn make_virtual_on_the_front_leaves_one_that_closes_just_now_and_says_so() {
     let mut several = two();
     // The second window asks about its terminal, which is about to close.
     several.keys_go_to(2);
@@ -303,12 +305,79 @@ fn hide_all_leaves_one_that_closes_just_now_and_says_so() {
     several.cmd('w');
     assert!(several.desk(2).question().is_some());
     several.keys_go_to(1);
-    several.right_click(INSIDE);
-    several.choose(&HIDE_ALL);
+    call(&mut several);
+    menu_on(&mut several, Shows::Front);
+    several.choose_over(&MAKE_VIRTUAL);
     several.pass(SECOND);
     let said = "One starts or closes just now: try again";
     assert_eq!(several.desk(1).notice(), Some(said));
     assert_eq!(shown(&mut several), [(2, 2)], "what could be hidden is");
+    assert!(is_called(&several, 1));
+}
+
+#[test]
+fn make_virtual_on_a_picture_hides_that_terminal_where_it_is_displayed() {
+    // The first window shows terminal 3 with terminal 1 behind it, the second one shows terminal 2.
+    let mut several = two_and_a_hidden_one();
+    call(&mut several);
+    // One that is hidden already: grey. An outline has nothing: grey.
+    menu_on(&mut several, Shows::Terminal(1));
+    assert!(is_grey(&mut several, "Make virtual"));
+    several.press(Key::Escape, "", Mods::NONE);
+    menu_on(&mut several, Shows::Empty(0));
+    assert!(is_grey(&mut several, "Make virtual") && !is_grey(&mut several, "Close all"));
+    several.press(Key::Escape, "", Mods::NONE);
+    // The one this window displays: it goes out of sight, this window keeps it, and the drum is open with it.
+    menu_on(&mut several, Shows::Terminal(3));
+    assert!(!is_grey(&mut several, "Make virtual"));
+    several.choose_over(&MAKE_VIRTUAL);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), [(2, 2)]);
+    assert_eq!(roots(&mut several), [(1, vec![1, 3]), (2, vec![2])]);
+    assert_eq!(several.desk(1).question(), None, "nothing is asked");
+    assert!(is_called(&several, 1), "the drum is open after it");
+    assert!(ring(&mut several).contains(&Shows::Terminal(3)));
+    assert_eq!(several.world.calls("start_shell"), 3, "all run on");
+}
+
+#[test]
+fn make_virtual_on_a_picture_of_another_window_hides_it_there() {
+    let mut several = two_and_a_hidden_one();
+    call(&mut several);
+    // The one that another window displays: that window hides it, as Cmd Shift M does there, and is done with.
+    menu_on(&mut several, Shows::Terminal(2));
+    assert!(!is_grey(&mut several, "Make virtual"));
+    several.choose_over(&MAKE_VIRTUAL);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), [(1, 3)]);
+    assert_eq!(roots(&mut several), [(1, vec![1, 2, 3])]);
+    assert!(is_called(&several, 1) && !several.ended);
+    assert_eq!(several.world.calls("start_shell"), 3);
+    menu_on(&mut several, Shows::Terminal(2));
+    assert!(is_grey(&mut several, "Make virtual"), "it is hidden now");
+}
+
+#[test]
+fn cmd_shift_m_on_the_drum_is_for_the_picture_in_the_middle() {
+    let mut several = two_and_a_hidden_one();
+    call(&mut several);
+    // On an outline: nothing.
+    roll_to(&mut several, Shows::Empty(0));
+    several.press(Key::Char('M'), "M", SHIFTED);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), [(1, 3), (2, 2)]);
+    // On a displayed terminal: that one.
+    roll_to(&mut several, Shows::Terminal(3));
+    several.press(Key::Char('M'), "M", SHIFTED);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), [(2, 2)]);
+    assert!(is_called(&several, 1));
+    // On the front: every terminal.
+    roll_to(&mut several, Shows::Front);
+    several.press(Key::Char('M'), "M", SHIFTED);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), []);
+    assert_eq!(roots(&mut several), [(1, vec![1, 2, 3])]);
     assert!(is_called(&several, 1));
 }
 

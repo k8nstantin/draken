@@ -35,14 +35,14 @@ pub enum Place {
     Nothing,
 }
 
-/// What there is to hide and to close.
+/// What there is to close, and whether the place of the menu has something to make virtual.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Terminals {
     /// No terminal at all.
     None,
-    /// Terminals, all of them hidden.
+    /// Terminals, and at the place of the menu none that is not out of sight already.
     Hidden,
-    /// Terminals, and one of them at least is displayed.
+    /// Terminals, and at the place of the menu one that is displayed.
     Displayed,
 }
 
@@ -144,7 +144,7 @@ pub struct Known<'a> {
     pub letters: Option<Colour>,
     /// The palette of its terminal.
     pub palette: Option<Palette>,
-    /// Whether there is a terminal to close, and a displayed one to hide.
+    /// Whether there is a terminal to close, and at this place one to make virtual.
     pub terminals: Terminals,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
@@ -167,7 +167,7 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
     let command = |says: &str, command: Command| Line::does(says, Act::Command(command));
     // On a picture a window of its own is for a main terminal; on the front and on an outline it is a new one.
     let window = known.place != Place::Picture || known.whose != Whose::Split;
-    let (hides, closes_all) = match known.terminals {
+    let (goes, closes_all) = match known.terminals {
         Terminals::None => (false, false),
         Terminals::Hidden => (false, true),
         Terminals::Displayed => (true, true),
@@ -198,7 +198,9 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
         command(closes(known.whose), close)
             .keyed("⌘W")
             .only_where(on_one),
-        command("Hide all", Command::HideAll).only_where(hides),
+        command("Make virtual", Command::MakeVirtual)
+            .keyed("⌘⇧M")
+            .only_where(goes),
         command("Close all", Command::CloseAll).only_where(closes_all),
         Line::with_side("See history", Side::History),
     ]
@@ -526,7 +528,7 @@ mod tests {
             ("New tab", "⌘T"),
             ("Settings", "⌘,"),
             ("Close this split", "⌘W"),
-            ("Hide all", ""),
+            ("Make virtual", "⌘⇧M"),
             ("Close all", ""),
             ("See history", ""),
         ];
@@ -619,7 +621,7 @@ mod tests {
             terminals: Terminals::Hidden,
             ..known()
         };
-        assert!(grey(&lines(&hidden)).contains(&"Hide all"));
+        assert!(grey(&lines(&hidden)).contains(&"Make virtual"));
         assert!(!grey(&lines(&hidden)).contains(&"Close all"));
         let none = Known {
             terminals: Terminals::None,
@@ -908,7 +910,7 @@ mod tests {
             Act::Command(Command::NewTerminal),
             Act::Command(Command::Settings),
             Act::Command(Command::Close),
-            Act::Command(Command::HideAll),
+            Act::Command(Command::MakeVirtual),
             Act::Command(Command::CloseAll),
             Act::Side(Side::History),
             Act::Command(Command::NewWindow),

@@ -227,7 +227,7 @@ fn the_colours_have_their_names_and_the_mark_moves_with_the_one_that_is_chosen()
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
     let names = ["Cyan", "Green", "Amber", "Pink", "Lime", "White"];
-    assert_eq!(texts(&sheet)[22..], names);
+    assert_eq!(texts(&sheet)[23..], names);
     assert_eq!(marked(&sheet), ["Cyan"]);
     let dots = sheet
         .pieces
@@ -262,12 +262,12 @@ fn a_colour_of_the_settings_that_has_no_name_shows_its_code_and_one_colour_is_on
     let mut table = open("letter_colours = [\"#123456\", \"#00ff41\"]\nletters = \"#00ff41\"");
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
-    assert_eq!(texts(&sheet)[22..], ["#123456", "Green"]);
+    assert_eq!(texts(&sheet)[23..], ["#123456", "Green"]);
     assert_eq!(marked(&sheet), ["Green"]);
     let mut table = open("letter_colours = [\"#ffffff\"]");
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
-    assert_eq!(texts(&sheet)[22..], ["White"]);
+    assert_eq!(texts(&sheet)[23..], ["White"]);
     assert!(marked(&sheet).is_empty(), "the letters have another colour");
 }
 
@@ -282,7 +282,7 @@ fn thirty() -> (Table, Vec<String>) {
 
 /// What the lines of the open side list say.
 pub fn shown(table: &Table) -> Vec<String> {
-    texts(&menu(table))[22..].to_vec()
+    texts(&menu(table))[23..].to_vec()
 }
 
 /// The arrow heads that tell where a side list goes on. The first four are those of the lines with a list.

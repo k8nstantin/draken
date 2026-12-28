@@ -23,8 +23,10 @@ pub(super) enum Aim {
     Terminal(Number),
     /// On the picture that the drum shows of a terminal.
     Picture(Number),
-    /// On no terminal: on the front of the drum, or on an outline.
-    Nothing,
+    /// On the front of the drum, which stands for Draken with all its terminals.
+    Front,
+    /// On an outline of the drum, where nothing is.
+    Outline,
 }
 
 impl Aim {
@@ -32,7 +34,7 @@ impl Aim {
     pub(super) const fn number(self) -> Option<Number> {
         match self {
             Self::Terminal(number) | Self::Picture(number) => Some(number),
-            Self::Nothing => None,
+            Self::Front | Self::Outline => None,
         }
     }
 }

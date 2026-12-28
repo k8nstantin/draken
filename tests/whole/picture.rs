@@ -114,6 +114,7 @@ impl Painting {
             sheets: &[],
             near: None,
             calling: None,
+            empties: Vec::new(),
         };
         let mut frame = Frame::default();
         let mut fonts = Blocks(Vec::new());

@@ -49,7 +49,7 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **Close a split, and the next in line steps in.** Close the main terminal, and its whole cluster goes, after one question.
 - **One split fills the window** with `⌘ ⇧ ↩`, and goes back the same way. The others go on working.
 - **Show one terminal, or several on all your screens.** `⌘ T` makes a new one here, `⌘ N` in a window of its own. Take one in the drum that another window shows, and the two trade places.
-- **Hide what you do not look at.** The yellow button or `⌘ ⇧ M` hides a terminal with its splits; everything in it runs on. "Hide all" in the menu hides every terminal of every window at once and opens the drum, which brings back the one you take. When all are hidden, a click on the Draken icon in the Dock brings the drum too.
+- **Make virtual what you do not look at.** "Make virtual" in the menu, or `⌘ ⇧ M`, puts what you point at out of sight, and everything in it runs on. A terminal goes with all its splits and stays on the drum, which brings back the one you take; the yellow button does the same. A split goes alone: the one behind it steps forward, or its place stays as an outline that says `1 virtual`, and a click on it brings the split back. On the front of the drum it is for every terminal of every window at once. When all are hidden, a click on the Draken icon in the Dock brings the drum too.
 - **Close all at once.** "Close all" in the menu asks once whether to save the text, closes every terminal of every window, and leaves you with the drum.
 - **Resize without aiming.** Every window has a wide edge. It lights up when the mouse is on it, and the pointer turns into large arrows: press and pull, at any side or corner. All terminals of a cluster change alike, so that they stay equally large. How wide the edge is, you say in the settings.
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
@@ -114,7 +114,7 @@ This builds `Draken.app` and puts it into the `Applications` folder of your home
 | `⌘ T` in the drum of Draken | new tab: a new terminal in this window |
 | right click in a drum | the menu, for the terminal of that picture |
 | `⌘ [` `⌘ ]` in a drum | the dark behind the drum more solid, clearer |
-| `⌘ ⇧ M` | hide this terminal with its splits |
+| `⌘ ⇧ M` | make virtual: the selected split alone, or the terminal with its splits |
 | click on the Dock icon | the drum of Draken comes: in the window that has the keys, or on the screen where the mouse is while all are hidden |
 | `⌘ ⌥ ↑` `↓` `←` `→` | select the split in that direction; a click does too |
 | `⌘ ⇧ ↩` | let the selected split fill the window, and back |

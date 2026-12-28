@@ -185,7 +185,7 @@ impl Desk {
                 Some((place.number, room, self.site(place.number, &room)))
             })
             .collect();
-        let calling = self.calling();
+        let (calling, empties) = (self.calling(), self.emptied());
         let Some(fonts) = &mut self.fonts else {
             self.frame = opening(self.layout, self.own, &self.config);
             return;
@@ -225,6 +225,7 @@ impl Desk {
             sheets: &sheets,
             near: self.pointer.near,
             calling,
+            empties,
         };
         let frame = &mut self.frame;
         self.stock

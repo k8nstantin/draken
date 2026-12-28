@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use super::asking::{Closes, NO_TEXT};
 use super::far::splits;
+use super::moving::FILLING;
 use super::orders::ForOne;
 use super::sheets::Aim;
 use super::{Desk, Order};
@@ -23,7 +24,7 @@ impl Desk {
             Act::Command(command) => match of {
                 Aim::Terminal(_) => self.command(*command, now),
                 Aim::Picture(number) => self.command_on_picture(number, *command, now),
-                Aim::Nothing => self.command_on_nothing(*command, now),
+                Aim::Front | Aim::Outline => self.command_on_nothing(of, *command, now),
             },
             Act::Letters(colour) => match of.number() {
                 Some(number) if self.terminals.contains_key(&number) => {
@@ -75,12 +76,34 @@ impl Desk {
     }
 
     /// A line on the front of the drum or on an outline, where there is no terminal: a new window comes as Cmd N
-    /// brings it there, and every other line does what its key does on the drum.
-    fn command_on_nothing(&mut self, command: Command, now: Instant) {
+    /// brings it there, "Make virtual" on the front is for every terminal, and every other line does what its key
+    /// does on the drum.
+    fn command_on_nothing(&mut self, of: Aim, command: Command, now: Instant) {
         if command == Command::NewWindow {
             self.new_window_for_none(now);
-        } else {
+        } else if command != Command::MakeVirtual {
             self.command_on_drum(command, now);
+        } else if of == Aim::Front {
+            self.hide_all();
+        }
+    }
+
+    /// "Make virtual" for the terminal of a picture of the drum. One that this window displays goes out of sight
+    /// with its splits, this window keeps it, and the drum stays; one that another window displays is hidden there;
+    /// a split that the drum of its place shows goes behind the others. One that is out of sight already stays so.
+    pub(super) fn virtual_on_picture(&mut self, number: Number, now: Instant) {
+        if self.shows_root() == Some(number) {
+            if self.is_filling() {
+                self.say(FILLING, now);
+                return;
+            }
+            self.note_for_hiding();
+            self.stay_with_drum(now);
+        } else if self.far_one(number).is_some_and(|far| far.displayed) {
+            let line = ForOne::Does(Command::MakeVirtual);
+            self.orders.push(Order::ForOne(number, line));
+        } else if !self.clusters.contains_key(&number) {
+            self.put_behind(number);
         }
     }
 
@@ -89,6 +112,8 @@ impl Desk {
         let ticket = self.terminals.get(&number).map(|one| one.ticket);
         if command == Command::NewWindow {
             self.show_beside(number, now);
+        } else if command == Command::MakeVirtual {
+            self.virtual_on_picture(number, now);
         } else if !for_one(command) {
             self.command_on_drum(command, now);
         } else if splits(command) {

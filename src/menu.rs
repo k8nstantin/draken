@@ -628,7 +628,7 @@ mod tests {
             "Virtual",
             "⌘B",
         ];
-        assert_eq!(texts(&sheet)[22..], wanted);
+        assert_eq!(texts(&sheet)[23..], wanted);
         // The line that has it open is filled as a lit one.
         let filled: Vec<&Piece> = sheet
             .pieces
@@ -691,7 +691,7 @@ mod tests {
                 .all(|(_, dot)| dot[0] == left + 32.0 + 32.0 && dot[2] == 16.0)
         );
         let names = ["Cyan", "Green", "Amber", "Pink", "Lime", "White"];
-        assert_eq!(texts(&sheet)[22..], names);
+        assert_eq!(texts(&sheet)[23..], names);
         let name = sheet
             .pieces
             .iter()
@@ -714,7 +714,7 @@ mod tests {
         };
         let usual = ground([2_000.0, 1_800.0]);
         let sheet = menu([100.0, 200.0], usual, &with, &open(Side::Colour));
-        assert_eq!(texts(&sheet)[22..], ["#123456"]);
+        assert_eq!(texts(&sheet)[23..], ["#123456"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0, "one line and its edges");
         // Thirty colours in a window of 400 points: the menu is smaller there, and its lines with it, so that
         // sixteen lines of the list have room, as in every window that is lower than the menu.
@@ -739,7 +739,7 @@ mod tests {
             let sheet = menu([100.0, 0.0], low, &with, &cursor);
             assert_inside(&sheet, [2_000.0, 800.0]);
             assert_eq!(sheet.also.unwrap()[3], 800.0, "as high as the window");
-            let shown: Vec<String> = texts(&sheet)[22..]
+            let shown: Vec<String> = texts(&sheet)[23..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
@@ -781,7 +781,7 @@ mod tests {
             // Nine letters of a day, eight of what it holds, three between them, and the sides.
             assert_eq!(sheet.also.unwrap()[1..], [0.0, 384.0, 1_700.0]);
             assert!(sheet.pieces.len() < 200, "only what shows is laid out");
-            let days: Vec<String> = texts(&sheet)[22..]
+            let days: Vec<String> = texts(&sheet)[23..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
@@ -826,7 +826,7 @@ mod tests {
             ..known()
         };
         let sheet = menu([100.0, 200.0], screen, &with, &open(Side::History));
-        assert_eq!(texts(&sheet)[22..], ["Reading the folder"]);
+        assert_eq!(texts(&sheet)[23..], ["Reading the folder"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0);
     }
 

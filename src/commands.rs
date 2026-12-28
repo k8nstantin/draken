@@ -70,12 +70,10 @@ pub enum Command {
     Close,
     /// End Draken.
     Quit,
-    /// Hide this terminal with all its splits.
-    PutAway,
+    /// Make what is selected virtual: a split alone, a terminal with all its splits. It runs on, out of sight.
+    MakeVirtual,
     /// Hide Draken, as every Mac app does.
     Hide,
-    /// Hide every terminal of every window: all stay on the drum and run on. It has no key.
-    HideAll,
     /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
     CloseAll,
     /// A new window.
@@ -144,7 +142,7 @@ fn with_shift(char: char) -> Option<Command> {
         'l' => Command::NextBackgroundColour,
         'j' => Command::TurnTerminals,
         'd' => Command::CallDrum,
-        'm' => Command::PutAway,
+        'm' => Command::MakeVirtual,
         '=' | '+' => Command::Larger,
         _ => return None,
     })
@@ -231,7 +229,7 @@ mod tests {
         assert_eq!(of(Key::Char('f'), Mods::SHIFT), Some(Command::NextFont));
         // Cmd M is no key of Draken any more; with Shift it hides the terminal as before.
         assert_eq!(of(Key::Char('m'), Mods::NONE), None);
-        assert_eq!(of(Key::Char('m'), Mods::SHIFT), Some(Command::PutAway));
+        assert_eq!(of(Key::Char('m'), Mods::SHIFT), Some(Command::MakeVirtual));
         assert_eq!(of(Key::Return, Mods::NONE), Some(Command::FullScreen));
         assert_eq!(of(Key::Return, Mods::SHIFT), Some(Command::Fill));
         for (key, command) in [

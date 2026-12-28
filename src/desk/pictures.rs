@@ -147,7 +147,7 @@ impl Desk {
             self.small_view(place.number()?, [left, top, wide, high], now)
         };
         let splits = cluster.count().saturating_sub(1);
-        let hidden = cluster.count().saturating_sub(cluster.places().len());
+        let hidden = cluster.count().saturating_sub(cluster.seen());
         let says = match (splits, hidden) {
             (0, _) => "no splits".to_owned(),
             (1, 0) => "1 split".to_owned(),

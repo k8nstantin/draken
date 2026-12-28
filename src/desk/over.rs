@@ -290,6 +290,7 @@ impl Desk {
             sheets: &sheets,
             near: None,
             calling: None,
+            empties: Vec::new(),
         };
         let shows = (&turned, self.over.map.as_ref());
         stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));

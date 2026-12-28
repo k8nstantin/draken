@@ -32,6 +32,7 @@ mod history;
 mod laying;
 #[cfg(test)]
 mod logging;
+mod made_virtual;
 #[cfg(test)]
 mod menu;
 #[cfg(test)]

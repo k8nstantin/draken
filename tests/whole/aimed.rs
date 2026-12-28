@@ -130,9 +130,11 @@ fn sent(table: &Table) -> [String; 3] {
 fn on_the_front_and_on_an_outline_the_lines_that_need_a_terminal_are_grey() {
     // With terminals displayed.
     let mut table = called(2);
-    for at in [MIDDLE, ABOVE] {
+    // On the outline above the front there is nothing to make virtual either.
+    for (at, more) in [(MIDDLE, None), (ABOVE, Some("Make virtual"))] {
         right_press(&mut table, at);
-        assert_eq!(grey(&menu(&table)), FOR_ONE, "{at:?}");
+        let wanted: Vec<&str> = FOR_ONE.into_iter().chain(more).collect();
+        assert_eq!(grey(&menu(&table)), wanted, "{at:?}");
         // A grey Split opens no list, and a click on it does nothing.
         let at = menu(&table).pieces.iter().find_map(|one| {
             matches!(&one.shows, Shows::Text(text, _) if text == "Split").then_some(one.place)
@@ -162,7 +164,7 @@ fn on_the_front_and_on_an_outline_the_lines_that_need_a_terminal_are_grey() {
     call(&mut table);
     right_press(&mut table, MIDDLE);
     let mut wanted = FOR_ONE.map(str::to_owned).to_vec();
-    wanted.push("Hide all".to_owned());
+    wanted.push("Make virtual".to_owned());
     assert_eq!(grey(&menu(&table)), wanted);
     // With none there is none to close either.
     let mut table = started();
@@ -173,14 +175,23 @@ fn on_the_front_and_on_an_outline_the_lines_that_need_a_terminal_are_grey() {
 
 #[test]
 fn on_a_picture_copy_is_grey_without_selected_text_and_the_sides_that_have_a_split() {
-    // A terminal alone, which is not the one in front.
+    // A terminal alone, which is not the one in front: it is out of sight, so there is nothing to make virtual.
     let mut table = called(2);
     menu_on(&mut table, 1);
-    assert_eq!(grey_with_split(&mut table), ["Copy", "Virtual"]);
+    assert_eq!(
+        grey_with_split(&mut table),
+        ["Copy", "Make virtual", "Virtual"]
+    );
     close_menu(&mut table);
     table.shell(0).lock().unwrap().selected = Some("some letters".to_owned());
     menu_on(&mut table, 1);
-    assert_eq!(grey_with_split(&mut table), ["Virtual"]);
+    assert_eq!(grey_with_split(&mut table), ["Make virtual", "Virtual"]);
+    close_menu(&mut table);
+    // The one in front is displayed, and can be made virtual.
+    menu_on(&mut table, 2);
+    assert_eq!(grey_with_split(&mut table), ["Copy", "Virtual"]);
+    close_menu(&mut table);
+    menu_on(&mut table, 1);
     assert!(menu(&table).pieces.iter().any(|one| {
         matches!(&one.shows, Shows::Text(text, _) if text == "Close this terminal")
     }));
@@ -191,7 +202,7 @@ fn on_a_picture_copy_is_grey_without_selected_text_and_the_sides_that_have_a_spl
     table.turn();
     call(&mut table);
     menu_on(&mut table, 1);
-    assert_eq!(grey_with_split(&mut table), ["Hide all", "Virtual"]);
+    assert_eq!(grey_with_split(&mut table), ["Make virtual", "Virtual"]);
     // A main one with a split to its right and one below: those two sides are grey, and the closing line says so.
     let mut table = Table::new("ask_save = false");
     table.split();

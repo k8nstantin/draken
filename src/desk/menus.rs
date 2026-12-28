@@ -63,12 +63,11 @@ impl Desk {
         let of_none = (Whose::Alone, Toward::ALL.to_vec());
         let (whose, taken) = of_one.or(of_far).unwrap_or(of_none);
         let letters = terminal.map(|one| one.look.letters);
-        let any = !self.terminals.is_empty() || !self.is_alone();
         Known {
             place: match open.of {
                 Aim::Terminal(_) => Place::Terminal,
                 Aim::Picture(_) => Place::Picture,
-                Aim::Nothing => Place::Nothing,
+                Aim::Front | Aim::Outline => Place::Nothing,
             },
             has_text: open.has_text,
             whose,
@@ -79,13 +78,40 @@ impl Desk {
             palette: terminal
                 .map(|one| one.look.palette)
                 .or_else(|| far.and_then(|far| far.palette)),
-            terminals: match (any, self.any_displayed()) {
-                (false, _) => Terminals::None,
-                (true, false) => Terminals::Hidden,
-                (true, true) => Terminals::Displayed,
-            },
+            terminals: self.terminals_at(open.of),
             history: &self.sheets.history,
         }
+    }
+
+    /// Whether there is a terminal at all, and whether what the menu was opened on can be made virtual: a terminal
+    /// or a split that is displayed, and on the front any terminal that is. An outline has nothing.
+    fn terminals_at(&self, of: Aim) -> Terminals {
+        let any = !self.terminals.is_empty() || !self.is_alone();
+        let displayed = match of {
+            Aim::Terminal(_) => true,
+            Aim::Picture(number) => self.is_displayed(number),
+            Aim::Front => self.any_displayed(),
+            Aim::Outline => false,
+        };
+        match (any, displayed) {
+            (false, _) => Terminals::None,
+            (true, false) => Terminals::Hidden,
+            (true, true) => Terminals::Displayed,
+        }
+    }
+
+    /// Whether the terminal of a picture is displayed: a main one or one without splits in this window or in another
+    /// one, and a split of this window when it is the one that is seen at its place.
+    fn is_displayed(&self, number: Number) -> bool {
+        if let Some(far) = self.far_one(number) {
+            return far.displayed;
+        }
+        let root = self.root_of(number);
+        let cluster = root.and_then(|root| self.clusters.get(&root));
+        let place = cluster.and_then(|kept| kept.cluster.place_of(number));
+        root.is_some()
+            && root == self.shows_root()
+            && place.is_some_and(|place| place.number() == Some(number))
     }
 
     /// Whether text is selected in a terminal of this window.
@@ -117,7 +143,12 @@ impl Desk {
     /// Opens the menu on the drum, at a point of its window in pixels: for the terminal of a picture, and for none on
     /// the front and on an outline. The drum stays open under it.
     pub(super) fn open_menu_on_drum(&mut self, shows: Shows, at: [f32; 2]) {
-        self.open_at(shows.number().map_or(Aim::Nothing, Aim::Picture), at);
+        let of = match shows {
+            Shows::Terminal(number) => Aim::Picture(number),
+            Shows::Front => Aim::Front,
+            Shows::Empty(_) => Aim::Outline,
+        };
+        self.open_at(of, at);
     }
 
     /// The drum closed, or what it goes through changed: a menu that was opened on it for something that is gone
@@ -127,7 +158,7 @@ impl Desk {
             Some(Aim::Picture(number)) => {
                 ring.is_some_and(|ring| ring.contains(&Shows::Terminal(number)))
             }
-            Some(Aim::Nothing) => ring.is_some(),
+            Some(Aim::Front | Aim::Outline) => ring.is_some(),
             Some(Aim::Terminal(_)) | None => true,
         };
         if !stays {
@@ -151,7 +182,7 @@ impl Desk {
         let front = self.current();
         let of_another = |open: Opened| match open.of {
             Aim::Terminal(of) => Some(of) != front,
-            Aim::Picture(_) | Aim::Nothing => false,
+            Aim::Picture(_) | Aim::Front | Aim::Outline => false,
         };
         if self.sheets.menu.is_some_and(of_another) {
             self.close_menu();
