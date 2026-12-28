@@ -3,9 +3,11 @@
 
 use std::time::Instant;
 
-use super::Desk;
 use super::asking::Closes;
+use super::far::splits;
+use super::orders::ForOne;
 use super::sheets::Aim;
+use super::{Desk, Order};
 use crate::commands::Command;
 use crate::lanes::{Job, Ticket};
 use crate::look::Look;
@@ -24,11 +26,16 @@ impl Desk {
                 Aim::Picture(number) => self.command_on_picture(number, *command, now),
                 Aim::Nothing => self.command_on_nothing(*command, now),
             },
-            Act::Letters(colour) => {
-                if let Some(number) = of.number() {
+            Act::Letters(colour) => match of.number() {
+                Some(number) if self.terminals.contains_key(&number) => {
                     self.dress_one(number, |look| look.letters = *colour, now);
                 }
-            }
+                Some(number) => {
+                    let line = ForOne::Letters(*colour);
+                    self.orders.push(Order::ForOne(number, line));
+                }
+                None => {}
+            },
             Act::Palette(palette) => {
                 if of.number().is_some() {
                     self.remember("palette", palette.name(), now);
@@ -82,16 +89,41 @@ impl Desk {
         let ticket = self.terminals.get(&number).map(|one| one.ticket);
         if command == Command::NewWindow {
             self.show_beside(number, now);
-        } else if let Some(ticket) = ticket.filter(|_| for_one(command)) {
-            self.command_for((number, ticket), command, now);
         } else if !for_one(command) {
             self.command_on_drum(command, now);
+        } else if splits(command) {
+            self.split_taken(number, command, now);
+        } else if command == Command::Close {
+            self.ask(ticket.map_or(Closes::Far(number), Closes::One), now);
+        } else if let Some(ticket) = ticket {
+            self.where_it_is((number, ticket), command, now);
+        } else {
+            // Another window has it, and does it there.
+            let line = ForOne::Does(command);
+            self.orders.push(Order::ForOne(number, line));
         }
     }
 
-    /// A line for one terminal of this window, where it is, displayed or hidden. The drum stays open, but for a
-    /// split: that terminal is taken first as a click on its picture takes it, since a split is made to be worked in.
-    fn command_for(&mut self, (number, ticket): (Number, Ticket), command: Command, now: Instant) {
+    /// A split on a picture: that terminal is taken first as a click on its picture takes it, since a split is made
+    /// to be worked in, and the drum closes. Where the take displays it in another window, the split is made there.
+    fn split_taken(&mut self, number: Number, command: Command, now: Instant) {
+        if self.take_picture(number, now) {
+            self.select(number);
+            self.command(command, now);
+        } else {
+            let line = ForOne::Does(command);
+            self.orders.push(Order::ForOne(number, line));
+        }
+    }
+
+    /// Copies from, pastes into or saves the text of one terminal of this window where it is, displayed or hidden.
+    /// Answers whether a helper saves its text now.
+    pub(super) fn where_it_is(
+        &mut self,
+        (number, ticket): (Number, Ticket),
+        command: Command,
+        now: Instant,
+    ) -> bool {
         if command == Command::Copy {
             let shell = self.terminals.get_mut(&number).and_then(Terminal::shell);
             if let Some(text) = shell.and_then(|shell| shell.selected()) {
@@ -100,15 +132,13 @@ impl Desk {
         } else if command == Command::Paste {
             self.give(Job::ReadClipboard(ticket), now);
         } else if command == Command::Save {
-            if self.save(ticket, now).is_none() {
+            let saves = self.save(ticket, now);
+            if saves.is_none() {
                 self.say("There is no text to save", now);
             }
-        } else if command == Command::Close {
-            self.ask(Closes::One(ticket), now);
-        } else if self.take_picture(number, now) {
-            self.select(number);
-            self.command(command, now);
+            return saves == Some(true);
         }
+        false
     }
 }
 

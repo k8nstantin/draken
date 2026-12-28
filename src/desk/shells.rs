@@ -20,6 +20,7 @@ use crate::pace::Seen;
 use crate::shape::OneOf;
 use crate::stack::Number;
 use crate::terminal::{Call, Life, Terminal};
+use crate::turn::Drum;
 
 /// The longest title that is kept. constant: more never fits the strip.
 const TITLE: usize = 200;
@@ -357,14 +358,18 @@ impl Desk {
     }
 
     /// Closes a terminal, the main one with all its splits. The one that was here before comes up, when it is hidden;
-    /// without one the window goes, and with the last terminal Draken ends.
+    /// without one the window goes, and with the last terminal Draken ends. Under the called drum the window stays
+    /// with nothing in it, and the drum stays open.
     pub(super) fn close(&mut self, number: Number, now: Instant) {
         let front = self.stack.front();
         self.let_go_of(number, now);
         let is_gone = self.stack.front() != front;
-        if self.terminals.is_empty() {
+        let is_left = self.terminals.is_empty() || (is_gone && !self.has_next());
+        if is_left && self.drum().is_some_and(Drum::is_called) {
+            self.stay_with_drum(now);
+        } else if self.terminals.is_empty() {
             self.quit(now);
-        } else if is_gone && !self.has_next() {
+        } else if is_left {
             self.orders.push(Order::PutAway);
         } else {
             self.arrange();

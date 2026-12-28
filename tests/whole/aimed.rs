@@ -60,7 +60,7 @@ fn menu(table: &Table) -> Sheet {
 }
 
 /// What the grey lines of a sheet say, from the top down.
-fn grey(sheet: &Sheet) -> Vec<String> {
+pub fn grey(sheet: &Sheet) -> Vec<String> {
     let rows = sheet
         .pieces
         .iter()

@@ -285,7 +285,10 @@ impl Shown {
             | Order::Show(_)
             | Order::Through(_)
             | Order::Quit
-            | Order::CloseAll(_) => {}
+            | Order::CloseAll(_)
+            | Order::CloseAndStay(_)
+            | Order::HideAll
+            | Order::ForOne(..) => {}
         }
     }
 }

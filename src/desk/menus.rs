@@ -29,7 +29,7 @@ const KEYS: [(Key, Nav); 6] = [
 impl Desk {
     /// What a terminal of this window is in its cluster, and the directions in which a split stands next to it. Of
     /// one that another window has, nothing is known here.
-    fn in_its_cluster(&self, number: Number) -> Option<(Whose, Vec<Toward>)> {
+    pub(super) fn in_its_cluster(&self, number: Number) -> Option<(Whose, Vec<Toward>)> {
         let root = self.root_of(number)?;
         let cluster = &self.clusters.get(&root)?.cluster;
         let at = cluster.place_of(number)?.at;
@@ -50,8 +50,19 @@ impl Desk {
         let number = open.of.number();
         let terminal = number.and_then(|number| self.terminals.get(&number));
         let of_one = number.and_then(|number| self.in_its_cluster(number));
-        // A picture whose terminal another window has shows a main one.
-        let (whose, taken) = of_one.unwrap_or((Whose::Alone, Toward::ALL.to_vec()));
+        // A picture whose terminal another window has shows a main one, of which that window tells.
+        let far = number.and_then(|number| self.far_one(number));
+        let of_far = far.map(|far| {
+            let whose = if far.count > 1 {
+                Whose::Main
+            } else {
+                Whose::Alone
+            };
+            (whose, far.taken.clone())
+        });
+        let of_none = (Whose::Alone, Toward::ALL.to_vec());
+        let (whose, taken) = of_one.or(of_far).unwrap_or(of_none);
+        let letters = terminal.map(|one| one.look.letters);
         let any = !self.terminals.is_empty() || !self.is_alone();
         Known {
             place: match open.of {
@@ -64,7 +75,7 @@ impl Desk {
             taken,
             click_through: self.config.click_through,
             colours: &self.config.letter_colours,
-            letters: terminal.map(|one| one.look.letters),
+            letters: letters.or_else(|| far.and_then(|far| far.letters)),
             palette: terminal.map(|_| self.config.palette),
             terminals: match (any, self.any_displayed()) {
                 (false, _) => Terminals::None,
@@ -76,13 +87,15 @@ impl Desk {
     }
 
     /// Whether text is selected in a terminal of this window.
-    fn has_text(&mut self, number: Number) -> bool {
+    pub(super) fn has_text(&mut self, number: Number) -> bool {
         let shell = self.terminals.get_mut(&number).and_then(Terminal::shell);
         shell.is_some_and(|shell| shell.selected().is_some())
     }
 
     fn open_at(&mut self, of: Aim, at: [f32; 2]) {
-        let has_text = of.number().is_some_and(|number| self.has_text(number));
+        let far = of.number().and_then(|number| self.far_one(number));
+        let has_text = far.is_some_and(|far| far.has_text)
+            || of.number().is_some_and(|number| self.has_text(number));
         self.sheets.menu = Some(Opened { of, at, has_text });
         self.sheets.cursor = Cursor::default();
         self.sheets.history = vec![Line::grey("Reading the folder")];

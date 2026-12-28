@@ -80,6 +80,7 @@ pub mod strips;
 pub mod tell;
 pub mod terminal;
 pub mod theme;
+mod together;
 pub mod turn;
 pub mod units;
 pub mod view;

@@ -229,6 +229,8 @@ impl Desk {
             self.open_after_away(now);
         } else if command == Command::Settings {
             self.flip_panel();
+        } else if matches!(command, Command::HideAll | Command::CloseAll) {
+            self.command(command, now);
         } else {
             self.dress_drum(command, now);
         }

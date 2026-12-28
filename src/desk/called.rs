@@ -184,7 +184,7 @@ impl Desk {
     /// Shows a main terminal of the list and hides no other one: here when all are hidden or it is the one of this
     /// window, else wherever it is, or in a window of its own.
     fn show_root(&mut self, root: Number) {
-        if self.is_away() || self.shows_root() == Some(root) {
+        if self.has(root) && (self.is_away() || self.shows_root() == Some(root)) {
             self.take_root(root);
         } else {
             self.orders.push(Order::Show(root));

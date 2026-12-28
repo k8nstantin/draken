@@ -1,6 +1,7 @@
 //! What a desk wants done with its window, or with others.
 
 use crate::arrows::Way;
+use crate::commands::Command;
 use crate::grab::Pull;
 use crate::stack::Number;
 use crate::theme::Colour;
@@ -55,10 +56,31 @@ pub enum Order {
     Quit,
     /// Every terminal of Draken closes, as the operator answered; with true their text is saved first.
     CloseAll(bool),
+    /// Every terminal of Draken closes, as the operator answered to "Close all"; with true their text is saved first.
+    /// Draken does not end: this window stays with nothing in it, and opens the called drum.
+    CloseAndStay(bool),
+    /// Every terminal of every window goes out of sight and runs on: this window keeps them all, and the called drum
+    /// opens here.
+    HideAll,
+    /// Do a line of the menu for this main terminal, in whichever window it is.
+    ForOne(Number, ForOne),
     /// This window is done with.
     Exit,
     /// Come to the front and take the keys.
     Front,
+}
+
+/// A line of the menu for one main terminal, which another window may have.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ForOne {
+    /// What this command does for it: copy, paste and save where it is; for a split it is displayed first, as a click
+    /// on its picture displays it.
+    Does(Command),
+    /// Its letters get this colour.
+    Letters(Colour),
+    /// It closes with its splits, as the operator answered where the question stood; with true their text is saved
+    /// first.
+    Closes(bool),
 }
 
 /// A click through the glass of a window.

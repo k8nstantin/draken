@@ -5,10 +5,13 @@ use std::time::Instant;
 
 use tracing::info;
 
+use super::far::Far;
 use super::standing::Kept;
 use super::{Desk, Order};
 use crate::cluster::Reach;
+use crate::commands::Command;
 use crate::frame::Frame;
+use crate::lanes::Ticket;
 use crate::layout::{holds, places};
 use crate::list::{Numbers, order};
 use crate::pace::Seen;
@@ -54,8 +57,14 @@ pub(super) struct Among {
     pub(super) began: Began,
     /// The main terminals that were in front here, the last one first.
     before: Vec<Number>,
-    /// The main terminals of the other windows.
-    elsewhere: Vec<Number>,
+    /// The main terminals of the other windows, and what is known of each.
+    pub(super) elsewhere: Vec<Far>,
+    /// The shells whose text is saved for a line that another window ordered.
+    pub(super) for_other: Vec<Ticket>,
+    /// What was said of such a line, for the window that ordered it.
+    pub(super) word: Option<String>,
+    /// A split that was ordered for a main terminal before its window had opened.
+    pub(super) split_due: Option<(Number, Command)>,
     /// Those of this window that stand in the pictures of another one, and whether that waits for something new.
     lent: (Vec<Number>, bool),
     /// Whether one of those has changed.
@@ -89,8 +98,8 @@ pub enum Comes {
 impl Desk {
     /// Every main terminal of Draken in the order in which this window turns through them.
     pub(super) fn all_in_order(&self) -> Vec<Number> {
-        let own = self.clusters.keys().chain(&self.among.elsewhere);
-        let all: Vec<Number> = own.copied().collect();
+        let far = self.among.elsewhere.iter().map(|far| far.root);
+        let all: Vec<Number> = self.clusters.keys().copied().chain(far).collect();
         order(self.stack.front(), &self.among.before, &all)
     }
 
@@ -125,22 +134,9 @@ impl Desk {
         self.stack.order().iter().take_while(was_here).count()
     }
 
-    /// Whether no other window has a terminal.
-    pub(super) const fn is_alone(&self) -> bool {
-        self.among.elsewhere.is_empty()
-    }
-
     /// Something in the pictures of the drum has changed in another window.
     pub const fn has_news(&mut self) {
         self.over.changed = true;
-    }
-
-    /// Notes which main terminals the other windows have.
-    pub fn know_of(&mut self, elsewhere: Vec<Number>) {
-        if self.among.elsewhere != elsewhere {
-            self.among.elsewhere = elsewhere;
-            self.pacing.changed = true;
-        }
     }
 
     /// Notes the rooms of all screens, in points.
@@ -358,6 +354,10 @@ impl Desk {
                 self.among.away = Away::Called;
                 self.call_drum(now);
             }
+            // Another window displays something: this one is of no use any more, and what it keeps goes there.
+            Away::Called if self.over.drum.is_none() && self.any_displayed() => {
+                self.orders.push(Order::PutAway);
+            }
             Away::Called if self.over.drum.is_none() => {
                 info!(
                     "the called drum was left with none taken: Draken goes out of sight until it is called"
@@ -407,13 +407,13 @@ impl Desk {
 
     /// Takes a main terminal, wherever it is. One of another window is fetched.
     pub(super) fn take_root(&mut self, root: Number) {
-        if self.is_away() {
+        if self.is_away() && self.has(root) {
             self.come_back(root);
         } else if let Some(kept) = self.clusters.get(&root) {
             if let Some(number) = kept.cluster.selected() {
                 self.select(number);
             }
-        } else if self.among.elsewhere.contains(&root) {
+        } else if self.far_one(root).is_some() {
             self.orders.push(Order::Fetch(root));
         }
     }
@@ -426,11 +426,6 @@ impl Desk {
             Some(Shows::Front | Shows::Empty(_)) => self.new_window_for_none(now),
             None => {}
         }
-    }
-
-    /// Whether a terminal is displayed, in this window or in another one.
-    pub(super) fn any_displayed(&self) -> bool {
-        !self.is_away() || !self.is_alone()
     }
 
     /// A new window where the drum shows no terminal: with a new terminal while one is displayed, and as a new tab
@@ -452,7 +447,7 @@ impl Desk {
             return;
         }
         self.close_drum(now);
-        if self.is_away() {
+        if self.is_away() && self.has(root) {
             self.come_back(root);
         } else {
             self.orders.push(Order::Beside(root));

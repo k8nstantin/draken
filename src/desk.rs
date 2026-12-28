@@ -11,6 +11,7 @@ mod commands;
 mod dropping;
 mod edging;
 mod ending;
+mod far;
 mod grabbing;
 mod keyboard;
 mod menus;
@@ -55,9 +56,10 @@ use crate::stock::Stock;
 use crate::store::{Cut, Fonts};
 use crate::terminal::{Life, Terminal};
 use asking::{Closes, Closing};
+pub use far::Far;
 use moving::Among;
 pub use moving::{Cargo, Comes, Others, Stood};
-pub use orders::Order;
+pub use orders::{ForOne, Order};
 use over::Over;
 use pointer::Pointer;
 use sheets::Sheets;
@@ -287,6 +289,7 @@ impl Desk {
     ) {
         self.canvas = Some(canvas);
         self.resized(size, scale, now);
+        self.split_as_ordered(now);
     }
 
     /// Takes the fonts, which take a while to find.

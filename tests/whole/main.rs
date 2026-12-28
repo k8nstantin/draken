@@ -61,6 +61,8 @@ mod support;
 #[cfg(test)]
 mod through;
 #[cfg(test)]
+mod together;
+#[cfg(test)]
 mod trouble;
 #[cfg(test)]
 mod typing;
