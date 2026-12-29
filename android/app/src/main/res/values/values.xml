@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">Draken</string>
+    <string name="finger">Your finger, please</string>
+    <string name="cancel">Cancel</string>
+    <color name="ground">#0e1013</color>
+    <style name="Draken" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorBackground">@color/ground</item>
+    </style>
+</resources>

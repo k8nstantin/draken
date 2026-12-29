@@ -1,0 +1,70 @@
+/* The look is that of docs/phone.html, value by value. */
+@font-face{font-family:"Outfit";src:url("fonts/Outfit.ttf");font-weight:100 900}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/JetBrainsMono.ttf");font-weight:100 800}
+:root{--ground:#0e1013;--card:#181b20;--raised:#23272e;--rule:#2e333b;--ink:#eceef1;--soft:#9aa2ad;--yellow:#f2c14e;--green:#4fc58d;--red:#f0695e;--grey:#7b8490;--celeste:#4fd8ff;--ui:"Outfit",system-ui,-apple-system,Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,"Roboto Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:var(--ground);color:var(--ink);font:400 16px/1.45 var(--ui);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main{position:relative;height:100%;max-width:480px;margin:auto;overflow:hidden}
+section{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--ground)}
+
+/* The colour of a state is only ever a dot and a word. */
+.yellow{--tint:var(--yellow)}.green{--tint:var(--green)}.red{--tint:var(--red)}.grey{--tint:var(--grey)}
+.dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--tint)}
+
+#drum{isolation:isolate}
+#foot{position:absolute;z-index:300;inset:auto 0 0;height:64px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 20px 8px;font-size:15px;color:var(--soft)}
+#foot #calls{padding:0 20px;border-radius:99px;font-size:16px}
+#foot #calls:not(.calls){padding:0}
+#stage{position:absolute;inset:0 0 64px}
+#turning{position:absolute;inset:0}
+#stage{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;outline:0}
+
+.card{position:absolute;left:20px;right:20px;top:50%;display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:18px;overflow:hidden;backface-visibility:hidden;will-change:transform;text-align:left;background:linear-gradient(#262b33,#1b1f25 30%,#16191e);border:2px solid var(--celeste)}
+.card.front{border-color:var(--celeste);border-width:2px}
+.card header{flex:none}
+.card header div{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.card header b{display:block;font-size:20px;line-height:1.2;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state{flex:none;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--tint)}
+.card .ask{flex:none;margin:0;font-size:22px;line-height:1.25;font-weight:400;text-wrap:pretty}
+.card .last{flex:0 1 auto;margin-top:auto;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:12.5px/1.55 var(--mono);-webkit-mask-image:linear-gradient(transparent,#000 36px);mask-image:linear-gradient(transparent,#000 36px)}
+.l{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+.card .shade{position:absolute;inset:-1px;background:var(--ground);opacity:0;pointer-events:none}
+
+.card.draken{align-items:center;gap:0;padding:16px 20px 18px;text-align:center}
+.draken canvas{flex:0 1 28%;min-height:56px;max-width:60%;object-fit:contain}
+.draken h1{margin:4px 0 0;font-size:30px;line-height:1.15;font-weight:500;letter-spacing:-.01em}
+.draken p{margin:0}
+.draken .own,.draken .report{font-size:15px;color:var(--soft)}
+.draken .phrase{margin:auto 0;font-size:16px;line-height:1.35;text-wrap:balance}
+.draken .report{display:none}
+.tallies{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:8px 0 14px;border:solid var(--rule);border-width:1px 0}
+.tally{padding:6px 0 7px;font-size:14px;line-height:1.2;color:var(--soft)}
+.tally b{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;line-height:1.2;font-weight:500;color:var(--ink)}
+.card.outline{align-items:center;justify-content:center;background:var(--ground);border-style:dashed;color:var(--soft);font-size:18px}
+
+.tabs{flex:none;display:flex;gap:16px;overflow:hidden;font-size:14px;color:var(--soft)}
+.tabs>*{flex:none;display:flex;align-items:center;gap:7px}
+
+@media(max-height:660px){.card .ask{font-size:20px}.draken .phrase{font-size:15px}}
+@media(min-height:860px){.draken .report{display:block}}
+#calls{display:block;max-width:100%;height:46px;border-radius:99px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#calls.calls{background:var(--raised);color:var(--ink)}
+#calls.calls::before{content:"";display:inline-block;width:9px;height:9px;margin-right:10px;border-radius:9px;background:var(--yellow);vertical-align:.08em}
+
+/* What comes before the drum. */
+#before{align-items:center;justify-content:flex-end;gap:12px;padding:0 28px 36px;text-align:center}
+#before h1{margin:0;font-size:26px;line-height:1.2;font-weight:500;text-wrap:balance}
+#before p{margin:0;min-height:1.45em;color:var(--soft);text-wrap:balance}
+#before canvas{width:176px;margin:auto}
+#window{display:none;width:min(100%,46vh);aspect-ratio:1;margin:auto;border:2px solid var(--celeste);border-radius:18px;box-shadow:0 0 0 200vmax var(--ground)}
+.scan #window{display:block}
+.scan #before canvas{display:none}
+/* The camera is behind the page, and is seen through the window. */
+.scan,.scan #before{background:none}
+#before button{width:100%;max-width:340px;min-height:50px;border-radius:12px;font-size:17px;font-weight:500;border:1px solid #59616d}
+#before button.first{background:var(--ink);border-color:var(--ink);color:#15171b}

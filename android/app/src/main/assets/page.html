@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'">
+<title>Draken</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <section id="drum" hidden>
+    <div id="stage" tabindex="0" role="listbox" aria-label="The drum of terminals"><div id="turning"></div></div>
+    <div id="foot"><button id="calls"></button></div>
+  </section>
+  <section id="before">
+    <div id="window"></div><canvas id="waiting" width="220" height="180"></canvas>
+    <h1></h1><p></p><button id="again" class="first"></button><button id="scan"></button>
+  </section>
+</main>
+<script src="page.js"></script>
+</body>
+</html>
