@@ -32,6 +32,10 @@ const SCREEN: [f32; 4] = [0.0, 0.0, 1_280.0, 600.0];
 /// The main terminal of the cluster, which has room for a split at each side.
 const MAIN: [u32; 2] = [432, 214];
 const HOME: [f32; 2] = [424.0, 193.0];
+/// The whole screen, looked at from its middle.
+const WHOLE: [f32; 3] = [640.0, 300.0, 1.0];
+/// How much of the way to the place it looks at the film goes with each picture.
+const LOOK_PART: f32 = 0.17;
 /// How long the keys stay on the picture.
 const KEYS_SECS: f32 = 1.3;
 /// How many pictures are laid together at the same time, each on a thread of its own.
@@ -84,6 +88,9 @@ struct Film {
     pressed_until: f32,
     cuts: bool,
     short: Short,
+    /// The place the film looks at and how close, and where it goes to.
+    look: [f32; 3],
+    look_to: [f32; 3],
     out: StdoutLock<'static>,
 }
 
@@ -110,6 +117,8 @@ impl Film {
             pressed_until: 0.0,
             cuts: false,
             short: Short::Out,
+            look: WHOLE,
+            look_to: WHOLE,
             out: stdout().lock(),
         };
         let table = &mut film.windows[0].table;
@@ -342,6 +351,9 @@ impl Film {
         }
         let over =
             (self.seen.contains(&0) && self.windows[0].table.over.is_some()).then(|| self.over());
+        for (now, to) in self.look.iter_mut().zip(self.look_to) {
+            *now += (to - *now) * LOOK_PART;
+        }
         let line = self.line();
         let desktop = Arc::clone(&self.desktop);
         self.making
@@ -376,8 +388,8 @@ impl Film {
     }
 
     /// What belongs to the picture: whether it grows out of the one before, whether the short film has it, the pointer
-    /// or `-`, whether a button is down, the keys, the caption, and the title with the line below it. Between them
-    /// stand tabs.
+    /// or `-`, whether a button is down, the keys, the caption, and the title with the line below it, and what is
+    /// looked at and how close. Between them stand tabs.
     fn line(&mut self) -> String {
         let pointer = self
             .pointer
@@ -388,8 +400,9 @@ impl Film {
             ""
         };
         let cuts = std::mem::take(&mut self.cuts);
+        let [x, y, close] = self.look;
         format!(
-            "{}\t{}\t{pointer}\t{}\t{keys}\t{}\t{}\n",
+            "{}\t{}\t{pointer}\t{}\t{keys}\t{}\t{}\t{x:.2} {y:.2} {close:.4}\n",
             u8::from(cuts),
             u8::from(self.short == Short::In),
             u8::from(self.secs < self.pressed_until),
