@@ -39,31 +39,22 @@ pub(super) fn canvas(
     view(&picture(device, size, format, usage))
 }
 
-/// Starts to paint on a picture, and on that of its light when there is one; what was on them is gone.
+/// Starts to paint on a picture; what was on it is gone.
 pub(super) fn painting<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
     onto: &wgpu::TextureView,
-    light: Option<&wgpu::TextureView>,
 ) -> wgpu::RenderPass<'a> {
-    let clear = |view| {
-        Some(wgpu::RenderPassColorAttachment {
-            view,
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: onto,
             depth_slice: None,
             resolve_target: None,
             ops: wgpu::Operations {
                 load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
                 store: wgpu::StoreOp::Store,
             },
-        })
-    };
-    let all: Vec<_> = [Some(onto), light]
-        .into_iter()
-        .flatten()
-        .map(clear)
-        .collect();
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: None,
-        color_attachments: &all,
+        })],
         ..Default::default()
     })
 }

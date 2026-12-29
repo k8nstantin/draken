@@ -11,22 +11,13 @@ pub(super) const INNER: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// What the picture of the halos is made of: how dark it is, and nothing else.
 pub(super) const HALOS: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
-/// The pipelines that draw quads.
-pub(super) struct Kit {
-    /// Those that paint what is seen alone, for a window without a glow.
-    pub(super) seen: Tools,
-    /// Those that paint its light too.
-    pub(super) lit: Tools,
-    /// The one for the halos on their way into their picture.
-    pub(super) halo: wgpu::RenderPipeline,
-}
-
-/// One for each `Tool`.
+/// The pipelines that draw quads: one for each `Tool`, and one for the halos on their way into their picture.
 pub(super) struct Tools {
     pub(super) plain: wgpu::RenderPipeline,
     pub(super) letter: wgpu::RenderPipeline,
     pub(super) picture: wgpu::RenderPipeline,
     pub(super) shade: wgpu::RenderPipeline,
+    pub(super) halo: wgpu::RenderPipeline,
 }
 
 /// The pipelines that work on the picture as a whole.
@@ -97,7 +88,7 @@ struct Kind<'a> {
     layouts: &'a [Option<&'a wgpu::BindGroupLayout>],
     buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
     topology: wgpu::PrimitiveTopology,
-    formats: &'a [wgpu::TextureFormat],
+    format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
 }
 
@@ -107,14 +98,6 @@ fn pipeline(device: &wgpu::Device, kind: &Kind<'_>) -> wgpu::RenderPipeline {
         bind_group_layouts: kind.layouts,
         immediate_size: 0,
     });
-    let target = |format: &wgpu::TextureFormat| {
-        Some(wgpu::ColorTargetState {
-            format: *format,
-            blend: kind.blend,
-            write_mask: wgpu::ColorWrites::ALL,
-        })
-    };
-    let targets: Vec<_> = kind.formats.iter().map(target).collect();
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(kind.fragment),
         layout: Some(&layout),
@@ -134,7 +117,11 @@ fn pipeline(device: &wgpu::Device, kind: &Kind<'_>) -> wgpu::RenderPipeline {
             module: kind.module,
             entry_point: Some(kind.fragment),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &targets,
+            targets: &[Some(wgpu::ColorTargetState {
+                format: kind.format,
+                blend: kind.blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
         }),
         multiview_mask: None,
         cache: None,
@@ -154,7 +141,7 @@ fn shader(device: &wgpu::Device, text: &'static str) -> wgpu::ShaderModule {
     })
 }
 
-impl Kit {
+impl Tools {
     pub(super) fn new(
         device: &wgpu::Device,
         layer: &wgpu::BindGroupLayout,
@@ -167,7 +154,7 @@ impl Kit {
             step_mode: wgpu::VertexStepMode::Instance,
             attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Uint16x4, 2 => Unorm8x4, 3 => Uint32],
         };
-        let made = |fragment, layouts, formats| {
+        let made = |fragment, layouts, format| {
             pipeline(
                 device,
                 &Kind {
@@ -177,7 +164,7 @@ impl Kit {
                     layouts,
                     buffers: &[Some(quad.clone())],
                     topology: wgpu::PrimitiveTopology::TriangleStrip,
-                    formats,
+                    format,
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 },
             )
@@ -185,29 +172,16 @@ impl Kit {
         let two = [Some(layer), Some(sheets)];
         let three = [Some(layer), Some(sheets), Some(halos)];
         thread::scope(|scope| {
-            let kinds: [(&str, &[Option<&wgpu::BindGroupLayout>]); 4] = [
-                ("plain_ink", &two),
-                ("letter", &two),
-                ("picture", &two),
-                ("shade", &three),
-            ];
-            let made = &made;
-            let begin = |formats: &'static [wgpu::TextureFormat]| {
-                kinds.map(|(fragment, layouts)| {
-                    scope.spawn(move || made(fragment, layouts, formats))
-                })
-            };
-            let tools = |[plain, letter, picture, shade]: [ScopedJoinHandle<'_, _>; 4]| Tools {
+            let plain = scope.spawn(|| made("plain_ink", &two, INNER));
+            let letter = scope.spawn(|| made("letter", &two, INNER));
+            let picture = scope.spawn(|| made("picture", &two, INNER));
+            let shade = scope.spawn(|| made("shade", &three, INNER));
+            Self {
+                halo: made("halo", &two, HALOS),
                 plain: joined(plain),
                 letter: joined(letter),
                 picture: joined(picture),
                 shade: joined(shade),
-            };
-            let (seen, lit) = (begin(&[INNER]), begin(&[INNER, INNER]));
-            Self {
-                halo: made("halo", &two, &[HALOS]),
-                seen: tools(seen),
-                lit: tools(lit),
             }
         })
     }
@@ -229,7 +203,7 @@ pub(super) fn whole_pipelines(
                 layouts: &[Some(layout)],
                 buffers: &[],
                 topology: wgpu::PrimitiveTopology::TriangleList,
-                formats: &[format],
+                format,
                 blend: None,
             },
         )

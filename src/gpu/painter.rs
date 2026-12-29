@@ -5,7 +5,7 @@ use wgpu::util::DeviceExt;
 
 use super::picture::{canvas, painting};
 use super::pipelines::{Held, INNER, Whole, sampler, sheet, uniform, whole_pipelines};
-use super::scene::Scene;
+use super::scene::{Part, Scene};
 use crate::frame::{Finish, Frame};
 use crate::store::Upload;
 
@@ -33,9 +33,8 @@ struct FinishData {
 /// The pictures in between, as large as the window needs them.
 struct Inner {
     size: [u32; 2],
+    /// The scene. While the glow is made it holds the light of what shines, and what is seen is painted after that.
     scene: wgpu::TextureView,
-    /// The light of the scene, from which the glow is made: as large, and there only while there is a glow.
-    light: Option<wgpu::TextureView>,
     glow: [wgpu::TextureView; 2],
 }
 
@@ -56,7 +55,6 @@ impl Inner {
         Self {
             size,
             scene: canvas(device, size, INNER),
-            light: None,
             glow: [canvas(device, small, INNER), canvas(device, small, INNER)],
         }
     }
@@ -110,29 +108,20 @@ impl Painter {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        let has_light = self.inner.light.is_some();
-        if has_light != (frame.finish.glow > 0.0) {
-            let canvas = || canvas(&self.device, self.inner.size, INNER);
-            self.inner.light = (!has_light).then(canvas);
+        let layers = self.scene.lay(&self.device, &mut encoder, frame);
+        let (what, scene) = ((frame, layers.as_ref()), &self.inner.scene);
+        if frame.finish.glow > 0.0 {
+            self.scene.paint(&mut encoder, what, Part::Light, scene);
+            self.glow_passes(&mut encoder, frame.finish);
         }
-        let light = self.inner.light.as_ref();
-        let onto_both = (&self.inner.scene, light);
-        self.scene
-            .paint(&self.device, &mut encoder, frame, onto_both);
-        let finish = self.finish_group(frame.finish, &self.inner.scene, &self.inner.glow[0]);
-        if let Some(light) = light {
-            self.glow_passes(&mut encoder, frame.finish, light);
-        }
+        self.scene.paint(&mut encoder, what, Part::Seen, scene);
+        let finish = self.finish_group(frame.finish, scene, &self.inner.glow[0]);
         pass(&mut encoder, onto, &self.whole.last, &finish);
         self.queue.submit([encoder.finish()]);
     }
 
-    fn glow_passes(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        finish: Finish,
-        light: &wgpu::TextureView,
-    ) {
+    /// Makes the glow from the light that the picture of the scene holds.
+    fn glow_passes(&self, encoder: &mut wgpu::CommandEncoder, finish: Finish) {
         let [one, other] = &self.inner.glow;
         // What is not read still has to be bound, and may not be what is painted on: the scene stands in.
         let scene = &self.inner.scene;
@@ -140,7 +129,7 @@ impl Painter {
             encoder,
             one,
             &self.whole.bright,
-            &self.finish_group(finish, light, scene),
+            &self.finish_group(finish, scene, scene),
         );
         for _ in 0..GLOW_ROUNDS {
             pass(
@@ -214,7 +203,7 @@ fn pass(
     pipeline: &wgpu::RenderPipeline,
     group: &wgpu::BindGroup,
 ) {
-    let mut pass = painting(encoder, onto, None);
+    let mut pass = painting(encoder, onto);
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, group, &[]);
     pass.draw(0..3, 0..1);
