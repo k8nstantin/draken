@@ -551,6 +551,21 @@ fn the_bar_says_what_can_be_done_with_the_one_in_the_middle_and_stands_clear_of_
 }
 
 #[test]
+fn at_the_smallest_size_the_front_says_only_what_has_letters_of_nine_points() {
+    let mut table = Table::new("");
+    table.desk.stands_on([0.0, 30.0, 1_400.0, 875.0]);
+    call(&mut table);
+    let on_front = |table: &Table| said(nearest(&table.over_frame()).1);
+    // "1 terminal · 0 splits · 0 virtual".
+    assert_eq!(on_front(&table), 6 + 4 + 8 + 24 + 26 + 28);
+    for _ in 0..12 {
+        table.cmd('-');
+    }
+    table.pass(SECOND);
+    assert_eq!(on_front(&table), 6 + 8 + 26, "Draken, Sun Tzu, the counts");
+}
+
+#[test]
 fn the_front_makes_a_terminal_when_there_is_none_and_else_says_what_it_is() {
     // Return on the front with no terminal.
     let mut table = started();

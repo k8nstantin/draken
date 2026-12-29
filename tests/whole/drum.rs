@@ -454,6 +454,17 @@ fn in_bar(quads: &[Quad], ink: Colour) -> (usize, usize) {
     (own.count(), letters().count())
 }
 
+/// From where to where the letters of a picture's bar in this colour go, in pixels.
+fn reach_in_bar(quads: &[Quad], ink: Colour) -> [f32; 2] {
+    let own = quads.iter().filter(|quad| {
+        quad.paint == Paint::Notice as u32 && quad.ink[..3] == [ink.red, ink.green, ink.blue]
+    });
+    own.fold([f32::MAX, 0.0], |[from, to], quad| {
+        let [left, _, wide, _] = quad.place;
+        [left.min(from), to.max(left + wide)]
+    })
+}
+
 #[test]
 fn a_long_name_never_takes_the_room_of_needs_you_and_goes_before_the_rest_at_the_smallest_size() {
     let mut table = Table::new("");
@@ -473,6 +484,9 @@ fn a_long_name_never_takes_the_room_of_needs_you_and_goes_before_the_rest_at_the
         let frame = table.over_frame();
         let cards = cards(&frame);
         let quads = quads(&frame, cards.last().unwrap().1);
+        let [_, name_ends] = reach_in_bar(quads, Colour::WHITE);
+        let [needs_you, _] = reach_in_bar(quads, Colour::ALARM);
+        assert!(name_ends < needs_you, "{name_ends} {needs_you}");
         in_bar(quads, Colour::ALARM)
     };
     // The name takes the whole bar of a picture that has no room for the count beside it.
