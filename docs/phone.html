@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draken on a phone</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500&family=JetBrains+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--ground:#0e1013;--card:#181b20;--raised:#23272e;--rule:#2e333b;--ink:#eceef1;--soft:#9aa2ad;--yellow:#f2c14e;--green:#4fc58d;--red:#f0695e;--grey:#7b8490;--celeste:#4fd8ff;--ui:"Outfit",system-ui,-apple-system,Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,"Roboto Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:var(--ground);color:var(--ink);font:400 16px/1.45 var(--ui);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main{position:relative;height:100%;max-width:480px;margin:auto;overflow:hidden}
+section{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--ground)}
+
+/* The colour of a state is only ever a dot and a word. */
+.yellow{--tint:var(--yellow)}.green{--tint:var(--green)}.red{--tint:var(--red)}.grey{--tint:var(--grey)}
+.dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--tint)}
+
+#calls,#others{align-self:center;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:99px;font-size:15px;color:var(--soft)}
+#calls.calls,#others{background:var(--raised);color:var(--ink)}
+#calls.calls::before,#others::before{content:"";width:9px;height:9px;border-radius:9px;background:var(--yellow)}
+#drum{isolation:isolate}
+#foot{position:absolute;z-index:300;inset:auto 0 0;height:64px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 20px 8px;font-size:15px;color:var(--soft)}
+#foot button{min-height:46px;padding:0 6px}
+#foot #calls{padding:0 20px;border-radius:99px;font-size:16px}
+#foot #calls:not(.calls){padding:0}
+#foot #undo{padding:0 24px;border-radius:99px;background:var(--ink);color:#15171b;font-weight:500}
+#stage{position:absolute;inset:0 0 64px}
+#turning{position:absolute;inset:0}
+#stage{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;outline:0}
+
+.card{position:absolute;left:20px;right:20px;top:50%;display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:18px;overflow:hidden;backface-visibility:hidden;will-change:transform;text-align:left;background:linear-gradient(#262b33,#1b1f25 30%,#16191e);border:2px solid var(--celeste)}
+.card.front{border-color:var(--celeste);border-width:2px}
+.card header{flex:none}
+.card header div{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.card header b{display:block;font-size:20px;line-height:1.2;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state{flex:none;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--tint)}
+.card .ask{flex:none;margin:0;font-size:22px;line-height:1.25;font-weight:400;text-wrap:pretty}
+.card .last{flex:0 1 auto;margin-top:auto;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:12.5px/1.55 var(--mono);-webkit-mask-image:linear-gradient(transparent,#000 36px);mask-image:linear-gradient(transparent,#000 36px)}
+.card .last .l{color:var(--soft)}
+.card .shade{position:absolute;inset:-1px;background:var(--ground);opacity:0;pointer-events:none}
+.picks{flex:none;display:grid;gap:8px}
+.pick{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 14px;border-radius:12px;text-align:center;line-height:1.2;font-size:16px;border:1px solid #59616d}
+.pick:first-child{background:var(--yellow);border-color:var(--yellow);color:#1f1700;font-weight:500}
+.sent{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:26px;text-align:center;background:var(--card);font-size:25px;line-height:1.25;pointer-events:none;animation:sent .22s ease-out both}
+.sent small{font-size:15px;color:var(--green)}
+@keyframes sent{from{opacity:0}}
+
+.card.draken{align-items:center;gap:0;padding:16px 20px 18px;text-align:center}
+.draken canvas{flex:0 1 28%;min-height:56px;max-width:60%;object-fit:contain}
+.draken h1{margin:4px 0 0;font-size:30px;line-height:1.15;font-weight:500;letter-spacing:-.01em}
+.draken p{margin:0}
+.draken .own,.draken .report{font-size:15px;color:var(--soft)}
+.draken .phrase{margin:auto 0;font-size:16px;line-height:1.35;text-wrap:balance}
+.draken .report{display:none}
+.tallies{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:8px 0 14px;border:solid var(--rule);border-width:1px 0}
+.tally{padding:6px 0 7px;font-size:14px;line-height:1.2;color:var(--soft)}
+.tally b{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;line-height:1.2;font-weight:500;color:var(--ink)}
+#new{width:100%;min-height:46px;border-radius:12px;background:var(--ink);color:#15171b;font-size:17px;font-weight:500}
+.card.outline{align-items:center;justify-content:center;background:var(--ground);border-style:dashed;color:var(--soft);font-size:18px}
+
+.tabs{flex:none;display:flex;gap:16px;overflow:hidden;font-size:14px;color:var(--soft)}
+.tabs>*{flex:none;display:flex;align-items:center;gap:7px}
+#map{gap:8px;padding:2px 16px 10px;overflow-x:auto;scrollbar-width:none}
+#map::-webkit-scrollbar{display:none}
+#map>*{min-height:44px;padding:0 16px;border-radius:13px;font-size:16px;border:1px solid var(--rule)}
+#map>.on{background:var(--raised);border-color:#59616d;color:var(--ink)}
+
+#terminal{z-index:1;clip-path:inset(0 round 0);transition:clip-path .28s cubic-bezier(.25,.8,.3,1),opacity .12s}
+#terminal.away{clip-path:inset(var(--cut,20%) 20px var(--cut,20%) 20px round 18px);opacity:0;pointer-events:none;visibility:hidden;transition:clip-path .22s ease-in-out,opacity .1s .13s,visibility 0s .23s}
+#others{flex:none;margin-top:12px}
+#top{flex:none;display:flex;align-items:center;gap:14px;padding:12px 16px}
+#back{flex:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 16px 0 14px;border-radius:13px;background:var(--raised)}
+#back::before{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+#name{flex:1}
+#name b,#name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#name b{display:block;font-size:18px;line-height:1.2;font-weight:500}
+#name small{display:flex;margin-top:1px;font-size:14px;line-height:1.3}
+#pages{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;border-top:1px solid var(--rule)}
+#pages::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior:auto contain;padding:18px 16px;font:14px/1.55 var(--mono);scrollbar-width:none}
+.l{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+.l.me{margin-top:16px;color:var(--ink);font-weight:700}
+.l.say{margin-top:12px;color:var(--ink)}
+.l.bad{color:var(--red)}
+.page .l:first-child{margin-top:0}
+.page .asked{margin-top:18px;padding-left:12px;border-left:2px solid var(--yellow)}
+.page.busy::after{content:"working\2026";display:block;margin-top:14px;color:var(--green)}
+#dock{flex:none;padding:12px 16px 16px;border-top:1px solid var(--rule)}
+#answers{display:grid;gap:10px}
+#answers:not(:empty){padding-bottom:10px}
+#answers button{min-height:50px;padding:8px 18px;border-radius:15px;font-size:17px;border:1px solid #434a55}
+#answers button.on{background:var(--yellow);border-color:var(--yellow);color:#1f1700;font-weight:500}
+#keys{display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr 1fr 1fr 1fr}
+#keys button{min-height:44px;font-size:15px;color:var(--soft);border-radius:11px}
+#keys button:active,#answers button:active,#back:active{background:var(--ink);color:#15171b}
+form{position:relative;margin-top:6px}
+#say{width:100%;height:52px;padding:0 92px 0 18px;font-size:17px;background:var(--card);border:1px solid #434a55;border-radius:15px;outline-offset:0}
+#say::placeholder{color:var(--soft)}
+#send{position:absolute;right:5px;top:5px;height:42px;padding:0 17px;border-radius:11px;background:var(--ink);color:#15171b;font-weight:500}
+@media(max-height:660px){.card .ask{font-size:20px}.draken .phrase{font-size:15px}}
+@media(min-height:860px){.draken .report{display:block}}
+@media(prefers-reduced-motion:reduce){#terminal,#terminal.away{transition:none}.sent{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <section id="drum">
+    <div id="stage" tabindex="0" role="listbox" aria-label="The drum of terminals. Arrow keys turn it, Enter opens the one in front."><div id="turning"></div></div>
+    <div id="foot"><button id="calls"></button><button id="again">Start again</button><button id="undo" hidden></button></div>
+  </section>
+  <section id="terminal" class="away" aria-label="Terminal">
+    <button id="others" hidden></button>
+    <div id="top"><button id="back">Drum</button><div id="name"><b></b><small></small></div></div>
+    <div class="tabs" id="map"></div>
+    <div id="pages"></div>
+    <div id="dock"><div id="answers"></div><div id="keys"></div>
+    <form id="form"><input id="say" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type or speak"><button id="send">Enter</button></form></div>
+  </section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MIN = 60000, ANGLE = 34, SHARE = .445, LEAST = 306, EYE = 2.5;
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// One part is one terminal: the first of a cluster is the terminal itself, the others are its splits.
+// A line is text; the first letter says what it is: "> " you, "* " the agent, "! " an error.
+const part = (name, state, minutes, at, lines, more = {}) =>
+  ({name, state, since: Date.now() - minutes * MIN, at, lines, next: [], end: 'done', ...more});
+
+const start = () => [
+  {id: 1, name: 'search', parts: [
+    part('search', 'asks', 14, [0, 0], [
+      '> make the search find words with a typing mistake',
+      '* I read src/search.rs and its 22 tests.',
+      '  edit src/search.rs    +48 -12',
+      '  edit tests/search.rs  +31',
+      '  22 passed, 0 failed',
+      '* It works, but the index grows from 40 MB to 65 MB.'],
+      {ask: {q: 'The index gets 25 MB larger. Shall I keep it that way?', pick: 0, o: [
+        ['Yes, keep it', ['* Good. I keep the larger index.', '  edit README.md  +4', '  commit "Search forgives a typing mistake"', '* Done. The search finds "termnial" now.']],
+        ['No, make it smaller', ['* Then I store only the first 4 letters.', '  edit src/search.rs  +9 -21', '  index: 44 MB', '  22 passed, 0 failed', '* Done. 4 MB more, not 25.']]]}})]},
+  {id: 2, name: 'shop', parts: [
+    part('build', 'works', 3, [0, 0], [
+      '> add a basket that is still there tomorrow',
+      '* I write the basket to the database.',
+      '  edit src/basket.rs  +112',
+      '  cargo test'],
+      {next: ['  running 38 tests', '  test keeps_the_basket ... ok', '  test empties_the_basket ... ok', '  test two_baskets ... ok', '  38 passed, 0 failed', '* The basket is there after a restart.']}),
+    part('review', 'asks', 9, [1, 0], [
+      '> review what build has changed',
+      '* I read the change and ran it on 3 old files.',
+      '  the basket is stored       good',
+      '  the price is stored too    look',
+      '* If a price changes overnight, the basket shows the old one.'],
+      {ask: {q: 'Which price should the customer see the next day?', pick: 0, o: [
+        ['The new price', ['* I tell build to look the price up each time.', '  note to build', '* Reviewed. One change asked for.']],
+        ['The old price', ['* Then it is right as it is.', '* Reviewed. No change needed.']],
+        ['The new price, and say so', ['* New price, with a line that it has changed.', '  note to build', '* Reviewed. Two changes asked for.']]]}}),
+    part('server', 'works', 40, [0, 1], [
+      '$ cargo run', '  listening on port 8080', '  GET /basket   200  3 ms', '  POST /basket  201  6 ms', '  GET /         200  1 ms'], {shell: true})]},
+  {id: 3, name: 'docs', parts: [
+    part('docs', 'asks', 4, [0, 0], [
+      '> write the page for new users',
+      '* I wrote 6 short parts, 2 pages in all.',
+      '  new docs/start.md  +94',
+      '* The old page says almost the same.'],
+      {ask: {q: 'May I delete docs/old_start.md?', pick: 0, o: [
+        ['Yes', ['  delete docs/old_start.md', '  3 links now lead to docs/start.md', '* Done. There is one page for new users.']],
+        ['No, leave it', ['* I leave it, with a line on top that leads to the new page.', '  edit docs/old_start.md  +2', '* Done.']]]}})]},
+  {id: 4, name: 'import', parts: [
+    part('import', 'failed', 6, [0, 0], [
+      '> import the orders of last year',
+      '* I read 12 files, one for each month.',
+      '  January    8,214 orders',
+      '  February   7,930 orders',
+      '! March: line 4,112 has no date',
+      '* I stopped there. Nothing of March was written.'])]},
+  {id: 5, name: 'mobile', parts: [
+    part('mobile', 'done', 11, [0, 0], [
+      '> make the buttons large enough for a thumb',
+      '* 14 buttons were too small.',
+      '  edit app/buttons.kt  +20 -20',
+      '  19 passed, 0 failed',
+      '* Done. The smallest is 48 high now.']),
+    part('screens', 'done', 11, [1, 0], [
+      '> draw every screen again',
+      '  14 screens drawn', '* Done. They are in the folder screens.'])]},
+  {id: 6, name: 'tests', parts: [
+    part('tests', 'works', 1, [0, 0], [
+      '> find out why the tests fail now and then',
+      '* I run them 200 times and write down what fails.',
+      '  run 20   all good',
+      '  run 40   all good'],
+      {next: ['  run 60   all good', '  run 80   1 failed', '  run 100  all good', '  run 120  1 failed', '  run 140  all good', '  run 160  all good', '  run 180  1 failed', '  run 200  all good', '* It is always the same one: two_baskets.', '* It waits 50 ms for the database. Sometimes that takes 60.'], end: 'asks',
+       ask: {q: 'Wait until the database answers, instead of 50 ms?', pick: 0, o: [
+        ['Yes', ['  edit tests/basket.rs  +3 -1', '  200 runs, 0 failed', '* Done. It does not fail any more.']],
+        ['No, show me first', ['* This is the line:', '  sleep(50 ms)', '* I changed nothing.']]]}})]},
+  {id: 7, name: 'site', parts: [
+    part('site', 'works', 22, [0, 0], [
+      '$ npm run dev', '  ready in 340 ms', '  watching 212 files'], {shell: true}),
+    part('database', 'quiet', 58, null, [
+      '$ psql shop', '  shop=# select count(*) from orders;', '  98,304', '  shop=#'], {shell: true})]},
+  {id: 8, name: 'notes', parts: [
+    part('notes', 'quiet', 95, [0, 0], [
+      '$ cat today.md', '  - answer the agents', '  - walk', '$'], {shell: true})]}
+];
+
+const RANK = {asks: 0, failed: 1, works: 2, stopped: 3, done: 3, quiet: 4};
+const LINE = {yellow: 0, red: 1, green: 2, grey: 3};
+const SAYS = {asks: 'Needs you', failed: 'Failed', done: 'Done', stopped: 'Stopped', works: 'Working', quiet: 'Quiet'};
+const dot = p => el('i', 'dot ' + TINT[p.state]);
+
+let clusters = start(), ring = [], pos = 0, goal = null, speed = 0;
+let held = null, touched = 0, waitsToSort = false, open = null, shown = 0, high = 300, step = 280, drawing = 0;
+let sentBefore = '';
+const cards = new Map();
+const DRAKEN = 0, FLIES = 1250, SMALL = .03, PLACES = 6; // the flight and the places as on the Mac
+let flight = null, turns = 0;
+
+const byId = id => clusters.find(c => c.id === id);
+const best = c => [...c.parts].sort((a, b) => RANK[a.state] - RANK[b.state] || a.since - b.since)[0];
+const asking = () => clusters.filter(c => best(c).state === 'asks').sort((a, b) => best(a).since - best(b).since);
+const ago = p => { const m = Math.floor((Date.now() - p.since) / MIN); return m < 1 ? 'just now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + m % 60 + ' min'; };
+const mod = (a, n) => ((a % n) + n) % n;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const front = () => ring[mod(Math.round(pos), ring.length)];
+
+function lineOf(text) {
+  const kind = {'>': 'me', '$': 'me', '*': 'say', '!': 'bad'}[text[0]] || '';
+  const t = text[0] === '>' ? '\u203a' + text.slice(1) : kind && text[0] !== '$' ? text.slice(2) : text;
+  return el('p', 'l ' + kind, t || ' ');
+}
+
+// ---- the drum ----
+
+function sort(keep) {
+  const order = (a, b) => { const x = best(a), y = best(b);
+    return LINE[TINT[x.state]] - LINE[TINT[y.state]] || (x.state === 'asks' ? x.since - y.since : y.since - x.since); };
+  const empty = Math.max(1, PLACES - clusters.length);
+  ring = [DRAKEN, ...[...clusters].sort(order).map(c => c.id), ...Array.from({length: empty}, (_, i) => -1 - i)];
+  pos = Math.max(0, ring.indexOf(keep));
+  goal = null; swing = 0; waitsToSort = false;
+}
+
+function turnTo(index) {
+  const n = ring.length, away = mod(index - pos + n / 2, n) - n / 2;
+  goal = Math.round(pos + away); turns++; words();
+  if (still) { pos = goal; goal = null; }
+  draw();
+}
+
+// The splits by name, each with the dot of its state.
+function map(c, chosen, tag) {
+  return c.parts.map((p, i) => {
+    const b = el(tag, i === chosen ? 'on' : '');
+    b.append(dot(p), p.name);
+    if (tag === 'button') { b.type = 'button'; b.onclick = () => show(i, true); }
+    return b;
+  });
+}
+
+function fill(c) {
+  if (answered.has(c.id)) return;
+  let card = cards.get(c.id);
+  if (!card) { card = el('div', 'card'); card.dataset.id = c.id; card.setAttribute('role', 'option'); cards.set(c.id, card); $('turning').append(card); }
+  const p = best(c), asks = p.state === 'asks', head = el('header'), title = el('div'), state = el('span', 'state ' + TINT[p.state]);
+  card.dataset.tint = TINT[p.state];
+  state.append(dot(p), (asks && p.name !== c.name ? p.name + ' needs you' : SAYS[p.state]) + (asks ? ', ' + ago(p) : ''));
+  title.append(el('b', '', c.name), state); head.append(title);
+  // The large words: what it asks, or the last thing that was said.
+  const said = p.lines.findLastIndex(l => '*>$'.includes(l[0]) && l.length > 2);
+  const last = el('div', 'last'), inside = [head, el('p', 'ask', asks ? p.ask.q : (p.lines[said] || '  ').slice(2)), last];
+  last.append(...p.lines.filter((_, i) => asks || i !== said).slice(asks ? -5 : -8).map(lineOf));
+  if (c.parts.length > 1 && !asks) { const t = el('div', 'tabs'); t.append(...map(c, -1, 'span')); inside.push(t); }
+  if (asks) {
+    const picks = el('div', 'picks');
+    p.ask.o.forEach(([label], n) => { const b = el('div', 'pick', label); b.dataset.n = n; picks.append(b); });
+    inside.push(picks);
+  }
+  inside.push(el('div', 'shade'));
+  card.replaceChildren(...inside);
+  last.style.visibility = asks && last.clientHeight < 44 ? 'hidden' : ''; // less than two lines tell nothing
+}
+
+function callLine() {
+  const n = asking().length, b = $('calls');
+  b.classList.toggle('calls', n > 0);
+  b.textContent = n > 1 ? n + ' are looking for you' : n ? asking()[0].name + ' is looking for you' : 'Nobody is looking for you';
+}
+
+// ---- the Draken screen ----
+
+const PHRASES = ['Know the other side and know yourself, and a hundred battles hold no danger.', 'What counts in war is to win, not to go on long.', 'To win without a fight is the best of all.', 'The winner wins first and then fights. The loser fights first and then looks for a win.', 'War keeps no fixed shape, as water keeps no fixed form.', 'Much planning wins. Little planning does not.', 'The skilled fighter looks to the situation and does not lay it on the people.', 'Meet them with the expected, win with the unexpected.', 'The best way to fight is to defeat the plan.', 'In war, speed comes first.', 'Disorder comes out of order, fear out of courage, weakness out of strength.', 'A plain, quick campaign has been heard of. A clever, long one has never been seen.', 'A leader is wisdom, trust, kindness, courage and strictness.', 'Strike where they are not ready, appear where they do not expect you.'];
+const HALF = ['.....####', '...######', '..#######', '.########', '.########', '.########', '..#######', '...######', '.#.#.##.#', '#..#.#..#', '#.#..#.#.', '.#.#..#.#', '.#..#.#..', '..#..#..#'];
+const EYES = [[3, 4], [6, 2], [6, 5], [10, 2], [10, 5], [13, 4]];
+const inBody = (x, y) => HALF[y]?.[x < 9 ? x : 17 - x] === '#';
+
+function own() {
+  const d = el('div', 'card draken'), octopus = el('canvas');
+  octopus.width = 220; octopus.height = 180; octopus.id = 'octopus';
+  const made = el('button', '', 'New terminal'); made.id = 'new';
+  d.append(octopus, el('h1', '', 'Draken'), el('p', 'own', 'AI 大师 · 孙子 Sun Tzu'), el('p', 'phrase'), el('p', 'report'), el('div', 'tallies'), made, el('div', 'shade'));
+  d.dataset.id = DRAKEN; cards.set(DRAKEN, d); $('turning').append(d);
+  for (let id = -1; id >= -PLACES; id--) {
+    const o = el('div', 'card outline'); o.dataset.id = id;
+    o.append(el('span', '', 'New terminal'), el('div', 'shade')); cards.set(id, o); $('turning').append(o);
+  }
+}
+
+function words() {
+  const d = cards.get(DRAKEN), today = new Date(), day = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000);
+  const many = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const splits = clusters.reduce((n, c) => n + c.parts.length - 1, 0), virtual = clusters.reduce((n, c) => n + c.parts.filter(p => !p.at).length, 0);
+  d.querySelector('.phrase').textContent = '“' + PHRASES[(day + turns) % PHRASES.length] + '”';
+  d.querySelector('.report').textContent = many(clusters.length, 'terminal') + ' · ' + many(splits, 'split') + ' \u00b7 ' + virtual + ' virtual';
+  const all = clusters.flatMap(c => c.parts).map(p => TINT[p.state]);
+  d.querySelector('.tallies').replaceChildren(...[['yellow', 'need you'], ['green', 'working'], ['red', 'stopped']].map(([tint, says]) => {
+    const n = all.filter(t => t === tint).length, t = el('div', 'tally ' + tint), b = el('b');
+    t.dataset.tint = tint; b.append(el('i', 'dot'), n); t.append(b, n === 1 && tint === 'yellow' ? 'needs you' : says); return t; }));
+}
+
+// The octopus as the Mac draws it: 18 by 14 pixels, waving arms, red lamps for eyes.
+// Green works, yellow needs the operator, red has stopped: done, failed or stopped by them. Grey is a terminal without an agent.
+const TINT = {asks: 'yellow', works: 'green', done: 'red', failed: 'red', stopped: 'red', quiet: 'grey'};
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const toward = (hex, to, share) => 'rgb(' + rgb(hex).map(v => Math.round(v + (to - v) * share)).join() + ')';
+function paint(canvas, colour, mood) {
+  const g = canvas.getContext('2d'), t = still ? 0 : performance.now(), wave = (at, ms) => Math.sin(at / ms), of = 10;
+  const hop = {asks: -Math.max(0, wave(t, 170)) * 1.8, quiet: wave(t, 700) * .4}[mood] || 0;
+  const box = (x, y, w, h) => g.fillRect(Math.round((x + 1.5) * of), Math.round((y + 3 + hop) * of), Math.round(w * of), Math.round(h * of));
+  g.clearRect(0, 0, 220, 180);
+  const arms = mood === 'works' ? 80 : 320, lamps = mood === 'works' ? 70 : 260;
+  const light = toward(colour, 255, .5), dark = toward(colour, 0, .42);
+  for (let y = 0; y < 14; y++) for (let x = 0; x < 18; x++) {
+    if (!inBody(x, y)) continue;
+    g.fillStyle = !inBody(x, y - 1) ? light : !inBody(x, y + 1) || (y > 1 && x > 9 && !inBody(x + 1, y)) ? dark : colour;
+    box(x + (y > 7 ? Math.round(wave(t + (y * .8 + x) * arms, arms)) : 0), y, 1.04, 1.04);
+  }
+  const shut = mood === 'quiet' || mood === 'stopped' || (mood !== 'works' && t % 3600 < 130);
+  EYES.forEach(([x, y], i) => {
+    g.fillStyle = toward(colour, 0, .92); box(x - .3, y - .3, 2.6, 2.6);
+    g.globalAlpha = shut ? .2 : .65 + .35 * wave(t + i * lamps * 1.3, lamps);
+    g.fillStyle = '#ff5146'; box(x, y, 2, 2); g.globalAlpha = 1;
+  });
+}
+function octopus() { paint($('octopus'), '#4fd8ff', flight ? 'works' : 'done'); }
+
+setInterval(() => { if (open === null && !document.hidden && !still && front() === DRAKEN) octopus(); }, 60);
+
+function newTerminal() {
+  const id = Math.max(0, ...clusters.map(c => c.id)) + 1;
+  clusters.push({id, name: 'terminal ' + id, parts: [part('terminal ' + id, 'quiet', 0, [0, 0], ['  A new terminal in your home folder.', '  Type the name of your agent to begin it.'], {shell: true})]});
+  all(); enter(id);
+}
+
+// It begins far away and small, in a corner or in the middle, and spins until the Draken screen is in front.
+function fly() {
+  sort(DRAKEN); all(); octopus();
+  if (still) return;
+  const w = $('stage').clientWidth / 2, h = $('stage').clientHeight / 2;
+  flight = {since: null, from: [[-w, -h], [w, -h], [-w, h], [w, h], [0, 0]][Math.floor(Math.random() * 5)], spins: Math.max(PLACES, ring.length)};
+  pos = -flight.spins; draw();
+}
+function flown(now) {
+  flight.since ??= now;
+  const left = (1 - Math.min(1, (now - flight.since) / FLIES)) ** 3;
+  pos = -flight.spins * left;
+  $('turning').style.transform = `translate(${flight.from[0] * left}px,${flight.from[1] * left}px) scale(${1 - (1 - SMALL) * left})`;
+  if (left) draw(); else land();
+}
+function land() { flight = null; pos = 0; $('turning').style.transform = ''; }
+
+function place() {
+  const n = ring.length, r = high / 2 / Math.tan(ANGLE / 2 * Math.PI / 180) * 1.03;
+  for (const [id, card] of cards) if (!ring.includes(id)) card.style.visibility = 'hidden';
+  ring.forEach((id, i) => {
+    const card = cards.get(id), away = mod(i - pos + n / 2, n) - n / 2, far = Math.abs(away);
+    card.style.visibility = far > 2.4 ? 'hidden' : '';
+    card.style.height = high + 'px'; card.style.marginTop = -high / 2 + 'px';
+    card.style.transform = `perspective(${EYE * high}px) translateZ(${-r}px) rotateX(${-ANGLE * away}deg) translateZ(${r}px)`;
+    card.style.zIndex = 100 - Math.round(far * 10);
+    card.classList.toggle('front', far < .5);
+    card.setAttribute('aria-selected', far < .5);
+    card.lastChild.style.opacity = Math.min(.7, .2 * far);
+  });
+  const at = mod(Math.round(pos), n);
+  if (at !== ticked) {
+    ticked = at;
+    if (!flight && open === null && (held || goal !== null)) buzz(best(byId(ring[at]) || clusters[0]).state === 'asks' && ring[at] > 0 ? 14 : 6);
+  }
+}
+
+function draw() { if (!drawing) drawing = requestAnimationFrame(turn); }
+let before = 0, swing = 0, ticked = 0;
+const buzz = how => { try { navigator.vibrate?.(how); } catch {} };
+function turn(now) {
+  drawing = 0;
+  const passed = Math.min(40, now - before || 16); before = now;
+  if (flight) flown(now);
+  if (goal !== null && !held) {
+    for (let i = 0; i < 4; i++) { const dt = passed / 4000; swing += ((goal - pos) * 190 - swing * 27) * dt; pos += swing * dt; }
+    if (Math.abs(goal - pos) < .002 && Math.abs(swing) < .02) { pos = mod(goal, ring.length); goal = null; swing = 0; } else draw();
+  }
+  place();
+}
+
+function measure() {
+  high = Math.max(LEAST, Math.round($('stage').clientHeight * SHARE)); $('terminal').style.setProperty('--cut', ($('stage').clientHeight - high) / 2 + 'px'); step = high * .75;
+  place();
+}
+
+function all() { clusters.forEach(fill); callLine(); words(); place(); }
+
+// A new one that asks comes to the front only while no thumb is on the drum.
+function comeForward() {
+  if (!waitsToSort || flight || held || goal !== null || open !== null || Date.now() - touched < 1300) return;
+  const here = front(), wasAsking = here > 0 && best(byId(here)).state === 'asks';
+  sort(here); all();
+  if (!wasAsking) turnTo(1);
+}
+
+const stage = $('stage');
+stage.addEventListener('pointerdown', e => {
+  if (held || e.button) return;
+  stage.setPointerCapture(e.pointerId);
+  const flew = !!flight; if (flew) { land(); draw(); }
+  held = {id: e.pointerId, y: e.clientY, x: e.clientX, from: pos, moved: false, turning: flew || goal !== null, trail: [[e.timeStamp, e.clientY]]};
+  goal = null; touched = Date.now();
+});
+stage.addEventListener('pointermove', e => {
+  if (!held || e.pointerId !== held.id) return;
+  const by = e.clientY - held.y;
+  if (Math.abs(by) > 8) held.moved = true;
+  held.trail.push([e.timeStamp, e.clientY]); if (held.trail.length > 6) held.trail.shift();
+  if (held.moved) { pos = held.from - by / step; draw(); }
+});
+const letGo = e => {
+  if (!held || e.pointerId !== held.id) return;
+  const was = held; held = null; touched = Date.now();
+  if (!was.moved && !was.turning && e.type === 'pointerup') {
+    const at = document.elementFromPoint(e.clientX, e.clientY), card = at?.closest('.card');
+    if (card) take(+card.dataset.id, at.id === 'new', at);
+    return;
+  }
+  const [t, y] = was.trail[0], late = e.timeStamp - was.trail.at(-1)[0] > 80;
+  speed = late ? 0 : (e.clientY - y) / Math.max(1, e.timeStamp - t);
+  let to = Math.round(pos - Math.max(-3, Math.min(3, speed * 190 / step)));
+  // A short push always turns by one, a quick one and a slow one.
+  const pushed = pos - was.from;
+  if (to === Math.round(was.from) && (Math.abs(speed) > .25 || Math.abs(pushed) > .15)) to += Math.sign(pushed);
+  if (to !== Math.round(was.from)) { turns++; words(); }
+  swing = late ? 0 : -Math.max(-3, Math.min(3, speed)) * 1000 / step;
+  goal = to; if (still) { pos = goal; goal = null; }
+  draw();
+};
+// The Draken screen itself is no terminal: only its button makes one. An outline is an empty place for one.
+function take(id, onButton, at) {
+  const pick = at?.closest('.pick'), tally = at?.closest('.tally');
+  if (pick && id === front()) return answerHere(id, +pick.dataset.n);
+  if (tally && id === front()) { const own = ring.findIndex(c => c > 0 && TINT[best(byId(c)).state] === tally.dataset.tint), i = own > 0 ? own : ring.findIndex(c => c > 0 && byId(c).parts.some(p => TINT[p.state] === tally.dataset.tint)); if (i > 0) turnTo(i); return; }
+  if (id > 0) enter(id);
+  else if (id < 0 || onButton) newTerminal();
+  else if (front() !== DRAKEN) turnTo(ring.indexOf(DRAKEN));
+}
+stage.addEventListener('pointerup', letGo);
+stage.addEventListener('pointercancel', letGo);
+// Answered on the drum: the card says so, and the drum goes on to the next one that asks.
+function answerHere(id, n) {
+  const c = byId(id), p = best(c), card = cards.get(id);
+  if (p.state !== 'asks') return;
+  buzz(16); touched = Date.now() + 1200; settleUndo();
+  const kept = {ask: p.ask, since: p.since, lines: p.lines.length}, label = p.ask.o[n][0];
+  reply(c, p, n);
+  p.waits = Date.now() + 4000; // the agent gets it only when it cannot be undone any more
+  const sent = el('div', 'sent'); sent.append(el('small', '', 'Answered'), label); card.lastChild.before(sent);
+  callLine(); words();
+  answered.add(id);
+  const later = [setTimeout(() => { answered.delete(id); all(); }, still ? 0 : 1000), setTimeout(() => {
+    if (open !== null || held || front() !== id) return;
+    const next = ring.findIndex(o => o > 0 && best(byId(o)).state === 'asks');
+    turnTo(next > 0 ? next : 0);
+  }, still ? 0 : 900)];
+  $('undo').hidden = false; $('undo').textContent = 'Undo';
+  $('again').hidden = true;
+  $('undo').onclick = () => {
+    later.forEach(clearTimeout); answered.delete(id); settleUndo();
+    p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = 'asks'; p.since = kept.since; p.waits = 0;
+    touched = Date.now(); buzz(12); all(); turnTo(ring.indexOf(id));
+  };
+  undoing = setTimeout(settleUndo, 4000);
+}
+let undoing = 0;
+function settleUndo() { clearTimeout(undoing); $('undo').hidden = true; $('again').hidden = false; }
+const answered = new Set();
+let rolled = 0;
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); touched = Date.now(); rolled += e.deltaY;
+  if (Math.abs(rolled) >= 40) { turnTo((goal ?? Math.round(pos)) + Math.sign(rolled)); rolled = 0; }
+}, {passive: false});
+stage.addEventListener('keydown', e => {
+  const by = {ArrowDown: 1, ArrowUp: -1}[e.key];
+  if (by) { e.preventDefault(); touched = Date.now(); turnTo((goal ?? Math.round(pos)) + by); }
+  if (e.key === 'Enter') { e.preventDefault(); take(front(), true); }
+});
+$('calls').onclick = () => { const a = asking()[0]; if (a) { sort(front()); all(); turnTo(ring.indexOf(a.id)); } };
+$('again').onclick = () => { settleUndo(); clusters = start(); for (const [id, card] of cards) if (id > 0) { card.remove(); cards.delete(id); } fly(); };
+
+// ---- the terminal ----
+
+const now = () => byId(open)?.parts[shown];
+
+function enter(id) {
+  const c = byId(id);
+  open = id; settleUndo();
+  $('pages').replaceChildren(...c.parts.map(p => { const d = el('div', 'page'); d.append(...p.lines.map(lineOf)); return d; }));
+  $('terminal').classList.remove('away'); $('drum').inert = true; $('terminal').inert = false;
+  show(best(c).state === 'asks' ? c.parts.indexOf(best(c)) : 0, false);
+  for (const d of $('pages').children) d.scrollTop = d.scrollHeight;
+  if (location.hash !== '#terminal') location.hash = 'terminal';
+}
+
+function leave() {
+  if (open === null) return;
+  const id = open, stillAsks = best(byId(id)).state === 'asks';
+  open = null; $('say').value = ''; $('say').blur();
+  $('terminal').classList.add('away'); $('terminal').inert = true; $('drum').inert = false;
+  sort(id);
+  if (!stillAsks && asking().length) pos = 1;
+  all(); touched = Date.now();
+  if (location.hash === '#terminal') history.back();
+}
+
+function show(i, smooth) {
+  shown = i;
+  const pages = $('pages');
+  pages.scrollTo({left: i * pages.clientWidth, behavior: smooth && !still ? 'smooth' : 'instant'});
+  around();
+}
+
+function around() {
+  const c = byId(open), p = now();
+  if (!p) return;
+  const page = $('pages').children[shown];
+  $('name').children[0].textContent = p.name === c.name ? c.name : p.name;
+  $('map').hidden = c.parts.length < 2;
+  $('map').replaceChildren(...(c.parts.length > 1 ? map(c, shown, 'button') : []));
+  $('map').children[shown]?.scrollIntoView({block: 'nearest', inline: 'center'});
+  c.parts.forEach((o, i) => $('pages').children[i].classList.toggle('busy', o.state === 'works'));
+  const rest = asking().filter(o => o.id !== open), line = $('others');
+  line.hidden = !rest.length;
+  line.textContent = rest.length > 1 ? rest.length + ' others are looking for you' : rest.length ? rest[0].name + ' is looking for you' : '';
+  const asks = p.state === 'asks';
+  $('answers').replaceChildren(...(asks ? p.ask.o : []).map(([label], n) => {
+    const b = el('button', n === p.ask.pick ? 'on' : '', label); b.onclick = () => answer(n); return b; }));
+  if (asks && !page.querySelector('.asked')) { const q = lineOf('* ' + p.ask.q); q.classList.add('asked'); page.append(q); }
+  if (asks) page.scrollTop = page.scrollHeight;
+  const wide = Math.floor((page.clientWidth - 32) / letterWide()), rows = Math.floor(page.clientHeight / 21);
+  const state = $('name').children[1]; state.className = 'state ' + TINT[p.state]; state.replaceChildren(dot(p), SAYS[p.state] + ', ' + wide + ' x ' + rows);
+}
+
+let letter = 0;
+function letterWide() {
+  if (!letter) { const s = el('span', '', '0'.repeat(50)); s.style.cssText = 'position:absolute;visibility:hidden;font:14px var(--mono)'; document.body.append(s); letter = s.offsetWidth / 50; s.remove(); }
+  return letter;
+}
+
+function write(c, p, text) {
+  p.lines.push(text);
+  if (c.id !== open) return;
+  const page = $('pages').children[c.parts.indexOf(p)], atEnd = page.scrollHeight - page.scrollTop - page.clientHeight < 60;
+  page.append(lineOf(text));
+  if (atEnd) page.scrollTop = page.scrollHeight;
+}
+
+function become(p, state) { p.state = state; p.since = Date.now(); }
+
+function reply(c, p, n) {
+  const [label, then] = p.ask.o[n], page = c.id === open ? $('pages').children[c.parts.indexOf(p)] : null;
+  write(c, p, '* ' + p.ask.q);
+  page?.querySelector('.asked')?.remove();
+  p.next = [...then]; p.end = 'done'; p.ask = null;
+  become(p, 'works');
+  write(c, p, '> ' + label);
+}
+function answer(n) {
+  reply(byId(open), now(), n);
+  buzz(16); around(); bottom();
+}
+const bottom = () => { const page = $('pages').children[shown]; page.scrollTop = page.scrollHeight; };
+
+function say(text) {
+  const c = byId(open), p = now();
+  sentBefore = text;
+  if (p.shell && /^(agent)\b/.test(text)) { p.shell = false; write(c, p, '$ ' + text); write(c, p, '* I am ready. What shall I do?'); become(p, 'quiet'); around(); return bottom(); }
+  if (p.shell) { write(c, p, '$ ' + text); write(c, p, '  (a sample: commands do not run here)'); return bottom(); }
+  if (p.state === 'asks') { write(c, p, '* ' + p.ask.q); $('pages').children[shown].querySelector('.asked')?.remove(); p.ask = null; }
+  write(c, p, '> ' + text);
+  p.next = ['* I read it, and I am on it.', '  (a sample: a real agent would work now)', '* Done. What is next?']; p.end = 'done';
+  become(p, 'works'); around(); bottom();
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('say').value.trim(), p = now();
+  $('say').value = '';
+  if (text) say(text); else if (p.state === 'asks') answer(p.ask.pick);
+};
+
+const KEYS = {
+  'Esc': stop, 'Tab': () => pick(1), 'Ctrl C': stop,
+  '\u2190': () => caret(-1), '\u2191': () => pick(-1), '\u2193': () => pick(1), '\u2192': () => caret(1)
+};
+const NAMES = {'\u2190': 'Left', '\u2191': 'Up', '\u2193': 'Down', '\u2192': 'Right'};
+function stop() {
+  const c = byId(open), p = now();
+  if (p.state !== 'works' && p.state !== 'asks') return;
+  if (p.state === 'asks') { write(c, p, '* ' + p.ask.q); $('pages').children[shown].querySelector('.asked')?.remove(); p.ask = null; }
+  p.next = []; write(c, p, '! stopped by you'); become(p, 'stopped'); around(); bottom();
+}
+function pick(by) {
+  const p = now();
+  if (p.state === 'asks') { p.ask.pick = mod(p.ask.pick + by, p.ask.o.length); around(); }
+  else $('say').value = by < 0 ? sentBefore : '';
+}
+function caret(by) { const s = $('say'), at = Math.max(0, s.selectionStart + by); s.setSelectionRange(at, at); }
+$('keys').append(...Object.entries(KEYS).map(([k, does]) => {
+  const b = el('button', '', k); b.type = 'button'; if (NAMES[k]) b.setAttribute('aria-label', NAMES[k]);
+  b.onpointerdown = e => e.preventDefault(); // the keyboard of the phone stays open
+  b.onclick = does; return b; }));
+
+$('back').onclick = leave;
+$('others').onclick = () => { const next = asking().find(o => o.id !== open); if (next) enter(next.id); };
+$('pages').addEventListener('scroll', () => {
+  if (open === null) return;
+  const i = Math.round($('pages').scrollLeft / $('pages').clientWidth);
+  if (i !== shown && i < byId(open).parts.length) { clearTimeout(settle); settle = setTimeout(() => { if (open !== null) { shown = i; around(); } }, 90); }
+  else clearTimeout(settle);
+});
+let settle = 0;
+// From the first page, a swipe to the right leads back to the drum.
+let swipe = null;
+$('pages').addEventListener('touchstart', e => { swipe = $('pages').scrollLeft < 2 ? e.touches[0] : null; }, {passive: true});
+$('pages').addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], x = t.clientX - swipe.clientX, y = t.clientY - swipe.clientY;
+  if (x > 70 && x > 2 * Math.abs(y)) leave();
+}, {passive: true});
+addEventListener('hashchange', () => { if (location.hash !== '#terminal') leave(); });
+
+// ---- the agents work ----
+
+function work() {
+  let changed = false;
+  for (const c of clusters) for (const p of c.parts) {
+    if (p.state !== 'works' || !p.next.length || p.waits > Date.now()) continue;
+    write(c, p, p.next.shift()); changed = true;
+    if (!p.next.length) { become(p, p.end); if (p.end === 'asks') waitsToSort = true; }
+  }
+  if (changed && open === null) all();
+  if (changed && open !== null) around();
+}
+setInterval(work, 2200);
+setInterval(comeForward, 250);
+
+function begin(d) {
+  if (d && d.clusters) clusters = d.clusters;
+  own(); sort(d && d.front); all(); measure(); all(); octopus();
+  if (!d?.clusters) fly();
+  if (location.hash === '#terminal') history.replaceState(null, '', location.pathname + location.search);
+}
+$('terminal').inert = true;
+const sizes = new ResizeObserver(() => { if (open === null) measure(); else { show(shown, false); bottom(); } });
+sizes.observe(document.querySelector('main'));
+begin();
+}
+</script>
+</body>
+</html>
