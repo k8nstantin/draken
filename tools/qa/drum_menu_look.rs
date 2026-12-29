@@ -126,11 +126,12 @@ fn is_grey(app: &App, w: usize) -> bool {
     let own = [LETTERS, FAINT, GREY, Colour::WHITE];
     let all = sheet.pieces.iter().all(|piece| match &piece.shows {
         Drawn::Text(_, ink) | Drawn::Head(_, ink) | Drawn::Mark(ink) => own.contains(ink),
-        Drawn::Frame(line) => *line == PLATE.line,
+        Drawn::Plate(plate) => *plate == PLATE,
+        Drawn::Frame(_) => false,
         _ => true,
     });
     let ground = sheet.pieces.first().map(|piece| &piece.shows);
-    all && ground == Some(&Drawn::Fill(PLATE.ground, PLATE.solid))
+    all && ground == Some(&Drawn::Plate(PLATE))
 }
 
 /// How many thin lines the open menu has, with its side list.
@@ -234,7 +235,7 @@ impl Qa {
     }
 
     /// A right click on the picture in the middle of the drum of Draken. Answers whether the menu is open over it.
-    fn opens_menu_on_drum(&self, w: usize) -> bool {
+    pub(super) fn opens_menu_on_drum(&self, w: usize) -> bool {
         let Some(spot) = self.ask(move |app, _| middle(app, w)) else {
             return false;
         };
@@ -246,7 +247,7 @@ impl Qa {
     }
 
     /// Clicks a line of the menu that stands over the drum. Answers whether it was there.
-    fn clicks_line_on_drum(&self, w: usize, wanted: Act) -> bool {
+    pub(super) fn clicks_line_on_drum(&self, w: usize, wanted: Act) -> bool {
         let spot = self.ask(move |app, _| spot_over(app, w, &wanted));
         let Some(spot) = spot else { return false };
         self.click_over(w, spot);

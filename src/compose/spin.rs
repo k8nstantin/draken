@@ -2,12 +2,13 @@
 //! of help, where Draken also says what it has to say meanwhile.
 
 use super::Composer;
-use super::sheets::CORNER;
 use super::signs::{dot, head, rounded};
 use crate::cluster::Toward;
 use crate::frame::Paint;
 use crate::front::width;
 use crate::layout::grown;
+use crate::menu::{self, PLATE};
+use crate::sheet::CORNER;
 use crate::spin::{Arrows, Bar, On, Spin, WORDS};
 use crate::store::Full;
 use crate::theme::Colour;
@@ -16,9 +17,9 @@ use crate::units::measure;
 /// The ground of a round button. constant: the look of the clickable sample 5, as all that follows.
 const BUTTON: Colour = Colour::hex(0x22_30_4a);
 /// The line around it.
-const LINE: Colour = Colour::hex(0x46_60_8a); // constant: see `BUTTON`
+const LINE: Colour = PLATE.line; // constant: see `BUTTON`
 /// The arrow head on it, and the ground of the bar.
-const LIGHT: Colour = Colour::hex(0xdf_e9_f2); // constant: see `BUTTON`
+const LIGHT: Colour = menu::LETTERS; // constant: see `BUTTON`
 /// The letters of the bar.
 const LETTERS: Colour = Colour::hex(0x14_1a_26); // constant: see `BUTTON`
 /// How wide and how high the arrow head is, in points.

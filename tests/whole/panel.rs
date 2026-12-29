@@ -315,7 +315,16 @@ fn the_smallest_window_and_the_largest_letters_leave_everything_in_reach() {
     table.cmd(',');
     let end = table.desk.sheets()[0].place;
     assert_eq!(end, [0.0, 28.0, 240.0, 92.0]);
+    // The bar that shows where it is scrolled to keeps clear of the round corners, at its head and at its foot.
+    let bar = |table: &Table| {
+        let pieces = table.desk.sheets()[0].pieces.clone();
+        let last = pieces.last().unwrap();
+        assert!(matches!(last.shows, Shows::Fill(_, 150)));
+        (last.place[1], last.place[1] + last.place[3])
+    };
+    assert_eq!(bar(&table).0, 36.0);
     table.press(Key::End, "", Mods::NONE);
+    assert!((bar(&table).1 - 112.0).abs() < 0.01, "{:?}", bar(&table));
     table.choose(&Act::Command(Command::OpenSettings));
     table.settle();
     assert_eq!(table.world.calls("open_settings"), 1);

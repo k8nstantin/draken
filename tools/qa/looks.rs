@@ -170,6 +170,36 @@ fn low() {
     }
 }
 
+/// The question and the settings panel in the narrow and the low windows of the menu: all their words are inside their
+/// ground, and none lies in the letters of another.
+fn small() {
+    let sizes = [[300_u32, 560], [420, 560], [620, 560], [620, 120], [620, 200], [620, 300], [620, 420]];
+    for (name, key) in [("question", 'w'), ("settings panel", ',')] {
+        let mut wrong = Vec::new();
+        for [wide, high] in sizes {
+            let mut window = Window::new([wide, high], 0.85, 14.0);
+            window.table.type_text("x");
+            window.table.cmd(key);
+            window.table.settle();
+            let open = sheet(&window);
+            save(&alone(&window.picture(1.0)), &format!("{}_{wide}_{high}", name.replace(' ', "_")));
+            let [left, top, across, down] = open.place;
+            let inside = |[x, y, w, h]: [f32; 4]| x >= left && y >= top && x + w <= left + across + 1.0 && y + h <= top + down + 1.0;
+            let words: Vec<_> = open.pieces.iter().filter(|piece| matches!(piece.shows, Shows::Text(..))).collect();
+            let lies = |one: [f32; 4], other: [f32; 4]| {
+                let over = |at: usize, long: usize| one[at] < other[at] + other[long] && other[at] < one[at] + one[long];
+                // What a letter of a cell really fills is about three quarters of it.
+                over(0, 2) && (one[1] - other[1]).abs() < 0.75 * one[3]
+            };
+            let on_another = words.iter().enumerate().any(|(at, one)| words[..at].iter().any(|other| lies(one.place, other.place)));
+            if words.is_empty() || !words.iter().all(|piece| inside(piece.place)) || on_another {
+                wrong.push(format!("{wide} by {high}: {} words, one on another: {on_another}", words.len()));
+            }
+        }
+        check(&format!("in windows from 300 points wide and 120 high the words of the {name} are inside it and can be read"), wrong.is_empty(), &wrong.join("; "));
+    }
+}
+
 fn light([red, green, blue]: [u8; 3]) -> f64 {
     let part = |part: u8| {
         let part = f64::from(part) / 255.0;
@@ -260,7 +290,7 @@ fn drum() {
 
 fn main() {
     let only = env::args().nth(2).expect("the part");
-    let parts: [(&str, fn()); 6] = [("through", through), ("sides", sides), ("low", low), ("palettes", palettes), ("virtuals", virtuals), ("drum", drum)];
+    let parts: [(&str, fn()); 7] = [("through", through), ("sides", sides), ("low", low), ("small", small), ("palettes", palettes), ("virtuals", virtuals), ("drum", drum)];
     let (_, part) = parts.iter().find(|(name, _)| *name == only).expect("a part of this name");
     part();
 }

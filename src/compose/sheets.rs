@@ -8,7 +8,7 @@ use crate::frame::{Paint, Quad};
 use crate::layout::grown;
 use crate::monster::{Pose, Spot, draw};
 use crate::mood::Mood;
-use crate::sheet::{Piece, Plate, Shows};
+use crate::sheet::{CORNER, Piece, Plate, Shows};
 use crate::sprites::{HIGH, WIDE};
 use crate::store::Full;
 use crate::theme::Colour;
@@ -17,14 +17,12 @@ use crate::units::{measure, whole};
 /// The moment the monsters in a sheet stand still at: with open eyes.
 const STILL: Duration = Duration::from_secs(5); // constant: as for the monsters that may not move
 
-/// How round the corners of a sheet are, in points. constant: the look of the clickable sample 5, as all that follows.
-pub(super) const CORNER: f32 = 8.0;
-/// How far the shadow lies below its sheet, in points.
-const BELOW: f32 = 12.0; // constant: see `CORNER`
+/// How far the shadow lies below its sheet, in points. constant: the look of the clickable sample 5, as all that follows.
+const BELOW: f32 = 12.0;
 /// How far around that the shadow is gone, in points.
-const GONE: f32 = 34.0; // constant: see `CORNER`
+const GONE: f32 = 34.0; // constant: see `BELOW`
 /// How dark it is where it is darkest, of 1.
-const DARK: f32 = 0.69; // constant: see `CORNER`
+const DARK: f32 = 0.69; // constant: see `BELOW`
 /// How many layers the shadow has, each two points smaller than the one below it.
 const LAYERS: u8 = 23; // constant: the last one ends where the sheet covers it, `BELOW` its edge
 

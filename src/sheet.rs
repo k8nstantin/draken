@@ -68,6 +68,9 @@ pub enum Act {
     ClosePanel,
 }
 
+/// How round the corners of a sheet are, in points. constant: the look of the clickable sample 5.
+pub const CORNER: f32 = 8.0;
+
 /// What a piece shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shows {

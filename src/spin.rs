@@ -4,7 +4,7 @@
 //!
 //! An arrow turns the drum one picture. The words are a label: a click on them does nothing, and closes nothing.
 
-use crate::front::{broken, width};
+use crate::front::{BETWEEN, broken, width};
 use crate::units::{floor, measure};
 
 /// The words between the two arrows.
@@ -22,8 +22,6 @@ pub const HELP: &str = "Spin: wheel, ↑ ↓ or the arrows · Return or a click:
 pub const EMPTY: &str = "An empty place. Return or a click makes a new terminal here.";
 /// What it says while Cmd holds the drum.
 pub const HELD: &str = "Let go of ⌘ to take the middle one. Esc: change nothing.";
-/// What stands between the parts of a text of the bar.
-const BETWEEN: &str = " · ";
 /// How far the ground of the bar stays from the foot of the screen, in heights of a letter.
 const FOOT: f32 = 2.5; // constant: clear of the picture in the middle at every size of the drum
 

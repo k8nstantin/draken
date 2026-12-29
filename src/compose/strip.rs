@@ -83,7 +83,7 @@ impl Composer<'_> {
             let [left, top, wide, _] = self.words(view);
             let from = left - FACE * scale;
             let ground = [from, top, wide + FACE * scale, high];
-            // Darker than the letters: a bar as bright as they are would glow over its own words.
+            // Darker than the letters, so that the white words can be read on it.
             let ink = ink.toward(Colour::BLACK, 0.55);
             self.quads
                 .push(Quad::plain(ground, ink, 255, Paint::Always).dull());

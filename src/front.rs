@@ -12,7 +12,7 @@ pub const SAGE: &str = "孙子 Sun Tzu";
 /// What Draken says when the front is taken while there are terminals.
 pub const NOT_A_TERMINAL: &str = "This is Draken: roll to a terminal, or Cmd T makes a new one";
 /// What stands between the parts of the report.
-const BETWEEN: &str = " · ";
+pub const BETWEEN: &str = " · ";
 /// What the report says while the list has no terminal.
 const NONE_YET: &str = "No terminal yet · Return or a click makes one";
 /// The last line of the front: what the mouse and one key do on the drum.

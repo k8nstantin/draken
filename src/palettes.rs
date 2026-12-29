@@ -1,5 +1,7 @@
-//! The nine palettes: the table of each with where it is from, and which colour an ink stands for in it.
+//! The nine palettes: the table of each with where it is from, which colour an ink stands for in it, and by which name
+//! the operator reads a palette or a colour.
 
+use crate::shape::OneOf;
 use crate::theme::{Colour, Ink, Palette};
 
 /// One palette.
@@ -303,6 +305,40 @@ impl Palette {
             None => self.listed(number),
         }
     }
+}
+
+/// The colours of the fallback by their names. constant: the names of the clickable sample 5.
+const NAMED: [(u32, &str); 6] = [
+    (0x4f_d8_ff, "Cyan"),
+    (0x00_ff_41, "Green"),
+    (0xff_b0_00, "Amber"),
+    (0xff_4f_a3, "Pink"),
+    (0xb9_ff_00, "Lime"),
+    (0xff_ff_ff, "White"),
+];
+
+/// The name of a colour: one of the six of the fallback by its word, another one by its code.
+#[must_use]
+pub fn colour_name(colour: Colour) -> String {
+    let named = NAMED.iter().find(|(rgb, _)| Colour::hex(*rgb) == colour);
+    named.map_or_else(|| colour.code(), |(_, name)| (*name).to_owned())
+}
+
+/// The name of a palette as the menu shows it: that of the settings with a capital for each word.
+#[must_use]
+pub fn palette_name(palette: Palette) -> String {
+    for_the_eye(palette.name())
+}
+
+/// A name of the settings file as the operator reads it: with a capital for each word, and no line between them.
+#[must_use]
+pub fn for_the_eye(name: &str) -> String {
+    let words = name.split('_').map(|word| {
+        let mut letters = word.chars();
+        let first = letters.next().map(|first| first.to_ascii_uppercase());
+        first.into_iter().chain(letters).collect::<String>()
+    });
+    words.collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

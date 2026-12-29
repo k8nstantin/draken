@@ -14,6 +14,8 @@ const WIDTHS: [f64; 3] = [420.0, 640.0, 900.0];
 const NARROW: f64 = 576.0;
 /// The arrow to the left, as the Mac names it.
 const WAYS_LEFT: char = '\u{f702}';
+const WAYS_DOWN: (char, &str) = ('\u{f701}', "");
+const RETURN: (char, &str) = ('\r', "\r");
 const CLICKS: [f64; 3] = [0.1, 0.5, 0.9];
 /// Longer than a side list takes to open, in seconds.
 const OPENS: f64 = 1.0;
@@ -41,6 +43,8 @@ fn stands_at(app: &App, w: usize) -> &'static str {
 fn solid(app: &App, w: usize) -> Option<u8> {
     let sheets = app.windows.desk(w).unwrap().sheets();
     match sheets.last()?.pieces.first()?.shows {
+        // The ground of a sheet lets nothing through: it is always as solid as it can be.
+        Drawn::Plate(_) => Some(255),
         Drawn::Fill(_, solid) => Some(solid),
         _ => None,
     }
@@ -53,6 +57,13 @@ fn names(app: &App, w: usize, words: &str) -> bool {
     pieces.any(|piece| matches!(&piece.shows, Drawn::Text(text, _) if text.contains(words)))
 }
 
+/// Whether a line of the topmost sheet is the lit one.
+fn is_lit(app: &App, w: usize, wanted: &Act) -> bool {
+    let sheets = app.windows.desk(w).unwrap().sheets();
+    let mut pieces = sheets.iter().flat_map(|sheet| &sheet.pieces);
+    pieces.any(|piece| piece.act.as_ref() == Some(wanted) && matches!(piece.shows, Drawn::Fill(_, 255)))
+}
+
 impl Qa {
     /// A right click at a point of a window. Answers whether the menu is open.
     fn opens_menu_at(&mut self, w: usize, at: Point) -> bool {
@@ -60,6 +71,20 @@ impl Qa {
         self.button(w, Kind::RightMouseDown, NONE);
         self.button(w, Kind::RightMouseUp, NONE);
         self.until(COMES, move |app| sheets(app, w) == 1)
+    }
+
+    /// The arrow down, until this line is lit. Answers whether it is.
+    fn goes_to_line(&self, w: usize, wanted: Act) -> bool {
+        // constant: more lines than the menu has
+        for _ in 0..20 {
+            let asked = wanted.clone();
+            if self.ask(move |app, _| is_lit(app, w, &asked)) {
+                return true;
+            }
+            self.keys(&[WAYS_DOWN], NONE);
+            nap(WATCHED);
+        }
+        false
     }
 
     /// Esc, until no sheet is open.
@@ -208,11 +233,13 @@ fn gone_and_back(qa: &mut Qa, w: usize, main: u8) {
     let middle = qa.center(w, main);
     let opens = qa.opens_menu_at(w, middle);
     let own: &'static str = Box::leak(format!("split {split}").into_boxed_str());
-    let mut named = qa.ask(move |app, _| names(app, w, own));
-    for list in LISTS {
-        qa.list_stands(w, list);
-        named |= qa.ask(move |app, _| names(app, w, own));
+    // The list of Split stays open for this: in a narrow window it stands in the place of the menu.
+    let line = qa.ask(move |app, _| spot_of(app, w, &|act| *act == Act::Side(Side::Split)));
+    if let Some(line) = line {
+        qa.click(w, line, NONE);
+        nap(WATCHED);
     }
+    let named = qa.ask(move |app, _| names(app, w, own));
     qa.leaves_sheets(w);
     qa.check(
         format!("window {w}: the menu of {main} names its virtual split {split}, to bring it back"),
@@ -239,4 +266,74 @@ fn gone_and_back(qa: &mut Qa, w: usize, main: u8) {
         back && ran,
         (back, ran),
     );
+    back_in_other_ways(qa, w, (main, split));
+}
+
+/// Item 53 of issue 34: the split is made virtual again and again, and comes back with the keys alone, from the picture
+/// of its terminal on the drum, and from the drum of another window.
+fn back_in_other_ways(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
+    let gone = goes(qa, w, (main, split));
+    let middle = qa.center(w, main);
+    let opens = qa.opens_menu_at(w, middle);
+    // Down to Split, into its list, and down there to the virtual split, as one who looks at what is lit.
+    let finds = qa.goes_to_line(w, Act::Side(Side::Split));
+    qa.keys(&[(WAYS_RIGHT, "")], NONE);
+    nap(WATCHED);
+    let finds = finds && qa.goes_to_line(w, Act::Bring(split));
+    qa.keys(&[RETURN], NONE);
+    let came = comes_back(qa, w, (main, split));
+    qa.check(
+        format!("window {w}: with the keys alone the menu of {main} brings {split} back, seen and selected"),
+        gone && opens && finds && came,
+        (gone, opens, finds, came),
+    );
+    qa.leaves_sheets(w);
+    let other = qa.ask(move |app, _| app.windows.order().into_iter().find(|one| *one != w && app.shown.contains_key(one)));
+    let froms = [(Some(w), "of its own window"), (other, "of another window")];
+    for (from, whose) in froms {
+        let gone = goes(qa, w, (main, split));
+        let brought = from.is_some_and(|from| brings_on_drum(qa, from, (main, split)));
+        let came = comes_back(qa, w, (main, split));
+        qa.check(
+            format!("on the drum {whose} the menu on the picture of {main} brings {split} back in window {w}"),
+            gone && brought && came,
+            (from, gone, brought, came),
+        );
+        if let Some(from) = from {
+            qa.leaves_sheets(from);
+            qa.leaves(from);
+        }
+    }
+    qa.bring(w);
+}
+
+/// Makes a split virtual with the keys. Answers whether nothing of it is seen.
+fn goes(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> bool {
+    qa.bring(w);
+    qa.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(split));
+    qa.until(READ, move |app| app.windows.desk(w).unwrap().current() == Some(split));
+    qa.keys(&[('M', "M")], CMD);
+    qa.lets_go(w);
+    let gone = qa.until(COMES, move |app| row(app, w) == [main]);
+    nap(WATCHED);
+    gone
+}
+
+/// Whether a split is seen again and selected. Whatever Draken did, it is seen in the end, for what comes after this.
+fn comes_back(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> bool {
+    let came = qa.until(COMES, move |app| {
+        row(app, w) == [main, split] && app.windows.desk(w).unwrap().current() == Some(split)
+    });
+    qa.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(split));
+    qa.until(READ, move |app| row(app, w) == [main, split]);
+    came
+}
+
+/// Calls the drum of a window, turns it to a terminal, and brings a virtual split of it by the menu on its picture.
+fn brings_on_drum(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> bool {
+    qa.calls(w)
+        && qa.turns_to(w, crate::turn::Shows::Terminal(main))
+        && qa.opens_menu_on_drum(w)
+        && qa.clicks_line_on_drum(w, Act::Side(Side::Split))
+        && qa.clicks_line_on_drum(w, Act::Bring(split))
 }

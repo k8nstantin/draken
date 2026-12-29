@@ -43,7 +43,7 @@ SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs"
 # The pictures that are judged and looked at, the program that draws them, and its parts, which run side by side.
 LOOKS = PLACE / "looks"
 LOOKS_BUILD = ROOT / "target" / "qa_looks"
-LOOKS_PARTS = ("through", "sides", "low", "palettes", "virtuals", "drum")
+LOOKS_PARTS = ("through", "sides", "low", "small", "palettes", "virtuals", "drum")
 LOOKS_LONGEST_SECS = 300
 
 LONGEST_SECS = 2400
