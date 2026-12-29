@@ -26,8 +26,22 @@ struct Corner {
     @builtin(position) position: vec4f,
     @location(0) piece: vec2f,
     @location(1) @interpolate(flat) ink: vec4f,
+    // 1 for what shines, and 0 for a ground.
+    @location(2) @interpolate(flat) shines: f32,
 }
 
+// What is seen, and the light of it from which the glow is made. A ground covers the light of what lies below it, and
+// has none itself. Without a glow only the first one is painted.
+struct Two {
+    @location(0) seen: vec4f,
+    @location(1) light: vec4f,
+}
+
+fn both(seen: vec4f, shines: f32) -> Two {
+    return Two(seen, vec4f(seen.rgb * shines, seen.a));
+}
+
+const PAPER = 0u;
 const LETTER = 1u;
 const PICTURE = 2u;
 const SHADE = 3u;
@@ -36,6 +50,8 @@ const CURSOR = 5u;
 const RAIN = 8u;
 const BACKGROUND = 9u;
 const HALO = 10u;
+// The same as `DULL` in src/frame.rs.
+const DULL = 256u;
 
 fn scatter(first: u32, second: u32) -> f32 {
     var mixed = (first * 0x9e3779b1u) ^ (second * 0x85ebca77u);
@@ -62,8 +78,9 @@ fn corner(
     @location(0) place: vec4f,
     @location(1) piece: vec4<u32>,
     @location(2) ink: vec4f,
-    @location(3) paint: u32,
+    @location(3) number: u32,
 ) -> Corner {
+    let paint = number % DULL;
     let side = vec2f(f32(index & 1u), f32(index >> 1u));
     let bounds = vec4f(piece);
     // The picture of a halo is larger than its letter, by the same on every side.
@@ -103,23 +120,24 @@ fn corner(
     out.position = vec4f(seen.x / layer.window.x * 2.0 - 1.0, 1.0 - seen.y / layer.window.y * 2.0, 0.0, 1.0) * vec4f(far, far, 1.0, far);
     out.piece = (bounds.xy + inset + across * (bounds.zw - 2.0 * inset)) / vec2f(sheet);
     out.ink = vec4f(mix(ink.rgb, vec3f(1.0), light) * full, full);
+    out.shines = select(1.0, 0.0, number >= DULL || paint == PAPER || paint == BACKGROUND);
     return out;
 }
 
 @fragment
-fn plain_ink(in: Corner) -> @location(0) vec4f {
-    return in.ink;
+fn plain_ink(in: Corner) -> Two {
+    return both(in.ink, in.shines);
 }
 
 @fragment
-fn letter(in: Corner) -> @location(0) vec4f {
-    return in.ink * textureSampleLevel(plain, smooth_edges, in.piece, 0.0).r;
+fn letter(in: Corner) -> Two {
+    return both(in.ink * textureSampleLevel(plain, smooth_edges, in.piece, 0.0).r, in.shines);
 }
 
 @fragment
-fn picture(in: Corner) -> @location(0) vec4f {
+fn picture(in: Corner) -> Two {
     let seen = textureSampleLevel(coloured, smooth_edges, in.piece, 0.0);
-    return vec4f(seen.rgb * seen.a, seen.a) * in.ink.a;
+    return both(vec4f(seen.rgb * seen.a, seen.a) * in.ink.a, in.shines);
 }
 
 // One halo, into the picture of all of them, which holds nothing but how dark it is.
@@ -130,7 +148,7 @@ fn halo(in: Corner) -> @location(0) vec4f {
 
 // All halos at once.
 @fragment
-fn shade(in: Corner) -> @location(0) vec4f {
+fn shade(in: Corner) -> Two {
     let dark = textureSampleLevel(halos, smooth_edges, in.position.xy / layer.window, 0.0).r;
-    return vec4f(0.0, 0.0, 0.0, dark * in.ink.a);
+    return both(vec4f(0.0, 0.0, 0.0, dark * in.ink.a), 0.0);
 }

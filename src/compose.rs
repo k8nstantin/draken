@@ -288,6 +288,7 @@ impl Composer<'_> {
             };
             let from = (self.quads.len(), self.halos.len());
             self.terminal(view, *place)?;
+            self.dull_the_dark(from.0, view.background);
             layers.push(self.layer(from, view, *place));
         }
         let from = self.quads.len();
@@ -337,6 +338,23 @@ impl Composer<'_> {
             melt: place.melt,
             cell: view.room.grid.cell,
             tilt: None,
+        }
+    }
+
+    /// What was put on the ground of a terminal since then and is no brighter than that does not shine: dark letters on
+    /// a bright ground would only wash it out.
+    fn dull_the_dark(&mut self, from: usize, ground: Colour) {
+        // Nothing is darker than black, and black adds no light.
+        if ground == Colour::BLACK {
+            return;
+        }
+        let least = ground.bright();
+        for quad in self.quads.iter_mut().skip(from) {
+            let [red, green, blue, _] = quad.ink;
+            let ink = Colour { red, green, blue };
+            if quad.shines() && ink.bright() <= least {
+                *quad = quad.dull();
+            }
         }
     }
 

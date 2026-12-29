@@ -327,7 +327,7 @@ fn it_flies_in_from_a_corner_growing_while_the_screen_darkens_and_has_its_arrows
         .iter()
         .zip(&ready)
         .filter(|(one, other)| one != other);
-    assert_eq!((working.len(), ready.len(), others.count()), (199, 199, 6));
+    assert_eq!((working.len(), ready.len(), others.count()), (198, 198, 6));
 }
 
 #[test]

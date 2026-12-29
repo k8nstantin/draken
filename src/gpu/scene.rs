@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::{DeviceExt, StagingBelt};
 
 use super::picture::{canvas, painting, picture, view};
-use super::pipelines::{HALOS, Held, Tools, sampler, sheet, uniform};
+use super::pipelines::{HALOS, Held, Kit, sampler, sheet, uniform};
 use crate::frame::{Frame, Layer, Quad, Tool};
 use crate::store::{COLOURED_SIDE, PLAIN_SIDE, Upload};
 
@@ -53,7 +53,7 @@ struct Halos {
 /// Everything the scene is painted with.
 pub(super) struct Scene {
     size: [u32; 2],
-    tools: Tools,
+    kit: Kit,
     layer_layout: wgpu::BindGroupLayout,
     halos_layout: wgpu::BindGroupLayout,
     sheets: Sheets,
@@ -153,7 +153,7 @@ impl Scene {
         let few = 65_536; // constant: it grows with the first frame that needs more
         Self {
             size: [1, 1],
-            tools: Tools::new(device, &layer_layout, &sheets_layout, &halos_layout),
+            kit: Kit::new(device, &layer_layout, &sheets_layout, &halos_layout),
             sheets: Sheets::new(device, &sheets_layout, smooth),
             layer_layout,
             halos_layout,
@@ -201,16 +201,16 @@ impl Scene {
         }
     }
 
-    /// Paints the layers of a frame over each other.
+    /// Paints the layers of a frame over each other, and their light when a picture for it is given.
     pub(super) fn paint(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         frame: &Frame,
-        onto: &wgpu::TextureView,
+        (onto, light): (&wgpu::TextureView, Option<&wgpu::TextureView>),
     ) {
         if frame.layers.is_empty() {
-            drop(painting(encoder, onto));
+            drop(painting(encoder, onto, light));
             return;
         }
         let belt = &mut self.belt;
@@ -223,26 +223,30 @@ impl Scene {
         let layers = self.layers(device, &frame.layers);
         for ((index, layer), halos) in (0_u32..).zip(&frame.layers).zip(&self.halos) {
             if has_shade(layer) {
-                let mut pass = painting(encoder, &halos.onto);
+                let mut pass = painting(encoder, &halos.onto, None);
                 layers.use_for(&mut pass, index);
                 pass.set_bind_group(1, &self.sheets.group, &[]);
                 pass.set_vertex_buffer(0, self.halo_quads.0.slice(..));
-                pass.set_pipeline(&self.tools.halo);
+                pass.set_pipeline(&self.kit.halo);
                 pass.draw(0..4, layer.halos.clone());
             }
         }
-        let mut pass = painting(encoder, onto);
+        let tools = match light {
+            Some(_) => &self.kit.lit,
+            None => &self.kit.seen,
+        };
+        let mut pass = painting(encoder, onto, light);
         pass.set_bind_group(1, &self.sheets.group, &[]);
         pass.set_vertex_buffer(0, self.quads.0.slice(..));
         for ((index, layer), halos) in (0_u32..).zip(&frame.layers).zip(&self.halos) {
             layers.use_for(&mut pass, index);
             for (tool, quads) in frame.batches(layer) {
                 match tool {
-                    Tool::Plain => pass.set_pipeline(&self.tools.plain),
-                    Tool::Letter => pass.set_pipeline(&self.tools.letter),
-                    Tool::Picture => pass.set_pipeline(&self.tools.picture),
+                    Tool::Plain => pass.set_pipeline(&tools.plain),
+                    Tool::Letter => pass.set_pipeline(&tools.letter),
+                    Tool::Picture => pass.set_pipeline(&tools.picture),
                     Tool::Shade if has_shade(layer) => {
-                        pass.set_pipeline(&self.tools.shade);
+                        pass.set_pipeline(&tools.shade);
                         pass.set_bind_group(2, &halos.group, &[]);
                     }
                     Tool::Shade => continue,

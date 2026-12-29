@@ -120,7 +120,7 @@ impl Composer<'_> {
         let from = self.quads.len();
         let [wide, high] = self.scene.layout.window;
         let solid = part(u8::MAX, turned.solid.clamp(0.0, 1.0) * turned.come);
-        let veil = Quad::plain([0.0, 0.0, wide, high], VEIL, solid, Paint::Always);
+        let veil = Quad::plain([0.0, 0.0, wide, high], VEIL, solid, Paint::Always).dull();
         self.quads.push(veil);
         layers.push(self.flat(from));
         let grounds = (turned.solid / DRUM_OPACITY).clamp(0.0, 1.0);
@@ -188,7 +188,7 @@ impl Composer<'_> {
             Side::Empty => GROUND,
             Side::Front(_) | Side::Terminal(_) => (letters.hollow(), u8::MAX),
         };
-        let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always);
+        let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always).dull();
         self.quads.push(ground);
         let [thick, thin] = FRAME;
         match &shot.shows {
@@ -251,7 +251,7 @@ impl Composer<'_> {
         let cell = self.scene.own.cell;
         let ground = view.letters.toward(Colour::BLACK, 0.82);
         let solid = part(u8::MAX, grounds);
-        let ground = Quad::plain([left, top, wide, high], ground, solid, Paint::Always);
+        let ground = Quad::plain([left, top, wide, high], ground, solid, Paint::Always).dull();
         self.quads.push(ground);
         let pixel = high * 0.8 / measure(HIGH);
         let face = [
@@ -296,10 +296,12 @@ impl Composer<'_> {
         grounds: f32,
     ) -> Result<(), Full> {
         let solid = part(u8::MAX, grounds);
-        let ground = Quad::plain(view.room.place, view.background, solid, Paint::Always);
+        let ground = Quad::plain(view.room.place, view.background, solid, Paint::Always).dull();
         self.quads.push(ground);
         if let Some(rows) = rows {
+            let from = self.quads.len();
             self.small_cells(view, rows)?;
+            self.dull_the_dark(from, view.background);
         }
         let line = if view.calls {
             Colour::ALARM

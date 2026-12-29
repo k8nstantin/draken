@@ -90,7 +90,7 @@ impl Composer<'_> {
         let (scale, [wide, high]) = (layout.scale, layout.window);
         let whole = [0.0, 0.0, wide, high];
         let main = map.dots.first().map_or(Colour::WHITE, |dot| dot.ink);
-        let ground = Quad::plain(whole, main.hollow(), 235, Paint::Always);
+        let ground = Quad::plain(whole, main.hollow(), 235, Paint::Always).dull();
         self.quads.push(ground);
         outline(whole, scale, main, 140, &mut self.quads);
         for dot in &map.dots {

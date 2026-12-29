@@ -34,6 +34,9 @@ pub enum Paint {
     Halo = 10,
 }
 
+/// Added to the number of a paint: this quad does not shine. constant: the same as DULL in shaders/scene.wgsl.
+const DULL: u32 = 256;
+
 /// What the graphics chip needs for a quad. Changing it takes time, so neighbours of the same kind go together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -57,7 +60,7 @@ pub struct Quad {
     pub piece: [u16; 4],
     /// Red, green, blue and how solid.
     pub ink: [u8; 4],
-    /// A `Paint` as its number.
+    /// A `Paint` as its number, and more than that where the quad does not shine.
     pub paint: u32,
 }
 
@@ -70,12 +73,30 @@ impl Quad {
         const RAIN: u32 = Paint::Rain as u32;
         const PICTURE: u32 = Paint::Picture as u32;
         const SHADE: u32 = Paint::Shade as u32;
-        match self.paint {
+        match self.paint & !DULL {
             LETTER | NOTICE | RAIN => Tool::Letter,
             PICTURE => Tool::Picture,
             SHADE => Tool::Shade,
             _ => Tool::Plain,
         }
+    }
+
+    /// The same without light of its own: the glow is made of what shines, and a ground does not. The background of a
+    /// terminal, and one that a program asked for, never shine.
+    #[must_use]
+    pub const fn dull(self) -> Self {
+        Self {
+            paint: self.paint | DULL,
+            ..self
+        }
+    }
+
+    /// Whether it adds to the glow.
+    #[must_use]
+    pub const fn shines(&self) -> bool {
+        const PAPER: u32 = Paint::Paper as u32;
+        const BACKGROUND: u32 = Paint::Background as u32;
+        self.paint < DULL && self.paint != PAPER && self.paint != BACKGROUND
     }
 
     /// A rectangle of one colour.

@@ -7,12 +7,14 @@ use draken::config::{Config, Effects};
 use draken::decode::Decode;
 use draken::frame::{Canvas, Frame};
 use draken::mood::Mood;
+use draken::palettes::table;
 use draken::rain::Clock;
 use draken::screen::{Cell, Cursor, CursorForm, Screen};
+use draken::shape::OneOf;
 use draken::stack::Place;
 use draken::stock::Stock;
 use draken::store::Fonts;
-use draken::theme::{Colour, Ink};
+use draken::theme::{Colour, Ink, Palette};
 
 use super::support::chip::{Chip, Picture};
 use super::support::page::{LAYOUT, PRINT, room, site};
@@ -320,5 +322,96 @@ fn a_glow_is_light_around_the_letters_and_clean_is_none() {
         painting.one(&shown, 1.0, 0.0).at(0, 0),
         [0, 0, 0, 255],
         "outside the glass it is black"
+    );
+}
+
+/// How far two colours are from each other, in the part that differs most.
+fn apart(one: [u8; 4], other: Colour) -> u8 {
+    let [red, green, blue, _] = one;
+    let parts = [(red, other.red), (green, other.green), (blue, other.blue)];
+    let by = parts.map(|(one, other)| one.abs_diff(other));
+    by.into_iter().max().unwrap()
+}
+
+/// A terminal in a palette, with a row of letters; each letter of this test fills its cell.
+fn in_palette(painting: &mut Painting, palette: Palette, glow: f32) -> Picture {
+    let shown = screen(40, 12, &["", "", "", "    a a a a a a a a"]);
+    let of = table(palette);
+    let one = One {
+        letters: (of.letters, 1.0),
+        background: (of.background, 1.0),
+        ..One::new(&shown, 1.0, 1.0)
+    };
+    painting.config.effects = Effects::Glow;
+    painting.config.glow = glow;
+    painting.paint(&[one], vec![front(1)])
+}
+
+#[test]
+fn each_palette_has_the_ground_of_its_table_and_letters_in_their_colour_whatever_the_glow_is() {
+    let mut painting = Painting::new();
+    for (name, palette) in Palette::ALL {
+        let of = table(*palette);
+        for glow in [0.0, 1.0, 3.0] {
+            let picture = in_palette(&mut painting, *palette, glow);
+            let ground = at(&picture, 30, 10);
+            assert!(
+                apart(ground, of.background) <= 2,
+                "{name} {glow}: {ground:?}"
+            );
+            // A letter is at least as far from its ground as without a glow, less a tenth.
+            let letter = at(&picture, 4, 3);
+            let [red, green, blue, _] = letter;
+            let seen = Colour { red, green, blue };
+            let far = |one: Colour| one.bright().abs_diff(of.background.bright());
+            assert!(
+                far(seen) * 10 >= far(of.letters) * 9,
+                "{name} {glow}: {letter:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn dark_letters_on_a_bright_ground_do_not_shine_and_bright_ones_do() {
+    let mut painting = Painting::new();
+    // Between two letters of the row, where the glow is strongest.
+    let between = |painting: &mut Painting, palette, glow| {
+        let picture = in_palette(painting, palette, glow);
+        at(&picture, 9, 3)
+    };
+    let light = Palette::SolarizedLight;
+    let paper = table(light).background;
+    for glow in [1.0, 3.0] {
+        let seen = between(&mut painting, light, glow);
+        assert!(apart(seen, paper) <= 2, "{glow}: {seen:?}");
+    }
+    let dark = between(&mut painting, Palette::SolarizedDark, 1.0);
+    assert!(
+        apart(dark, table(Palette::SolarizedDark).background) > 20,
+        "{dark:?}"
+    );
+}
+
+#[test]
+fn a_ground_that_a_program_asked_for_keeps_its_colour_in_the_glow_and_throws_no_light() {
+    let mut shown = screen(40, 12, &[]);
+    let amber = Colour::hex(0xff_b0_00);
+    for column in 10..20 {
+        shown.cells[40 * 3 + column] = Cell {
+            paper: Ink::Exact(amber),
+            ..Cell::EMPTY
+        };
+    }
+    let mut painting = Painting::new();
+    painting.config.effects = Effects::Glow;
+    painting.config.glow = 3.0;
+    let picture = painting.one(&shown, 1.0, 1.0);
+    assert_eq!(at(&picture, 15, 3), [0xff, 0xb0, 0x00, 255]);
+    let (x, y) = middle(15, 3);
+    assert_eq!(
+        picture.at(x, y + 14),
+        [0, 0, 0, 255],
+        "and beside it is black"
     );
 }

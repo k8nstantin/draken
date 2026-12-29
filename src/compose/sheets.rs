@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
+use super::Composer;
 use super::signs::{dot, head, mark};
-use super::{Composer, finish};
 use crate::frame::{Paint, Quad};
 use crate::monster::{Pose, Spot, draw};
 use crate::mood::Mood;
@@ -27,12 +27,6 @@ impl Composer<'_> {
         Ok(())
     }
 
-    /// A colour that shows as it is: in the middle of a large patch the glow adds its share of the patch itself.
-    fn to_look_at(&self, colour: Colour) -> Colour {
-        let glow = finish(self.scene).glow;
-        colour.toward(Colour::BLACK, glow / (1.0 + glow))
-    }
-
     /// A sign out of its strips.
     fn strips(&mut self, all: Vec<[f32; 4]>, colour: Colour) {
         let quads = all.into_iter();
@@ -40,24 +34,24 @@ impl Composer<'_> {
             .extend(quads.map(|place| Quad::plain(place, colour, 255, Paint::Always)));
     }
 
+    /// A ground, or a colour to look at: neither shines.
+    fn ground(&mut self, place: [f32; 4], colour: Colour, solid: u8) {
+        self.quads
+            .push(Quad::plain(place, colour, solid, Paint::Always).dull());
+    }
+
     fn piece(&mut self, piece: &Piece) -> Result<(), Full> {
         let [left, top, wide, high] = piece.place;
         match &piece.shows {
             Shows::Fill(_, 0) => {}
-            Shows::Fill(colour, solid) => {
-                self.quads
-                    .push(Quad::plain(piece.place, *colour, *solid, Paint::Always));
-            }
-            Shows::Patch(colour) => {
-                let own = self.to_look_at(*colour);
-                self.quads
-                    .push(Quad::plain(piece.place, own, 255, Paint::Always));
-            }
+            Shows::Fill(colour, solid) => self.ground(piece.place, *colour, *solid),
+            Shows::Patch(colour) => self.ground(piece.place, *colour, 255),
             Shows::Head(toward, colour) => self.strips(head(piece.place, *toward), *colour),
             Shows::Mark(colour) => self.strips(mark(piece.place), *colour),
             Shows::Dot(colour) => {
-                let own = self.to_look_at(*colour);
-                self.strips(dot(piece.place), own);
+                for strip in dot(piece.place) {
+                    self.ground(strip, *colour, 255);
+                }
             }
             Shows::Frame(colour) => {
                 let thin = self.scene.layout.scale;

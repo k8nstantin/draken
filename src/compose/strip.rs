@@ -86,7 +86,7 @@ impl Composer<'_> {
             // Darker than the letters: a bar as bright as they are would glow over its own words.
             let ink = ink.toward(Colour::BLACK, 0.55);
             self.quads
-                .push(Quad::plain(ground, ink, 255, Paint::Always));
+                .push(Quad::plain(ground, ink, 255, Paint::Always).dull());
             let cell = scene.own.cell;
             let says = shortened(says, floor(wide / cell[0]));
             let at = [left, top + (high - cell[1]) / 2.0];

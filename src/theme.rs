@@ -48,6 +48,19 @@ impl Colour {
         [self.red, self.green, self.blue].map(|part| f32::from(part) / 255.0)
     }
 
+    /// How bright it is to the eye, from 0 to 255,000.
+    #[must_use]
+    pub fn bright(self) -> u32 {
+        // constant: the shares of red, green and blue in the light that the eye sees, in thousandths.
+        let shares = [299, 587, 114];
+        let parts = [self.red, self.green, self.blue].map(u32::from);
+        parts
+            .iter()
+            .zip(shares)
+            .map(|(part, share)| part * share)
+            .sum()
+    }
+
     /// Next to black, with a touch of this colour: what is hollow in a monster, and the plate under Draken's own lines.
     #[must_use]
     pub fn hollow(self) -> Self {

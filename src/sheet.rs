@@ -73,7 +73,7 @@ pub enum Act {
 pub enum Shows {
     /// A filled rectangle, and how solid it is, of 255.
     Fill(Colour, u8),
-    /// A colour to look at: it shows as it is, whatever the glow adds.
+    /// A colour to look at: it has no light of its own.
     Patch(Colour),
     /// The outline of a rectangle.
     Frame(Colour),
