@@ -97,6 +97,7 @@ impl Desk {
             any_displayed: self.any_displayed(),
             virtuals,
             history: &self.sheets.history,
+            phone: self.phone.paired,
             lists: Lists::Beside,
         }
     }
@@ -169,7 +170,7 @@ impl Desk {
     pub(super) fn open_menu_on_drum(&mut self, shows: Shows, at: [f32; 2]) {
         let of = match shows {
             Shows::Terminal(number) => Aim::Picture(number),
-            Shows::Front => Aim::Front,
+            Shows::Front | Shows::Phone => Aim::Front,
             Shows::Empty(_) => Aim::Outline,
         };
         self.open_at(of, at);

@@ -73,3 +73,5 @@ mod trouble;
 mod typing;
 #[cfg(test)]
 mod windows;
+#[cfg(test)]
+mod wireless;

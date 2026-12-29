@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use draken::desk::{Desk, Order, Ways};
+use draken::frame::Frame;
 use draken::keys::{Key, Mods, Press};
 use draken::mouse::Button;
 use draken::outside::Outside;
@@ -173,6 +174,11 @@ impl Several {
         }
         self.now = end;
         self.settle();
+    }
+
+    /// What the last frame of the window over the screen of a window shows.
+    pub fn over_frame(&self, number: WindowNumber) -> Frame {
+        self.over[&number].lock().unwrap().last.clone()
     }
 
     /// The window in front.

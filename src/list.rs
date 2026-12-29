@@ -93,6 +93,6 @@ mod tests {
             [4, 3, 1, 2, 5],
             "one has closed"
         );
-        assert_eq!(order(None, &[], &[]), []);
+        assert_eq!(order(None, &[], &[]), Vec::<Number>::new());
     }
 }

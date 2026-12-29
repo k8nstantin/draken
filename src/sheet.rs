@@ -29,6 +29,8 @@ pub enum Side {
     Palette,
     /// The colours of the letters.
     Colour,
+    /// The phone that is paired.
+    Phone,
     /// The saved text, day by day.
     History,
 }

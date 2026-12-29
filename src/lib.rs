@@ -3,6 +3,7 @@
 //! The core decides and touches nothing outside; the edge talks to the Mac, the shell, the fonts and the graphics
 //! chip. The edge uses the core, never the other way round.
 
+pub mod air;
 pub mod app;
 pub mod arrows;
 pub mod at;
@@ -61,6 +62,7 @@ pub mod palettes;
 pub mod panel;
 pub mod past;
 pub mod paste;
+pub mod phone;
 pub mod pointer;
 pub mod prompt;
 pub mod question;
@@ -92,3 +94,4 @@ pub mod turn;
 pub mod units;
 pub mod view;
 pub mod windows;
+mod wireless;

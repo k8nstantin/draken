@@ -13,14 +13,17 @@ use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
 /// How many lines the menu has. constant: the list of the clickable sample 5.
-pub const COUNT: usize = 15;
+pub const COUNT: usize = 16;
 /// After so many lines of the menu a thin line ends a group. constant: the six groups of the clickable sample 5.
-pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
+pub const SEAMS: [usize; 5] = [4, 7, 9, 11, 15];
 
 /// The room between what a line says and what stands at its right end, in letters. constant: the look of the menu.
 pub const BETWEEN: usize = 3;
 /// So many letters of the path of the folder stay before its key goes. constant: the last two names of most paths.
 const PATH: usize = 12;
+
+/// The line of the phone.
+const GO_WIRELESS: &str = "Go wireless";
 
 /// Where the menu was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,6 +186,8 @@ pub struct Known<'a> {
     pub virtuals: Vec<(Number, String)>,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
+    /// Whether wireless is on, when a phone is paired.
+    pub phone: Option<bool>,
     /// Where the side lists of the menu stand.
     pub lists: Lists,
 }
@@ -196,7 +201,7 @@ const fn closes(whose: Whose) -> &'static str {
     }
 }
 
-/// The fifteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
+/// The sixteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
 /// grey.
 #[must_use]
 pub fn lines(known: &Known<'_>) -> Vec<Line> {
@@ -234,6 +239,10 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
         Line::with_side("Palette", Side::Palette).only_where(on_one),
         Line::with_side("Color", Side::Colour).only_where(on_one),
         command("New tab", Command::NewTerminal).keyed("⌘T"),
+        match known.phone {
+            Some(_) => Line::with_side(GO_WIRELESS, Side::Phone),
+            None => command(GO_WIRELESS, Command::GoWireless),
+        },
         command("Settings", Command::Settings).keyed("⌘,"),
         command(closes(known.whose), close)
             .keyed("⌘W")
@@ -301,6 +310,19 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
             };
             known.colours.iter().map(line).collect()
         }
+        Side::Phone => {
+            let line = |says: &str, command: Command| Line::does(says, Act::Command(command));
+            let turns = if known.phone == Some(true) {
+                line("Turn off", Command::WirelessOff)
+            } else {
+                line("Turn on", Command::WirelessOn)
+            };
+            vec![
+                line("Show the phone", Command::GoWireless),
+                turns,
+                line("Remove this phone", Command::RemovePhone),
+            ]
+        }
         Side::History => known.history.to_vec(),
     }
 }
@@ -311,6 +333,7 @@ const fn name_of(side: Side) -> &'static str {
         Side::Split => "Split",
         Side::Palette => "Palette",
         Side::Colour => "Color",
+        Side::Phone => GO_WIRELESS,
         Side::History => "See history",
     }
 }
@@ -330,7 +353,7 @@ pub fn rows(of: Side, known: &Known<'_>, count: usize) -> Rows {
     let (fixed, seams): (usize, &[usize]) = match of {
         Side::History => (1, &[1]),
         Side::Split => (4, &[4, 5]),
-        Side::Palette | Side::Colour => (0, &[]),
+        Side::Palette | Side::Colour | Side::Phone => (0, &[]),
     };
     let leads_back = (back > 0).then_some(back);
     let seams = seams.iter().map(|seam| seam + back);
@@ -516,6 +539,7 @@ mod tests {
             any_displayed: true,
             virtuals: Vec::new(),
             history: &[],
+            phone: None,
             lists: Lists::Beside,
         }
     }
@@ -551,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_has_fifteen_lines_in_six_groups_with_their_keys() {
+    fn the_menu_has_sixteen_lines_in_six_groups_with_their_keys() {
         let list = lines(&known());
         let wanted = [
             ("New window", "⌘N"),
@@ -564,6 +588,7 @@ mod tests {
             ("Palette", ""),
             ("Color", ""),
             ("New tab", "⌘T"),
+            ("Go wireless", ""),
             ("Settings", "⌘,"),
             ("Close this split", "⌘W"),
             ("Make virtual all", ""),
@@ -576,7 +601,7 @@ mod tests {
             .collect();
         assert_eq!(found, wanted);
         assert_eq!(list.len(), COUNT);
-        assert_eq!(SEAMS, [4, 7, 9, 10, 14], "a thin line after these");
+        assert_eq!(SEAMS, [4, 7, 9, 11, 15], "a thin line after these");
         let sides: Vec<Option<Side>> = list.iter().map(|line| line.side).collect();
         let with: Vec<(usize, Side)> = sides
             .iter()
@@ -587,7 +612,7 @@ mod tests {
             (1, Side::Split),
             (7, Side::Palette),
             (8, Side::Colour),
-            (14, Side::History),
+            (15, Side::History),
         ];
         assert_eq!(with, four);
         assert!(grey(&list).is_empty(), "all of them work here");
@@ -605,8 +630,8 @@ mod tests {
             (Whose::Alone, "Close this terminal"),
         ] {
             let list = lines(&Known { whose, ..known() });
-            assert_eq!(list[11].says, says);
-            assert_eq!(list[11].act, Some(Act::Command(Command::Close)));
+            assert_eq!(list[12].says, says);
+            assert_eq!(list[12].act, Some(Act::Command(Command::Close)));
         }
         let off = Known {
             click_through: false,
@@ -862,7 +887,7 @@ mod tests {
         };
         let mut cursor = Cursor::default();
         let mut lit = Vec::new();
-        for _ in 0..15 {
+        for _ in 0..16 {
             let Outcome::Stays(next) = step(&cursor, Nav::Down, &without, &low()) else {
                 panic!("the menu stays open");
             };
@@ -879,6 +904,7 @@ mod tests {
             Act::Side(Side::Palette),
             Act::Side(Side::Colour),
             Act::Command(Command::NewTerminal),
+            Act::Command(Command::GoWireless),
             Act::Command(Command::Settings),
             Act::Command(Command::Close),
             Act::Command(Command::MakeVirtualAll),
@@ -895,6 +921,28 @@ mod tests {
             Some(Act::Side(Side::History)),
             "from nothing, the last"
         );
+    }
+
+    #[test]
+    fn go_wireless_has_a_side_list_once_a_phone_is_paired() {
+        let says = |list: &[Line]| list.iter().map(|one| one.says.clone()).collect::<Vec<_>>();
+        for (phone, turns) in [(true, "Turn off"), (false, "Turn on")] {
+            let with = Known {
+                phone: Some(phone),
+                ..known()
+            };
+            let line = &lines(&with)[10];
+            assert_eq!(
+                (line.says.as_str(), line.side),
+                ("Go wireless", Some(Side::Phone))
+            );
+            let list = side(Side::Phone, &with);
+            assert_eq!(says(&list), ["Show the phone", turns, "Remove this phone"]);
+            assert_eq!(list[0].act, Some(Act::Command(Command::GoWireless)));
+        }
+        let line = &lines(&known())[10];
+        assert_eq!(line.act, Some(Act::Command(Command::GoWireless)));
+        assert_eq!(line.side, None);
     }
 
     #[test]

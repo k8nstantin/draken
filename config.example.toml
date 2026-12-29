@@ -152,6 +152,36 @@ fps_max = 60
 effects_fps = 30
 # The most frames in a second while another app is in front.
 unfocused_fps = 10
+# The port at which Draken listens for the phone; Turn off and Turn on in the menu take a new one.
+phone_port = 47365
+# The interface of this Mac whose address that is.
+phone_interface = "en0"
+# An address in place of that one; empty is none.
+phone_address = ""
+# How long a QR code is good.
+phone_code_secs = 120
+# How long somebody who is not known may take for the finger.
+phone_finger_secs = 60
+# How long the phone may be away and come back without the finger.
+phone_away_secs = 300
+# How soon the cards of the phone may change again.
+phone_drum_ms = 500
+# How often the phone says that it is there.
+phone_alive_secs = 15
+# After what silence the phone is gone.
+phone_quiet_secs = 45
+# How long a handshake, a write to the phone or a question to the Mac may take.
+phone_send_secs = 10
+# How many that are not known are heard at once.
+phone_doors = 4
+# The largest message from the phone.
+phone_message_max_bytes = 65536
+# How often the address of this Mac is looked at.
+phone_look_secs = 30
+# The longest wait after it could not listen.
+phone_look_max_secs = 300
+# The longest wait of an address that was refused.
+phone_refuse_max_secs = 60
 # The wait after the first frame that failed.
 frame_retry_secs = 1
 # The longest wait after frames that failed.

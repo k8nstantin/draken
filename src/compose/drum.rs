@@ -13,6 +13,7 @@ use crate::layout::{Room, grown, places};
 use crate::look::Print;
 use crate::monster::{Spot, draw};
 use crate::mood::ASKS;
+use crate::phone::face::Face;
 use crate::prompt::live_mark;
 use crate::screen::{Cell, Cursor, Screen};
 use crate::sheet::shortened;
@@ -65,6 +66,8 @@ pub struct Pictured<'a> {
 pub enum Side<'a> {
     /// Draken itself: the front of the called drum.
     Front(Says),
+    /// The card of the phone.
+    Phone(&'a Face),
     /// A terminal with its splits, or one alone.
     Terminal(Pictured<'a>),
     /// An outline: an empty place of the called drum.
@@ -76,7 +79,7 @@ impl<'a> Side<'a> {
     #[must_use]
     pub fn views(&self) -> &[View<'a>] {
         match self {
-            Self::Front(_) | Self::Empty => &[],
+            Self::Front(_) | Self::Phone(_) | Self::Empty => &[],
             Self::Terminal(pictured) => &pictured.views,
         }
     }
@@ -154,7 +157,9 @@ impl Composer<'_> {
     /// its grey.
     fn inks(&self, shows: &Side<'_>) -> Option<(Colour, Colour)> {
         match shows {
-            Side::Front(_) => Some((self.scene.config.letters, self.scene.config.letters)),
+            Side::Front(_) | Side::Phone(_) => {
+                Some((self.scene.config.letters, self.scene.config.letters))
+            }
             Side::Empty => Some((GREY, GREY)),
             Side::Terminal(shows) => {
                 let letters = shows.views.first()?.letters;
@@ -185,13 +190,14 @@ impl Composer<'_> {
         }
         let (ground, solid) = match &shot.shows {
             Side::Empty => GROUND,
-            Side::Front(_) | Side::Terminal(_) => (letters.hollow(), u8::MAX),
+            Side::Front(_) | Side::Phone(_) | Side::Terminal(_) => (letters.hollow(), u8::MAX),
         };
         let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always).dull();
         self.quads.push(ground);
         let [thick, thin] = FRAME;
         match &shot.shows {
             Side::Front(says) => self.front(says, place)?,
+            Side::Phone(face) => self.phone(face, place)?,
             Side::Terminal(shows) => self.screens(shows, place, (shot.texts, grounds))?,
             Side::Empty => {}
         }

@@ -20,6 +20,9 @@ const FROM_WORDS: f32 = 0.6; // constant: see `ARROW`
 pub const HELP: &str = "Spin: wheel, ↑ ↓ or the arrows · Return or a click: take · Right click: the menu · ⌘ + ⌘ −: size · ⌘ [ ⌘ ] ⌘ G: see-through · Esc: leave";
 /// What it says with an outline in the middle.
 pub const EMPTY: &str = "An empty place. Return or a click makes a new terminal here.";
+/// What it says with the card of the phone in the middle.
+pub const PHONE: &str =
+    "The phone. Spin: wheel, ↑ ↓ or the arrows · Right click: the menu · Esc: leave";
 /// What it says while Cmd holds the drum.
 pub const HELD: &str = "Let go of ⌘ to take the middle one. Esc: change nothing.";
 /// How far the ground of the bar stays from the foot of the screen, in heights of a letter.

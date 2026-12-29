@@ -46,6 +46,34 @@ pub enum Error {
         /// Why it could not be started.
         cause: io::Error,
     },
+    /// A program that ended without what was asked of it.
+    Said {
+        /// Which program.
+        program: &'static str,
+        /// What is wrong with its answer.
+        wrong: &'static str,
+    },
+    /// The interface of the Wi-Fi has no address.
+    NoWifi,
+    /// A port that nobody can be listened to at.
+    Listening {
+        /// The port.
+        port: u16,
+        /// Why it failed.
+        cause: io::Error,
+    },
+    /// The certificate, its key, or random numbers.
+    Encryption {
+        /// What was being done.
+        doing: &'static str,
+        /// Why it failed.
+        cause: Cause,
+    },
+    /// A file that is not as Draken wrote it.
+    Damaged {
+        /// Which file.
+        path: PathBuf,
+    },
     /// The graphics chip or the window.
     Picture {
         /// What was being done.
@@ -80,7 +108,13 @@ impl fmt::Display for Error {
             Self::Clipboard { doing, cause } => write!(f, "{doing} the clipboard: {cause}"),
             Self::Notice { cause } => write!(f, "showing a notification: {cause}"),
             Self::Program { program, cause } => write!(f, "starting {program}: {cause}"),
-            Self::Picture { doing, cause } => write!(f, "{doing}: {cause}"),
+            Self::NoWifi => f.write_str("No Wi-Fi"),
+            Self::Listening { port, cause } => write!(f, "listening at port {port}: {cause}"),
+            Self::Said { program, wrong } => write!(f, "{program}: {wrong}"),
+            Self::Damaged { path } => write!(f, "{} is damaged", path.display()),
+            Self::Encryption { doing, cause } | Self::Picture { doing, cause } => {
+                write!(f, "{doing}: {cause}")
+            }
             Self::PictureNotReady { said } => {
                 write!(f, "the window has no picture to draw on: {said}")
             }
@@ -93,11 +127,17 @@ impl fmt::Display for Error {
 impl StdError for Error {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
-            Self::File { cause, .. } | Self::Program { cause, .. } => Some(cause),
+            Self::File { cause, .. }
+            | Self::Program { cause, .. }
+            | Self::Listening { cause, .. } => Some(cause),
             Self::Clipboard { cause, .. }
             | Self::Notice { cause }
+            | Self::Encryption { cause, .. }
             | Self::Picture { cause, .. } => Some(cause.as_ref()),
             Self::TooLarge { .. }
+            | Self::NoWifi
+            | Self::Said { .. }
+            | Self::Damaged { .. }
             | Self::PictureNotReady { .. }
             | Self::Late { .. }
             | Self::Busy { .. } => None,

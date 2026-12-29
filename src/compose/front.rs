@@ -62,7 +62,12 @@ impl Composer<'_> {
     }
 
     /// A line in letters of its own size, counted from the left top of its picture. A Chinese letter takes two cells.
-    fn sized(&mut self, line: &Line, [left, top]: [f32; 2], own: Colour) -> Result<(), Full> {
+    pub(super) fn sized(
+        &mut self,
+        line: &Line,
+        [left, top]: [f32; 2],
+        own: Colour,
+    ) -> Result<(), Full> {
         let print = self.scene.own;
         let scale = line.high / print.cell[1].max(1.0);
         let cut = Cut::of(print.cut.pixels() * scale);

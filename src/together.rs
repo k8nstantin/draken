@@ -6,6 +6,8 @@ use std::time::Instant;
 use tracing::info;
 
 use crate::desk::{Cargo, Comes, FILLING, ForOne, SaveFirst};
+use crate::phone::card::Card;
+use crate::phone::words::Drum;
 use crate::stack::Number;
 use crate::windows::{BUSY, WindowNumber, Windows};
 
@@ -157,6 +159,41 @@ impl Windows {
         let words: Vec<String> = words.filter_map(|one| one.desk.take_word()).collect();
         for word in words {
             self.say(to, &word, now);
+        }
+    }
+
+    /// Hears the phone, tells every window how it stands, and shows it what is new on its drum.
+    pub(crate) fn mind_phone(&mut self, now: Instant) {
+        let first = self.order.iter().find(|one| one.desk.has_settings());
+        let Some(config) = first.map(|one| one.desk.config()) else {
+            return;
+        };
+        let least = config.phone_drum_ms;
+        self.wireless.begin(config);
+        self.wireless.hear(config);
+        let stands = self.wireless.stands();
+        for one in &mut self.order {
+            one.desk.phone_stands(&stands);
+        }
+        if self.wireless.wants_drum(least, now) {
+            let drum = self.phone_drum(now);
+            self.wireless.show(drum, now);
+        }
+    }
+
+    /// What the drum of the phone shows: every terminal of every window, and the phrase of the front.
+    fn phone_drum(&mut self, now: Instant) -> Drum {
+        let began = self.began;
+        let all = self.order.iter_mut();
+        let mut cards: Vec<Card> = all
+            .flat_map(|one| one.desk.phone_cards(began, now))
+            .collect();
+        cards.sort_by_key(|card| card.id);
+        let since = now.saturating_duration_since(began);
+        Drum {
+            now_ms: u64::try_from(since.as_millis()).unwrap_or(u64::MAX),
+            phrase: self.order.first().map_or("", |one| one.desk.phrase()),
+            cards,
         }
     }
 

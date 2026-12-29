@@ -21,6 +21,7 @@ mod orders;
 mod over;
 mod painting;
 mod panel;
+mod phone;
 mod pictures;
 mod pointer;
 mod remembering;
@@ -49,6 +50,7 @@ use crate::look::{LETTERS, Print, Theme};
 use crate::mood::Mood;
 use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
+use crate::phone::face::Stands;
 use crate::rain::Clock;
 use crate::settings::Settings;
 use crate::stack::{Number, Stack};
@@ -181,6 +183,8 @@ pub struct Desk {
     over: Over,
     /// Where the cursor was when the window last asked.
     cursor: Option<[f32; 4]>,
+    /// How the phone stands, as the windows told it last.
+    phone: Stands,
 }
 
 impl Desk {
@@ -262,6 +266,7 @@ impl Desk {
             pointer: Pointer::default(),
             over: Over::new(config.letter_store_max, config.drum_opacity),
             cursor: None,
+            phone: Stands::default(),
             config,
         }
     }
@@ -276,6 +281,12 @@ impl Desk {
     #[must_use]
     pub const fn is_seen(&self) -> Seen {
         self.seen
+    }
+
+    /// Whether its window was ordered, so that the settings are known.
+    #[must_use]
+    pub const fn has_settings(&self) -> bool {
+        self.opened
     }
 
     /// The parameters in force.

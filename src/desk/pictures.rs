@@ -26,7 +26,7 @@ impl Desk {
         let through = drum.through();
         let cards = drum.cards(&self.stage(), now).into_iter();
         let shown = cards.flat_map(|card| match (through, card.shows) {
-            (Through::Terminals | Through::Place(_), Shows::Front | Shows::Empty(_)) => Vec::new(),
+            (_, Shows::Front | Shows::Phone | Shows::Empty(_)) => Vec::new(),
             (Through::Terminals, Shows::Terminal(root)) => self
                 .owner_of(root, others)
                 .map_or_else(Vec::new, |desk| desk.seen_of(root)),
@@ -77,6 +77,9 @@ impl Desk {
             let shows = match (drum.through(), card.shows) {
                 (Through::Terminals | Through::Place(_), Shows::Front) => {
                     Side::Front(self.says(others, drum.flies(now)))
+                }
+                (Through::Terminals | Through::Place(_), Shows::Phone) => {
+                    Side::Phone(&self.phone.face)
                 }
                 (Through::Terminals | Through::Place(_), Shows::Empty(_)) => Side::Empty,
                 (Through::Terminals, Shows::Terminal(root)) => Side::Terminal(

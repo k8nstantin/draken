@@ -142,6 +142,8 @@ pub enum Tab {
     Saving,
     /// The programs, the keys and the mouse.
     Shell,
+    /// The phone.
+    Phone,
     /// How much of everything there may be.
     Limits,
 }
@@ -155,6 +157,7 @@ impl OneOf for Tab {
         ("Motion", Self::Motion),
         ("Saving", Self::Saving),
         ("Shell", Self::Shell),
+        ("Phone", Self::Phone),
         ("Limits", Self::Limits),
     ];
 }

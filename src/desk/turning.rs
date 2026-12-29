@@ -26,6 +26,8 @@ pub(super) struct Open {
     pub(super) empty: usize,
     /// The mouse, while its button is down on a picture of the called drum.
     pub(super) pressed: Option<Pressed>,
+    /// Whether it turns to the card of the phone once it has flown in.
+    pub(super) to_phone: bool,
 }
 
 impl Open {
@@ -37,6 +39,7 @@ impl Open {
             let_go: false,
             empty: 0,
             pressed: None,
+            to_phone: false,
         }
     }
 }
@@ -63,7 +66,7 @@ impl Desk {
     /// All that the called drum goes through, as it is now: the front, every terminal of the list after it, and
     /// outlines for the places that are left.
     pub(super) fn ring_with_front(&self) -> Vec<Shows> {
-        called_ring(&self.all_in_order())
+        called_ring(&self.all_in_order(), self.phone.has_card())
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
@@ -230,7 +233,7 @@ impl Desk {
             self.open_after_away(now);
         } else if command == Command::Settings {
             self.flip_panel();
-        } else if matches!(command, Command::CloseAll | Command::MakeVirtualAll) {
+        } else if is_for_all(command) {
             self.command(command, now);
         } else if command == Command::MakeVirtual {
             self.virtual_in_middle(now);
@@ -245,7 +248,7 @@ impl Desk {
     fn virtual_in_middle(&mut self, now: Instant) {
         match self.drum().and_then(|drum| drum.chosen()) {
             Some(Shows::Terminal(number)) => self.virtual_on_picture(number, now),
-            Some(Shows::Front | Shows::Empty(_)) | None => {}
+            Some(Shows::Front | Shows::Phone | Shows::Empty(_)) | None => {}
         }
     }
 
@@ -395,6 +398,7 @@ impl Desk {
             self.over.spent = Some(now);
             self.pacing.changed = true;
             self.close_menu_of_drum(None);
+            self.leave_phone();
         }
     }
 
@@ -418,6 +422,14 @@ impl Desk {
             && !open.drum.go_on_with(&ring, now)
         {
             self.close_drum(now);
+        }
+        if let Some(open) = &mut self.over.drum
+            && open.to_phone
+            && !open.drum.flies(now)
+        {
+            open.to_phone = false;
+            open.drum.turn_to(Shows::Phone, now);
+            self.over.changed = true;
         }
         self.close_menu_of_drum(self.over.drum.is_some().then_some(&ring));
     }
@@ -443,6 +455,19 @@ impl Desk {
             self.orders.push(Order::Over(wanted));
         }
     }
+}
+
+/// Whether a command is for all of Draken, and does the same wherever it is ordered.
+fn is_for_all(command: Command) -> bool {
+    matches!(
+        command,
+        Command::CloseAll
+            | Command::MakeVirtualAll
+            | Command::GoWireless
+            | Command::WirelessOn
+            | Command::WirelessOff
+            | Command::RemovePhone
+    )
 }
 
 /// What the drum of a place goes through: at the main one all terminals.

@@ -1,0 +1,680 @@
+//! The talk with a phone as it is, over 127.0.0.1, on a made-up ground and with a made-up phone that speaks TLS.
+
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use ring::rand::SystemRandom;
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
+use rustls::pki_types::{CertificateDer, ServerName};
+use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+use serde_json::{Value, json};
+
+use draken::air::Talk;
+use draken::air::ground::{Ground, Kept};
+use draken::air::identity::{CALLED, Identity};
+use draken::error::Error;
+use draken::outside::{Air, AirLimits, AirNews, AirOrder};
+use draken::phone::card::{Card, Part, State};
+use draken::phone::letters64;
+use draken::phone::proof::{Purpose, Seal, signed};
+use draken::phone::words::Drum;
+
+/// Longer than anything here takes, also on a busy Mac.
+const PATIENCE: Duration = Duration::from_secs(20); // constant: see above
+
+fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
+    of.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The key of a phone of the tests: it signs without a finger.
+struct Signer(EcdsaKeyPair);
+
+impl Signer {
+    fn new() -> Self {
+        let (random, kind) = (SystemRandom::new(), &ECDSA_P256_SHA256_ASN1_SIGNING);
+        let made = EcdsaKeyPair::generate_pkcs8(kind, &random).unwrap();
+        Self(EcdsaKeyPair::from_pkcs8(kind, made.as_ref(), &random).unwrap())
+    }
+
+    fn key(&self) -> String {
+        letters64::written(self.0.public_key().as_ref())
+    }
+
+    fn sign(&self, purpose: Purpose, random: &[u8; 32], seal: &Seal) -> String {
+        let signed = signed(purpose, random, seal);
+        let made = self.0.sign(&SystemRandom::new(), &signed).unwrap();
+        letters64::written(made.as_ref())
+    }
+}
+
+#[derive(Default)]
+struct Told {
+    kept: Kept,
+    identity: Option<Identity>,
+}
+
+/// A Mac of the tests.
+struct Made {
+    told: Mutex<Told>,
+    has_wifi: AtomicBool,
+    cannot_write: AtomicBool,
+    looks: AtomicUsize,
+    count: AtomicUsize,
+}
+
+impl Made {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            told: Mutex::default(),
+            has_wifi: AtomicBool::new(true),
+            cannot_write: AtomicBool::new(false),
+            looks: AtomicUsize::new(0),
+            count: AtomicUsize::new(1),
+        })
+    }
+
+    fn may_write(&self) -> Result<(), Error> {
+        if self.cannot_write.load(Ordering::SeqCst) {
+            return Err(Error::Late { what: "the disk" });
+        }
+        Ok(())
+    }
+}
+
+impl Ground for Made {
+    fn address(&self, _interface: &str, _limit: Duration) -> Result<Ipv4Addr, Error> {
+        self.looks.fetch_add(1, Ordering::SeqCst);
+        if self.has_wifi.load(Ordering::SeqCst) {
+            return Ok(Ipv4Addr::LOCALHOST);
+        }
+        Err(Error::Late { what: "the Wi-Fi" })
+    }
+
+    fn name(&self, _limit: Duration) -> Result<String, Error> {
+        Ok("mac.local".to_owned())
+    }
+
+    fn kept(&self) -> Result<Kept, Error> {
+        Ok(lock(&self.told).kept.clone())
+    }
+
+    fn keep(&self, kept: &Kept) -> Result<(), Error> {
+        self.may_write()?;
+        lock(&self.told).kept = kept.clone();
+        Ok(())
+    }
+
+    fn identity(&self) -> Result<Option<Identity>, Error> {
+        Ok(lock(&self.told).identity.clone())
+    }
+
+    fn keep_identity(&self, identity: &Identity) -> Result<(), Error> {
+        self.may_write()?;
+        lock(&self.told).identity = Some(identity.clone());
+        Ok(())
+    }
+
+    fn forget(&self) -> Result<(), Error> {
+        *lock(&self.told) = Told::default();
+        Ok(())
+    }
+
+    fn random(&self, into: &mut [u8]) -> Result<(), Error> {
+        let count = self.count.fetch_add(1, Ordering::SeqCst);
+        into.fill(u8::try_from(count % 250).unwrap());
+        Ok(())
+    }
+}
+
+/// Lets the threads of the talk go on.
+fn rests(long: Duration) {
+    // real-time: real threads and sockets are tried here, and none of them can be given a time
+    std::thread::sleep(long);
+}
+
+const fn millis(count: u64) -> Duration {
+    Duration::from_millis(count)
+}
+
+fn limits() -> AirLimits {
+    AirLimits {
+        port: 0,
+        interface: "en0".to_owned(),
+        address: String::new(),
+        code: PATIENCE,
+        finger: PATIENCE,
+        away: PATIENCE,
+        alive: PATIENCE,
+        quiet: PATIENCE,
+        send: PATIENCE,
+        doors: 4,
+        message_max_bytes: 65_536,
+        look: PATIENCE,
+        look_max: PATIENCE,
+        refuse_max: millis(1),
+    }
+}
+
+/// A Mac with its talk, and what it told.
+struct Mac {
+    ground: Arc<Made>,
+    talk: Talk,
+}
+
+impl Mac {
+    fn start(ground: &Arc<Made>, limits: AirLimits, first: AirOrder) -> Self {
+        let on = Arc::clone(ground);
+        Self {
+            ground: Arc::clone(ground),
+            talk: Talk::start(on, limits, first, Arc::new(|| {})),
+        }
+    }
+
+    /// Waits for news that this finds something in; what comes before it is passed over.
+    fn hears<T>(&mut self, finds: impl Fn(AirNews) -> Option<T>) -> T {
+        let until = Instant::now() + PATIENCE;
+        while Instant::now() < until {
+            match self.talk.next() {
+                Some(news) => {
+                    if let Some(found) = finds(news) {
+                        return found;
+                    }
+                }
+                None => rests(millis(1)),
+            }
+        }
+        panic!("it never came");
+    }
+
+    fn hears_of(&mut self, wanted: &AirNews) {
+        self.hears(|news| (news == *wanted).then_some(()));
+    }
+
+    /// The letters of the code that is shown.
+    fn code(&mut self) -> Scanned {
+        let letters = self.hears(|news| match news {
+            AirNews::Code(letters) => Some(letters),
+            AirNews::Kept(..)
+            | AirNews::CodeOver
+            | AirNews::Listens
+            | AirNews::Fails(_)
+            | AirNews::Trouble(_)
+            | AirNews::In
+            | AirNews::Out => None,
+        });
+        let mac = lock(&self.ground.told).identity.clone();
+        Scanned::read(&letters, mac.unwrap())
+    }
+
+    fn ends(&self) {
+        let until = Instant::now() + PATIENCE;
+        while !self.talk.stopped() {
+            assert!(Instant::now() < until, "it does not end");
+            rests(millis(1));
+        }
+    }
+}
+
+/// What a phone reads from the QR code.
+#[derive(Clone)]
+struct Scanned {
+    at: SocketAddr,
+    mac: Identity,
+    seal: Seal,
+    code: String,
+}
+
+impl Scanned {
+    fn read(letters: &str, mac: Identity) -> Self {
+        let parts: Vec<&str> = letters.split(':').collect();
+        let [begins, words, address, port, name, seal, code] = parts[..] else {
+            panic!("other parts: {letters}");
+        };
+        assert_eq!((begins, words, name), ("draken", "1", "mac.local"));
+        assert_eq!(letters64::read_as(seal), Some(mac.seal()));
+        Self {
+            at: format!("{address}:{port}").parse().unwrap(),
+            seal: mac.seal(),
+            mac,
+            code: code.to_owned(),
+        }
+    }
+}
+
+#[expect(deprecated, reason = "see `Identity::speaks`")]
+fn provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
+/// A phone on its connection.
+struct Phone {
+    line: StreamOwned<ClientConnection, TcpStream>,
+    random: [u8; 32],
+}
+
+impl Phone {
+    /// Connects to a Mac that is known by this, and hears the first word.
+    fn connect(at: SocketAddr, mac: &Identity) -> std::io::Result<Self> {
+        let mut known = RootCertStore::empty();
+        known
+            .add(CertificateDer::from(mac.certificate.clone()))
+            .unwrap();
+        let config = ClientConfig::builder_with_provider(Arc::new(provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(known)
+            .with_no_client_auth();
+        let name = ServerName::try_from(CALLED).unwrap();
+        let tls = ClientConnection::new(Arc::new(config), name).unwrap();
+        let socket = TcpStream::connect_timeout(&at, PATIENCE)?;
+        socket.set_read_timeout(Some(PATIENCE))?;
+        let mut phone = Self {
+            line: StreamOwned::new(tls, socket),
+            random: [0; 32],
+        };
+        let hello = phone.hear()?;
+        assert_eq!(hello["hello"]["version"], 1);
+        let random = hello["hello"]["random"].as_str().unwrap();
+        phone.random = letters64::read_as(random).unwrap();
+        Ok(phone)
+    }
+
+    fn hear(&mut self) -> std::io::Result<Value> {
+        let mut head = [0; 4];
+        self.line.read_exact(&mut head)?;
+        let mut body = vec![0; u32::from_be_bytes(head) as usize];
+        self.line.read_exact(&mut body)?;
+        Ok(serde_json::from_slice(&body).unwrap())
+    }
+
+    fn say(&mut self, message: &Value) {
+        let body = message.to_string();
+        let head = u32::try_from(body.len()).unwrap().to_be_bytes();
+        self.line.write_all(&head).unwrap();
+        self.line.write_all(body.as_bytes()).unwrap();
+        self.line.flush().unwrap();
+    }
+
+    /// Whether this Mac has ended the connection.
+    fn is_ended(&mut self) -> bool {
+        match self.hear() {
+            Ok(_) => false,
+            Err(error) => !matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut),
+        }
+    }
+
+    fn pair(&mut self, signer: &Signer, scanned: &Scanned) -> Value {
+        let sign = signer.sign(Purpose::Pair, &self.random, &scanned.seal);
+        let (code, key) = (&scanned.code, signer.key());
+        self.say(&json!({"pair": {"code": code, "key": key, "name": "A phone", "sign": sign}}));
+        self.hear().unwrap()
+    }
+
+    fn login(&mut self, signer: &Signer, seal: &Seal) -> Value {
+        let sign = signer.sign(Purpose::Login, &self.random, seal);
+        self.say(&json!({"login": {"sign": sign}}));
+        self.hear().unwrap()
+    }
+}
+
+fn ticket(answer: &Value) -> String {
+    answer["in"]["ticket"]
+        .as_str()
+        .expect("it is in")
+        .to_owned()
+}
+
+fn drum(said: &str) -> Drum {
+    Drum {
+        now_ms: 1,
+        phrase: "a phrase",
+        cards: vec![Card {
+            id: 1,
+            name: "search".to_owned(),
+            parts: vec![Part {
+                id: 1,
+                name: "search".to_owned(),
+                state: State::Asks,
+                since_ms: 0,
+                is_virtual: false,
+            }],
+            said: said.to_owned(),
+            last: Vec::new(),
+        }],
+    }
+}
+
+/// A Mac that is paired with a phone, which is in.
+fn paired(limits: AirLimits) -> (Mac, Signer, Scanned, Phone, String) {
+    let mut mac = Mac::start(&Made::new(), limits, AirOrder::Code);
+    let (scanned, signer) = (mac.code(), Signer::new());
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    let ticket = ticket(&phone.pair(&signer, &scanned));
+    mac.hears_of(&AirNews::In);
+    (mac, signer, scanned, phone, ticket)
+}
+
+#[test]
+fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    mac.hears_of(&AirNews::Kept(None, false));
+    mac.hears_of(&AirNews::Listens);
+    let scanned = mac.code();
+    mac.talk.show(drum("one"));
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    ticket(&phone.pair(&Signer::new(), &scanned));
+    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), true));
+    mac.hears_of(&AirNews::In);
+    let first = phone.hear().unwrap();
+    assert_eq!(first["drum"]["all"], json!([1]));
+    assert_eq!(first["drum"]["cards"][0]["said"], "one");
+    assert_eq!(first["drum"]["cards"][0]["parts"][0]["state"], "asks");
+    mac.talk.show(drum("one"));
+    mac.talk.show(drum("two"));
+    assert_eq!(phone.hear().unwrap()["drum"]["cards"][0]["said"], "two");
+    phone.say(&json!("alive"));
+    assert_eq!(phone.hear().unwrap(), json!("alive"));
+    let kept = mac.ground.kept().unwrap();
+    assert!(kept.is_on && kept.paired.is_some());
+    drop(phone);
+    mac.hears_of(&AirNews::Out);
+}
+
+#[test]
+fn a_phone_comes_back_with_its_ticket_once_and_with_its_key_always() {
+    let (mut mac, signer, scanned, phone, first) = paired(limits());
+    drop(phone);
+    mac.hears_of(&AirNews::Out);
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    phone.say(&json!({"back": {"ticket": first}}));
+    let second = ticket(&phone.hear().unwrap());
+    assert_ne!(first, second);
+    mac.hears_of(&AirNews::In);
+    let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    other.say(&json!({"back": {"ticket": first}}));
+    assert_eq!(other.hear().unwrap(), json!("no"));
+    assert!(other.is_ended());
+    rests(millis(5));
+    // The phone comes in a second time: the connection before it ends.
+    let mut again = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    ticket(&again.login(&signer, &scanned.seal));
+    while !phone.is_ended() {}
+    again.say(&json!("alive"));
+    while again.hear().unwrap() != json!("alive") {}
+}
+
+#[test]
+fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
+    let (mut mac, signer, scanned, phone, first) = paired(limits());
+    mac.talk.stop();
+    mac.ends();
+    drop(phone);
+    let ground = Arc::clone(&mac.ground);
+    let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
+    mac.hears_of(&AirNews::Listens);
+    mac.talk.order(AirOrder::Off);
+    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), false));
+    mac.ends();
+    let looks = ground.looks.load(Ordering::SeqCst);
+    let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
+    mac.ends();
+    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), false));
+    assert_eq!(mac.talk.next(), None);
+    assert_eq!(
+        ground.looks.load(Ordering::SeqCst),
+        looks,
+        "it does not look"
+    );
+    // On again, at a port that is written down, with the certificate of before.
+    let port = free_port();
+    let mut mac = Mac::start(&ground, AirLimits { port, ..limits() }, AirOrder::On);
+    mac.hears_of(&AirNews::Listens);
+    let at = (Ipv4Addr::LOCALHOST, port).into();
+    let mut phone = Phone::connect(at, &scanned.mac).unwrap();
+    phone.say(&json!({"back": {"ticket": first}}));
+    assert_eq!(phone.hear().unwrap(), json!("no"), "a ticket is of one run");
+    rests(millis(5));
+    let mut phone = Phone::connect(at, &scanned.mac).unwrap();
+    ticket(&phone.login(&signer, &scanned.seal));
+}
+
+fn free_port() -> u16 {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+#[test]
+fn a_phone_that_expects_another_mac_ends_the_handshake() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    assert!(Phone::connect(scanned.at, &Identity::make().unwrap()).is_err());
+    assert!(Phone::connect(scanned.at, &scanned.mac).is_ok());
+}
+
+#[test]
+fn who_speaks_no_tls_gets_nothing_of_draken() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    let mut line = TcpStream::connect(scanned.at).unwrap();
+    line.set_read_timeout(Some(PATIENCE)).unwrap();
+    line.write_all(b"GET / HTTP/1.1\r\n\r\n").unwrap();
+    let mut answer = Vec::new();
+    // The end of the connection may come as an error or as an end.
+    line.read_to_end(&mut answer).unwrap_or_default();
+    // At most the alert of TLS, which is seven bytes.
+    assert!(answer.len() <= 7, "{answer:?}");
+}
+
+#[test]
+fn a_stranger_is_refused_whatever_they_say() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    for said in [
+        json!("alive"),
+        json!({"back": {"ticket": "x"}}),
+        json!({"login": {"sign": "x"}}),
+        json!({"pair": {"code": "x", "key": "x", "name": "x", "sign": "x"}}),
+        json!({"type": {"id": 1, "text": "ls"}}),
+        json!([1, 2]),
+    ] {
+        let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+        phone.say(&said);
+        if let Ok(answer) = phone.hear() {
+            assert_eq!(answer, json!("no"), "{said}");
+            assert!(phone.is_ended());
+        }
+        rests(millis(5));
+    }
+    assert_eq!(mac.ground.kept().unwrap(), Kept::default());
+}
+
+#[test]
+fn a_message_over_the_limit_ends_the_connection_before_it_is_there() {
+    let (mut mac, _signer, scanned, mut phone, _) = paired(limits());
+    let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    stranger.line.write_all(&4_097_u32.to_be_bytes()).unwrap();
+    assert!(stranger.is_ended());
+    phone.line.write_all(&65_537_u32.to_be_bytes()).unwrap();
+    while !phone.is_ended() {}
+    mac.hears_of(&AirNews::Out);
+}
+
+#[test]
+fn an_address_that_was_refused_waits() {
+    let limits = AirLimits {
+        refuse_max: PATIENCE,
+        ..limits()
+    };
+    let mut mac = Mac::start(&Made::new(), limits, AirOrder::Code);
+    let scanned = mac.code();
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    phone.say(&json!("alive"));
+    assert_eq!(phone.hear().unwrap(), json!("no"));
+    assert!(Phone::connect(scanned.at, &scanned.mac).is_err());
+    rests(millis(1_100));
+    assert!(Phone::connect(scanned.at, &scanned.mac).is_ok());
+}
+
+#[test]
+fn no_more_strangers_are_heard_than_there_are_doors() {
+    let limits = AirLimits {
+        doors: 2,
+        ..limits()
+    };
+    let mut mac = Mac::start(&Made::new(), limits, AirOrder::Code);
+    let scanned = mac.code();
+    let first = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    let _second = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert!(Phone::connect(scanned.at, &scanned.mac).is_err());
+    drop(first);
+    let until = Instant::now() + PATIENCE;
+    while Phone::connect(scanned.at, &scanned.mac).is_err() {
+        assert!(Instant::now() < until, "the place is never free");
+    }
+}
+
+#[test]
+fn who_is_silent_is_not_waited_for() {
+    let quick = AirLimits {
+        finger: millis(80),
+        send: millis(80),
+        quiet: millis(200),
+        ..limits()
+    };
+    let mut mac = Mac::start(&Made::new(), quick, AirOrder::Code);
+    let scanned = mac.code();
+    // In the handshake, and after it.
+    let mut line = TcpStream::connect(scanned.at).unwrap();
+    line.set_read_timeout(Some(PATIENCE)).unwrap();
+    assert_eq!(line.read(&mut [0; 8]).unwrap_or(0), 0);
+    let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert!(stranger.is_ended());
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    ticket(&phone.pair(&Signer::new(), &scanned));
+    mac.hears_of(&AirNews::In);
+    mac.hears_of(&AirNews::Out);
+}
+
+#[test]
+fn a_code_that_nobody_uses_ends_all_of_it() {
+    let quick = AirLimits {
+        code: millis(60),
+        ..limits()
+    };
+    let mut mac = Mac::start(&Made::new(), quick, AirOrder::Code);
+    let scanned = mac.code();
+    mac.hears_of(&AirNews::CodeOver);
+    mac.ends();
+    assert!(TcpStream::connect_timeout(&scanned.at, millis(500)).is_err());
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    mac.talk.order(AirOrder::NoCode);
+    mac.ends();
+    assert!(TcpStream::connect_timeout(&scanned.at, millis(500)).is_err());
+}
+
+#[test]
+fn removing_ends_the_connection_and_the_old_key_is_refused() {
+    let (mut mac, signer, scanned, mut phone, first) = paired(limits());
+    mac.talk.order(AirOrder::Remove);
+    while !phone.is_ended() {}
+    mac.hears_of(&AirNews::Kept(None, false));
+    mac.ends();
+    assert_eq!(mac.ground.kept().unwrap(), Kept::default());
+    assert_eq!(mac.ground.identity().unwrap(), None);
+    let ground = Arc::clone(&mac.ground);
+    let mut mac = Mac::start(&ground, limits(), AirOrder::Code);
+    let now = mac.code();
+    assert_ne!(now.seal, scanned.seal, "it is another Mac now");
+    assert!(Phone::connect(now.at, &scanned.mac).is_err());
+    let mut phone = Phone::connect(now.at, &now.mac).unwrap();
+    assert_eq!(phone.login(&signer, &now.seal), json!("no"));
+    rests(millis(5));
+    let mut phone = Phone::connect(now.at, &now.mac).unwrap();
+    phone.say(&json!({"back": {"ticket": first}}));
+    assert_eq!(phone.hear().unwrap(), json!("no"));
+}
+
+#[test]
+fn a_phone_that_cannot_be_written_down_is_not_paired() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    mac.ground.cannot_write.store(true, Ordering::SeqCst);
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert_eq!(phone.pair(&Signer::new(), &scanned), json!("no"));
+    mac.hears(|news| matches!(news, AirNews::Trouble(_)).then_some(()));
+    assert_eq!(mac.ground.kept().unwrap(), Kept::default());
+}
+
+#[test]
+fn without_wifi_it_says_so_and_tries_again() {
+    let ground = Made::new();
+    ground.has_wifi.store(false, Ordering::SeqCst);
+    let quick = AirLimits {
+        look: millis(1),
+        look_max: millis(1),
+        ..limits()
+    };
+    let mut mac = Mac::start(&ground, quick, AirOrder::Code);
+    mac.hears(|news| matches!(news, AirNews::Fails(_)).then_some(()));
+    ground.has_wifi.store(true, Ordering::SeqCst);
+    // The least wait is a second.
+    mac.hears_of(&AirNews::Listens);
+    mac.code();
+}
+
+#[test]
+fn a_port_that_is_taken_is_told() {
+    let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let mut mac = Mac::start(&Made::new(), AirLimits { port, ..limits() }, AirOrder::Code);
+    let why = mac.hears(|news| match news {
+        AirNews::Fails(why) => Some(why),
+        AirNews::Kept(..)
+        | AirNews::Code(_)
+        | AirNews::CodeOver
+        | AirNews::Listens
+        | AirNews::Trouble(_)
+        | AirNews::In
+        | AirNews::Out => None,
+    });
+    assert!(
+        why.starts_with(&format!("listening at port {port}")),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_stop_ends_every_thread_whatever_it_does() {
+    let (mut mac, _signer, scanned, _phone, _) = paired(limits());
+    // One in the handshake, and one that has not proved anything.
+    let _line = TcpStream::connect(scanned.at).unwrap();
+    let _stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    // It waits for its threads, and no longer than a write may take: sooner than that all of them have ended.
+    let began = Instant::now();
+    mac.talk.stop();
+    mac.ends();
+    assert!(began.elapsed() < PATIENCE / 2);
+}
+
+#[test]
+fn a_phone_that_reads_nothing_holds_up_nobody() {
+    let quick = AirLimits {
+        send: millis(300),
+        ..limits()
+    };
+    let (mut mac, _signer, _scanned, _phone, _) = paired(quick);
+    let much = "x".repeat(1_000_000);
+    let mut longest = Duration::ZERO;
+    for count in 0..60 {
+        let began = Instant::now();
+        mac.talk.show(drum(&format!("{count}{much}")));
+        longest = longest.max(began.elapsed());
+        rests(millis(5));
+    }
+    assert!(longest < millis(100), "{longest:?}");
+    mac.hears_of(&AirNews::Out);
+}

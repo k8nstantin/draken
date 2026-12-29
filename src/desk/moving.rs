@@ -425,7 +425,7 @@ impl Desk {
     pub(super) fn new_window_on_drum(&mut self, now: Instant) {
         match self.drum().and_then(|drum| drum.chosen()) {
             Some(Shows::Terminal(root)) => self.show_beside(root, now),
-            Some(Shows::Front | Shows::Empty(_)) => self.new_window_for_none(now),
+            Some(Shows::Front | Shows::Phone | Shows::Empty(_)) => self.new_window_for_none(now),
             None => {}
         }
     }

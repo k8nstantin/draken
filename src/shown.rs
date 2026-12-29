@@ -288,7 +288,8 @@ impl Shown {
             | Order::CloseAll(_)
             | Order::CloseAndStay(_)
             | Order::HideAll
-            | Order::ForOne(..) => {}
+            | Order::ForOne(..)
+            | Order::Wireless(_) => {}
         }
     }
 }

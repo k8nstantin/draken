@@ -3,13 +3,14 @@
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use uuid::Uuid;
 
 use crate::config::Prompt;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
+use crate::phone::words::Drum;
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
 
@@ -204,6 +205,91 @@ pub trait Shell: Send {
     fn stopped(&self) -> bool;
 }
 
+/// How the talk with a phone is held.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AirLimits {
+    /// The port that is listened at.
+    pub port: u16,
+    /// The interface whose address that is.
+    pub interface: String,
+    /// An address in place of that one; empty is none.
+    pub address: String,
+    /// How long a code is good.
+    pub code: Duration,
+    /// How long a stranger may take for the finger.
+    pub finger: Duration,
+    /// How long the phone may be away without the finger.
+    pub away: Duration,
+    /// How often the phone says that it is there.
+    pub alive: Duration,
+    /// After what silence the phone is gone.
+    pub quiet: Duration,
+    /// How long a handshake, a write or a child process may take.
+    pub send: Duration,
+    /// How many strangers are heard at once.
+    pub doors: usize,
+    /// The largest message from the phone.
+    pub message_max_bytes: usize,
+    /// How often the address is looked at.
+    pub look: Duration,
+    /// Where the wait after a failure stops growing.
+    pub look_max: Duration,
+    /// The longest wait of an address after refusals.
+    pub refuse_max: Duration,
+}
+
+/// What the talk with a phone is to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AirOrder {
+    /// What was kept: listen when a phone is paired and wireless is on, and else end.
+    AsKept,
+    /// Show a code; the one before is thrown away.
+    Code,
+    /// Throw the code away.
+    NoCode,
+    /// Listen for the phone that is paired, and remember that.
+    On,
+    /// Listen no more, and remember that.
+    Off,
+    /// Forget the phone.
+    Remove,
+}
+
+/// What happened in the talk with a phone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AirNews {
+    /// What is kept: the name of the phone that is paired, and whether wireless is on.
+    Kept(Option<String>, bool),
+    /// There is a code to show, with these letters.
+    Code(String),
+    /// The time of the code is over.
+    CodeOver,
+    /// It listens.
+    Listens,
+    /// It cannot, and why. It tries again by itself.
+    Fails(String),
+    /// Something could not be written or deleted, and why.
+    Trouble(String),
+    /// The phone is in.
+    In,
+    /// The phone has left.
+    Out,
+}
+
+/// The talk with a phone, on threads of its own. Nothing here waits.
+pub trait Air: Send {
+    /// Gives it an order.
+    fn order(&mut self, order: AirOrder);
+    /// The next thing that happened.
+    fn next(&mut self) -> Option<AirNews>;
+    /// What the drum of the phone shows from now on; what was not sent yet is not sent any more.
+    fn show(&mut self, drum: Drum);
+    /// Ends it.
+    fn stop(&mut self);
+    /// Whether all of it has ended, be it by a stop or because there is nothing to listen for.
+    fn stopped(&self) -> bool;
+}
+
 /// Starts a shell. The engine provides it, and the Mac side calls it once everything else is ready.
 pub type StartShell = fn(&ShellOrder, &Surroundings, Wake) -> Result<Box<dyn Shell>, Error>;
 
@@ -282,6 +368,9 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When the program cannot be started.
     fn start_shell(&self, order: &ShellOrder, wake: Wake) -> Result<Box<dyn Shell>, Error>;
+    /// Starts the talk with a phone, with this as its first order. It does not wait: what fails is told as news, and
+    /// each news wakes.
+    fn start_air(&self, limits: AirLimits, first: AirOrder, wake: Wake) -> Box<dyn Air>;
     /// The text on the clipboard; `None` when it holds none.
     ///
     /// # Errors

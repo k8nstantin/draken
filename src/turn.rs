@@ -55,6 +55,8 @@ pub enum Through {
 pub enum Shows {
     /// Draken itself: the front of the drum that the operator calls for.
     Front,
+    /// The phone: a code for one, or the one that is paired.
+    Phone,
     /// A terminal, with its splits or alone.
     Terminal(Number),
     /// An outline: an empty place of the called drum, the so-manieth of them. Taking it makes a terminal.
@@ -66,20 +68,21 @@ impl Shows {
     #[must_use]
     pub const fn number(self) -> Option<Number> {
         match self {
-            Self::Front | Self::Empty(_) => None,
+            Self::Front | Self::Phone | Self::Empty(_) => None,
             Self::Terminal(number) => Some(number),
         }
     }
 }
 
-/// All that the called drum goes through: the front, every terminal of the list, and an outline for each place that is
+/// All that the called drum goes through: the front, the card of the phone when there is one, every terminal of the list, and an outline for each place that is
 /// left of those behind the front; one at least, so that a new terminal is always on the drum.
 #[must_use]
-pub fn called_ring(terminals: &[Number]) -> Vec<Shows> {
+pub fn called_ring(terminals: &[Number], has_phone: bool) -> Vec<Shows> {
     let empty = PLACES.saturating_sub(terminals.len()).max(1);
     let terminals = terminals.iter().copied().map(Shows::Terminal);
     let front = std::iter::once(Shows::Front);
     front
+        .chain(has_phone.then_some(Shows::Phone))
         .chain(terminals)
         .chain((0..empty).map(Shows::Empty))
         .collect()
@@ -291,6 +294,16 @@ impl Drum {
         self.takes = TURNS;
         self.turned = 0.0;
         self.times = self.times.wrapping_add(u32::from(by != 0));
+    }
+
+    /// Turns to one of the ring, the shorter way around. Without it there the drum stays.
+    pub fn turn_to(&mut self, shows: Shows, now: Instant) {
+        let count = i32::try_from(self.ring.len()).unwrap_or(i32::MAX).max(1); // safe-because: 257 at most
+        let place = self.ring.iter().position(|one| *one == shows);
+        if let Some(place) = place.and_then(|place| i32::try_from(place).ok()) {
+            let down = (place - self.at).rem_euclid(count);
+            self.step(if down * 2 > count { down - count } else { down }, now);
+        }
     }
 
     /// How often it turned since it opened.
@@ -560,19 +573,19 @@ mod tests {
             let mut wanted = vec![Shows::Front];
             wanted.extend(of(&terminals));
             wanted.extend((0..empty).map(Shows::Empty));
-            assert_eq!(called_ring(&terminals), wanted, "{count} terminals");
+            assert_eq!(called_ring(&terminals, false), wanted, "{count} terminals");
         }
     }
 
     #[test]
     fn an_outline_gives_way_to_a_terminal_that_comes_and_the_drum_goes_on() {
         let now = Instant::now();
-        let ring = called_ring(&[1]);
+        let ring = called_ring(&[1], false);
         let mut drum =
             Drum::open((Through::Terminals, ring), Shows::Empty(4), Hold::Open, now).unwrap();
         assert_eq!(drum.chosen(), Some(Shows::Empty(4)));
         // A second terminal takes the place of the last outline: the next one that is still there comes to the middle.
-        assert!(drum.go_on_with(&called_ring(&[1, 2]), now));
+        assert!(drum.go_on_with(&called_ring(&[1, 2], false), now));
         assert_eq!(drum.chosen(), Some(Shows::Front));
         assert_eq!(drum.count(), 7);
         assert_eq!(Shows::Empty(0).number(), None);
@@ -648,7 +661,7 @@ mod tests {
         drum.leave();
         assert!(drum.takes_at().is_some());
         let now = Instant::now();
-        let ring = called_ring(&[1]);
+        let ring = called_ring(&[1], false);
         let mut called =
             Drum::open((Through::Terminals, ring), Shows::Front, Hold::Open, now).unwrap();
         called.leave();

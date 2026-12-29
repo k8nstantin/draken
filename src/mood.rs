@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use crate::config::Config;
+use crate::phone::card::State;
 
 /// What is said of a terminal whose agent asks for the operator.
 pub const ASKS: &str = "needs you";
@@ -142,6 +143,8 @@ pub struct Moods {
     key: Option<Instant>,
     /// Since when nothing happened.
     quiet: Instant,
+    /// Since when what was said is so.
+    since: Instant,
 }
 
 impl Moods {
@@ -153,12 +156,13 @@ impl Moods {
             running: false,
             key: None,
             quiet: now,
+            since: now,
         }
     }
 
     /// Hears a mark. Answers true when an agent has just begun to ask for the operator.
     pub fn hear(&mut self, mark: Mark, now: Instant) -> bool {
-        let asked = self.said == Said::Asking;
+        let (asked, before) = (self.said == Said::Asking, self.state());
         self.quiet = now;
         self.said = match mark {
             Mark::Run | Mark::Working => Said::Running,
@@ -176,11 +180,13 @@ impl Moods {
             Mark::End(_) => self.running = false,
             Mark::NeedsYou | Mark::Working | Mark::Done | Mark::Failed | Mark::Ready => {}
         }
+        self.changed_from(before, now);
         self.said == Said::Asking && !asked
     }
 
     /// The operator pressed a key in this terminal.
     pub fn key(&mut self, now: Instant) {
+        let before = self.state();
         (self.key, self.quiet) = (Some(now), now);
         self.said = match self.said {
             Said::Bad => Said::Nothing,
@@ -189,6 +195,32 @@ impl Moods {
             Said::Asking => Said::Nothing,
             other @ (Said::Nothing | Said::Running | Said::Good(_)) => other,
         };
+        self.changed_from(before, now);
+    }
+
+    fn changed_from(&mut self, before: State, now: Instant) {
+        if self.state() != before {
+            self.since = now;
+        }
+    }
+
+    /// How the terminal stands for a phone. An agent that finished its turn is done as long as the command it runs in
+    /// goes on; a shell whose command ended well is quiet.
+    #[must_use]
+    pub const fn state(&self) -> State {
+        match self.said {
+            Said::Asking => State::Asks,
+            Said::Bad => State::Failed,
+            Said::Running => State::Working,
+            Said::Good(_) if self.running => State::Done,
+            Said::Good(_) | Said::Nothing => State::Quiet,
+        }
+    }
+
+    /// Since when it stands so.
+    #[must_use]
+    pub const fn since(&self) -> Instant {
+        self.since
     }
 
     /// Whether an agent asks for the operator.

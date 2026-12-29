@@ -79,6 +79,14 @@ pub enum Command {
     MakeVirtualAll,
     /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
     CloseAll,
+    /// The drum turns to the card of the phone; with no phone paired it shows a code for one. It has no key.
+    GoWireless,
+    /// Listen for the phone that is paired. It has no key.
+    WirelessOn,
+    /// Listen for no phone. It has no key.
+    WirelessOff,
+    /// Forget the phone. It has no key.
+    RemovePhone,
     /// A new window.
     NewWindow,
     /// The next window of Draken to the front.

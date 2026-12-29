@@ -91,8 +91,8 @@ fn a_colour_is_picked_while_it_stays_open_and_what_is_made_from_it_has_it() {
 #[test]
 fn the_arrows_and_return_go_through_the_lines() {
     let mut table = open("");
-    // Without a selected text there are fourteen lines to go through, and the second of them is Split.
-    for _ in 0..16 {
+    // Without a selected text there are fifteen lines to go through, and the second of them is Split.
+    for _ in 0..17 {
         table.press(Key::Down, "", Mods::NONE);
     }
     // Its list opens with Up lit, and Return does that.

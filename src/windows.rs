@@ -1,6 +1,7 @@
 //! All windows of Draken: which there are, their order, and what goes from one to another. It knows no window of the Mac:
 //! the app tells it what happens in which one, and carries out the orders.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use tracing::info;
@@ -12,6 +13,7 @@ use crate::look::Theme;
 use crate::pace::{Seen, sooner};
 use crate::stack::Number;
 use crate::store::Fonts;
+use crate::wireless::Wireless;
 
 /// A window, by the number it keeps as long as it is open, counted from 1.
 pub type WindowNumber = usize;
@@ -43,6 +45,10 @@ pub struct Windows {
     lends: Vec<Number>,
     /// The window that ordered a line of the menu for a terminal of another one: it hears what is said of it.
     pub(crate) speaks_to: Option<WindowNumber>,
+    /// The phone.
+    pub(crate) wireless: Wireless,
+    /// When Draken began: the times on the phone are counted from there.
+    pub(crate) began: Instant,
 }
 
 /// So many rounds of orders are carried out in one turn. constant: a trade takes two, and one more never hurts.
@@ -52,6 +58,7 @@ impl Windows {
     /// The first window. It is ordered as soon as the settings are known.
     #[must_use]
     pub fn new(ways: Ways, now: Instant) -> Self {
+        let wireless = Wireless::new(Arc::clone(&ways.outside), Arc::clone(&ways.wake));
         let desk = Desk::new(ways, now);
         Self {
             order: vec![window(1, desk)],
@@ -59,6 +66,8 @@ impl Windows {
             fonts: None,
             lends: Vec::new(),
             speaks_to: None,
+            wireless,
+            began: now,
         }
     }
 
@@ -180,6 +189,7 @@ impl Windows {
             self.tell_of_each_other();
         }
         self.pass_words(now);
+        self.mind_phone(now);
         left
     }
 
@@ -348,6 +358,11 @@ impl Windows {
             Order::CloseAndStay(save) => self.close_and_stay(number, save, now),
             Order::HideAll => self.hide_all(number, now),
             Order::ForOne(root, line) => self.for_one(number, (root, line), now),
+            Order::Wireless(order) => {
+                if let Some(one) = self.order.iter().find(|one| one.number == number) {
+                    self.wireless.order(order, one.desk.config());
+                }
+            }
             Order::Exit => {
                 info!(number, "window closed");
                 self.order.retain(|one| one.number != number);
@@ -411,7 +426,12 @@ impl Windows {
     #[must_use]
     pub fn next(&self, now: Instant) -> Option<Instant> {
         let wants = self.order.iter().map(|one| one.desk.next(now));
-        wants.fold(None, sooner)
+        let wants = wants.fold(None, sooner);
+        let least = self
+            .order
+            .first()
+            .map(|one| one.desk.config().phone_drum_ms);
+        sooner(wants, least.and_then(|least| self.wireless.next(least)))
     }
 
     /// Ends every window here and now, for when the Mac ends Draken. They wait for their programs at the same time.
@@ -422,6 +442,10 @@ impl Windows {
         }
         for one in &mut self.order {
             one.desk.finish();
+        }
+        if let Some(one) = self.order.first() {
+            let limit = one.desk.config().stop_secs;
+            self.wireless.finish(now + limit);
         }
     }
 }

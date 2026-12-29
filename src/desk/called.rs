@@ -11,7 +11,7 @@ use super::{Desk, Order};
 use crate::flight::Begins;
 use crate::front::NOT_A_TERMINAL;
 use crate::mouse::Button;
-use crate::spin::{Arrows, Bar, EMPTY, HELD, HELP, Hit, On, Picture, arrows, hit};
+use crate::spin::{Arrows, Bar, EMPTY, HELD, HELP, Hit, On, PHONE, Picture, arrows, hit};
 use crate::stack::Number;
 use crate::turn::{Drum, Hold, Shows, Through};
 
@@ -127,6 +127,8 @@ impl Desk {
                 None
             } else if matches!(drum.chosen(), Some(Shows::Empty(_))) {
                 Some(EMPTY)
+            } else if drum.chosen() == Some(Shows::Phone) {
+                Some(PHONE)
             } else {
                 Some(HELP)
             }
@@ -220,6 +222,7 @@ impl Desk {
             }
             Shows::Empty(_) => self.open_after_away(now),
             Shows::Front => self.say(NOT_A_TERMINAL, now),
+            Shows::Phone => self.take_phone(),
             Shows::Terminal(root) => {
                 self.close_drum(now);
                 self.show_root(root);

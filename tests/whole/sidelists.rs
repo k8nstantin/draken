@@ -227,7 +227,7 @@ fn the_colours_have_their_names_and_the_mark_moves_with_the_one_that_is_chosen()
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
     let names = ["Cyan", "Green", "Amber", "Pink", "Lime", "White"];
-    assert_eq!(texts(&sheet)[24..], names);
+    assert_eq!(texts(&sheet)[25..], names);
     assert_eq!(marked(&sheet), ["Cyan"]);
     let dots = sheet
         .pieces
@@ -262,12 +262,12 @@ fn a_colour_of_the_settings_that_has_no_name_shows_its_code_and_one_colour_is_on
     let mut table = open("letter_colours = [\"#123456\", \"#00ff41\"]\nletters = \"#00ff41\"");
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
-    assert_eq!(texts(&sheet)[24..], ["#123456", "Green"]);
+    assert_eq!(texts(&sheet)[25..], ["#123456", "Green"]);
     assert_eq!(marked(&sheet), ["Green"]);
     let mut table = open("letter_colours = [\"#ffffff\"]");
     table.point(place_of(&menu(&table), &Act::Side(Side::Colour)));
     let sheet = menu(&table);
-    assert_eq!(texts(&sheet)[24..], ["White"]);
+    assert_eq!(texts(&sheet)[25..], ["White"]);
     assert!(marked(&sheet).is_empty(), "the letters have another colour");
 }
 
@@ -282,7 +282,7 @@ fn thirty() -> (Table, Vec<String>) {
 
 /// What the lines of the open side list say.
 pub fn shown(table: &Table) -> Vec<String> {
-    texts(&menu(table))[24..].to_vec()
+    texts(&menu(table))[25..].to_vec()
 }
 
 /// The arrow heads that tell where a side list goes on. The first four are those of the lines with a list.
@@ -301,10 +301,10 @@ pub fn heads(table: &Table) -> Vec<Toward> {
 #[test]
 fn the_wheel_turns_a_list_that_has_more_lines_than_the_window_a_line_at_a_time() {
     let (mut table, codes) = thirty();
-    // The window is 532 points high: the list is as high, and seventeen of its lines have room.
+    // The window is 532 points high: the list is as high, and eighteen of its lines have room.
     let [_, top, _, high] = menu(&table).also.unwrap();
     assert_eq!([top, high], [0.0, 532.0]);
-    assert_eq!(shown(&table), codes[..17]);
+    assert_eq!(shown(&table), codes[..18]);
     assert_eq!(heads(&table), [Toward::Down]);
     // A line at a time, on to its end: the wheel turns it by the height of Draken's own letters, as the panel.
     let is_text = |one: &&Piece| matches!(one.shows, Shows::Text(..));
@@ -314,18 +314,18 @@ fn the_wheel_turns_a_list_that_has_more_lines_than_the_window_a_line_at_a_time()
         table.turn();
     };
     wheel(&mut table, -letter);
-    assert_eq!(shown(&table), codes[1..18]);
+    assert_eq!(shown(&table), codes[1..19]);
     assert_eq!(heads(&table), [Toward::Up, Toward::Down]);
     wheel(&mut table, -letter / 2.0);
-    assert_eq!(shown(&table), codes[1..18], "half a line turns nothing yet");
+    assert_eq!(shown(&table), codes[1..19], "half a line turns nothing yet");
     wheel(&mut table, -2.5 * letter);
-    assert_eq!(shown(&table), codes[4..21]);
+    assert_eq!(shown(&table), codes[4..22]);
     // It stops at its last line and at its first.
     wheel(&mut table, -9_000.0);
-    assert_eq!(shown(&table), codes[13..]);
+    assert_eq!(shown(&table), codes[12..]);
     assert_eq!(heads(&table), [Toward::Up]);
     wheel(&mut table, 9_000.0);
-    assert_eq!(shown(&table), codes[..17]);
+    assert_eq!(shown(&table), codes[..18]);
     // No terminal scrolled, and no program heard the wheel.
     assert_eq!(table.sent(0), "");
     assert!(table.shell(0).lock().unwrap().scrolled.is_empty());
@@ -337,11 +337,11 @@ fn the_arrows_take_a_long_list_along_with_the_lit_line() {
     // Up from the first line leads to the last one.
     table.press(Key::Down, "", Mods::NONE);
     table.press(Key::Up, "", Mods::NONE);
-    assert_eq!(shown(&table), codes[13..]);
+    assert_eq!(shown(&table), codes[12..]);
     let last = Colour::hex(0x10_1d_00);
     assert_eq!(lit(&menu(&table))[1], Act::Letters(last));
     table.press(Key::Down, "", Mods::NONE);
-    assert_eq!(shown(&table), codes[..17], "and around to the first");
+    assert_eq!(shown(&table), codes[..18], "and around to the first");
     assert_eq!(heads(&table), [Toward::Down]);
     assert_eq!(table.sent(0), "");
 }
@@ -370,7 +370,7 @@ fn in_a_narrow_window_a_click_opens_a_list_in_the_place_of_the_menu_and_its_firs
 {
     let mut table = open_in([400.0, 532.0], [390.0, 100.0]);
     let closed = menu(&table);
-    assert_eq!(acts(&closed).len(), 14, "all but Copy");
+    assert_eq!(acts(&closed).len(), 15, "all but Copy");
     for (of, last) in [
         (Side::Split, Act::Command(Command::Split(Toward::Right))),
         (Side::Colour, Act::Letters(Colour::WHITE)),
@@ -440,14 +440,14 @@ fn in_a_low_window_the_wheel_and_the_arrows_reach_every_line_of_the_menu() {
         let mut table = open_in([900.0, high], [10.0, 10.0]);
         let letter = 16.0;
         let mut seen: Vec<Act> = Vec::new();
-        for _ in 0..15 {
+        for _ in 0..16 {
             seen.extend(acts(&menu(&table)));
             wheel(&mut table, -letter);
         }
         let mut names: Vec<String> = seen.iter().map(|act| format!("{act:?}")).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 14, "{high}: all but Copy, which is grey");
+        assert_eq!(names.len(), 15, "{high}: all but Copy, which is grey");
         let at_end = [(Toward::Up, true)];
         assert_eq!(turns(&menu(&table)), at_end, "{high}: it is at its end");
         // The arrows take it along: the lit line is always in sight.
