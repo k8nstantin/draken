@@ -36,16 +36,21 @@ def manifest():
                       '[profile.dev.package."*"]', 'opt-level = 2', '', '[workspace]', ''])
 
 
-def main():
-    drawn = PLACE / "drawn"
-    shutil.rmtree(drawn, ignore_errors=True)
-    drawn.mkdir(parents=True)
-    (PLACE / "src").mkdir(exist_ok=True)
+def lay_out():
+    """The program of the pictures and of the film stands in target/pictures, ready to be built."""
+    (PLACE / "src").mkdir(parents=True, exist_ok=True)
     (PLACE / "Cargo.toml").write_text(manifest(), encoding="utf-8")
     shutil.copy(ROOT / "Cargo.lock", PLACE / "Cargo.lock")
     shutil.copy(ROOT / "rust-toolchain.toml", PLACE / "rust-toolchain.toml")
     for source in [HERE / "main.rs", *HERE.glob("*.txt")]:
         shutil.copy(source, PLACE / "src" / source.name)
+
+
+def main():
+    drawn = PLACE / "drawn"
+    shutil.rmtree(drawn, ignore_errors=True)
+    drawn.mkdir(parents=True)
+    lay_out()
     print("The program is built. The first time takes a minute.", flush=True)
     run("cargo", "run", "--offline", "--target-dir", str(PLACE / "build"), "--", str(drawn), cwd=PLACE)
     for name in NAMES:
