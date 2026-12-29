@@ -66,7 +66,10 @@ impl Desk {
     /// All that the called drum goes through, as it is now: the front, every terminal of the list after it, and
     /// outlines for the places that are left.
     pub(super) fn ring_with_front(&self) -> Vec<Shows> {
-        called_ring(&self.all_in_order(), self.phone.has_card())
+        called_ring(
+            &self.all_in_order(),
+            self.phone.has_card().then_some(Shows::Phone),
+        )
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,

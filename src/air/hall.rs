@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use rustls::ServerConfig;
 use tracing::{debug, info, warn};
 
-use crate::air::door::{Door, End};
+use crate::air::door::{Door, End, Turned};
 use crate::air::ground::{Ground, Kept};
 use crate::air::{Call, Teller, lock};
 use crate::error::Error;
@@ -265,7 +265,7 @@ impl Hall {
             Err(why) => {
                 let wait = lock(&self.refusals).note(door.from(), self.limits.refuse_max, now);
                 info!(from = %door.from(), ?why, wait_secs = wait.as_secs(), "somebody is refused");
-                Err(End::Refused("no proof"))
+                Err(End::Turned(Turned::NoProof))
             }
         };
         let ticket = paired.and_then(|()| self.ticket());
@@ -291,12 +291,15 @@ impl Hall {
         if let Err(error) = self.ground.keep(&kept) {
             warn!(%error, next = "the phone is not paired", "the phone could not be written down");
             self.tells.tell(AirNews::Trouble(error.to_string()));
-            return Err(End::Refused("not written down"));
+            return Err(End::Turned(Turned::NotKept));
         }
         info!("a phone is paired");
         let name = paired.name.clone();
         lock(&self.gate).is_paired(paired);
-        self.tells.tell(AirNews::Kept(Some(name), true));
+        self.tells.tell(AirNews::Kept {
+            paired: Some(name),
+            is_on: true,
+        });
         // One that has no room for it asks the gate all the same before it stops to listen.
         // safe-because: the tower looks at what is kept with each call
         self.calls.try_send(Call::Paired).unwrap_or_default();
@@ -308,7 +311,7 @@ impl Hall {
         let filled = self.ground.random(&mut random);
         filled.map_err(|error: Error| {
             warn!(%error, next = "the door is shut", "no random numbers");
-            End::Refused("no random numbers")
+            End::Turned(Turned::NoRandom)
         })?;
         Ok(lock(&self.gate).let_in(random))
     }
@@ -343,10 +346,7 @@ impl Hall {
         let long = now.saturating_duration_since(came).as_secs();
         info!(from = %door.from(), was_in, ?end, long_secs = long, "a door ends");
         // One that is refused is told so by the thread that writes, which shuts the door then.
-        if !matches!(
-            end,
-            End::Refused("no proof" | "not written down" | "no random numbers")
-        ) {
+        if !matches!(end, End::Turned(_)) {
             door.shut();
         }
         let mut inside = lock(&self.inside);

@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::config::Prompt;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
-use crate::phone::words::Drum;
+use crate::phone::words::{Drum, Told};
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
 
@@ -260,10 +260,15 @@ pub enum AirOrder {
 /// What happened in the talk with a phone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AirNews {
-    /// What is kept: the name of the phone that is paired, and whether wireless is on.
-    Kept(Option<String>, bool),
+    /// What is kept.
+    Kept {
+        /// The name of the phone.
+        paired: Option<String>,
+        /// Whether it is listened for.
+        is_on: bool,
+    },
     /// There is a code to show, with these letters.
-    Code(String),
+    Code(Told),
     /// The time of the code is over.
     CodeOver,
     /// It listens.

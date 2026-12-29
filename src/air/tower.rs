@@ -19,7 +19,7 @@ use crate::outside::{AirLimits, AirNews, AirOrder};
 use crate::phone::code::{Code, Place};
 use crate::phone::proof::Seal;
 use crate::phone::waits::{grown, spread};
-use crate::phone::words::Drum;
+use crate::phone::words::{Drum, Told};
 
 /// The least wait before it is tried again to listen. constant: the least of the code rules.
 const LEAST: Duration = Duration::from_secs(1); // constant: see above
@@ -111,7 +111,10 @@ impl Tower {
 
     fn tell_kept(&self) {
         let name = self.kept.paired.as_ref().map(|phone| phone.name.clone());
-        self.tells.tell(AirNews::Kept(name, self.kept.is_on));
+        self.tells.tell(AirNews::Kept {
+            paired: name,
+            is_on: self.kept.is_on,
+        });
     }
 
     /// Whether there is somebody to listen for.
@@ -341,11 +344,11 @@ impl Tower {
         if let Some(hall) = lock(&self.hall).as_ref() {
             hall.show_code(Some(code.clone()));
         }
-        self.tells.tell(AirNews::Code(code.letters(
+        self.tells.tell(AirNews::Code(Told(code.letters(
             &self.limits.page,
             &place,
             &seal,
-        )));
+        ))));
         self.owes_code = false;
         Ok(())
     }

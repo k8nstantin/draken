@@ -8,6 +8,7 @@ use draken::keys::{Key, Mods};
 use draken::outside::{AirNews, AirOrder};
 use draken::phone::card::State;
 use draken::phone::face::Face;
+use draken::phone::words::Told;
 use draken::sheet::{Act, Side};
 use draken::theme::Colour;
 use draken::turn::Shows;
@@ -54,7 +55,10 @@ fn gone() -> Several {
 }
 
 fn paired(is_on: bool) -> AirNews {
-    AirNews::Kept(Some("My phone".to_owned()), is_on)
+    AirNews::Kept {
+        paired: Some("My phone".to_owned()),
+        is_on,
+    }
 }
 
 #[test]
@@ -113,7 +117,7 @@ fn the_card_shows_the_code_as_whole_dark_squares_on_white() {
     let mut several = gone();
     tells(
         &mut several,
-        [AirNews::Listens, AirNews::Code(LETTERS.to_owned())],
+        [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
     let front = several.front();
     let frame = several.over_frame(front);
@@ -151,7 +155,7 @@ fn after_a_while_the_card_says_what_may_be_in_the_way() {
     let front = several.front();
     tells(
         &mut several,
-        [AirNews::Listens, AirNews::Code(LETTERS.to_owned())],
+        [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
     several.pass(17 * SECOND);
     assert!(matches!(several.desk(front).phone(), Face::Code(_)));
@@ -169,7 +173,7 @@ fn a_code_goes_when_the_drum_closes_and_a_new_one_comes_by_a_click() {
     let mut several = gone();
     tells(
         &mut several,
-        [AirNews::Code(LETTERS.to_owned()), AirNews::CodeOver],
+        [AirNews::Code(Told(LETTERS.to_owned())), AirNews::CodeOver],
     );
     several.press(Key::Return, "\r", Mods::NONE);
     several.pass(SECOND);
@@ -195,7 +199,7 @@ fn an_order_that_comes_as_the_talk_ends_is_not_lost() {
     let mut several = gone();
     tells(
         &mut several,
-        [AirNews::Code(LETTERS.to_owned()), AirNews::CodeOver],
+        [AirNews::Code(Told(LETTERS.to_owned())), AirNews::CodeOver],
     );
     several.press(Key::Return, "\r", Mods::NONE);
     // It ended before it heard of the order.
@@ -253,7 +257,13 @@ fn the_menu_of_a_paired_phone_shows_it_turns_it_off_and_removes_it() {
     assert_eq!(says(&mut several), "No Wi-Fi");
     tells(&mut several, [AirNews::Listens, paired(false)]);
     assert_eq!(says(&mut several), "Wireless is off");
-    tells(&mut several, [AirNews::Kept(None, false)]);
+    tells(
+        &mut several,
+        [AirNews::Kept {
+            paired: None,
+            is_on: false,
+        }],
+    );
     assert_ne!(chosen(&mut several), Some(Shows::Phone), "the card is gone");
 }
 

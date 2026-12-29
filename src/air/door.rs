@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use rustls::{ServerConfig, ServerConnection};
 
 use crate::air::lock;
-use crate::phone::words::{Drum, FromPhone, ToPhone, next, written};
+use crate::phone::words::{Broken, Drum, FromPhone, ToPhone, next, written};
 
 /// How many bytes are read at a time. constant: a TLS record is at most as long.
 const PIECE: usize = 16_384;
@@ -42,6 +42,17 @@ pub struct Door {
     is_shut: AtomicBool,
 }
 
+/// Why somebody was not let in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Turned {
+    /// It proved nothing.
+    NoProof,
+    /// The phone could not be written down.
+    NotKept,
+    /// This Mac has no random numbers.
+    NoRandom,
+}
+
 /// Why a door ended.
 #[derive(Debug)]
 pub enum End {
@@ -50,7 +61,9 @@ pub enum End {
     /// Nothing came for too long.
     Silent,
     /// What came was no message, or not allowed.
-    Refused(&'static str),
+    Refused(Broken),
+    /// It was not let in, and is told so.
+    Turned(Turned),
     /// The network or the encryption failed.
     Failed(io::Error),
 }
@@ -185,12 +198,7 @@ impl Door {
                         Ok(most) => most_bytes = most,
                         Err(end) => return end,
                     },
-                    Err(broken) => {
-                        return End::Refused(match broken {
-                            crate::phone::words::Broken::TooLong => "too long",
-                            crate::phone::words::Broken::Unknown => "no message",
-                        });
-                    }
+                    Err(broken) => return End::Refused(broken),
                 }
             }
         }

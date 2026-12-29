@@ -9,7 +9,7 @@ use tracing::info;
 use crate::config::Config;
 use crate::outside::{Air, AirLimits, AirNews, AirOrder, Outside, Wake};
 use crate::phone::face::{Face, Qr, Stands};
-use crate::phone::words::Drum;
+use crate::phone::words::{Drum, Told};
 
 /// The code that pairs a phone, as the card shows it.
 #[derive(Debug, Default)]
@@ -133,14 +133,14 @@ impl Wireless {
 
     fn take(&mut self, news: AirNews, now: Instant) {
         match news {
-            AirNews::Kept(paired, is_on) => {
+            AirNews::Kept { paired, is_on } => {
                 if paired.is_some() {
                     self.code = Code::None;
                 }
                 self.paired = paired.map(|name| (name, is_on));
                 self.owed = None;
             }
-            AirNews::Code(letters) => {
+            AirNews::Code(Told(letters)) => {
                 self.owed = None;
                 if let Some(qr) = Qr::of(&letters) {
                     self.code = Code::Shown(Arc::new(qr), now);

@@ -74,15 +74,16 @@ impl Shows {
     }
 }
 
-/// All that the called drum goes through: the front, the card of the phone when there is one, every terminal of the list, and an outline for each place that is
-/// left of those behind the front; one at least, so that a new terminal is always on the drum.
+/// All that the called drum goes through: the front, its card of the phone when it has one, every terminal of the list,
+/// and an outline for each place that is left of those behind the front; one at least, so that a new terminal is always
+/// on the drum.
 #[must_use]
-pub fn called_ring(terminals: &[Number], has_phone: bool) -> Vec<Shows> {
+pub fn called_ring(terminals: &[Number], phone: Option<Shows>) -> Vec<Shows> {
     let empty = PLACES.saturating_sub(terminals.len()).max(1);
     let terminals = terminals.iter().copied().map(Shows::Terminal);
     let front = std::iter::once(Shows::Front);
     front
-        .chain(has_phone.then_some(Shows::Phone))
+        .chain(phone)
         .chain(terminals)
         .chain((0..empty).map(Shows::Empty))
         .collect()
@@ -573,19 +574,19 @@ mod tests {
             let mut wanted = vec![Shows::Front];
             wanted.extend(of(&terminals));
             wanted.extend((0..empty).map(Shows::Empty));
-            assert_eq!(called_ring(&terminals, false), wanted, "{count} terminals");
+            assert_eq!(called_ring(&terminals, None), wanted, "{count} terminals");
         }
     }
 
     #[test]
     fn an_outline_gives_way_to_a_terminal_that_comes_and_the_drum_goes_on() {
         let now = Instant::now();
-        let ring = called_ring(&[1], false);
+        let ring = called_ring(&[1], None);
         let mut drum =
             Drum::open((Through::Terminals, ring), Shows::Empty(4), Hold::Open, now).unwrap();
         assert_eq!(drum.chosen(), Some(Shows::Empty(4)));
         // A second terminal takes the place of the last outline: the next one that is still there comes to the middle.
-        assert!(drum.go_on_with(&called_ring(&[1, 2], false), now));
+        assert!(drum.go_on_with(&called_ring(&[1, 2], None), now));
         assert_eq!(drum.chosen(), Some(Shows::Front));
         assert_eq!(drum.count(), 7);
         assert_eq!(Shows::Empty(0).number(), None);
@@ -661,7 +662,7 @@ mod tests {
         drum.leave();
         assert!(drum.takes_at().is_some());
         let now = Instant::now();
-        let ring = called_ring(&[1], false);
+        let ring = called_ring(&[1], None);
         let mut called =
             Drum::open((Through::Terminals, ring), Shows::Front, Hold::Open, now).unwrap();
         called.leave();

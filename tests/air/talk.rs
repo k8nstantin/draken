@@ -20,7 +20,7 @@ use draken::outside::{Air, AirLimits, AirNews, AirOrder};
 use draken::phone::card::{Card, Part, State};
 use draken::phone::letters64;
 use draken::phone::proof::{Purpose, Seal, signed};
-use draken::phone::words::Drum;
+use draken::phone::words::{self, Drum};
 
 /// Longer than anything here takes, also on a busy Mac.
 const PATIENCE: Duration = Duration::from_secs(20); // constant: see above
@@ -197,8 +197,8 @@ impl Mac {
     /// The letters of the code that is shown.
     fn code(&mut self) -> Scanned {
         let letters = self.hears(|news| match news {
-            AirNews::Code(letters) => Some(letters),
-            AirNews::Kept(..)
+            AirNews::Code(letters) => Some(letters.0),
+            AirNews::Kept { .. }
             | AirNews::CodeOver
             | AirNews::Listens
             | AirNews::Fails(_)
@@ -364,13 +364,19 @@ fn paired(limits: AirLimits) -> (Mac, Signer, Scanned, Phone, String) {
 #[test]
 fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
-    mac.hears_of(&AirNews::Kept(None, false));
+    mac.hears_of(&AirNews::Kept {
+        paired: None,
+        is_on: false,
+    });
     mac.hears_of(&AirNews::Listens);
     let scanned = mac.code();
     mac.talk.show(drum("one"));
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
     ticket(&phone.pair(&Signer::new(), &scanned));
-    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), true));
+    mac.hears_of(&AirNews::Kept {
+        paired: Some("A phone".to_owned()),
+        is_on: true,
+    });
     mac.hears_of(&AirNews::In);
     let first = phone.hear().unwrap();
     assert_eq!(first["drum"]["all"], json!([1]));
@@ -420,12 +426,18 @@ fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
     let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
     mac.hears_of(&AirNews::Listens);
     mac.talk.order(AirOrder::Off);
-    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), false));
+    mac.hears_of(&AirNews::Kept {
+        paired: Some("A phone".to_owned()),
+        is_on: false,
+    });
     mac.ends();
     let looks = ground.looks.load(Ordering::SeqCst);
     let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
     mac.ends();
-    mac.hears_of(&AirNews::Kept(Some("A phone".to_owned()), false));
+    mac.hears_of(&AirNews::Kept {
+        paired: Some("A phone".to_owned()),
+        is_on: false,
+    });
     assert_eq!(mac.talk.next(), None);
     assert_eq!(
         ground.looks.load(Ordering::SeqCst),
@@ -585,7 +597,10 @@ fn removing_ends_the_connection_and_the_old_key_is_refused() {
     let (mut mac, signer, scanned, mut phone, first) = paired(limits());
     mac.talk.order(AirOrder::Remove);
     while !phone.is_ended() {}
-    mac.hears_of(&AirNews::Kept(None, false));
+    mac.hears_of(&AirNews::Kept {
+        paired: None,
+        is_on: false,
+    });
     mac.ends();
     assert_eq!(mac.ground.kept().unwrap(), Kept::default());
     assert_eq!(mac.ground.identity().unwrap(), None);
@@ -637,7 +652,7 @@ fn a_port_that_is_taken_is_told() {
     let mut mac = Mac::start(&Made::new(), AirLimits { port, ..limits() }, AirOrder::Code);
     let why = mac.hears(|news| match news {
         AirNews::Fails(why) => Some(why),
-        AirNews::Kept(..)
+        AirNews::Kept { .. }
         | AirNews::Code(_)
         | AirNews::CodeOver
         | AirNews::Listens
@@ -662,6 +677,12 @@ fn a_stop_ends_every_thread_whatever_it_does() {
     mac.talk.stop();
     mac.ends();
     assert!(began.elapsed() < PATIENCE / 2);
+}
+
+#[test]
+fn the_letters_of_a_code_are_not_printed() {
+    let news = AirNews::Code(words::Told("letters".to_owned()));
+    assert_eq!(format!("{news:?}"), "Code(hidden)");
 }
 
 #[test]
