@@ -63,6 +63,12 @@ impl Desk {
         let of_none = (Whose::Alone, Toward::ALL.to_vec());
         let (whose, taken) = of_one.or(of_far).unwrap_or(of_none);
         let letters = terminal.map(|one| one.look.letters);
+        let root = number.and_then(|number| self.root_of(number));
+        let virtuals = match (root, far) {
+            (Some(root), _) => self.virtuals_of(root),
+            (None, Some(far)) => far.virtuals.clone(),
+            (None, None) => Vec::new(),
+        };
         Known {
             place: match open.of {
                 Aim::Terminal(_) => Place::Terminal,
@@ -80,6 +86,7 @@ impl Desk {
                 .or_else(|| far.and_then(|far| far.palette)),
             terminals: self.terminals_at(open.of),
             any_displayed: self.any_displayed(),
+            virtuals,
             history: &self.sheets.history,
         }
     }

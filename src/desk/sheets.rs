@@ -231,7 +231,7 @@ impl Desk {
     fn act(&mut self, act: Act, at: [f32; 2], now: Instant) {
         let of = self.sheets.menu.map(|open| open.of);
         match (act, of) {
-            (act @ (Act::Command(_) | Act::Folder(_)), Some(of)) => {
+            (act @ (Act::Command(_) | Act::Bring(_) | Act::Folder(_)), Some(of)) => {
                 self.close_menu();
                 self.line(of, &act, now);
             }
@@ -244,7 +244,7 @@ impl Desk {
     fn act_on_sheet(&mut self, act: Act, at: [f32; 2], now: Instant) {
         match act {
             Act::Command(command) => self.command(command, now),
-            Act::Letters(_) | Act::Palette(_) | Act::Folder(_) => {}
+            Act::Letters(_) | Act::Palette(_) | Act::Bring(_) | Act::Folder(_) => {}
             Act::Side(side) => self.open_side(side),
             Act::Nothing => {}
             Act::Answer(reply) => self.reply(reply, now),

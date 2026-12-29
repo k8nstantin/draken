@@ -173,12 +173,12 @@ fn gone_and_back(qa: &mut Qa, w: usize, main: u8) {
     qa.lets_go(w);
     let went = qa.until(COMES, move |app| row(app, w) == [main]);
     nap(2 * WATCHED);
-    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().emptied().len());
+    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().cluster().unwrap().places().len());
     qa.check(
         format!(
             "window {w}: {split} made virtual is gone: no outline and no word stands where it was"
         ),
-        went && left == 0,
+        went && left == 1,
         (went, left),
     );
     let now = qa.outline(w);
@@ -200,6 +200,15 @@ fn gone_and_back(qa: &mut Qa, w: usize, main: u8) {
         format!("window {w}: the menu of {main} names its virtual split {split}, to bring it back"),
         opens && named,
         (opens, named),
+    );
+    let chose = qa.choose(w, main, move |act| *act == Act::Bring(split));
+    let came = qa.until(COMES, move |app| {
+        row(app, w) == [main, split] && app.windows.desk(w).unwrap().current() == Some(split)
+    });
+    qa.check(
+        format!("window {w}: a click on its line brings {split} back, seen and selected"),
+        chose && came,
+        (chose, came),
     );
     // Whatever Draken does, the split is seen again in the end, for the parts after this one.
     qa.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(split));

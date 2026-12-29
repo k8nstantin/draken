@@ -5,6 +5,7 @@ use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::config::{Kind, Tab};
 use crate::control::Slide;
+use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure};
 
@@ -46,6 +47,8 @@ pub enum Act {
     Palette(Palette),
     /// Opens the side list of a line of the menu.
     Side(Side),
+    /// Brings back this virtual split of the terminal.
+    Bring(Number),
     /// Opens a folder of the saved text in the Finder: that of a day by its name, or the folder of all days.
     Folder(Option<String>),
     /// Nothing: a grey line of the menu, and the ground of its side list. It keeps a click from what lies below.

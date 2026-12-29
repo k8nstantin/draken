@@ -217,7 +217,7 @@ fn make_virtual_all_hides_the_one_terminal_and_the_drum_remains() {
     let hidden = Counts {
         terminals: 1,
         splits: 0,
-        hidden: 1,
+        virtuals: 1,
     };
     assert_eq!(several.desk(1).counts(&[]), hidden);
     let goes = |(_, order): &(usize, Order)| matches!(order, Order::Away | Order::Hide);
@@ -255,7 +255,7 @@ fn make_virtual_all_brings_the_terminals_of_three_windows_into_one() {
     let hidden = Counts {
         terminals: 4,
         splits: 0,
-        hidden: 4,
+        virtuals: 4,
     };
     assert_eq!(several.desk(2).counts(&[]), hidden);
     let all = [1, 2, 3, 4].map(Shows::Terminal);
@@ -568,4 +568,65 @@ fn a_window_left_empty_under_the_drum_goes_when_another_one_displays_something()
     assert_eq!(shown(&mut several), [(2, 2)]);
     let goes = |(_, order): &(usize, Order)| matches!(order, Order::Away | Order::Hide);
     assert!(!several.orders.iter().any(goes), "Draken stays in sight");
+}
+
+/// Two windows; terminal 1 in the first has a split 3 that is virtual, and the first window has the keys.
+fn two_and_a_virtual_split() -> Several {
+    let mut several = two();
+    several.cmd('d');
+    several.settle();
+    several.press(Key::Char('M'), "M", SHIFTED);
+    several.settle();
+    let cluster = several.desk(1).cluster().unwrap();
+    assert_eq!((cluster.virtuals(), cluster.places().len()), (vec![3], 1));
+    several
+}
+
+/// The splits that a window shows of the terminal it displays, and which one is selected.
+fn seen(several: &mut Several, window: usize) -> (Vec<u8>, Option<u8>) {
+    let desk = several.desk(window);
+    let places = desk.cluster().expect("a terminal").places().iter();
+    (
+        places.filter_map(|place| place.number()).collect(),
+        desk.current(),
+    )
+}
+
+#[test]
+fn a_picture_of_a_terminal_in_another_window_brings_its_virtual_split_back_there() {
+    let mut several = two_and_a_virtual_split();
+    several.keys_go_to(2);
+    call(&mut several);
+    menu_on(&mut several, Shows::Terminal(1));
+    several.choose_over(&Act::Bring(3));
+    several.pass(SECOND);
+    assert_eq!(
+        shown(&mut several),
+        [(1, 1), (2, 2)],
+        "each stays in its window"
+    );
+    assert_eq!(seen(&mut several, 1), (vec![1, 3], Some(3)));
+    assert_eq!(seen(&mut several, 2), (vec![2], Some(2)));
+    let front = several.front();
+    assert!(several.desk(front).drum().is_none(), "the drum is closed");
+    assert_eq!(several.world.calls("start_shell"), 3, "all ran on");
+}
+
+#[test]
+fn a_picture_of_a_terminal_out_of_sight_displays_it_with_its_virtual_split() {
+    let mut several = two_and_a_virtual_split();
+    super::moving::hide(&mut several);
+    several.pass(SECOND);
+    assert_eq!(shown(&mut several), [(2, 2)]);
+    call(&mut several);
+    menu_on(&mut several, Shows::Terminal(1));
+    several.choose_over(&Act::Bring(3));
+    several.pass(2 * SECOND);
+    let all = shown(&mut several);
+    let (window, _) = *all
+        .iter()
+        .find(|(_, root)| *root == 1)
+        .expect("it is displayed");
+    assert_eq!(seen(&mut several, window), (vec![1, 3], Some(3)));
+    assert_eq!(several.world.calls("start_shell"), 3, "all ran on");
 }

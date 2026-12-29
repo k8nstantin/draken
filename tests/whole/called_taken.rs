@@ -11,7 +11,7 @@ use super::support::several::Several;
 use super::support::table::{OTHER_SCREEN, PLACE, SCREEN};
 
 const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
-/// Where the first window is moved to before its terminal is hidden: the left top, in points.
+/// Where the first window is moved to before its terminal is virtuals: the left top, in points.
 const STOOD: [f32; 2] = [300.0, 200.0];
 /// The middle of the picture below the one in the middle of the called drum, in pixels of the window over the screen.
 const BELOW: [f32; 2] = [1_280.0, 1_290.0];
@@ -55,13 +55,16 @@ fn a_hidden_one_gets_a_window_of_its_own_where_it_stood_and_the_displayed_one_st
     let both = Counts {
         terminals: 2,
         splits: 0,
-        hidden: 1,
+        virtuals: 1,
     };
     assert_eq!(kept.counts(&[]), both, "the report counts the hidden one");
     // The front, the terminal of this window, the hidden one. Its new window has the number that was free.
     take(&mut several, 2);
     assert_eq!(shown(&mut several), [(1, 1), (2, 2)], "both are displayed");
-    let both = Counts { hidden: 0, ..both };
+    let both = Counts {
+        virtuals: 0,
+        ..both
+    };
     assert_eq!(counted(&several), both, "the report counts both windows");
     let [_, _, wide, high] = PLACE;
     assert_eq!(several.places[&1], [STOOD[0], STOOD[1], wide, high]);

@@ -332,20 +332,20 @@ fn it_flies_in_from_a_corner_growing_while_the_screen_darkens_and_has_its_arrows
 
 #[test]
 fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
-    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 2 hidden": the
+    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 2 virtual": the
     // window displays one of the three.
     let table = called(3);
     let counted = Counts {
         terminals: 3,
         splits: 0,
-        hidden: 2,
+        virtuals: 2,
     };
     assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
     let (middle, quads) = nearest(&frame);
     assert_eq!(middle, MIDDLE);
     // And the last line, "Right click: the menu · ⌘ T: new tab", which has 28 letters.
-    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 26 + 28);
+    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 27 + 28);
     let white = |quad: &&Quad| quad.paint == Paint::Notice as u32 && quad.ink[..3] == [255; 3];
     let whites = quads.iter().filter(white).count();
     assert_eq!(whites, 6 + 24, "Draken and the phrase, in white");
@@ -358,7 +358,7 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
         .collect();
     assert_eq!(others, [(-2.0, 0), (2.0, 31), (-1.0, 0), (1.0, 31)]);
 
-    // With splits, a virtual one counted, and one terminal hidden behind the other: "2 terminals · 2 splits · 1 hidden".
+    // With splits, a virtual one counted, and one terminal out of sight behind the other: "2 terminals · 2 splits · 2 virtual".
     let mut table = Table::new("");
     table.press(Key::Right, "", SHIFTED);
     table.settle();
@@ -370,11 +370,11 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     let counted = Counts {
         terminals: 2,
         splits: 2,
-        hidden: 1,
+        virtuals: 2,
     };
     assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
-    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 26 + 28);
+    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 27 + 28);
 
     // With none: "No terminal yet · Return or a click makes one".
     let table = started();
@@ -395,9 +395,9 @@ fn said_on_front(table: &mut Table, away: f32) -> usize {
 
 #[test]
 fn every_turn_of_the_drum_gives_the_front_the_next_phrase_and_a_turn_back_does_too() {
-    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 hidden" 26, the last line 28: 72 letters beside
+    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 virtual" 27, the last line 28: 73 letters beside
     // the phrase in its two marks. The phrases of the days 9, 10 and 11 have 22, 63 and 67 letters.
-    let beside = 6 + 4 + 8 + 26 + 28;
+    let beside = 6 + 4 + 8 + 27 + 28;
     let mut table = called(3);
     assert_eq!(table.desk.phrase(), "In war, speed comes first.");
     assert_eq!(said_on_front(&mut table, 0.0), beside + 22 + 2, "day 9");

@@ -6,7 +6,6 @@ use tracing::info;
 
 use super::Desk;
 use crate::cluster::{Cluster, Toward};
-use crate::compose::Emptied;
 use crate::layout::Room;
 use crate::look::Print;
 use crate::outside::Size;
@@ -119,12 +118,15 @@ impl Desk {
             return;
         };
         let is_other = self.stack.bring(root);
+        let places = self.cluster().map(|one| one.places().len());
         if let Some(cluster) = self.cluster_mut() {
             cluster.select(number);
         }
         self.filled = false;
         let at = self.cluster().map(Cluster::selected_at);
-        if is_other || at.is_some_and(|at| !self.is_in_view(at)) {
+        // A virtual one that had no place got one.
+        let has_grown = self.cluster().map(|one| one.places().len()) != places;
+        if is_other || has_grown || at.is_some_and(|at| !self.is_in_view(at)) {
             self.arrange();
         }
         self.fit();
@@ -185,7 +187,8 @@ impl Desk {
     }
 
     /// Makes a split of the terminal in front virtual, when it is seen: the one that was seen before it at its place
-    /// steps forward, or the place stands empty. One that fills the window is put back first.
+    /// steps forward; one that is alone there goes from the window, which closes up as when it is closed. One that
+    /// fills the window is put back first.
     pub(super) fn put_behind(&mut self, number: Number) {
         let is_front = self.cluster().is_some_and(|one| one.holds(number));
         let cluster = self.cluster_mut().filter(|_| is_front);
@@ -194,46 +197,10 @@ impl Desk {
         }
         info!(number, "a split is made virtual");
         self.filled = false;
-        let at = self.cluster().map(Cluster::selected_at);
-        if at.is_some_and(|at| !self.is_in_view(at)) {
-            self.arrange();
-        }
+        self.arrange();
         self.fit();
         self.front_changed();
         self.over.changed = true;
-    }
-
-    /// The split that runs at an empty place, at a point of the flat window.
-    fn virtual_at(&self, point: [f32; 2]) -> Option<Number> {
-        let at = self.stands_at(point)?;
-        let place = self.cluster()?.place(at)?;
-        let first = place.ring().first().copied();
-        first.filter(|_| place.stands_empty())
-    }
-
-    /// A press on an empty place, or Cmd with the wheel over it: the split that is virtual there is seen and selected
-    /// again. Answers whether the point was on one.
-    pub(super) fn bring_back(&mut self, point: [f32; 2]) -> bool {
-        let Some(number) = self.virtual_at(point) else {
-            return false;
-        };
-        info!(number, "a virtual split is seen again");
-        self.select(number);
-        true
-    }
-
-    /// The places of the terminal in front that stand empty, each with the count of those that run there.
-    #[must_use]
-    pub fn emptied(&self) -> Vec<Emptied> {
-        let Some(cluster) = self.cluster().filter(|_| self.is_split() && !self.filled) else {
-            return Vec::new();
-        };
-        let empty = cluster.places().iter().filter(|place| place.stands_empty());
-        let all = empty.map(|place| Emptied {
-            place: self.place_at(place.at),
-            count: place.ring().len(),
-        });
-        all.collect()
     }
 
     /// Adds a terminal to the cluster in front, as `puts` does it, and opens it.

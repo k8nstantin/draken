@@ -200,9 +200,9 @@ fn virtuals() {
         window.steps(&[(key, SHIFTED)]);
         window.show(1, TESTS);
         window.steps(&[MAKE_VIRTUAL]);
-        let (left, [_, _, wide, high]) = (window.table.desk.emptied().len(), window.table.frame);
+        let (left, [_, _, wide, high]) = (window.table.desk.cluster().unwrap().places().len(), window.table.frame);
         save(&alone(&window.picture(1.0)), &format!("virtual_{name}"));
-        check(&format!("a virtual split at the {name} leaves nothing behind, and the window is as large as its terminal"), left == 0 && [wide, high] == [380.0, 260.0], &format!("{left} outlines, and the window is {wide} x {high} with a terminal of 380 x 260"));
+        check(&format!("a virtual split at the {name} leaves nothing behind, and the window is as large as its terminal"), left == 1 && [wide, high] == [380.0, 260.0], &format!("{left} places, and the window is {wide} x {high} with a terminal of 380 x 260"));
     }
     let mut called = Called::new();
     called.window.table.press(Key::Escape, "", Mods::NONE);

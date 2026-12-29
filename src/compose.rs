@@ -15,7 +15,6 @@ mod terminal;
 
 pub use drum::{Pictured, Shape, Shot, Side, Turned};
 pub use map::{Dot, Map};
-pub use outline::Emptied;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -151,8 +150,6 @@ pub struct Scene<'a> {
     pub near: Option<Near>,
     /// Those that call the operator from where they are not seen.
     pub calling: Option<Calling>,
-    /// The places of the terminal in front that stand empty.
-    pub empties: Vec<Emptied>,
 }
 
 /// Puts the frame together. What the frame held before is gone.
@@ -295,7 +292,6 @@ impl Composer<'_> {
         }
         let from = self.quads.len();
         self.borders();
-        self.empties()?;
         self.bars();
         self.lit();
         self.above()?;

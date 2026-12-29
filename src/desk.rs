@@ -294,7 +294,7 @@ impl Desk {
     ) {
         self.canvas = Some(canvas);
         self.resized(size, scale, now);
-        self.split_as_ordered(now);
+        self.do_as_displayed(now);
     }
 
     /// Takes the fonts, which take a while to find.

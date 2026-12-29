@@ -7,12 +7,17 @@ use crate::commands::Command;
 use crate::control::{OFF, ON};
 use crate::shape::OneOf;
 use crate::sheet::{Act, Side};
+use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
 /// How many lines the menu has. constant: the list of the clickable sample 5.
 pub const COUNT: usize = 15;
 /// After so many lines of the menu a thin line ends a group. constant: the six groups of the clickable sample 5.
 pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
+
+/// How many letters a line of a side list has at most, with what stands at its right end. constant: so the menu knows
+/// when it opens how much room its lists need beside it.
+pub const WIDEST: usize = 36;
 
 /// The colours of the fallback by their names. constant: the names of the clickable sample 5.
 const NAMED: [(u32, &str); 6] = [
@@ -148,6 +153,8 @@ pub struct Known<'a> {
     pub terminals: Terminals,
     /// Whether a terminal is displayed in any window, so that all can be made virtual at once.
     pub any_displayed: bool,
+    /// The virtual splits of its terminal, each with its name, the lowest number first.
+    pub virtuals: Vec<(Number, String)>,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
 }
@@ -209,6 +216,15 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
     ]
 }
 
+/// A name in so many letters at most: the end of a longer one goes, and says so.
+fn cut(name: &str, most: usize) -> String {
+    if name.chars().count() <= most {
+        return name.to_owned();
+    }
+    let kept = name.chars().take(most.saturating_sub(1));
+    kept.chain(['…']).collect()
+}
+
 /// The name of a colour: one of the six of the fallback by its word, another one by its code.
 #[must_use]
 pub fn colour_name(colour: Colour) -> String {
@@ -239,13 +255,20 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
             };
             let is_split = known.whose == Whose::Split;
             let virtual_one = Line::does("Virtual", Act::Command(Command::NewVirtual));
-            vec![
+            let four = [
                 split("Up", Toward::Up).keyed("⌘⇧↑"),
                 split("Down", Toward::Down).keyed("⌘⇧↓"),
                 split("Left", Toward::Left).keyed("⌘⇧←"),
                 split("Right", Toward::Right).keyed("⌘⇧→"),
-                virtual_one.keyed("⌘B").only_where(is_split),
-            ]
+            ];
+            let brings = |(number, name): &(Number, String)| {
+                Line::does(&cut(name, WIDEST), Act::Bring(*number))
+            };
+            let virtual_one = virtual_one.keyed("⌘B").only_where(is_split);
+            four.into_iter()
+                .chain([virtual_one])
+                .chain(known.virtuals.iter().map(brings))
+                .collect()
         }
         Side::Palette => {
             let mut all: Vec<Palette> = Vec::new();
@@ -497,6 +520,7 @@ mod tests {
             palette: Some(Palette::ALL[0].1),
             terminals: Terminals::Displayed,
             any_displayed: true,
+            virtuals: Vec::new(),
             history: &[],
         }
     }

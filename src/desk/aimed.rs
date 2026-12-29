@@ -46,6 +46,7 @@ impl Desk {
                 }
                 None => {}
             },
+            Act::Bring(split) => self.bring(of, *split, now),
             Act::Folder(day) => self.open_folder(day.clone(), now),
             Act::Side(_)
             | Act::Nothing
@@ -58,6 +59,20 @@ impl Desk {
             | Act::ClosePanel => {}
         }
         self.over.changed = true;
+    }
+
+    /// Brings back a virtual split of the terminal the menu was opened on: it is seen and selected. On a picture that
+    /// terminal is taken first, as for a new split, and where another window displays it, that one brings it back.
+    fn bring(&mut self, of: Aim, split: Number, now: Instant) {
+        match of {
+            Aim::Terminal(_) => self.select(split),
+            Aim::Picture(number) if self.take_picture(number, now) => self.select(split),
+            Aim::Picture(number) => {
+                let line = ForOne::Brings(split);
+                self.orders.push(Order::ForOne(number, line));
+            }
+            Aim::Front | Aim::Outline => {}
+        }
     }
 
     /// Changes the look of one terminal, wherever it is, and of no other. A monster that becomes another one

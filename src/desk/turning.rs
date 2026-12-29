@@ -155,9 +155,6 @@ impl Desk {
         if mods != Mods::CMD {
             return false;
         }
-        if self.bring_back(self.flat()) {
-            return true;
-        }
         let at = self.pointed().and_then(|number| self.at_of(number));
         if let Some(at) = at {
             let by = if pixels > 0.0 { -1 } else { 1 };

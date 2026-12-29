@@ -76,12 +76,12 @@ pub fn phrase(day: u64, turns: u32) -> &'static str {
 /// What the list holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counts {
-    /// Its terminals, displayed or hidden.
+    /// Its terminals, displayed or not.
     pub terminals: usize,
     /// The splits of all of them together, virtual ones too.
     pub splits: usize,
-    /// The terminals that are on no screen.
-    pub hidden: usize,
+    /// What is not seen: the terminals that are out of sight, and the virtual splits of all terminals.
+    pub virtuals: usize,
 }
 
 impl Counts {
@@ -91,7 +91,7 @@ impl Counts {
         Self {
             terminals: self.terminals + other.terminals,
             splits: self.splits + other.splits,
-            hidden: self.hidden + other.hidden,
+            virtuals: self.virtuals + other.virtuals,
         }
     }
 }
@@ -108,7 +108,7 @@ pub fn report(counts: Counts) -> String {
     };
     let terminals = counted(counts.terminals, "terminal");
     let splits = counted(counts.splits, "split");
-    format!("{terminals} · {splits} · {} hidden", counts.hidden)
+    format!("{terminals} · {splits} · {} virtual", counts.virtuals)
 }
 
 /// What the front says at a moment.
@@ -303,18 +303,18 @@ mod tests {
     }
 
     #[test]
-    fn the_report_counts_terminals_splits_and_hidden_ones() {
-        let report = |terminals, splits, hidden| {
+    fn the_report_counts_terminals_splits_and_virtual_ones() {
+        let report = |terminals, splits, virtuals| {
             report(Counts {
                 terminals,
                 splits,
-                hidden,
+                virtuals,
             })
         };
-        assert_eq!(report(5, 20, 3), "5 terminals · 20 splits · 3 hidden");
-        assert_eq!(report(1, 0, 0), "1 terminal · 0 splits · 0 hidden");
-        assert_eq!(report(1, 1, 1), "1 terminal · 1 split · 1 hidden");
-        assert_eq!(report(2, 1, 0), "2 terminals · 1 split · 0 hidden");
+        assert_eq!(report(5, 20, 3), "5 terminals · 20 splits · 3 virtual");
+        assert_eq!(report(1, 0, 0), "1 terminal · 0 splits · 0 virtual");
+        assert_eq!(report(1, 1, 1), "1 terminal · 1 split · 1 virtual");
+        assert_eq!(report(2, 1, 0), "2 terminals · 1 split · 0 virtual");
         assert_eq!(
             report(0, 0, 0),
             "No terminal yet · Return or a click makes one"
@@ -326,17 +326,17 @@ mod tests {
         let one = Counts {
             terminals: 2,
             splits: 5,
-            hidden: 1,
+            virtuals: 1,
         };
         let other = Counts {
             terminals: 3,
             splits: 15,
-            hidden: 2,
+            virtuals: 2,
         };
         let both = Counts {
             terminals: 5,
             splits: 20,
-            hidden: 3,
+            virtuals: 3,
         };
         assert_eq!(one.with(other), both);
     }
@@ -364,7 +364,7 @@ mod tests {
         let laid = lay(
             &says(
                 "In war, speed comes first.",
-                "1 terminal · 0 splits · 0 hidden",
+                "1 terminal · 0 splits · 0 virtual",
             ),
             [1_750.0, 1_000.0],
             ASPECT,
@@ -381,7 +381,7 @@ mod tests {
                 ("AI 大师", 75.0, [718.0, 545.0]),
                 ("孙子 Sun Tzu", 75.0, [605.0, 635.0]),
                 ("“In war, speed comes first.”", 38.0, [556.0, 735.0]),
-                ("1 terminal · 0 splits · 0 hidden", 45.0, [443.0, 865.0]),
+                ("1 terminal · 0 splits · 0 virtual", 45.0, [429.0, 865.0]),
                 ("Right click: the menu · ⌘ T: new tab", 45.0, [389.0, 925.0]),
             ]
         );
@@ -402,7 +402,7 @@ mod tests {
             let wide = high * 1.75;
             for text in PHRASES {
                 let laid = lay(
-                    &says(text, "255 terminals · 254 splits · 255 hidden"),
+                    &says(text, "255 terminals · 254 splits · 255 virtual"),
                     [wide, high],
                     ASPECT,
                 );

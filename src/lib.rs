@@ -5,6 +5,8 @@
 
 pub mod app;
 pub mod arrows;
+pub mod at;
+pub mod away;
 pub mod bar;
 pub mod boxes;
 pub mod cells;

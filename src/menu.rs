@@ -66,6 +66,7 @@ pub const fn lights_up(act: &Act) -> bool {
             | Act::Answer(_)
             | Act::Letters(_)
             | Act::Palette(_)
+            | Act::Bring(_)
             | Act::Side(_)
             | Act::Folder(_)
     )
@@ -414,6 +415,7 @@ mod tests {
             palette: Some(Palette::ALL[0].1),
             terminals: Terminals::Displayed,
             any_displayed: true,
+            virtuals: Vec::new(),
             history: &[],
         }
     }
