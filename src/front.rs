@@ -11,6 +11,8 @@ pub const MASTER: &str = "AI 大师";
 pub const SAGE: &str = "孙子 Sun Tzu";
 /// What Draken says when the front is taken while there are terminals.
 pub const NOT_A_TERMINAL: &str = "This is Draken: roll to a terminal, or Cmd T makes a new one";
+/// What stands between the parts of the report.
+const BETWEEN: &str = " · ";
 /// What the report says while the list has no terminal.
 const NONE_YET: &str = "No terminal yet · Return or a click makes one";
 /// The last line of the front: what the mouse and one key do on the drum.
@@ -108,7 +110,7 @@ pub fn report(counts: Counts) -> String {
     };
     let terminals = counted(counts.terminals, "terminal");
     let splits = counted(counts.splits, "split");
-    format!("{terminals} · {splits} · {} virtual", counts.virtuals)
+    [terminals, splits, format!("{} virtual", counts.virtuals)].join(BETWEEN)
 }
 
 /// What the front says at a moment.
@@ -184,48 +186,148 @@ pub struct Laid {
     pub lines: Vec<Line>,
 }
 
-/// Lays the front out on a picture of this width and height, for letters whose cell is so wide for its height. Every
-/// line stands in the middle of its row.
-#[must_use]
-pub fn lay(says: &Says, [wide, high]: [f32; 2], aspect: f32) -> Laid {
-    let line = |text: &str, [top, tall]: [f32; 2], ink: Ink| {
-        let tall = (tall * high).round().max(1.0);
+/// What goes from a picture that is too small for it, in this order. constant: the order of item 50 of issue 34.
+const GOES: [Part; 4] = [Part::Hint, Part::Phrase, Part::Master, Part::Sage];
+
+/// A part of the front that can go. The name of Draken and the report always stay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Master,
+    Sage,
+    Phrase,
+    Hint,
+}
+
+/// A picture of the front, and the letters on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sized {
+    /// Its width and its height in pixels.
+    pub size: [f32; 2],
+    /// How wide a cell of the letters is for its height.
+    pub aspect: f32,
+    /// How high a cell is at least, in pixels: a lower one cannot be read.
+    pub least: f32,
+}
+
+impl Sized {
+    /// How high the cells of a line are, in whole pixels.
+    fn tall(self, share: f32) -> f32 {
+        (share * self.size[1])
+            .round()
+            .max(self.least.ceil())
+            .max(1.0)
+    }
+
+    fn line(self, text: &str, (top, tall): (f32, f32), ink: Ink) -> Line {
+        let [wide, high] = self.size;
+        let long = measure(width(text)) * tall * self.aspect;
         Line {
             text: text.to_owned(),
             high: tall,
             at: [
-                ((wide - measure(width(text)) * tall * aspect) / 2.0).round(),
-                (top * high).round(),
+                ((wide - long) / 2.0).round(),
+                // Letters that are held at the least size stay inside the picture.
+                (top * high).round().min(self.lowest(tall)),
             ],
             ink,
         }
-    };
+    }
+
+    /// The report at this place; one that is too wide has its last part on a line below the others.
+    fn report(self, report: &str, [top, share]: [f32; 2]) -> Vec<Line> {
+        let (high, tall) = (self.size[1].max(1.0), self.tall(share));
+        let halves = report.rsplit_once(BETWEEN);
+        let rows = match halves.filter(|_| width(report) > self.across(tall)) {
+            Some((first, last)) => vec![first, last],
+            None => vec![report],
+        };
+        let last = (top * high).round().min(self.lowest(tall));
+        let count = rows.len();
+        let row = |(row, text): (usize, &str)| {
+            let above = measure(count - 1 - row) * tall;
+            self.line(text, ((last - above) / high, tall), Ink::Faint)
+        };
+        rows.into_iter().enumerate().map(row).collect()
+    }
+
+    /// Where a line of this height stands at the lowest: half of it is free below it, so that it is clear of the frame.
+    fn lowest(self, tall: f32) -> f32 {
+        (self.size[1] - tall * 1.5).floor()
+    }
+
+    /// How many cells of this height a line may have.
+    fn across(self, tall: f32) -> usize {
+        floor(ACROSS * self.size[0] / (tall * self.aspect).max(1.0)).max(1)
+    }
+
+    /// The lines of a phrase, in letters half as high as those of the line above it.
+    fn phrase(self, phrase: &str) -> Vec<Line> {
+        let tall = self.tall(SAID_BY[1] / 2.0);
+        let rows = broken(&format!("“{phrase}”"), self.across(tall))
+            .into_iter()
+            .enumerate();
+        let row = |(row, text): (usize, String)| {
+            let below = measure(row) * tall * APART / self.size[1].max(1.0);
+            self.line(&text, (PHRASED + below, tall), Ink::Bright)
+        };
+        rows.map(row).collect()
+    }
+
+    /// The lines from the top to the bottom, without the parts that went.
+    fn lines(self, says: &Says, phrase: &str, gone: &[Part]) -> Vec<Line> {
+        let has = |part: Part| !gone.contains(&part);
+        let line =
+            |text: &str, [top, share]: [f32; 2], ink| self.line(text, (top, self.tall(share)), ink);
+        let mut lines = vec![line(NAME, NAMED, Ink::Bright)];
+        if has(Part::Master) {
+            lines.push(line(MASTER, MASTERED, Ink::Own));
+        }
+        if has(Part::Sage) {
+            lines.push(line(SAGE, SAID_BY, Ink::Own));
+        }
+        if has(Part::Phrase) {
+            lines.extend(self.phrase(phrase));
+        }
+        // Without the last line the report stands in its place.
+        let report = if has(Part::Hint) { REPORTED } else { HINTED };
+        lines.extend(self.report(&says.report, report));
+        if has(Part::Hint) {
+            lines.push(line(HINT, HINTED, Ink::Faint));
+        }
+        lines
+    }
+
+    /// Whether every line is inside the picture and none lies on another.
+    fn has_room(self, lines: &[Line]) -> bool {
+        let below = lines.iter().skip(1).map(|line| line.at[1]);
+        let ends = below.chain([self.size[1]]);
+        let is_free =
+            |(line, end): (&Line, f32)| line.at[0] >= 0.0 && line.at[1] + line.high <= end;
+        lines.iter().zip(ends).all(is_free)
+    }
+}
+
+/// Lays the front out on its picture. Every line stands in the middle of its row, and none has letters that are too
+/// small to read: what finds no room goes. Which parts go depends on the longest of all phrases, so that nothing comes
+/// and goes while the drum turns from one to the next.
+#[must_use]
+pub fn lay(says: &Says, on: Sized) -> Laid {
+    let [wide, high] = on.size;
     let pixel = OCTOPUS[1] * high / measure(HIGH);
     let octopus = [
         ((wide - pixel * measure(WIDE)) / 2.0).round(),
         (OCTOPUS[0] * high).round(),
     ];
-    let half = SAID_BY[1] / 2.0;
-    // As the line itself is laid: with letters of whole pixels.
-    let letter = (half * high).round().max(1.0) * aspect;
-    let most = floor(ACROSS * wide / letter.max(1.0)).max(1);
-    let quoted = format!("“{}”", says.phrase);
-    let phrase = broken(&quoted, most).into_iter().enumerate();
-    let phrase = phrase.map(|(row, text)| {
-        let top = PHRASED + measure(row) * half * APART;
-        line(&text, [top, half], Ink::Bright)
-    });
-    let mut lines = vec![
-        line(NAME, NAMED, Ink::Bright),
-        line(MASTER, MASTERED, Ink::Own),
-        line(SAGE, SAID_BY, Ink::Own),
-    ];
-    lines.extend(phrase);
-    lines.push(line(&says.report, REPORTED, Ink::Faint));
-    lines.push(line(HINT, HINTED, Ink::Faint));
+    let longest = PHRASES.iter().max_by_key(|one| on.phrase(one).len());
+    let longest = longest.copied().unwrap_or(says.phrase);
+    let has_room = |gone: &usize| {
+        let gone = GOES.get(..*gone).unwrap_or(&GOES);
+        on.has_room(&on.lines(says, longest, gone))
+    };
+    let gone = (0..GOES.len()).find(has_room).unwrap_or(GOES.len());
     Laid {
         octopus: (octopus, pixel),
-        lines,
+        lines: on.lines(says, says.phrase, GOES.get(..gone).unwrap_or(&GOES)),
     }
 }
 
@@ -241,6 +343,14 @@ mod tests {
             phrase,
             report: report.to_owned(),
             flies: false,
+        }
+    }
+
+    const fn on(size: [f32; 2], least: f32) -> Sized {
+        Sized {
+            size,
+            aspect: ASPECT,
+            least,
         }
     }
 
@@ -366,8 +476,7 @@ mod tests {
                 "In war, speed comes first.",
                 "1 terminal · 0 splits · 0 virtual",
             ),
-            [1_750.0, 1_000.0],
-            ASPECT,
+            on([1_750.0, 1_000.0], 1.0),
         );
         let lines: Vec<(&str, f32, [f32; 2])> = laid
             .lines
@@ -403,8 +512,7 @@ mod tests {
             for text in PHRASES {
                 let laid = lay(
                     &says(text, "255 terminals · 254 splits · 255 virtual"),
-                    [wide, high],
-                    ASPECT,
+                    on([wide, high], 1.0),
                 );
                 let mut last = 0.0;
                 for line in &laid.lines {
@@ -426,7 +534,7 @@ mod tests {
 
     #[test]
     fn the_longest_phrase_takes_two_lines() {
-        let laid = lay(&says(longest(), "none"), [630.0, 360.0], ASPECT);
+        let laid = lay(&says(longest(), "none"), on([630.0, 360.0], 1.0));
         let phrase: Vec<&str> = laid.lines[3..5]
             .iter()
             .map(|line| line.text.as_str())
@@ -444,5 +552,83 @@ mod tests {
             laid.lines[5].high, laid.lines[6].high,
             "as large as the report"
         );
+    }
+    /// The pictures of the drum at its 19 sizes, from the largest to the smallest, on a screen so high in pixels.
+    fn sizes(screen: f32) -> Vec<[f32; 2]> {
+        let part = |step: i32| (0.36 * 1.1_f32.powi(step)).max(0.135);
+        let size = |step| [1.75, 1.0].map(|share: f32| (share * screen * part(step)).round());
+        (-11..=7).rev().map(size).collect()
+    }
+
+    #[test]
+    fn what_cannot_be_read_goes_in_its_order_and_the_name_and_the_counts_stay() {
+        let report = "3 terminals · 6 splits · 2 virtual";
+        let phrase = "“In war, speed comes first.”";
+        let mut seen: Vec<Vec<String>> = Vec::new();
+        for size in sizes(1_964.0) {
+            let laid = lay(&says("In war, speed comes first.", report), on(size, 22.0));
+            assert!(laid.lines.iter().all(|line| line.high >= 22.0), "{size:?}");
+            let lines: Vec<String> = laid.lines.into_iter().map(|line| line.text).collect();
+            if seen.last() != Some(&lines) {
+                seen.push(lines);
+            }
+        }
+        assert_eq!(
+            seen,
+            [
+                vec![NAME, MASTER, SAGE, phrase, report, HINT],
+                vec![NAME, MASTER, SAGE, phrase, report],
+                vec![NAME, MASTER, SAGE, report],
+                vec![NAME, MASTER, SAGE, "3 terminals · 6 splits", "2 virtual"],
+            ]
+        );
+        // On a screen that is much lower the names go too, the Chinese line first.
+        let names = |high: f32| {
+            let laid = lay(&says(PHRASES[0], report), on([high * 1.75, high], 22.0));
+            let has = |text: &str| laid.lines.iter().any(|line| line.text == text);
+            [NAME, MASTER, SAGE].map(has)
+        };
+        assert_eq!(names(260.0), [true, true, true]);
+        assert_eq!(names(220.0), [true, false, true]);
+        assert_eq!(names(130.0), [true, false, false]);
+    }
+
+    #[test]
+    fn a_report_that_is_too_wide_for_its_picture_takes_two_lines_inside_it() {
+        let says = says(PHRASES[0], NONE_YET);
+        for screen in [1_600.0, 1_964.0, 2_234.0] {
+            for size in sizes(screen) {
+                let laid = lay(&says, on(size, 22.0));
+                let mut last = 0.0;
+                for line in &laid.lines {
+                    let long = measure(width(&line.text)) * line.high * ASPECT;
+                    assert!(
+                        line.at[0] >= 0.0 && long <= size[0],
+                        "{size:?} {}",
+                        line.text
+                    );
+                    assert!(line.at[1] >= last, "{size:?} {}", line.text);
+                    last = line.at[1] + line.high;
+                }
+                assert!(last + 11.0 <= size[1], "{size:?}: clear of the frame");
+                let texts: Vec<&str> = laid.lines.iter().map(|line| line.text.as_str()).collect();
+                let whole = texts.join(" ").contains(NONE_YET);
+                let halves = ["No terminal yet", "Return or a click makes one"];
+                assert!(whole || texts.ends_with(&halves), "{size:?}: {texts:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_same_parts_stand_for_every_phrase_of_a_size() {
+        for size in sizes(1_964.0) {
+            let parts = |phrase| {
+                let laid = lay(&says(phrase, "none"), on(size, 22.0));
+                let begins = |text: &str| laid.lines.iter().any(|line| line.text.starts_with(text));
+                [HINT, MASTER, SAGE, "“"].map(begins)
+            };
+            let first = parts(PHRASES[0]);
+            assert!(PHRASES.iter().all(|one| parts(one) == first), "{size:?}");
+        }
     }
 }

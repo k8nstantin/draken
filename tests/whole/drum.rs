@@ -6,11 +6,13 @@ use draken::cluster::At;
 use draken::frame::{Frame, Layer, Paint, Quad};
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
+use draken::outside::ShellEvent;
 use draken::pace::Seen;
 use draken::sheet::Act;
 use draken::theme::Colour;
 use draken::turn::Shows;
 
+use super::called::call;
 use super::support::table::{SCREEN, Table};
 
 const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
@@ -438,6 +440,66 @@ fn one_that_calls_says_so_in_its_picture_and_in_the_bar_of_the_selected_one() {
         Some(1),
         "its call is over: a click on a bar as before"
     );
+}
+
+/// The letters of a picture's bar in this colour, and in all, spaces left out: as many as are drawn as a notice is.
+fn in_bar(quads: &[Quad], ink: Colour) -> (usize, usize) {
+    let letters = || {
+        quads
+            .iter()
+            .filter(|quad| quad.paint == Paint::Notice as u32)
+    };
+    let [red, green, blue] = [ink.red, ink.green, ink.blue];
+    let own = letters().filter(|quad| quad.ink[..3] == [red, green, blue]);
+    (own.count(), letters().count())
+}
+
+#[test]
+fn a_long_name_never_takes_the_room_of_needs_you_and_goes_before_the_rest_at_the_smallest_size() {
+    let mut table = Table::new("");
+    let title = "a very long name of a terminal that finds no room in the bar of a small picture";
+    let shell = table.shell(0);
+    let named = ShellEvent::Title(title.to_owned());
+    shell.lock().unwrap().events.push_back(named);
+    // Another one has the keys: an agent that the operator looks at does not call.
+    table.cmd('t');
+    table.settle();
+    call(&mut table);
+    for _ in 0..2 {
+        table.press(Key::Down, "", Mods::NONE);
+        table.pass(SECOND);
+    }
+    let bar = |table: &Table| {
+        let frame = table.over_frame();
+        let cards = cards(&frame);
+        let quads = quads(&frame, cards.last().unwrap().1);
+        in_bar(quads, Colour::ALARM)
+    };
+    // The name takes the whole bar of a picture that has no room for the count beside it.
+    let letters = table.desk.terminal(1).unwrap().look.letters;
+    for _ in 0..12 {
+        table.cmd('-');
+    }
+    table.pass(SECOND);
+    let frame = table.over_frame();
+    let quads = quads(&frame, cards(&frame).last().unwrap().1);
+    let (counts, all) = in_bar(quads, letters);
+    assert_eq!(
+        table.desk.drum().unwrap().chosen(),
+        Some(Shows::Terminal(1))
+    );
+    assert_eq!(counts, 0, "no count beside a name that is cut");
+    assert!(all > 10, "{all} letters of the name");
+    // Its eight letters are there at every size, from the smallest to the largest.
+    table.says(0, "needs-you");
+    table.pass(SECOND);
+    for step in -11..=7 {
+        let (red, all) = bar(&table);
+        assert_eq!(red, 8, "needs you, at the step {step}");
+        assert!(all > red, "and a part of the name, at the step {step}");
+        table.cmd('=');
+        table.pass(SECOND);
+    }
 }
 
 #[test]

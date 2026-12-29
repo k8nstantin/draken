@@ -246,6 +246,12 @@ fn drum() {
             called.window.table.cmd(key);
         }
         called.window.table.pass(Duration::from_secs(1));
+        save(&called.picture(), &format!("drum_{name}_front"));
+        called.window.table.press(Key::Down, "", Mods::NONE);
+        called.window.table.pass(Duration::from_secs(1));
+        save(&called.picture(), &format!("drum_{name}_terminal"));
+        called.window.table.press(Key::Up, "", Mods::NONE);
+        called.window.table.pass(Duration::from_secs(1));
         called.menu();
         save(&called.picture(), &format!("drum_{name}_menu"));
         called.window.table.press(Key::Escape, "", Mods::NONE);

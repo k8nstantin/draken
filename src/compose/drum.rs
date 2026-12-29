@@ -268,23 +268,28 @@ impl Composer<'_> {
         let from = face[0] + pixel * measure(WIDE) + cell[0];
         let to = left + wide - cell[0];
         let row = top + ((high - cell[1]) / 2.0).round();
+        let most = floor((to - from).max(0.0) / cell[0]);
+        // That it needs the operator is always said, then its name; the rest only where the name has room beside it.
+        let long = shows.name.chars().count();
         let (says, ink) = if shows.calls {
             (ASKS, Colour::ALARM)
-        } else {
+        } else if long + 2 + shows.says.chars().count() <= most {
             (shows.says.as_str(), view.letters)
+        } else {
+            ("", view.letters)
         };
-        let most = floor((to - from).max(0.0) / cell[0]);
-        // The name goes on where what is said ends; in a narrow picture that gives way first.
         let count = says.chars().count();
-        let is_wide = most > count + 4;
-        let for_name = if is_wide { most - count - 2 } else { most };
-        let name = shortened(shows.name.clone(), for_name);
-        self.line(&name, [from, row], (Colour::WHITE, 1.0, Paint::Notice))?;
-        if is_wide {
-            let at = to - measure(count) * cell[0];
-            self.line(says, [at, row], (ink, 1.0, Paint::Notice))?;
+        let for_name = if count > 0 {
+            most.saturating_sub(count + 2)
+        } else {
+            most
+        };
+        if for_name > 0 {
+            let name = shortened(shows.name.clone(), for_name);
+            self.line(&name, [from, row], (Colour::WHITE, 1.0, Paint::Notice))?;
         }
-        Ok(())
+        let at = (to - measure(count) * cell[0]).max(from);
+        self.line(says, [at, row], (ink, 1.0, Paint::Notice))
     }
 
     /// One small screen: its background, so much of solid, its cells and its monsters. Of its rows only these are

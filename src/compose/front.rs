@@ -4,13 +4,15 @@ use std::time::Duration;
 
 use super::Composer;
 use crate::frame::Paint;
-use crate::front::{Ink, Line, Says, cells, lay};
+use crate::front::{Ink, Line, Says, Sized, cells, lay};
 use crate::monster::{Pose, Spot, draw};
 use crate::mood::Mood;
 use crate::store::{Cut, Full};
 use crate::theme::Colour;
 use crate::units::measure;
 
+/// The least size of the letters of a line, in points. constant: smaller ones cannot be read.
+const LEAST: f32 = 9.0;
 /// How solid a fainter line is, of 1. constant: the look of the front in the clickable sample 4.
 const FAINT: f32 = 0.7;
 
@@ -23,7 +25,15 @@ impl Composer<'_> {
         [left, top, wide, high]: [f32; 4],
     ) -> Result<(), Full> {
         let (own, config) = (self.scene.own, self.scene.config);
-        let laid = lay(says, [wide, high], own.cell[0] / own.cell[1].max(1.0));
+        let tall = own.cell[1].max(1.0);
+        let laid = lay(
+            says,
+            Sized {
+                size: [wide, high],
+                aspect: own.cell[0] / tall,
+                least: LEAST * self.scene.layout.scale * tall / own.cut.pixels().max(1.0),
+            },
+        );
         let (at, pixel) = laid.octopus;
         let pose = Pose {
             mood: if says.flies {
