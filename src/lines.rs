@@ -273,7 +273,13 @@ pub fn colour_name(colour: Colour) -> String {
 /// The name of a palette as the menu shows it: that of the settings with a capital for each word.
 #[must_use]
 pub fn palette_name(palette: Palette) -> String {
-    let words = palette.name().split('_').map(|word| {
+    for_the_eye(palette.name())
+}
+
+/// A name of the settings file as the operator reads it: with a capital for each word, and no line between them.
+#[must_use]
+pub fn for_the_eye(name: &str) -> String {
+    let words = name.split('_').map(|word| {
         let mut letters = word.chars();
         let first = letters.next().map(|first| first.to_ascii_uppercase());
         first.into_iter().chain(letters).collect::<String>()

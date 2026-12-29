@@ -467,9 +467,8 @@ mod tests {
             assert_eq!(sheet, menu([100.0, 200.0], cyan, &known(), &cursor));
         }
         let sheet = menu([100.0, 200.0], pink, &known(), &open(Side::Split));
-        let plate = [Shows::Fill(PLATE.ground, 255), Shows::Frame(PLATE.line)];
+        let plate = [Shows::Plate(PLATE)];
         assert_eq!(sheet.pieces[0].shows, plate[0]);
-        assert_eq!(sheet.pieces[1].shows, plate[1]);
         // The side list lies on the same plate.
         let beside = sheet
             .pieces
@@ -496,7 +495,8 @@ mod tests {
             .iter()
             .filter_map(|piece| match piece.shows {
                 Shows::Head(_, ink) => Some(ink),
-                Shows::Fill(..)
+                Shows::Plate(_)
+                | Shows::Fill(..)
                 | Shows::Patch(_)
                 | Shows::Frame(_)
                 | Shows::Text(..)
@@ -508,7 +508,7 @@ mod tests {
         assert_eq!(heads, [Colour::WHITE, FAINT, FAINT, FAINT]);
         // The question before something closes keeps the colour of the terminal.
         let asked = crate::question::question("Save the text?", pink, None);
-        assert_eq!(asked.pieces[1].shows, Shows::Frame(pink.ink));
+        assert_eq!(asked.pieces[0].shows, Shows::Plate(Plate::of(pink.ink)));
     }
 
     #[test]
@@ -579,6 +579,7 @@ mod tests {
             let mut all = sheet.pieces.iter().filter_map(|piece| match &piece.shows {
                 Shows::Text(text, ink) if text == says => Some(*ink),
                 Shows::Text(..)
+                | Shows::Plate(_)
                 | Shows::Fill(..)
                 | Shows::Patch(_)
                 | Shows::Frame(_)

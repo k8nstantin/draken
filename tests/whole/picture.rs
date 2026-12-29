@@ -11,6 +11,7 @@ use draken::palettes::table;
 use draken::rain::Clock;
 use draken::screen::{Cell, Cursor, CursorForm, Screen};
 use draken::shape::OneOf;
+use draken::sheet::{Plate, Sheet};
 use draken::stack::Place;
 use draken::stock::Stock;
 use draken::store::Fonts;
@@ -67,6 +68,7 @@ struct Painting {
     config: Config,
     decode: Decode,
     now: Instant,
+    sheets: Vec<Sheet>,
 }
 
 impl Painting {
@@ -86,6 +88,7 @@ impl Painting {
             config,
             decode: Decode::default(),
             now: Instant::now(),
+            sheets: Vec::new(),
         }
     }
 
@@ -113,7 +116,7 @@ impl Painting {
             glitch: (0.0, 0),
             in_front: true,
             notice: None,
-            sheets: &[],
+            sheets: &self.sheets,
             near: None,
             calling: None,
         };
@@ -414,4 +417,80 @@ fn a_ground_that_a_program_asked_for_keeps_its_colour_in_the_glow_and_throws_no_
         [0, 0, 0, 255],
         "and beside it is black"
     );
+}
+
+/// A sheet of 100 by 80 pixels with a second ground at its right, over white, where a point is a pixel.
+fn sheet_on_white() -> (Sheet, Picture) {
+    let shown = screen(40, 12, &[]);
+    let white = One {
+        background: (Colour::WHITE, 1.0),
+        ..One::new(&shown, 1.0, 1.0)
+    };
+    let plate = Plate {
+        ground: Colour::hex(0x20_30_40),
+        line: Colour::hex(0x80_90_a0),
+    };
+    let mut sheet = Sheet::on([150.0, 90.0, 100.0, 80.0], plate);
+    sheet.lay_beside([250.0, 110.0, 60.0, 60.0], plate);
+    let mut painting = Painting::new();
+    painting.sheets = vec![sheet.clone()];
+    let picture = painting.paint(&[white], vec![front(1)]);
+    (sheet, picture)
+}
+
+#[test]
+fn a_sheet_has_round_corners_and_no_shadow_lies_on_it() {
+    let (sheet, picture) = sheet_on_white();
+    let is_plate = |pixel: [u8; 4]| pixel[2] > pixel[0] + 8;
+    for (x, y) in [
+        (150, 90),
+        (249, 90),
+        (150, 169),
+        (249, 169),
+        (309, 110),
+        (309, 169),
+    ] {
+        assert!(!is_plate(picture.at(x, y)), "the corner at {x} {y}");
+        assert!(
+            sheet.holds([x as f32, y as f32]),
+            "and a click there is on the sheet"
+        );
+    }
+    assert_eq!(picture.at(200, 90), [0x80, 0x90, 0xa0, 255], "the line");
+    // The grounds have their one colour up to their lines, also where one stands beside the other.
+    for (x, y) in [
+        (151, 130),
+        (248, 130),
+        (200, 91),
+        (200, 168),
+        (251, 140),
+        (308, 140),
+        (280, 168),
+    ] {
+        assert_eq!(picture.at(x, y), [0x20, 0x30, 0x40, 255], "{x} {y}");
+    }
+}
+
+#[test]
+fn the_shadow_of_a_sheet_is_soft_and_ends_after_34_points() {
+    let (_, picture) = sheet_on_white();
+    // Below the sheet it is darkest, and gone 34 points outside of a place that is 12 points lower.
+    let below: Vec<u8> = (170..220).map(|y| picture.at(200, y)[0]).collect();
+    assert!((120..=140).contains(&below[0]), "{below:?}");
+    assert!(below.is_sorted(), "{below:?}");
+    assert_eq!(
+        below[46..],
+        [255; 4],
+        "gone after 12 and 34 points: {below:?}"
+    );
+    assert!(
+        below.windows(2).all(|two| two[1] - two[0] <= 12),
+        "no edge: {below:?}"
+    );
+    let left: Vec<u8> = (110..150).rev().map(|x| picture.at(x, 140)[0]).collect();
+    assert!(
+        left[0] < 180 && left[34..].iter().all(|part| *part == 255),
+        "{left:?}"
+    );
+    assert_eq!(picture.at(200, 67)[0], 255, "nothing 22 points above it");
 }

@@ -8,6 +8,7 @@ use draken::frame::{Frame, Paint, Quad};
 use draken::front::Counts;
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
+use draken::spin::{EMPTY, HELD, HELP};
 use draken::turn::Shows;
 
 use super::drum::{cards, quads};
@@ -99,6 +100,11 @@ pub fn click(table: &mut Table, at: [f32; 2]) {
 pub fn said(quads: &[Quad]) -> usize {
     let is_letter = |quad: &&Quad| quad.paint == Paint::Notice as u32;
     quads.iter().filter(is_letter).count()
+}
+
+/// How many letters a text has without its spaces.
+fn letters(text: &str) -> usize {
+    text.chars().filter(|letter| *letter != ' ').count()
 }
 
 /// The layers of a frame that are not tilted: the veil first, then what stands beside the drum.
@@ -483,6 +489,16 @@ fn an_arrow_turns_one_picture_on_either_side_and_the_words_do_nothing() {
     click(&mut table, [UP[0][0] - 40.0, UP[0][1]]);
     assert!(table.desk.drum().is_none());
 
+    // So is one in the corner of its square: the button is round.
+    call(&mut table);
+    click(&mut table, [UP[0][0] - 19.0, 787.0]);
+    assert!(table.desk.drum().is_none());
+}
+
+#[test]
+fn a_drum_that_flies_and_one_of_issue_28_have_no_arrows() {
+    let mut table = called(2);
+    table.press(Key::Escape, "", Mods::NONE);
     // While it flies it has no arrows: a click where they will stand closes it.
     table.press(Key::Char('D'), "D", SHIFTED);
     table.pass(Duration::from_millis(300));
@@ -490,12 +506,48 @@ fn an_arrow_turns_one_picture_on_either_side_and_the_words_do_nothing() {
     click(&mut table, DOWN[0]);
     assert!(table.desk.drum().is_none());
 
-    // The drums of issue 28 have none: a click there closes them, as before.
+    // The drums of issue 28 have none, but a bar of help: a click there closes them, as before.
     table.press(Key::Char('J'), "J", SHIFTED);
     table.pass(SECOND);
-    assert_eq!(flat(&table.over_frame()).len(), 1, "the veil alone");
+    let frame = table.over_frame();
+    assert_eq!(flat(&frame).len(), 2, "the veil and the bar");
+    assert_eq!(said(flat(&frame)[1]), letters(HELD));
     table.click_over(DOWN[0]);
     assert!(table.desk.drum().is_none());
+}
+
+#[test]
+fn the_bar_says_what_can_be_done_with_the_one_in_the_middle_and_stands_clear_of_it() {
+    let mut table = called(1);
+    let bar = |table: &Table| {
+        let frame = table.over_frame();
+        let quads = flat(&frame)[1].to_vec();
+        let ground = quads
+            .iter()
+            .rfind(|quad| quad.ink[..3] == [0xdf, 0xe9, 0xf2] && quad.place[2] > 100.0);
+        let [_, top, _, _] = ground.unwrap().place;
+        (said(&quads) - 12, top)
+    };
+    assert_eq!(bar(&table).0, letters(HELP));
+    // An outline in the middle: two steps down, after the one terminal.
+    for wanted in [HELP, EMPTY] {
+        table.press(Key::Down, "", Mods::NONE);
+        table.pass(SECOND);
+        assert_eq!(bar(&table).0, letters(wanted), "{:?}", chosen(&table));
+    }
+    // At every size the bar is below the picture in the middle.
+    for _ in 0..12 {
+        table.cmd('-');
+    }
+    for _ in 0..19 {
+        table.pass(SECOND);
+        let frame = table.over_frame();
+        let (middle, quads) = nearest(&frame);
+        let ground = quads.iter().find(|quad| quad.ink[3] == 255).unwrap();
+        let foot = middle[1] + ground.place[3] / 2.0;
+        assert!(bar(&table).1 > foot, "{foot}: {:?}", bar(&table));
+        table.cmd('=');
+    }
 }
 
 #[test]
@@ -517,16 +569,17 @@ fn the_front_makes_a_terminal_when_there_is_none_and_else_says_what_it_is() {
     // With terminals nothing is taken, the drum stays, and the line is said where it is read: on the drum's window.
     let mut table = called(2);
     let lines = |table: &Table| said(flat(&table.over_frame())[1]);
-    assert_eq!(lines(&table), 12, "spin me, twice");
+    let help = 12 + letters(HELP);
+    assert_eq!(lines(&table), help, "spin me, twice, and the bar of help");
     table.press(Key::Return, "\r", Mods::NONE);
     assert_eq!(table.notice().as_deref(), Some(NO_TERMINAL));
     assert_eq!((is_called(&table), chosen(&table)), (true, Some(FRONT)));
     assert_eq!(table.desk.current(), Some(2));
     table.pass(SECOND / 10);
-    assert_eq!(lines(&table), 12 + 47, "and the line, without its spaces");
+    assert_eq!(lines(&table), 12 + 47, "the line in its place");
     // The line goes when its time is over.
     table.pass(10 * SECOND);
-    assert_eq!((table.notice(), lines(&table)), (None, 12));
+    assert_eq!((table.notice(), lines(&table)), (None, help));
     // A click on the front, also when it is not in the middle.
     table.press(Key::Down, "", Mods::NONE);
     table.pass(SECOND);

@@ -345,3 +345,42 @@ fn open_it_asks_for_no_frame_of_its_own() {
     table.pass(SECOND * 60);
     assert_eq!(table.frames(), frames);
 }
+
+#[test]
+fn a_palette_has_the_name_of_the_menu_and_a_click_writes_that_of_the_file() {
+    let mut table = open("");
+    let named = [
+        ("Draken", "draken"),
+        ("Solarized Dark", "solarized_dark"),
+        ("Solarized Light", "solarized_light"),
+        ("Dracula", "dracula"),
+        ("Nord", "nord"),
+        ("Gruvbox Dark", "gruvbox_dark"),
+        ("One Dark", "one_dark"),
+        ("Tokyo Night", "tokyo_night"),
+        ("Monokai", "monokai"),
+    ];
+    table.press(Key::End, "", Mods::NONE);
+    for (seen, own) in named {
+        table.choose(&Act::Set("palette", own.into()));
+        assert_eq!(in_force(&table, "palette"), format!("{own:?}"), "{seen}");
+        let sheet = &table.desk.sheets()[0];
+        let button = sheet
+            .pieces
+            .iter()
+            .find(|one| one.act == Some(Act::Set("palette", own.into())));
+        let [left, top, wide, high] = button.unwrap().place;
+        let inside = sheet.pieces.iter().filter(|one| {
+            let [x, y, ..] = one.place;
+            x >= left && x < left + wide && y >= top && y < top + high
+        });
+        let mut says = Vec::new();
+        for one in inside {
+            if let Shows::Text(text, _) = &one.shows {
+                says.push(text.as_str());
+            }
+        }
+        assert_eq!(says, [seen]);
+    }
+    assert!(!texts(&table).concat().contains("solarized_"));
+}

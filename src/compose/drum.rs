@@ -16,7 +16,7 @@ use crate::mood::ASKS;
 use crate::prompt::live_mark;
 use crate::screen::{Cell, Cursor, Screen};
 use crate::sheet::shortened;
-use crate::spin::Arrows;
+use crate::spin::{Arrows, Bar};
 use crate::sprites::{HIGH, WIDE};
 use crate::stock::{Laid, Source};
 use crate::store::{Cut, Full};
@@ -92,9 +92,8 @@ pub struct Turned<'a> {
     pub solid: f32,
     /// The arrows beside it, when it has them.
     pub arrows: Option<[Arrows; 2]>,
-    /// What Draken says meanwhile, when the operator called for the drum: the bar of the terminals is behind the veil,
-    /// or not there at all.
-    pub said: Option<&'a str>,
+    /// The bar of help, or what Draken says meanwhile: the bar of the terminals is behind the veil, or not there at all.
+    pub bar: Option<Bar<'a>>,
 }
 
 /// A picture and where it stands.
@@ -110,7 +109,7 @@ pub struct Shot<'a> {
 }
 
 impl Composer<'_> {
-    /// The pictures over the darkened screen, the nearest last, and the arrows beside them. A picture in flight is laid
+    /// The pictures over the darkened screen, the nearest last, and what stands beside them. A picture in flight is laid
     /// out where it rests, and its layer is shrunk and moved as a whole.
     pub(super) fn drum(
         &mut self,
@@ -142,8 +141,8 @@ impl Composer<'_> {
         if let Some(arrows) = &turned.arrows {
             self.arrows(arrows)?;
         }
-        if let Some(said) = turned.said {
-            self.said(said)?;
+        if let Some(bar) = &turned.bar {
+            self.bar(bar)?;
         }
         if self.quads.len() > from {
             layers.push(self.flat(from));

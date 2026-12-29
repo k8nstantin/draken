@@ -241,8 +241,8 @@ fn the_colours_have_their_names_and_the_mark_moves_with_the_one_that_is_chosen()
     let sheet = menu(&table);
     assert_eq!(marked(&sheet), ["Pink"]);
     assert_eq!(
-        sheet.pieces[1].shows,
-        Shows::Frame(draken::menu::PLATE.line),
+        sheet.pieces[0].shows,
+        Shows::Plate(draken::menu::PLATE),
         "the menu keeps its own grey"
     );
     // By Return the same, and the menu closes.

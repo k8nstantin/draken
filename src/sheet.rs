@@ -71,6 +71,8 @@ pub enum Act {
 /// What a piece shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shows {
+    /// The ground of a sheet, with round corners and a line around it.
+    Plate(Plate),
     /// A filled rectangle, and how solid it is, of 255.
     Fill(Colour, u8),
     /// A colour to look at: it has no light of its own.
@@ -151,8 +153,7 @@ impl Sheet {
             also: None,
             pieces: Vec::new(),
         };
-        sheet.put(place, Shows::Fill(plate.ground, 255));
-        sheet.put(place, Shows::Frame(plate.line));
+        sheet.put(place, Shows::Plate(plate));
         sheet
     }
 
@@ -162,10 +163,9 @@ impl Sheet {
         self.also = Some(place);
         self.pieces.push(Piece {
             place,
-            shows: Shows::Fill(plate.ground, 255),
+            shows: Shows::Plate(plate),
             act: Some(Act::Nothing),
         });
-        self.put(place, Shows::Frame(plate.line));
     }
 
     /// Whether a place lies on its second ground.

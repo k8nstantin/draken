@@ -278,7 +278,7 @@ fn a_colour_on_a_picture_dresses_its_terminal_and_no_other() {
     // The menu stays with its mark at the new one, in its own grey and not in the colour of that terminal, and the
     // drum under it.
     let sheet = menu(&table);
-    assert_eq!(sheet.pieces[1].shows, Shows::Frame(PLATE.line));
+    assert_eq!(sheet.pieces[0].shows, Shows::Plate(PLATE));
     assert!(sheet.also.is_some() && is_called(&table));
     assert_eq!(table.desk.current(), Some(3));
 }
