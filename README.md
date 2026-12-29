@@ -4,7 +4,7 @@
 
 ![A film of Draken: seven terminals with agents turn on its drum, one glows red and needs an answer, a click goes there, a whole team comes back from the drum and goes out of sight again, and the history opens](docs/pictures/film.gif)
 
-*[Watch it large](https://github.com/k8nstantin/draken/releases/tag/v0.2.0), 25 seconds. Draken draws it itself; the programs in it are made up.*
+*[Watch it large](https://github.com/k8nstantin/draken/releases/tag/v0.2.0), 23 seconds. Draken draws it itself; the programs in it are made up.*
 
 ## Why use it
 

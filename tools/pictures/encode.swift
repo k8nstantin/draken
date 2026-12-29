@@ -14,7 +14,7 @@ let wide = 2560, screenHigh = 1200, high = 1440
 let band = high - screenHigh
 let picturesASecond: Int32 = 30
 /// The short film takes every so many pictures, and is so wide.
-let shortTakes = 3, shortWide = 1000
+let shortTakes = 3, shortWide = 880
 /// Pictures over which a cut and new words grow in. The first words are there at once: some see that picture alone.
 let growsIn = 9.0
 let bitsASecond = 5_500_000
@@ -37,7 +37,7 @@ func line() -> [String]? {
         bytes.append(UInt8(next))
     }
     let parts = String(decoding: bytes, as: UTF8.self).components(separatedBy: "\t")
-    if parts.count != 7 { stop("a line has \(parts.count) parts and not 7") }
+    if parts.count != 8 { stop("a line has \(parts.count) parts and not 8") }
     return parts
 }
 
@@ -88,11 +88,33 @@ func drawTitle(_ title: String, _ alpha: CGFloat) {
     }
 }
 
+/// The part of the screen that is looked at: its middle in points, and how close.
+struct Look {
+    let x: Double, y: Double, close: Double
+    init(_ text: String) {
+        let parts = text.split(separator: " ").compactMap { Double($0) }
+        if parts.count != 3 { stop("what is looked at has \(parts.count) parts and not 3") }
+        (x, y, close) = (parts[0], parts[1], parts[2])
+    }
+    /// A place of the screen in points, on the picture.
+    func on(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: Double(wide) / 2 + (x - self.x) * 2 * close, y: Double(screenHigh) / 2 - (y - self.y) * 2 * close)
+    }
+}
+
+/// The picture that came, as large as it is looked at. The band on top is drawn after it.
+func drawClose(_ look: Look, _ context: CGContext) {
+    let screen = context.makeImage()!.cropping(to: CGRect(x: 0, y: band, width: wide, height: screenHigh))!
+    let foot = look.on(0, Double(screenHigh) / 2)
+    context.interpolationQuality = .high
+    context.draw(screen, in: CGRect(x: foot.x, y: foot.y, width: Double(wide) * look.close, height: Double(screenHigh) * look.close))
+}
+
 /// The arrow of the mouse with its tip at this place, and a ring while a button is down.
-func drawPointer(_ place: String, _ pressed: Bool) {
+func drawPointer(_ place: String, _ pressed: Bool, _ look: Look) {
     let parts = place.split(separator: " ").compactMap { Double($0) }
     guard parts.count == 2 else { return }
-    let tip = CGPoint(x: parts[0] * 2, y: Double(screenHigh) - parts[1] * 2)
+    let tip = look.on(parts[0], parts[1])
     if pressed {
         let ring = NSBezierPath(ovalIn: CGRect(x: tip.x - 34, y: tip.y - 34, width: 68, height: 68))
         draken.withAlphaComponent(0.85).setStroke()
@@ -160,7 +182,9 @@ while let parts = line() {
                                   space: colours, bitmapInfo: layout) else { stop("no place to draw") }
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
     let alpha = min(1, CGFloat(Double(sinceWords) / growsIn))
+    let look = Look(parts[7])
     if title.isEmpty {
+        if look.close > 1.001 { drawClose(look, context) }
         drawBand(caption, parts[4], alpha, context)
     } else {
         // Nothing but the desktop is behind a title: it fills the picture.
@@ -168,7 +192,7 @@ while let parts = line() {
         context.draw(desktop, in: CGRect(x: 0, y: 0, width: wide, height: high))
         drawTitle(title, alpha)
     }
-    drawPointer(parts[2], parts[3] == "1")
+    drawPointer(parts[2], parts[3] == "1", look)
     if let old = before, Double(sinceCut) < growsIn {
         context.setAlpha(1 - CGFloat(Double(sinceCut + 1) / growsIn))
         context.draw(old, in: CGRect(x: 0, y: 0, width: wide, height: high))
