@@ -431,7 +431,10 @@ impl Windows {
             .order
             .first()
             .map(|one| one.desk.config().phone_drum_ms);
-        sooner(wants, least.and_then(|least| self.wireless.next(least)))
+        sooner(
+            wants,
+            least.and_then(|least| self.wireless.next(least, now)),
+        )
     }
 
     /// Ends every window here and now, for when the Mac ends Draken. They wait for their programs at the same time.

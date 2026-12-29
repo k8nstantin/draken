@@ -144,6 +144,7 @@ fn limits() -> AirLimits {
         port: 0,
         interface: "en0".to_owned(),
         address: String::new(),
+        page: "https://example.com/phone/".to_owned(),
         code: PATIENCE,
         finger: PATIENCE,
         away: PATIENCE,
@@ -229,11 +230,14 @@ struct Scanned {
 
 impl Scanned {
     fn read(letters: &str, mac: Identity) -> Self {
-        let parts: Vec<&str> = letters.split(':').collect();
-        let [begins, words, address, port, name, seal, code] = parts[..] else {
+        let parts: Vec<&str> = letters.rsplitn(6, ':').collect();
+        let [code, seal, name, port, address, begins] = parts[..] else {
             panic!("other parts: {letters}");
         };
-        assert_eq!((begins, words, name), ("draken", "1", "mac.local"));
+        assert_eq!(
+            (begins, name),
+            ("https://example.com/phone/#1", "mac.local")
+        );
         assert_eq!(letters64::read_as(seal), Some(mac.seal()));
         Self {
             at: format!("{address}:{port}").parse().unwrap(),

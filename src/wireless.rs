@@ -17,7 +17,8 @@ enum Code {
     #[default]
     None,
     Asked,
-    Shown(Arc<Qr>),
+    /// Since when it is shown.
+    Shown(Arc<Qr>, Instant),
     Over,
 }
 
@@ -51,6 +52,7 @@ fn limits(config: &Config) -> AirLimits {
         port: u16::try_from(config.phone_port).unwrap_or(u16::MAX),
         interface: config.phone_interface.clone(),
         address: config.phone_address.clone(),
+        page: config.phone_page.clone(),
         code: config.phone_code_secs,
         finger: config.phone_finger_secs,
         away: config.phone_away_secs,
@@ -116,9 +118,9 @@ impl Wireless {
     }
 
     /// Hears what happened.
-    pub(crate) fn hear(&mut self, config: &Config) {
+    pub(crate) fn hear(&mut self, config: &Config, now: Instant) {
         while let Some(news) = self.air.as_mut().and_then(|air| air.next()) {
-            self.take(news);
+            self.take(news, now);
         }
         if self.air.as_ref().is_some_and(|air| air.stopped()) {
             self.air = None;
@@ -129,7 +131,7 @@ impl Wireless {
         }
     }
 
-    fn take(&mut self, news: AirNews) {
+    fn take(&mut self, news: AirNews, now: Instant) {
         match news {
             AirNews::Kept(paired, is_on) => {
                 if paired.is_some() {
@@ -141,7 +143,7 @@ impl Wireless {
             AirNews::Code(letters) => {
                 self.owed = None;
                 if let Some(qr) = Qr::of(&letters) {
-                    self.code = Code::Shown(Arc::new(qr));
+                    self.code = Code::Shown(Arc::new(qr), now);
                 } else {
                     self.trouble = Some("The name of this Mac is too long for a code".to_owned());
                     self.code = Code::None;
@@ -157,14 +159,15 @@ impl Wireless {
     }
 
     /// How the phone stands, for the drums.
-    pub(crate) fn stands(&self) -> Stands {
+    pub(crate) fn stands(&self, now: Instant) -> Stands {
         let why = self.trouble.as_ref().or(self.fails.as_ref()).cloned();
         let Some((name, is_on)) = &self.paired else {
             let face = match (&self.code, why) {
                 (Code::None, None) => Face::None,
                 (Code::None | Code::Asked, Some(why)) => Face::Trouble(why),
                 (Code::Asked, None) => Face::Coming,
-                (Code::Shown(qr), _) => Face::Code(Arc::clone(qr)),
+                (Code::Shown(qr, since), _) if now >= *since + HINTS => Face::Hint(Arc::clone(qr)),
+                (Code::Shown(qr, _), _) => Face::Code(Arc::clone(qr)),
                 (Code::Over, _) => Face::Over,
             };
             return Stands { face, paired: None };
@@ -202,9 +205,14 @@ impl Wireless {
     }
 
     /// When it wants the next turn, if nothing happens before.
-    pub(crate) fn next(&self, least: Duration) -> Option<Instant> {
+    pub(crate) fn next(&self, least: Duration, now: Instant) -> Option<Instant> {
         let shown = self.shown.filter(|_| self.owes_drum && self.is_in);
-        shown.map(|shown| shown + least)
+        let drum = shown.map(|shown| shown + least);
+        let hint = match self.code {
+            Code::Shown(_, since) => Some(since + HINTS).filter(|hint| *hint > now),
+            Code::None | Code::Asked | Code::Over => None,
+        };
+        drum.into_iter().chain(hint).min()
     }
 
     /// Ends the talk, and waits for it until then.
@@ -228,5 +236,7 @@ impl Wireless {
     }
 }
 
+/// After so long the card tells what else may be in the way. constant: the spec of issue 41.
+const HINTS: Duration = Duration::from_secs(20); // constant: see above
 /// How often it is looked whether the talk has ended, at the end. constant: a stop is not felt.
 const LOOKS: Duration = Duration::from_millis(2); // constant: see above

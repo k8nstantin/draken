@@ -1,0 +1,17 @@
+/* The colours and the measures are those of docs/phone.html. */
+:root{--ground:#0e1013;--rule:#2e333b;--ink:#eceef1;--soft:#9aa2ad;--celeste:#4fd8ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{color-scheme:dark;margin:0;background:var(--ground);color:var(--ink);font:400 16px/1.45 system-ui,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{display:flex;flex-direction:column;gap:12px;min-height:100vh;min-height:100dvh;max-width:480px;margin:auto;padding:28px 24px 32px;text-align:center}
+canvas{width:150px;margin:auto auto 0}
+h1{margin:0;font-size:30px;line-height:1.15;font-weight:500}
+p{margin:0;color:var(--soft);text-wrap:balance}
+ol{margin:18px 0 auto;padding:4px 20px;list-style:none;text-align:left;border:2px solid var(--celeste);border-radius:18px;background:linear-gradient(#262b33,#1b1f25 30%,#16191e)}
+li{padding:14px 0;color:var(--soft)}
+li+li{border-top:1px solid var(--rule)}
+li b{display:block;font-size:20px;font-weight:500;color:var(--ink)}
+.button{display:block;padding:13px;border:1px solid #59616d;border-radius:12px;font-size:17px;font-weight:500;color:var(--ink);text-decoration:none}
+.button.first{border-color:var(--ink);background:var(--ink);color:#15171b}
+.button:focus-visible{outline:2px solid var(--celeste);outline-offset:3px}
+#more{font-size:15px}

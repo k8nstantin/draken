@@ -214,6 +214,8 @@ pub struct AirLimits {
     pub interface: String,
     /// An address in place of that one; empty is none.
     pub address: String,
+    /// The page that the QR code opens.
+    pub page: String,
     /// How long a code is good.
     pub code: Duration,
     /// How long a stranger may take for the finger.

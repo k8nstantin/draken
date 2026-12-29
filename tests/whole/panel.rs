@@ -108,7 +108,7 @@ fn try_nonsense(table: &mut Table, name: &'static str) {
     let refused = texts(table).concat().contains("Not taken");
     if matches!(
         name,
-        "shell" | "lang" | "shift_return" | "phone_interface" | "phone_address"
+        "shell" | "lang" | "shift_return" | "phone_interface" | "phone_address" | "phone_page"
     ) {
         assert!(!refused, "{name}");
         table.choose(&Act::Reset(name));

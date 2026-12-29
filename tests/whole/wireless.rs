@@ -21,7 +21,8 @@ const GO: Act = Act::Command(Command::GoWireless);
 /// What the paint of a quad has more when it does not shine: a light would blur the squares.
 const NO_SHINE: u32 = 256;
 /// Letters as the talk gives them.
-const LETTERS: &str = "draken:1:10.0.0.7:47365:mac.local:AAAA:BBBB";
+const LETTERS: &str =
+    "https://k8nstantin.github.io/draken/phone/#1:10.0.0.7:47365:mac.local:AAAA:BBBB";
 
 fn chosen(several: &mut Several) -> Option<Shows> {
     let front = several.front();
@@ -142,6 +143,25 @@ fn the_card_shows_the_code_as_whole_dark_squares_on_white() {
         dark.iter().flatten().all(|side| side.fract() == 0.0),
         "whole pixels"
     );
+}
+
+#[test]
+fn after_a_while_the_card_says_what_may_be_in_the_way() {
+    let mut several = gone();
+    let front = several.front();
+    tells(
+        &mut several,
+        [AirNews::Listens, AirNews::Code(LETTERS.to_owned())],
+    );
+    several.pass(17 * SECOND);
+    assert!(matches!(several.desk(front).phone(), Face::Code(_)));
+    // Nothing else happens, and it is turned at the time of the hint all the same.
+    several.pass(5 * SECOND);
+    assert!(matches!(several.desk(front).phone(), Face::Hint(_)));
+    several.press(Key::Return, "\r", Mods::NONE);
+    several.pass(SECOND);
+    let orders = with(&several, |air| air.orders.clone());
+    assert_eq!(orders, [AirOrder::Code], "the code that is shown stays");
 }
 
 #[test]

@@ -55,6 +55,8 @@ pub enum Face {
     Coming,
     /// A code to scan.
     Code(Arc<Qr>),
+    /// The same code after a while: no phone has come, and something may be in the way.
+    Hint(Arc<Qr>),
     /// The time of the code is over: a click brings a new one.
     Over,
     /// The phone that is paired, and how it stands.

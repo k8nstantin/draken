@@ -158,8 +158,10 @@ phone_port = 47365
 phone_interface = "en0"
 # An address in place of that one; empty is none.
 phone_address = ""
-# How long a QR code is good.
-phone_code_secs = 120
+# The page that the QR code opens: it installs the app and connects it.
+phone_page = "https://k8nstantin.github.io/draken/phone/"
+# How long a QR code is good: the app may have to be installed in that time.
+phone_code_secs = 600
 # How long somebody who is not known may take for the finger.
 phone_finger_secs = 60
 # How long the phone may be away and come back without the finger.

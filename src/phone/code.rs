@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 use crate::phone::letters64;
 use crate::phone::proof::{Seal, Secret};
 
-/// The first letters of every QR code, with the number of these words. constant: the app looks for them.
-const BEGINS: &str = "draken:1";
+/// What stands between the page and the letters, with the number of these words: a browser does not send it, nor what
+/// comes after it. constant: the app and the page look for it.
+const BEGINS: &str = "#1";
 
 /// A secret that pairs one phone.
 #[derive(Debug, Clone)]
@@ -43,16 +44,16 @@ impl Code {
         self.until
     }
 
-    /// The letters of the QR code: where this Mac is, by its address and by its name, and how the phone knows it.
+    /// The letters of the QR code: the page that installs the app, where this Mac is, by its address and by its name, and how the phone knows it.
     #[must_use]
-    pub fn letters(&self, place: &Place, seal: &Seal) -> String {
+    pub fn letters(&self, page: &str, place: &Place, seal: &Seal) -> String {
         let Place {
             address,
             port,
             name,
         } = place;
         let (seal, code) = (letters64::written(seal), self.secret.told());
-        format!("{BEGINS}:{address}:{port}:{name}:{seal}:{code}")
+        format!("{page}{BEGINS}:{address}:{port}:{name}:{seal}:{code}")
     }
 }
 
@@ -95,8 +96,8 @@ mod tests {
             name: "mac.local".to_owned(),
         };
         assert_eq!(
-            code.letters(&place, &[255; 32]),
-            "draken:1:10.0.0.7:47365:mac.local:__________________________________________8:AAAAAAAAAAAAAAAAAAAAAA"
+            code.letters("https://example.com/phone/", &place, &[255; 32]),
+            "https://example.com/phone/#1:10.0.0.7:47365:mac.local:__________________________________________8:AAAAAAAAAAAAAAAAAAAAAA"
         );
     }
 }

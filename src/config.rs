@@ -273,8 +273,10 @@ parameters! {
     phone_interface: String = "en0".to_owned(), Text(1, 15), Yes, Phone;
     /// An address in place of that one; empty is none.
     phone_address: String = String::new(), Text(0, 45), Yes, Phone;
-    /// How long a QR code is good.
-    phone_code_secs: Duration = secs(120), Secs(30, 600), Yes, Phone;
+    /// The page that the QR code opens: it installs the app and connects it.
+    phone_page: String = "https://k8nstantin.github.io/draken/phone/".to_owned(), Text(1, 200), Yes, Phone;
+    /// How long a QR code is good: the app may have to be installed in that time.
+    phone_code_secs: Duration = secs(600), Secs(30, 1_800), Yes, Phone;
     /// How long somebody who is not known may take for the finger.
     phone_finger_secs: Duration = secs(60), Secs(10, 300), Yes, Phone;
     /// How long the phone may be away and come back without the finger.

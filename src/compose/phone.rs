@@ -29,10 +29,15 @@ const FIRST: f32 = 0.105;
 /// How high those of the second line are.
 const SECOND: f32 = 0.062; // constant: the look of the card
 
+/// What to do with the code.
+const SCAN: &str = "Scan it with the camera of your phone";
+/// What it says after a while: the firewall of the Mac may have a question open.
+const ALLOW: &str = "If your Mac asks, allow Draken to accept connections";
+
 /// The first line of the card, and the second one.
 fn words(face: &Face) -> [&str; 2] {
     match face {
-        Face::None | Face::Code(_) => ["", ""],
+        Face::None | Face::Code(_) | Face::Hint(_) => ["", ""],
         Face::Coming => ["Go wireless", "One moment"],
         Face::Over => ["The code has run out", "Click for a new one"],
         Face::Paired { name, says } => [name, says],
@@ -44,10 +49,12 @@ impl Composer<'_> {
     /// The card in a place: left, top, width and height in pixels.
     pub(super) fn phone(&mut self, face: &Face, place: [f32; 4]) -> Result<(), Full> {
         let [left, top, wide, high] = place;
-        if let Face::Code(qr) = face {
-            return self.code(qr, place);
-        }
         let config = self.scene.config;
+        match face {
+            Face::Code(qr) => return self.code(qr, SCAN, place),
+            Face::Hint(qr) => return self.code(qr, ALLOW, place),
+            Face::None | Face::Coming | Face::Over | Face::Paired { .. } | Face::Trouble(_) => {}
+        }
         let pixel = high * OCTOPUS / measure(HIGH);
         let pose = Pose {
             mood: Mood::Ready,
@@ -74,7 +81,7 @@ impl Composer<'_> {
     }
 
     /// The code on its white ground, each module a whole number of pixels, and what to do with it.
-    fn code(&mut self, qr: &Qr, place: [f32; 4]) -> Result<(), Full> {
+    fn code(&mut self, qr: &Qr, says: &str, place: [f32; 4]) -> Result<(), Full> {
         let [left, top, wide, high] = place;
         let all = qr.side + 2 * QUIET;
         let module = floor(high * SHARE / measure(all));
@@ -105,7 +112,7 @@ impl Composer<'_> {
         let below = from[1] - top + size;
         let line = high * SECOND;
         let at = below + (high - below - line) / 2.0;
-        self.centred("Scan it with the Draken app", (at, line), Ink::Own, place)
+        self.centred(says, (at, line), Ink::Own, place)
     }
 
     /// A line in the middle of a card, so far below its top and so high; what has no room is cut.

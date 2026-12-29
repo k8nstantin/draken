@@ -30,7 +30,8 @@ impl Desk {
     /// else it opens, as its key opens it. Without a phone the card gets a code.
     pub(super) fn go_wireless(&mut self, now: Instant) {
         self.close_menu();
-        let wants_code = self.phone.paired.is_none() && !matches!(self.phone.face, Face::Code(_));
+        let wants_code = self.phone.paired.is_none()
+            && !matches!(self.phone.face, Face::Code(_) | Face::Hint(_));
         if wants_code {
             // The card is on the ring before the drum opens, so that it does not change while it flies.
             self.phone.face = Face::Coming;

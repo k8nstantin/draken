@@ -170,8 +170,8 @@ impl Windows {
         };
         let least = config.phone_drum_ms;
         self.wireless.begin(config);
-        self.wireless.hear(config);
-        let stands = self.wireless.stands();
+        self.wireless.hear(config, now);
+        let stands = self.wireless.stands(now);
         for one in &mut self.order {
             one.desk.phone_stands(&stands);
         }

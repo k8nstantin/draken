@@ -115,9 +115,9 @@ fn main() {
     }
 }
 
-fn cards_of_the_phone() -> [(&'static str, Face); 3] {
+fn cards_of_the_phone() -> [(&'static str, Face); 4] {
     let letters = format!(
-        "draken:1:192.168.100.200:47365:a-mac-with-a-name.local:{:A<43}:{:B<22}",
+        "https://k8nstantin.github.io/draken/phone/#1:192.168.100.200:47365:a-mac-with-a-name.local:{:A<43}:{:B<22}",
         "", ""
     );
     let code = Qr::of(&letters).expect("a code");
@@ -126,6 +126,7 @@ fn cards_of_the_phone() -> [(&'static str, Face); 3] {
         says: "Connected".to_owned(),
     };
     [
+        ("drum-hint", Face::Hint(Arc::new(code.clone()))),
         ("drum-code", Face::Code(Arc::new(code))),
         ("drum-over", Face::Over),
         ("drum-paired", paired),

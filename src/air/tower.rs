@@ -341,7 +341,11 @@ impl Tower {
         if let Some(hall) = lock(&self.hall).as_ref() {
             hall.show_code(Some(code.clone()));
         }
-        self.tells.tell(AirNews::Code(code.letters(&place, &seal)));
+        self.tells.tell(AirNews::Code(code.letters(
+            &self.limits.page,
+            &place,
+            &seal,
+        )));
         self.owes_code = false;
         Ok(())
     }
