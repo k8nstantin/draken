@@ -746,7 +746,8 @@ fn menu_and_close(qa: &mut Qa, w: usize) {
         );
         // The one before it is taken now: its line is there and does nothing.
         let taken = qa.choose(w, first, move |one| *one == act);
-        qa.keys(&[('\u{1b}', "\u{1b}")], NONE);
+        // One Esc closes the side list, and the next one the menu. A right click on an open menu does nothing.
+        qa.leaves_sheets(w);
         qa.until(COMES, move |app| sheets(app, w) == 0);
         qa.check(
             format!("window {w}: {way:?} cannot be chosen again from {first}"),
@@ -758,12 +759,16 @@ fn menu_and_close(qa: &mut Qa, w: usize) {
     let [_, right, ..] = splits[..] else { return };
     let count = count + splits.len();
     let clicked = qa.choose(w, right, |one| *one == Act::Command(Command::NewVirtual));
+    let told = qa.ask(move |app, _| {
+        let desk = app.windows.desk(w).unwrap();
+        (desk.notice().map(str::to_owned), desk.current(), desk.sheets().last().map(|sheet| (sheet.place, sheet.also)), desk.layout().window)
+    });
     let opens = qa.ready(w, count + 1);
     let front = qa.top(w);
     qa.check(
         format!("window {w}: the menu puts the virtual {front} before {right}"),
         clicked && opens && !qa.row(w).contains(&right),
-        (clicked, opens, qa.row(w)),
+        (clicked, opens, qa.row(w), told),
     );
     qa.types(
         &format!("window {w}: and {front} works"),

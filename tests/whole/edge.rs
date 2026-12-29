@@ -348,6 +348,38 @@ fn held_near_the_edge_but_not_on_it_the_window_moves() {
 }
 
 #[test]
+fn where_a_menu_lies_over_the_edge_its_line_takes_the_click() {
+    // A split at the right and one below: at the lower right no split stands, and the lower edge of the one at the
+    // right is inside of the window, from 516 points on.
+    let mut table = table();
+    let shifted = Mods::CMD.with(Mods::SHIFT);
+    table.press(Key::Right, "", shifted);
+    table.settle();
+    table.click(MIDDLE);
+    table.press(Key::Down, "", shifted);
+    table.settle();
+    told(&mut table);
+    let at = [1_000.0, 524.0];
+    press(&mut table, at, Mods::NONE);
+    let grab = grabs(&mut table);
+    assert!(matches!(grab[..], [Order::Grab(..)]), "no menu: {grab:?}");
+    release(&mut table);
+    table.pass(LONG);
+    told(&mut table);
+
+    table.right_click([990.0, 300.0]);
+    let top = table.desk.sheets().last().cloned().unwrap();
+    let act = top.at(at).cloned();
+    assert!(act.is_some(), "a line of the menu is there");
+    told(&mut table);
+    press(&mut table, at, Mods::NONE);
+    assert_eq!(grabs(&mut table), [], "the window stays where it is");
+    release(&mut table);
+    let now = table.desk.sheets().last().cloned();
+    assert_ne!(now, Some(top), "the line {act:?} did what it says");
+}
+
+#[test]
 fn a_click_on_the_edge_first_wakes_from_the_rain() {
     let mut table = Table::new("edge_points = 16.0\nidle_rain_secs = 5");
     table.pass(Duration::from_secs(20)); // constant: long past the 5 seconds

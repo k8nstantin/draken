@@ -88,7 +88,7 @@ impl Qa {
     }
 
     /// Esc, until no sheet is open.
-    fn leaves_sheets(&self, w: usize) {
+    pub(super) fn leaves_sheets(&self, w: usize) {
         for _ in 0..4 {
             if self.ask(move |app, _| sheets(app, w)) == 0 {
                 return;
