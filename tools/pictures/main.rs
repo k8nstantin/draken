@@ -1,10 +1,14 @@
 //! Draws the pictures of the README: windows of Draken with a made-up session, on a plain dark ground.
 //!
 //! tools/pictures/draw.py builds it and runs it. It uses the desk of the tests, with the real fonts of the Mac and the
-//! real graphics chip, at two pixels for a point.
+//! real graphics chip, at two pixels for a point. With the word film it draws the film instead, which is in film.rs.
 
 #![allow(dead_code)]
 
+#[path = "../../../tools/pictures/film.rs"]
+mod film;
+#[path = "../../../tools/pictures/programs.rs"]
+mod programs;
 #[path = "../../../tests/whole/support/mod.rs"]
 mod support;
 
@@ -43,7 +47,10 @@ const LOGS: &str = include_str!("logs.txt");
 const CODE: &str = include_str!("code.txt");
 
 fn main() {
-    let into = env::args().nth(1).expect("the folder for the pictures");
+    let into = env::args().nth(1).expect("the folder for the pictures, or film");
+    if into == "film" {
+        return film::story::draw();
+    }
     let save = |ground: Ground, name: &str| ground.save(&format!("{into}/{name}.bmp"));
 
     // A split is as large as the terminal it comes from: the window grows to three of them.
@@ -283,7 +290,8 @@ impl Window {
     }
 }
 
-/// The screen of a terminal with this text. `^` is the monster, `§w` white, `§B` bold, and `§0` is as before.
+/// The screen of a terminal with this text. `^` is the monster, `§w` white, `§r`, `§g`, `§y`, `§m` and `§c` red,
+/// green, yellow, magenta and cyan, `§d` grey, `§B` bold, and `§0` is as before.
 fn screen(columns: usize, rows: usize, text: &str) -> Screen {
     let mut cells = vec![Cell::EMPTY; columns * rows];
     let (mut ink, mut style, mut end) = (Ink::Letters, Style::PLAIN, (0, 0));
@@ -292,6 +300,12 @@ fn screen(columns: usize, rows: usize, text: &str) -> Screen {
         while let Some(char) = chars.next() {
             if char == '§' {
                 match chars.next() {
+                    Some('d') => ink = Ink::Listed(8),
+                    Some('r') => ink = Ink::Listed(1),
+                    Some('g') => ink = Ink::Listed(2),
+                    Some('y') => ink = Ink::Listed(3),
+                    Some('m') => ink = Ink::Listed(5),
+                    Some('c') => ink = Ink::Listed(6),
                     Some('w') => ink = Ink::Listed(7),
                     Some('B') => style = Style::BOLD,
                     _ => (ink, style) = (Ink::Letters, Style::PLAIN),

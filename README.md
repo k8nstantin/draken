@@ -2,9 +2,9 @@
 
 **The Mac terminal for working with a team of AI agents.** Run them side by side in one window, see at once which one needs you, and keep a record of every session.
 
-![A terminal with a split at each side, in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
+![A film of Draken: seven terminals with agents turn on its drum, one glows red and needs an answer, a click goes there, a whole team comes back from the drum and goes out of sight again, and the history opens](docs/pictures/film.gif)
 
-*Agent 1 builds. Agent 2 reviews and has a question: see the `!` at its face in the bar. The tests run beside them.*
+*[Watch it large](https://github.com/k8nstantin/draken/releases/tag/v0.2.0), 25 seconds. Draken draws it itself; the programs in it are made up.*
 
 ## Why use it
 
@@ -20,6 +20,10 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 ## What it can do
 
 ### Agents
+
+![A terminal with a split at each side, in one window: agent 1 builds, agent 2 reviews and waits for an answer, and the tests run beside them](docs/pictures/splits.png)
+
+*Agent 1 builds. Agent 2 reviews and has a question: see the `!` at its face in the bar. The tests run beside them.*
 
 - **Faces that tell how it goes.** Every agent you [connect](#connect-your-agents) shows when it is working, when it is done and when it is waiting for you.
 - **It calls you.** When an agent needs you, the bar of its split lights up. If you do not see that split, the bar of the one you are in says who calls and where, and one click goes there. If you are in another app, the Dock icon bounces and you get a Mac notification that says which terminal it is.
@@ -175,7 +179,7 @@ cargo test --locked --workspace --all-features
 
 `tools/qa/run.py` tries Draken as you would: 16 real windows with some 160 terminals: the drum of Draken from its start, the ways from it to a terminal and back to the drum, clusters, the drums of the terminals, hiding and bringing back, typing, clicking, moving, resizing, saving and quitting. It takes about 16 minutes. What it tries is in [`specs/qa.xml`](specs/qa.xml). It works on a copy with a home folder of its own, and your keys and your mouse stay yours while it runs, as long as you do not click its windows.
 
-`tools/pictures/draw.py` draws the pictures of this page again. Draken draws them itself, from a made-up session.
+`tools/pictures/draw.py` draws the pictures of this page again, and `tools/pictures/film.py` the film. Draken draws them itself, from a made-up session.
 
 The code follows the rules in [`rules/code.xml`](rules/code.xml), and `tools/rules.py check` finds what breaks them (it needs Python 3.10 or later). Every feature began as a spec in [`specs`](specs) and was checked against the rules in [`reviews`](reviews). If you open the folder in Claude Code, a hook holds the agent to the same rules.
 

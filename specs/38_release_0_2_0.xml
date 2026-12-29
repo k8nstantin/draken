@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="38" name="38_release_0_2_0" branch="38_release_0_2_0">
+  <title>Release 0.2.0, with a film that shows what Draken can do</title>
+
+  <source>GitHub issue 38 of k8nstantin/draken, ordered by the operator on 2026-12-29: "record me a demo video", and "promotional video showcasing the capabilities, and be sure to run fake programs in terms". On the same day, after a look at a first film of 68 seconds: "20 seconds, on core things, the core capabilities, the drum, virtual, splits and history", and "why would I use it?". After the second film: focus on the differentials, on what helps in coding with agents, a title on top, more of the drum and of clicking through the virtual ones, no themes, no colours, less of the splits. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">Draken says 0.2.0. Nothing else of the program changes.</item>
+    <item id="2">A film of 20 to 25 seconds, 2560 by 1440 pixels, 30 pictures a second, H.264 in an MP4, without sound. It shows what Draken has for coding with many agents and what was found in no other terminal: the drum. A title on top, in the middle and with room around it, says at every moment what is seen, with a line below it that says what it is good for. The first title and the last picture say that Draken is designed for working with a team of agents, and the scene of the history is called History. Seven terminals with named agents turn on the drum; one of them waits, the drum says so, a click goes there, and it is answered; a whole team, an agent with four splits, comes back from the drum, goes out of sight and works on; other virtual terminals are clicked through; the history opens; it ends with the name and the address. No splitting step by step, no palette, no colour, no octopus as a subject. The keys that are pressed are shown, and the pointer of the mouse is drawn where the mouse is.</item>
+    <item id="3">Made-up programs run in the terminals of the film and change while it runs: agents that each work on something with a name of its own, one that asks, tests, a server log, a release, a monitor of the machine. They are named as nobody's product, and no word, path or number of them is the operator's.</item>
+    <item id="4">The same film as a GIF for the top of the README, below 8 MB, with a link to the release where the large one is.</item>
+    <item id="5">tools/pictures/film.py makes the film and the GIF again with one command, and installs nothing.</item>
+    <item id="6">The notes of the release: what is new, what was tested, what was not, and how the film was made. Each claim is checked against the code or a finished issue.</item>
+    <item id="7">Pushing, the pull request, the merge, the tag, the release and the install wait for the operator's yes after a look at the film, the README and the notes.</item>
+  </wanted>
+
+  <left-out>
+    <item>Any change of what Draken does; a fault that the film shows is reported and not mended here.</item>
+    <item>Sound, a spoken text, an app to download, a web site.</item>
+    <item>A recording of the operator's screen: it would show their terminals and take their mouse and keys.</item>
+    <item>The whole QA: the program differs from the one that passed it by its version alone.</item>
+  </left-out>
+
+  <files>
+    <file>Cargo.toml</file>
+    <file>Cargo.lock</file>
+    <file>README.md</file>
+    <file>docs/pictures/film.gif</file>
+    <file>tools/pictures/draw.py</file>
+    <file>tools/pictures/main.rs</file>
+    <file>tools/pictures/film.rs</file>
+    <file>tools/pictures/story.rs</file>
+    <file>tools/pictures/programs.rs</file>
+    <file>tools/pictures/film.py</file>
+    <file>tools/pictures/encode.swift</file>
+    <file>reviews/*.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">tools/pictures/main.rs keeps its windows, its drum and its desktop. It takes film.rs and programs.rs in as modules, and draws the film instead of the pictures when it is told the word film. The text of a screen gets marks for a few of the 16 basic colours. The pictures of the README do not change.</step>
+    <step id="2">tools/pictures/programs.rs gives the text of each made-up program at a moment: a function of the time since it began and of nothing else.</step>
+    <step id="3">tools/pictures/story.rs holds the scenes, one after the other, and tools/pictures/film.rs what they are told with. That turns the desk of the tests by a thirtieth of a second for each picture, presses its keys and moves its mouse, lays the windows and the window of the drum on the desktop, and writes each picture to its output with a line before it that says the caption, the keys and the place of the pointer.</step>
+    <step id="4">tools/pictures/encode.swift reads that, draws the title on top with its line, the keys and the pointer with the letters of the Mac, and writes the MP4 with AVFoundation, and the GIF from every third picture of it with ImageIO.</step>
+    <step id="5">tools/pictures/film.py builds both, joins them by a pipe, and puts the MP4 in target/film and the GIF in docs/pictures only when both could be made. The part of tools/pictures/draw.py that lays the program out becomes a function of its own, which both commands call.</step>
+    <step id="6">The version in Cargo.toml and Cargo.lock; the GIF and the link in the README.</step>
+  </how>
+
+  <volume>About 750 pictures of 12.3 MB each go through the pipe and none is kept: about 9 GB in all. The film is some 10 to 20 MB, in target, which git ignores. The GIF is below 8 MB and is in git.</volume>
+
+  <checked>
+    <check id="1" of="1">cargo metadata says 0.2.0, and git diff shows no change in src.</check>
+    <check id="2" of="2 3">film.py ends with 0; the length and the size of the film are read back from the file; a picture of every scene is looked at, and that the programs change from one to the next.</check>
+    <check id="3" of="4">The size of the GIF, and a look at it.</check>
+    <check id="4" of="5">draw.py still draws the same pictures, and the pictures part of the QA still builds and passes: both use main.rs.</check>
+    <check id="5" of="6">Each line of the notes is held against the README, the code or its issue.</check>
+    <check id="6" of="1">macos/bundle.sh --stage makes an app that says 0.2.0.</check>
+  </checked>
+
+  <walked>
+    <case>The film program stops in the middle: the pipe ends early, film.py sees its exit code, says its words, and the old GIF stays.</case>
+    <case>The encoder stops: the film program cannot write and stops too, and film.py says the words of the encoder.</case>
+    <case>A line of a made-up program is wider than its terminal: the program stops and names the line, as with the pictures.</case>
+    <case>A program has more lines than its terminal is high: its last ones are shown, as a terminal does.</case>
+    <case>The drum opens and closes: the window over the screen is laid on the picture only while it is there.</case>
+    <case>The film shows a fault of Draken: it is told to the operator with the picture, and the film is not made to hide it.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">Nothing in src changes. story.rs uses film.rs, which uses programs.rs and the windows of main.rs; programs.rs uses nothing.</answer>
+    <answer rule="policy-is-a-parameter">None is added to the program. The size, the pace and the scenes of the film are what the film is.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">Draken does nothing new. The six numbered checks stand for the version, the film, the GIF, the tools that share main.rs, the notes and the app.</answer>
+    <answer rule="no-code-before-an-approved-spec">wanted, left-out, files and when, all above; the operator ordered it on 2026-12-29.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume: 25 seconds at 30 pictures of 2560 by 1200 at 4 bytes; the band with the title is added after the pipe.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">Decided here: 0.2.0 as the version; drawn and not recorded; no sound; the order of the scenes; the GIF in the README and the film at the release; the words of the titles; the history stays in the film for two seconds.</answer>
+  </answers>
+</spec>
