@@ -45,7 +45,9 @@ pub fn all(qa: &mut Qa) {
     // it has that. Where the screen has no room, Draken moves a cluster that comes until it has.
     let home = qa.outline(THERE);
     let beside = qa.ask(move |app, _| root_on_screen(app, here));
-    qa.place(THERE, ([beside[0] + 30.0, beside[1] + 30.0], home.1));
+    // What comes from there has to have room here, or Draken moves it until it has.
+    let room = qa.ask(|_, _| main_screen())[0] - beside[0] - 90.0;
+    qa.place(THERE, ([beside[0] + 30.0, beside[1] + 30.0], [home.1[0].min(room), home.1[1]]));
     trades(qa, here, THERE);
     by_number(qa, here, THERE);
     qa.place(THERE, home);

@@ -292,11 +292,11 @@ fn back_in_other_ways(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
     let froms = [(Some(w), "of its own window"), (other, "of another window")];
     for (from, whose) in froms {
         let gone = goes(qa, w, (main, split));
-        let brought = from.is_some_and(|from| brings_on_drum(qa, from, (main, split)));
+        let brought = from.map_or(Err("no other window"), |from| brings_on_drum(qa, from, (main, split)));
         let came = comes_back(qa, w, (main, split));
         qa.check(
             format!("on the drum {whose} the menu on the picture of {main} brings {split} back in window {w}"),
-            gone && brought && came,
+            gone && brought.is_ok() && came,
             (from, gone, brought, came),
         );
         if let Some(from) = from {
@@ -330,10 +330,18 @@ fn comes_back(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> bool {
 }
 
 /// Calls the drum of a window, turns it to a terminal, and brings a virtual split of it by the menu on its picture.
-fn brings_on_drum(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> bool {
-    qa.calls(w)
-        && qa.turns_to(w, crate::turn::Shows::Terminal(main))
-        && qa.opens_menu_on_drum(w)
-        && qa.clicks_line_on_drum(w, Act::Side(Side::Split))
-        && qa.clicks_line_on_drum(w, Act::Bring(split))
+/// Answers what did not go, if anything.
+fn brings_on_drum(qa: &mut Qa, w: usize, (main, split): (u8, u8)) -> Result<(), &'static str> {
+    let went = |did: bool, what: &'static str| if did { Ok(()) } else { Err(what) };
+    went(qa.calls(w), "the drum does not come")?;
+    went(qa.turns_to(w, crate::turn::Shows::Terminal(main)), "it does not turn to the terminal")?;
+    // A click takes what is under the mouse, also while the drum turns: it has to rest first.
+    let rests = move |app: &mut App| {
+        let drum = app.windows.desk(w).and_then(|desk| desk.drum());
+        drum.is_some_and(|drum| !drum.moves(Instant::now()))
+    };
+    went(qa.until(COMES, rests), "it does not come to rest")?;
+    went(qa.opens_menu_on_drum(w), "no menu opens on the picture")?;
+    went(qa.clicks_line_on_drum(w, Act::Side(Side::Split)), "the menu has no line Split")?;
+    went(qa.clicks_line_on_drum(w, Act::Bring(split)), "the list does not name the split")
 }

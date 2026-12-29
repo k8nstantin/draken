@@ -263,6 +263,10 @@ impl Qa {
     }
 }
 
+/// The size of that window, in points: wide enough for a side list beside its menu, and high enough for all its lines.
+/// In smaller ones a list takes the place of the menu, and the menu is turned: the parts of the rejection try that.
+const ROOM: [f64; 2] = [600.0, 440.0];
+
 /// The part as it runs in a whole QA, after the parts before it: in a window of its own, beside all the others.
 pub fn all(qa: &mut Qa) {
     let Some((w, main)) = window_of_its_own(qa) else {
@@ -338,7 +342,7 @@ pub fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
     let opens = qa.ready(w, 1);
     let main = qa.top(w);
     let screen = qa.ask(|_, _| main_screen());
-    qa.place(w, ([screen[0] * 0.25, screen[1] * 0.3], [460.0, 300.0]));
+    qa.place(w, ([screen[0] * 0.25, screen[1] * 0.3], ROOM));
     qa.check(
         format!("issue 34: Cmd-N opens window {w} for this part"),
         opens,

@@ -1192,7 +1192,14 @@ fn still_work(qa: &mut Qa) {
             }
             let row = qa.row(w);
             match row.iter().position(|one| *one == t) {
-                Some(i) if row.len() > 1 => qa.click_split(w, i),
+                // Not on a letter of another terminal that shows through: such a click goes to that one.
+                Some(_) if row.len() > 1 => {
+                    qa.click_on(w, t);
+                    let top = qa.top(w);
+                    if top != t {
+                        qa.check(format!("window {w}: a click selects {t} at the end"), false, top);
+                    }
+                }
                 Some(_) => {}
                 None => {
                     // A virtual split: how it comes back is judged in the part for it, here only that it works.
