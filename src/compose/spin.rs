@@ -2,7 +2,7 @@
 //! of help, where Draken also says what it has to say meanwhile.
 
 use super::Composer;
-use super::signs::{dot, head, rounded};
+use super::signs::{Corner, dot, head, rounded};
 use crate::cluster::Toward;
 use crate::frame::Paint;
 use crate::front::width;
@@ -70,7 +70,7 @@ impl Composer<'_> {
             cell,
             scale: layout.scale,
         });
-        for strip in rounded(place, CORNER * layout.scale, 1.0) {
+        for strip in rounded(place, Corner::fine(CORNER * layout.scale)) {
             self.ground(strip, LIGHT, 255);
         }
         let [left, top, wide, _] = place;

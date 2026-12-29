@@ -225,9 +225,9 @@ impl Stand {
         EDGE * self.ground.scale
     }
 
-    /// How high so many lines are with so many thin lines.
-    fn high_of(&self, lines: usize, seams: usize) -> f32 {
-        self.line() * measure(lines) + self.seam() * measure(seams)
+    /// How high they are together.
+    fn high_of(&self, all: Counted) -> f32 {
+        self.line() * measure(all.lines) + self.seam() * measure(all.seams)
     }
 
     /// A list in the room it has here, turned so far. Where the window has no room for the lines that stay in their
@@ -237,18 +237,24 @@ impl Stand {
         // No rounding may take the last line of a list that has room for it exactly.
         let free = self.ground.inside[3] - 2.0 * self.edge() + 0.01;
         let count = rows.count;
-        let in_all = rows.seams.iter().filter(|seam| **seam < count).count();
+        let whole = Counted {
+            lines: count,
+            seams: rows.seams.iter().filter(|seam| **seam < count).count(),
+        };
         let list = |fixed, room| TurnedList {
             count,
             fixed,
             room,
             turned,
         };
-        if self.high_of(count, in_all) <= free {
+        if self.high_of(whole) <= free {
             return list(rows.fixed.min(count), count);
         }
         let above = rows.seams.iter().filter(|seam| **seam <= rows.fixed);
-        let kept = self.high_of(rows.fixed, above.count());
+        let kept = self.high_of(Counted {
+            lines: rows.fixed,
+            seams: above.count(),
+        });
         let (fixed, free) = if kept + self.line() <= free {
             (rows.fixed, free - kept)
         } else {
@@ -256,7 +262,7 @@ impl Stand {
         };
         // As many as have room wherever the list is turned to, so that their count stays while it is.
         let mut room = floor(free / self.line()).max(1);
-        while room > 1 && self.high_of(room, most_seams(rows, fixed, room)) > free {
+        while room > 1 && self.high_of(turned_part(rows, list(fixed, fixed + room))) > free {
             room -= 1;
         }
         list(fixed, fixed + room)
@@ -312,15 +318,26 @@ impl Stand {
     }
 }
 
-/// How many thin lines at most lie between so many lines one after another, of those after the first `fixed`.
-fn most_seams(rows: &Rows, fixed: usize, lines: usize) -> usize {
-    let turned = rows.seams.iter().filter(|seam| **seam > fixed);
+/// Lines, and the thin lines between them.
+#[derive(Debug, Clone, Copy)]
+struct Counted {
+    lines: usize,
+    seams: usize,
+}
+
+/// The part of a list that is turned, with as many thin lines as lie between so many of its lines at most.
+fn turned_part(rows: &Rows, list: TurnedList) -> Counted {
+    let lines = list.room - list.fixed;
+    let turned = rows.seams.iter().filter(|seam| **seam > list.fixed);
     let between = |first: &usize| {
         let all = rows.seams.iter();
         all.filter(|seam| **seam >= *first && **seam < *first + lines - 1)
             .count()
     };
-    turned.map(between).max().unwrap_or(0)
+    Counted {
+        lines,
+        seams: turned.map(between).max().unwrap_or(0),
+    }
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::Composer;
-use super::signs::{dot, head, mark, rounded};
+use super::signs::{Corner, dot, head, mark, rounded};
 use crate::frame::{Paint, Quad};
 use crate::layout::grown;
 use crate::monster::{Pose, Spot, draw};
@@ -74,8 +74,11 @@ impl Composer<'_> {
         let scale = self.scene.layout.scale;
         let place = [left, top + BELOW * scale, wide, high];
         for (out, solid) in layers() {
-            let corner = (CORNER + out) * scale;
-            for strip in rounded(grown(place, out * scale), corner, 2.0 * scale) {
+            let corner = Corner {
+                round: (CORNER + out) * scale,
+                strip: 2.0 * scale,
+            };
+            for strip in rounded(grown(place, out * scale), corner) {
                 self.ground(strip, Colour::BLACK, solid);
             }
         }
@@ -84,8 +87,8 @@ impl Composer<'_> {
     /// A ground with round corners, and a line around it.
     pub(super) fn plate(&mut self, place: [f32; 4], plate: Plate) {
         let (thin, corner) = (self.scene.layout.scale, CORNER * self.scene.layout.scale);
-        self.strips(rounded(place, corner, 1.0), plate.line);
-        for strip in rounded(grown(place, -thin), corner - thin, 1.0) {
+        self.strips(rounded(place, Corner::fine(corner)), plate.line);
+        for strip in rounded(grown(place, -thin), Corner::fine(corner - thin)) {
             self.ground(strip, plate.ground, 255);
         }
     }
