@@ -118,7 +118,7 @@
     <file>tests/budgets/*.rs</file>
     <file>tests/program/main.rs</file>
     <file>tests/air/*.rs</file>
-    <file>android/**</file>
+    <file>android/**/*</file>
     <file>macos/Info.plist</file>
     <file>tools/phone/*</file>
     <file>tools/qa/*.rs</file>
