@@ -5,6 +5,8 @@
 
 pub mod app;
 pub mod arrows;
+pub mod at;
+pub mod away;
 pub mod bar;
 pub mod boxes;
 pub mod cells;
@@ -47,6 +49,7 @@ pub mod log;
 pub mod look;
 pub mod mac;
 pub mod menu;
+pub mod menu_place;
 pub mod monster;
 pub mod mood;
 pub mod mouse;

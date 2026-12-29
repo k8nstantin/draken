@@ -7,7 +7,7 @@ use draken::commands::Command;
 use draken::config::Tab;
 use draken::control::Slide;
 use draken::desk::Order;
-use draken::frame::{Paint, Quad};
+use draken::frame::{Quad, Tool};
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
 use draken::pace::Seen;
@@ -95,8 +95,9 @@ fn an_outline_has_a_broken_frame_in_grey_and_nothing_in_it() {
         assert!(y >= top && y + h <= top + high, "{:?}", stroke.place);
         assert!(w.max(h) < 40.0, "a short stroke: {:?}", stroke.place);
     }
-    let always = |quad: &&Quad| quad.paint == Paint::Always as u32;
-    assert_eq!(drawn.iter().filter(always).count(), drawn.len());
+    let plain = |quad: &&Quad| quad.tool() == Tool::Plain;
+    assert_eq!(drawn.iter().filter(plain).count(), drawn.len());
+    assert!(!ground.shines(), "a ground adds nothing to the glow");
     // The outlines beside it are as empty, and the front has its lines: 82 letters beside the phrase, and after the
     // one turn of the drum the phrase of day 10 in its marks, 63 and 2, where that of day 9 had 22 and 2.
     let cards = cards(&frame);

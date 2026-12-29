@@ -5,11 +5,9 @@ use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::config::{Kind, Tab};
 use crate::control::Slide;
+use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure};
-
-/// How solid the ground under Draken's own letters is, of 255. constant: the look of the menu.
-const GROUND: u8 = 242;
 
 /// What the operator answers when something closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +44,10 @@ pub enum Act {
     Palette(Palette),
     /// Opens the side list of a line of the menu.
     Side(Side),
+    /// Leads from a side list back to the menu whose place it took.
+    Back,
+    /// Brings back this virtual split of the terminal.
+    Bring(Number),
     /// Opens a folder of the saved text in the Finder: that of a day by its name, or the folder of all days.
     Folder(Option<String>),
     /// Nothing: a grey line of the menu, and the ground of its side list. It keeps a click from what lies below.
@@ -66,12 +68,17 @@ pub enum Act {
     ClosePanel,
 }
 
+/// How round the corners of a sheet are, in points. constant: the look of the clickable sample 5.
+pub const CORNER: f32 = 8.0;
+
 /// What a piece shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shows {
+    /// The ground of a sheet, with round corners and a line around it.
+    Plate(Plate),
     /// A filled rectangle, and how solid it is, of 255.
     Fill(Colour, u8),
-    /// A colour to look at: it shows as it is, whatever the glow adds.
+    /// A colour to look at: it has no light of its own.
     Patch(Colour),
     /// The outline of a rectangle.
     Frame(Colour),
@@ -98,13 +105,11 @@ pub struct Piece {
     pub act: Option<Act>,
 }
 
-/// What a sheet lies on: the colour of its ground, how solid that is of 255, and the colour of the line around it.
+/// What a sheet lies on: the colour of its ground, through which nothing shows, and the colour of the line around it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plate {
     /// The colour of the ground.
     pub ground: Colour,
-    /// How solid the ground is, of 255.
-    pub solid: u8,
     /// The colour of the line around it.
     pub line: Colour,
 }
@@ -116,7 +121,6 @@ impl Plate {
     pub fn of(ink: Colour) -> Self {
         Self {
             ground: ink.hollow(),
-            solid: GROUND,
             line: ink,
         }
     }
@@ -152,8 +156,7 @@ impl Sheet {
             also: None,
             pieces: Vec::new(),
         };
-        sheet.put(place, Shows::Fill(plate.ground, plate.solid));
-        sheet.put(place, Shows::Frame(plate.line));
+        sheet.put(place, Shows::Plate(plate));
         sheet
     }
 
@@ -163,10 +166,9 @@ impl Sheet {
         self.also = Some(place);
         self.pieces.push(Piece {
             place,
-            shows: Shows::Fill(plate.ground, plate.solid),
+            shows: Shows::Plate(plate),
             act: Some(Act::Nothing),
         });
-        self.put(place, Shows::Frame(plate.line));
     }
 
     /// Whether a place lies on its second ground.

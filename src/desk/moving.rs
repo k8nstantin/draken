@@ -5,11 +5,10 @@ use std::time::Instant;
 
 use tracing::info;
 
-use super::far::Far;
+use super::far::{Due, Far};
 use super::standing::Kept;
 use super::{Desk, Order};
 use crate::cluster::Reach;
-use crate::commands::Command;
 use crate::frame::Frame;
 use crate::lanes::Ticket;
 use crate::layout::{holds, places};
@@ -66,8 +65,8 @@ pub(super) struct Among {
     pub(super) for_other: Vec<Ticket>,
     /// What was said of such a line, for the window that ordered it.
     pub(super) word: Option<String>,
-    /// A split that was ordered for a main terminal before its window had opened.
-    pub(super) split_due: Option<(Number, Command)>,
+    /// What was ordered for a main terminal before its window had opened: a split, or that a virtual one comes back.
+    pub(super) due: Option<(Number, Due)>,
     /// Those of this window that stand in the pictures of another one, and whether that waits for something new.
     lent: (Vec<Number>, bool),
     /// Whether one of those has changed.

@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::Desk;
-use crate::cluster::At;
+use crate::cluster::{At, Place};
 use crate::compose::Calling;
 use crate::mood::ASKS;
 use crate::pace::Seen;
@@ -84,12 +84,13 @@ impl Desk {
             count => format!(", and {count} more"),
         };
         let root = self.root_of(first)?;
-        let place = self.clusters.get(&root)?.cluster.place_of(first)?;
+        // A virtual split may have no place.
+        let place = self.clusters.get(&root)?.cluster.place_of(first);
         let mut says = format!("Terminal {root}");
-        if place.at != At::ROOT {
+        if let Some(place) = place.filter(|place| place.at != At::ROOT) {
             says = format!("{says}, {}", where_is(place.at));
         }
-        if place.number() != Some(first) {
+        if place.and_then(Place::number) != Some(first) {
             says.push_str(", virtual");
         }
         Some(Calling {

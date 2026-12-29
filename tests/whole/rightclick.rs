@@ -124,7 +124,7 @@ fn it_selects_the_part_under_it_and_opens_the_menu_there() {
         for (place, number, left) in [
             (PARTS[0], 1, 100.0),
             (PARTS[1], 2, 924.0),
-            (PARTS[2], 3, 2_300.0 - MENU[1]),
+            (PARTS[2], 3, 2_472.0 - 320.0 - MENU[1]),
             (PARTS[0], 1, 100.0),
         ] {
             table.click_with(button, place, mods);
@@ -152,10 +152,12 @@ fn assert_whole(sheet: &Sheet, [wide, high]: [f32; 2], at: [f32; 2]) {
     assert!(left >= 0.0 && top >= 0.0, "{at:?}");
     assert!(left + w <= wide && top + h <= high, "{at:?}");
     let acts = sheet.pieces.iter().filter(|one| one.act.is_some());
-    // Fifteen lines, of which Copy is grey without selected text, and no row of colours.
-    assert_eq!(acts.clone().count(), 15, "{at:?}");
+    // Fifteen lines, of which Copy is grey without selected text, and no row of colours. A window of 120 points has
+    // room for five of them.
+    let (count, grey) = if high == 120.0 { (5, 1) } else { (15, 1) };
+    assert_eq!(acts.clone().count(), count, "{at:?}");
     let works = |one: &&Piece| one.act != Some(Act::Nothing);
-    assert_eq!(acts.clone().filter(works).count(), 14, "{at:?}");
+    assert_eq!(acts.clone().filter(works).count(), count - grey, "{at:?}");
     assert!(
         !sheet
             .pieces
@@ -470,7 +472,7 @@ fn an_open_menu_moves_and_a_question_and_the_panel_stay_as_they_are() {
     assert_eq!(open_menu(&table).place, first.place);
     table.right_click(PARTS[2]);
     assert_eq!(table.desk.current().unwrap(), 3);
-    assert_eq!(open_menu(&table).place[0], 2_300.0 - MENU[1]);
+    assert_eq!(open_menu(&table).place[0], 2_472.0 - 320.0 - MENU[1]);
     table.press(Key::Escape, "", Mods::NONE);
     // A question.
     table.cmd('w');

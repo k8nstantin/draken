@@ -8,6 +8,8 @@
   tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
   tools/qa/run.py --called        only the parts with the one list and the drum of Draken; it is no whole QA
   tools/qa/run.py --drum-menu     only the part of issue 34: the one menu, the outlines, Make virtual, the size of the drum
+  tools/qa/run.py --looks         only draws the pictures and judges them, and opens no window; a whole run does it too
+  tools/qa/run.py --judged        only what the operator rejected on 2026-12-28, in real windows
   tools/qa/run.py --build         only builds the copy, and opens no window
 
 It works on a copy in target/qa and starts it with a home folder of its own. It exits with 0 when every check passed,
@@ -16,6 +18,7 @@ with 1 when one failed, and with 2 when it could not be run.
 
 import argparse
 import getpass
+import importlib.util
 import json
 import os
 import re
@@ -27,13 +30,21 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACE = ROOT / "target" / "qa"
 COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
     PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
-SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs", "drum_menu_look.rs")
+SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs", "drum_menu_look.rs",
+           "judged.rs")
+
+# The pictures that are judged and looked at, the program that draws them, and its parts, which run side by side.
+LOOKS = PLACE / "looks"
+LOOKS_BUILD = ROOT / "target" / "qa_looks"
+LOOKS_PARTS = ("through", "sides", "low", "small", "palettes", "virtuals", "drum")
+LOOKS_LONGEST_SECS = 300
 
 LONGEST_SECS = 2400
 LOOK_SECS = 0.5
@@ -109,6 +120,7 @@ CHANGES = [
      "    }\n"),
     # What the script looks at.
     (COPY / "src/desk/rooms.rs", "    pub(super) fn room(", "    pub fn room("),
+    (COPY / "src/desk/rooms.rs", "    pub(super) fn root_of(", "    pub fn root_of("),
     (COPY / "src/desk/shells.rs", "    pub(super) fn numbers(", "    pub fn numbers("),
     (COPY / "src/desk/standing.rs", "    pub(super) fn place_at(", "    pub fn place_at("),
     (COPY / "src/desk/standing.rs", "    pub(super) fn is_in_view(", "    pub fn is_in_view("),
@@ -263,6 +275,13 @@ class Report:
         """Passes when nothing is wrong."""
         self.line(f"FAIL  {name} | {wrong}" if wrong else f"ok    {name}")
 
+    def end(self):
+        """The last lines: the counts and what failed. Answers what the run exits with."""
+        ended = f", {self.ended} ended by a later issue" if self.ended else ""
+        failed = "".join(f"\n  {name}" for name in self.failed)
+        self.line(f"\n{self.passed} passed, {len(self.failed)} failed{ended}{failed}")
+        return 1 if self.failed else 0
+
 
 def processes():
     """The parent, the memory in KiB and the start of every process."""
@@ -384,6 +403,71 @@ def all_virtual_and_remembered(program, report):
         remove(home)
 
 
+def draw_of_readme():
+    spec = importlib.util.spec_from_file_location("draw", ROOT / "tools" / "pictures" / "draw.py")
+    draw = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(draw)
+    return draw
+
+
+def looks_source():
+    """The program of the pictures of the README with another main: its windows, its drum and its desktop are used."""
+    text = (ROOT / "tools" / "pictures" / "main.rs").read_text(encoding="utf-8")
+    begin, end = text.index("fn main() {"), text.index("const SHIFTED: Mods")
+    long_line = 'assert!(column < columns, "too long for {columns} letters: {line}");'
+    if text.count(long_line) != 1:
+        raise CannotRun("tools/pictures/main.rs changed: looks.py does not find where a line that is too long stops")
+    return (text[:begin] + (Path(__file__).with_name("looks.rs")).read_text(encoding="utf-8") + text[end:]).replace(
+        long_line, "if column + wide > columns { break; }")
+
+
+def build_looks():
+    (LOOKS_BUILD / "src").mkdir(parents=True, exist_ok=True)
+    (LOOKS_BUILD / "src" / "main.rs").write_text(looks_source(), encoding="utf-8")
+    for text in (ROOT / "tools" / "pictures").glob("*.txt"):
+        shutil.copy(text, LOOKS_BUILD / "src" / text.name)
+    for name in ("Cargo.lock", "rust-toolchain.toml"):
+        shutil.copy(ROOT / name, LOOKS_BUILD / name)
+    manifest = draw_of_readme().manifest().replace('name = "pictures"', 'name = "looks"')
+    (LOOKS_BUILD / "Cargo.toml").write_text(manifest, encoding="utf-8")
+    # The build folder of the README's pictures: the libraries are built there already.
+    built = ROOT / "target" / "pictures" / "build"
+    done = subprocess.run(["cargo", "build", "--quiet", "--offline", "--target-dir", str(built)], cwd=LOOKS_BUILD,
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise CannotRun("the program of the pictures does not build:\n" + done.stderr[-4000:])
+    return built / "debug" / "looks"
+
+
+def draw_looks(program, part):
+    try:
+        done = subprocess.run([program, str(LOOKS), part], capture_output=True, text=True, timeout=LOOKS_LONGEST_SECS)
+    except subprocess.TimeoutExpired:
+        return [f"FAIL  pictures: the part {part} is drawn | it took more than {LOOKS_LONGEST_SECS} s"]
+    lines = done.stdout.splitlines()
+    if done.returncode:
+        lines.append(f"FAIL  pictures: the part {part} is drawn | {' '.join(done.stderr.split())[:300]}")
+    return lines
+
+
+def judged_looks():
+    """Draws Draken as it looks where the operator found it wrong, all parts side by side, and judges the pictures.
+    Draken's own renderer draws them and no window opens. They are kept: a check sees only what it was told to look for,
+    so they are looked at by eye after each run too. Answers the lines of the report."""
+    program = build_looks()
+    shutil.rmtree(LOOKS, ignore_errors=True)
+    LOOKS.mkdir(parents=True)
+    with ThreadPoolExecutor(len(LOOKS_PARTS)) as parts:
+        lines = [line for part in parts.map(lambda part: draw_looks(program, part), LOOKS_PARTS) for line in part]
+        list(parts.map(lambda path: subprocess.run(["sips", "-s", "format", "png", "-Z", "1400", str(path), "--out",
+                                                    str(path.with_suffix(".png"))], capture_output=True),
+                       LOOKS.glob("*.bmp")))
+    for path in LOOKS.glob("*.bmp"):
+        path.unlink()
+    lines.append(f"note  {len(list(LOOKS.glob('*.png')))} pictures to look at are in {LOOKS.relative_to(ROOT)}")
+    return lines
+
+
 def left_over(shells):
     """The programs that still run some seconds after Draken. They are ended: they were started here."""
     end = time.monotonic() + LEAVE_SECS
@@ -459,10 +543,22 @@ def main():
                       help="only the part of issue 34: the menu, the outlines, Make virtual and the size of the drum")
     only.add_argument("--behind", action="store_const", const="behind", dest="only",
                       help="only the drop on a window that lies behind another")
+    only.add_argument("--judged", action="store_const", const="judged", dest="only",
+                      help="only what the operator rejected on 2026-12-28: a virtual split, the sheets, the side lists")
+    only.add_argument("--looks", action="store_true", help="only draw the pictures and judge them, and open no window")
     only.add_argument("--build", action="store_true", help="only build the copy, and open no window")
     options = options.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     PLACE.mkdir(parents=True, exist_ok=True)
+    if options.looks:
+        report = Report()
+        try:
+            for line in judged_looks():
+                report.line(line)
+        except (CannotRun, OSError) as cause:
+            print(f"qa: {cause}", file=sys.stderr)
+            return 2
+        return report.end()
     home, shells = Path(tempfile.mkdtemp(prefix="draken_qa_")), {}
     try:
         print("The copy is built. The first time takes some minutes.", flush=True)
@@ -477,6 +573,9 @@ def main():
         print("The windows open now. They lie on top, but your keys and your mouse stay yours: do not click on them.",
               flush=True)
         report = Report()
+        if not options.only:
+            for line in judged_looks():
+                report.line(line)
         drive(program, str(home), options, report, shells)
         report.check(f"none of the {len(shells)} programs it started is left over", left_over(shells))
         before = len(report.failed)
@@ -505,9 +604,7 @@ def main():
     finally:
         left_over(shells)
         remove(home)
-    ended = f", {report.ended} ended by a later issue" if report.ended else ""
-    report.line(f"\n{report.passed} passed, {len(report.failed)} failed{ended}" + "".join(f"\n  {n}" for n in report.failed))
-    return 1 if report.failed else 0
+    return report.end()
 
 
 if __name__ == "__main__":

@@ -126,6 +126,9 @@ pub fn alone(qa: &mut Qa, which: &str) {
     if which == "drum_menu" {
         return super::drum_menu_look::all(qa);
     }
+    if which == "judged" {
+        return super::judged::all(qa);
+    }
     for w in CLUSTERED {
         open(qa, w);
     }
@@ -743,7 +746,8 @@ fn menu_and_close(qa: &mut Qa, w: usize) {
         );
         // The one before it is taken now: its line is there and does nothing.
         let taken = qa.choose(w, first, move |one| *one == act);
-        qa.keys(&[('\u{1b}', "\u{1b}")], NONE);
+        // One Esc closes the side list, and the next one the menu. A right click on an open menu does nothing.
+        qa.leaves_sheets(w);
         qa.until(COMES, move |app| sheets(app, w) == 0);
         qa.check(
             format!("window {w}: {way:?} cannot be chosen again from {first}"),
@@ -755,12 +759,16 @@ fn menu_and_close(qa: &mut Qa, w: usize) {
     let [_, right, ..] = splits[..] else { return };
     let count = count + splits.len();
     let clicked = qa.choose(w, right, |one| *one == Act::Command(Command::NewVirtual));
+    let told = qa.ask(move |app, _| {
+        let desk = app.windows.desk(w).unwrap();
+        (desk.notice().map(str::to_owned), desk.current(), desk.sheets().last().map(|sheet| (sheet.place, sheet.also)), desk.layout().window)
+    });
     let opens = qa.ready(w, count + 1);
     let front = qa.top(w);
     qa.check(
         format!("window {w}: the menu puts the virtual {front} before {right}"),
         clicked && opens && !qa.row(w).contains(&right),
-        (clicked, opens, qa.row(w)),
+        (clicked, opens, qa.row(w), told),
     );
     qa.types(
         &format!("window {w}: and {front} works"),
@@ -1006,10 +1014,14 @@ impl Qa {
             all.find(|place| {
                 let desk = app.windows.desk_mut(w).unwrap();
                 let pixel = place.map(|side| side as f32 * scale);
+                // A letter of another terminal that shows through means that one, in this window as in one behind.
                 desk.is_plain(pixel)
                     && desk.lies(pixel) == Some(t)
-                    && (!matches!(desk.shows(pixel, now), Showing::Behind)
-                        || app.windows.behind(w, pixel, false, now).is_none())
+                    && match desk.shows(pixel, now) {
+                        Showing::Letter(shows) => shows == t,
+                        Showing::Solid => true,
+                        Showing::Behind => app.windows.behind(w, pixel, false, now).is_none(),
+                    }
             })
         });
         self.click(w, spot.unwrap_or(middle), NONE);

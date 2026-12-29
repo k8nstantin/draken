@@ -27,7 +27,7 @@ fn whole(@builtin(vertex_index) index: u32) -> Corner {
     return Corner(vec4f(side.x * 2.0 - 1.0, 1.0 - side.y * 2.0, 0.0, 1.0), side);
 }
 
-// The bright parts of the picture, small.
+// The bright parts of the light, small.
 @fragment
 fn bright(in: Corner) -> @location(0) vec4f {
     let step = 1.0 / vec2f(textureDimensions(picture));

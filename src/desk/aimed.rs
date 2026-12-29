@@ -3,6 +3,8 @@
 
 use std::time::Instant;
 
+use tracing::info;
+
 use super::asking::{Closes, NO_TEXT};
 use super::far::splits;
 use super::moving::FILLING;
@@ -46,8 +48,10 @@ impl Desk {
                 }
                 None => {}
             },
+            Act::Bring(split) => self.bring(of, *split, now),
             Act::Folder(day) => self.open_folder(day.clone(), now),
             Act::Side(_)
+            | Act::Back
             | Act::Nothing
             | Act::Answer(_)
             | Act::Tab(_)
@@ -58,6 +62,26 @@ impl Desk {
             | Act::ClosePanel => {}
         }
         self.over.changed = true;
+    }
+
+    /// Brings back a virtual split of the terminal the menu was opened on: it is seen and selected. On a picture that
+    /// terminal is taken first, as for a new split, and where another window displays it, that one brings it back.
+    fn bring(&mut self, of: Aim, split: Number, now: Instant) {
+        match of {
+            Aim::Terminal(_) => self.seen_again(split),
+            Aim::Picture(number) if self.take_picture(number, now) => self.seen_again(split),
+            Aim::Picture(number) => {
+                let line = ForOne::Brings(split);
+                self.orders.push(Order::ForOne(number, line));
+            }
+            Aim::Front | Aim::Outline => {}
+        }
+    }
+
+    /// Selects a virtual split, which is seen by that.
+    pub(super) fn seen_again(&mut self, split: Number) {
+        info!(number = split, "a virtual split is seen again");
+        self.select(split);
     }
 
     /// Changes the look of one terminal, wherever it is, and of no other. A monster that becomes another one

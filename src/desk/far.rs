@@ -13,6 +13,15 @@ use crate::commands::Command;
 use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
+/// What a terminal does as soon as its window displays it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Due {
+    /// A split, by its command.
+    Splits(Command),
+    /// This virtual split of it comes back.
+    Brings(Number),
+}
+
 /// What a window knows of a main terminal that another window has.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Far {
@@ -30,6 +39,8 @@ pub struct Far {
     pub letters: Option<Colour>,
     /// The palette of the main one.
     pub palette: Option<Palette>,
+    /// Its virtual splits, each with its name.
+    pub virtuals: Vec<(Number, String)>,
     /// Whether its window displays it.
     pub displayed: bool,
     /// The sessions of all its terminals: their saved text stays while they run.
@@ -58,6 +69,7 @@ impl Desk {
                     .map_or_else(Vec::new, |(_, taken)| taken),
                 letters: self.terminals.get(&root).map(|one| one.look.letters),
                 palette: self.terminals.get(&root).map(|one| one.look.palette),
+                virtuals: self.virtuals_of(root),
                 displayed: shown == Some(root),
                 sessions,
             });
@@ -127,10 +139,7 @@ impl Desk {
         let before = self.notice.clone();
         match line {
             ForOne::Does(command) if splits(command) => {
-                self.among.split_due = Some((root, command));
-                if self.canvas.is_some() {
-                    self.split_as_ordered(now);
-                }
+                self.once_displayed(root, Due::Splits(command), now);
             }
             ForOne::Does(Command::MakeVirtual) => {
                 if self.shows_root() == Some(root) {
@@ -144,6 +153,7 @@ impl Desk {
             }
             ForOne::Letters(colour) => self.dress_one(root, |look| look.letters = colour, now),
             ForOne::Palette(palette) => self.choose_palette(root, palette, now),
+            ForOne::Brings(split) => self.once_displayed(root, Due::Brings(split), now),
             ForOne::Closes(save) => {
                 let own = self.clusters.get(&root).map(|kept| kept.cluster.numbers());
                 let own: Vec<Number> = own.into_iter().flatten().collect();
@@ -157,14 +167,28 @@ impl Desk {
         }
     }
 
-    /// Makes the split that was ordered for a main terminal, when this window displays it. A window that is still to
-    /// open makes it as soon as it has its size.
-    pub(super) fn split_as_ordered(&mut self, now: Instant) {
-        if let Some((root, command)) = self.among.split_due.take()
-            && self.shows_root() == Some(root)
-        {
-            self.select(root);
-            self.command(command, now);
+    /// Notes what a main terminal is to do as soon as this window displays it. A window that is still to open does it
+    /// when it has its size.
+    fn once_displayed(&mut self, root: Number, due: Due, now: Instant) {
+        self.among.due = Some((root, due));
+        if self.canvas.is_some() {
+            self.do_as_displayed(now);
+        }
+    }
+
+    /// Makes the split that was ordered for a main terminal, or brings the virtual one back, when this window displays
+    /// that terminal.
+    pub(super) fn do_as_displayed(&mut self, now: Instant) {
+        let due = self.among.due.take();
+        match due.filter(|(root, _)| self.shows_root() == Some(*root)) {
+            Some((root, Due::Splits(command))) => {
+                self.select(root);
+                self.command(command, now);
+            }
+            Some((root, Due::Brings(split))) if self.root_of(split) == Some(root) => {
+                self.seen_again(split);
+            }
+            Some((_, Due::Brings(_))) | None => {}
         }
     }
 

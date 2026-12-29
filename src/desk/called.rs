@@ -11,7 +11,7 @@ use super::{Desk, Order};
 use crate::flight::Begins;
 use crate::front::NOT_A_TERMINAL;
 use crate::mouse::Button;
-use crate::spin::{Arrows, Hit, Picture, arrows, hit};
+use crate::spin::{Arrows, Bar, EMPTY, HELD, HELP, Hit, On, Picture, arrows, hit};
 use crate::stack::Number;
 use crate::turn::{Drum, Hold, Shows, Through};
 
@@ -96,14 +96,44 @@ impl Desk {
     /// them: an outline stands behind the front even when no terminal does.
     pub(super) fn arrows(&self, now: Instant) -> Option<[Arrows; 2]> {
         let drum = self.drum()?;
-        let stage = self.stage();
         let rests = drum.is_called() && drum.count() > 1 && !drum.flies(now);
         rests.then(|| {
-            let picture = Picture {
-                middle: drum.rests(&stage),
-                size: drum.size(&stage),
+            let on = On {
+                size: self.stage().screen,
+                cell: self.own.cell,
+                scale: self.layout.scale,
             };
-            arrows(picture, self.own.cell, stage.screen[0])
+            arrows(self.in_middle(drum), on)
+        })
+    }
+
+    /// The picture in the middle of a drum that rests, in pixels of the window over the screen.
+    fn in_middle(&self, drum: &Drum) -> Picture {
+        let stage = self.stage();
+        Picture {
+            middle: drum.rests(&stage),
+            size: drum.size(&stage),
+        }
+    }
+
+    /// The bar of the drum: what Draken has to say for as long as it says it, and else what can be done now. While the
+    /// drum flies in there is no help yet.
+    pub(super) fn bar_of_drum(&self, now: Instant) -> Option<Bar<'_>> {
+        let drum = self.drum()?;
+        let help = || {
+            if drum.is_held() {
+                Some(HELD)
+            } else if drum.flies(now) {
+                None
+            } else if matches!(drum.chosen(), Some(Shows::Empty(_))) {
+                Some(EMPTY)
+            } else {
+                Some(HELP)
+            }
+        };
+        Some(Bar {
+            says: self.notice().or_else(help)?,
+            beside: self.in_middle(drum),
         })
     }
 

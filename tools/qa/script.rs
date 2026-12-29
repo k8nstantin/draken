@@ -43,6 +43,8 @@ mod called;
 mod clusters;
 #[path = "drum_menu_look.rs"]
 mod drum_menu_look;
+#[path = "judged.rs"]
+mod judged;
 #[path = "features.rs"]
 mod features;
 #[path = "one_list.rs"]
@@ -184,6 +186,7 @@ fn all_parts(qa: &mut Qa) {
     one_list::all(qa);
     called::all(qa);
     drum_menu_look::all(qa);
+    judged::all(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);
@@ -1162,32 +1165,46 @@ fn full_screen(qa: &mut Qa) {
 fn still_work(qa: &mut Qa) {
     for w in 1..=WINDOWS {
         qa.bring(w);
-        let split = qa.row(w).len() > 1;
         let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers());
         for t in all {
             qa.bring(w); // one click that went wrong stays one
-            if split {
-                let i = qa.row(w).iter().position(|one| *one == t).unwrap();
-                qa.click_split(w, i);
-            } else if qa.top(w) != t {
-                // Its number is one of the list of all windows, and no key may have it: the drum brings it.
-                let now = qa.root(w);
+            // A window also keeps terminals that are out of sight, with their splits: the drum brings the main one.
+            let root = qa.ask(move |app, _| app.windows.desk(w).unwrap().root_of(t));
+            let now = qa.root(w);
+            if let Some(root) = root.filter(|root| *root != now) {
                 // The drum may have brought the one before a moment ago: the wheel rests first. A turn inside the rest
                 // opens no drum and begins the rest anew, and so none of these turns would open one.
                 nap(clusters::RESTS);
-                let rolled = qa.roll_to(w, now, t);
+                let rolled = qa.roll_to(w, now, root);
                 let middle = qa.chosen(w);
                 qa.release(w);
                 let came = qa.until(COMES, move |app| {
-                    app.windows.desk(w).unwrap().current() == Some(t)
+                    app.windows.desk(w).unwrap().shows_root() == Some(root)
                 });
                 if !(rolled && came) {
                     // Said on its own, so that the check after it does not hide which step went wrong.
                     qa.check(
-                        format!("window {w}: the drum brings terminal {t} at the end"),
+                        format!("window {w}: the drum brings terminal {root} at the end"),
                         false,
                         (rolled, middle, came, qa.top(w)),
                     );
+                }
+            }
+            let row = qa.row(w);
+            match row.iter().position(|one| *one == t) {
+                // Not on a letter of another terminal that shows through: such a click goes to that one.
+                Some(_) if row.len() > 1 => {
+                    qa.click_on(w, t);
+                    let top = qa.top(w);
+                    if top != t {
+                        qa.check(format!("window {w}: a click selects {t} at the end"), false, top);
+                    }
+                }
+                Some(_) => {}
+                None => {
+                    // A virtual split: how it comes back is judged in the part for it, here only that it works.
+                    println!("note  window {w}: {t} is virtual at the end, and is selected without the mouse");
+                    qa.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(t));
                 }
             }
             qa.types(

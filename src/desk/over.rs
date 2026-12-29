@@ -191,6 +191,7 @@ impl Desk {
             let [width, height] = size.map(crate::units::whole);
             canvas.resize(width, height);
         }
+        self.close_menu_out_of_place();
         // Without the other windows at hand their pictures would be missing: then the next turn draws it.
         if self.is_alone() {
             self.paint_over(&[], now);
@@ -315,7 +316,6 @@ impl Desk {
             sheets: &sheets,
             near: None,
             calling: None,
-            empties: Vec::new(),
         };
         let shows = (&turned, self.over.map.as_ref());
         stock.hold(|stock| compose_over(&scene, shows, stock, &mut *fonts, &mut frame));

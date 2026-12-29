@@ -1269,6 +1269,8 @@ fn comes_evenly(qa: &mut Qa, w: usize) {
     let began = Instant::now();
     for _ in 0..60 {
         qa.wheel_over(w, -SPUN);
+        // A hand turns the wheel once in a sixtieth of a second, however fast the screen is.
+        nap(16);
     }
     let spun = Came::since(began);
     qa.check(
@@ -1441,7 +1443,7 @@ fn way_to_hidden(qa: &mut Qa, n: usize, takes: Takes) -> usize {
         &format!("window {m}: and typing goes to it"),
         m,
         qa.top(m),
-        &format!("wayhidden{main}"),
+        &format!("h{main}"),
     );
     m
 }

@@ -121,7 +121,10 @@ pub fn sessions() -> NewSession {
 
 /// The side list of the menu in which a line stands, when it stands in one.
 pub fn side_of(act: &Act) -> Option<Side> {
-    if matches!(act, Act::Command(Command::Split(_) | Command::NewVirtual)) {
+    if matches!(
+        act,
+        Act::Command(Command::Split(_) | Command::NewVirtual) | Act::Bring(_)
+    ) {
         Some(Side::Split)
     } else if matches!(act, Act::Letters(_)) {
         Some(Side::Colour)

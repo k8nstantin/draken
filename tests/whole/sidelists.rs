@@ -50,7 +50,7 @@ pub fn texts(sheet: &Sheet) -> Vec<String> {
 
 /// The lines that are lit: filled, and with something to do.
 pub fn lit(sheet: &Sheet) -> Vec<Act> {
-    let filled = |one: &&Piece| matches!(one.shows, Shows::Fill(_, 255)) && one.act.is_some();
+    let filled = |one: &&Piece| matches!(one.shows, Shows::Fill(draken::menu::LIT, 255));
     let lit = sheet.pieces.iter().filter(filled);
     lit.filter_map(|one| one.act.clone()).collect()
 }
@@ -241,8 +241,8 @@ fn the_colours_have_their_names_and_the_mark_moves_with_the_one_that_is_chosen()
     let sheet = menu(&table);
     assert_eq!(marked(&sheet), ["Pink"]);
     assert_eq!(
-        sheet.pieces[1].shows,
-        Shows::Frame(draken::menu::PLATE.line),
+        sheet.pieces[0].shows,
+        Shows::Plate(draken::menu::PLATE),
         "the menu keeps its own grey"
     );
     // By Return the same, and the menu closes.
@@ -344,4 +344,166 @@ fn the_arrows_take_a_long_list_along_with_the_lit_line() {
     assert_eq!(shown(&table), codes[..17], "and around to the first");
     assert_eq!(heads(&table), [Toward::Down]);
     assert_eq!(table.sent(0), "");
+}
+
+/// The menu of the only terminal in a window of so many points, opened there.
+fn open_in(window: [f32; 2], at: [f32; 2]) -> Table {
+    let mut table = Table::new("");
+    table.desk.resized(window, 1.0, table.now);
+    table.right_click(at);
+    table
+}
+
+/// The lines of the menu or of a list that do something and can be clicked where they stand.
+fn acts(sheet: &Sheet) -> Vec<Act> {
+    let all = sheet.pieces.iter().filter_map(|one| one.act.clone());
+    all.filter(|act| *act != Act::Nothing).collect()
+}
+
+fn wheel(table: &mut Table, points: f32) {
+    table.desk.wheel(points, Mods::NONE, table.now);
+    table.turn();
+}
+
+#[test]
+fn in_a_narrow_window_a_click_opens_a_list_in_the_place_of_the_menu_and_its_first_line_leads_back()
+{
+    let mut table = open_in([400.0, 532.0], [390.0, 100.0]);
+    let closed = menu(&table);
+    assert_eq!(acts(&closed).len(), 14, "all but Copy");
+    for (of, last) in [
+        (Side::Split, Act::Command(Command::Split(Toward::Right))),
+        (Side::Colour, Act::Letters(Colour::WHITE)),
+    ] {
+        // The mouse passes over the line, and nothing opens.
+        table.point(place_of(&closed, &Act::Side(of)));
+        assert_eq!(texts(&menu(&table)), texts(&closed), "{of:?}");
+        assert_eq!(lit(&menu(&table)), [Act::Side(of)]);
+        table.click(place_of(&closed, &Act::Side(of)));
+        let list = menu(&table);
+        assert_eq!(
+            (acts(&list).first(), acts(&list).last()),
+            (Some(&Act::Back), Some(&last))
+        );
+        assert_eq!(list.also, None);
+        assert!(!has(&list, &Act::Side(of)), "the menu is not there");
+        // On the list the mouse lights its lines, and the list stays.
+        table.point(place_of(&list, &last));
+        assert_eq!(lit(&menu(&table)), [last]);
+        table.click(place_of(&list, &Act::Back));
+        assert_eq!(texts(&menu(&table)), texts(&closed));
+        assert_eq!(menu(&table).place, closed.place, "where it was");
+    }
+    table.choose(&Act::Side(Side::Colour));
+    let pink = Colour::hex(0xff_4f_a3);
+    table.click(place_of(&menu(&table), &Act::Letters(pink)));
+    assert_eq!(table.desk.terminal(1).unwrap().look.letters, pink);
+    assert_eq!(table.sent(0), "");
+}
+
+#[test]
+fn in_a_narrow_window_the_keys_go_into_a_list_and_back() {
+    let mut table = open_in([300.0, 532.0], [10.0, 40.0]);
+    let press = |table: &mut Table, key: Key| table.press(key, "", Mods::NONE);
+    press(&mut table, Key::Down);
+    press(&mut table, Key::Down);
+    for (opens, closes) in [
+        (Key::Right, Key::Left),
+        (Key::Return, Key::Escape),
+        (Key::Right, Key::Return),
+    ] {
+        press(&mut table, opens.clone());
+        assert_eq!(
+            lit(&menu(&table)),
+            [UP],
+            "{opens:?}: its first line, not the one that leads back"
+        );
+        if closes == Key::Return {
+            press(&mut table, Key::Up);
+            assert_eq!(lit(&menu(&table)), [Act::Back]);
+        }
+        press(&mut table, closes.clone());
+        assert_eq!(lit(&menu(&table)), [SPLIT], "{closes:?}");
+        assert!(has(&menu(&table), &Act::Side(Side::History)));
+    }
+    press(&mut table, Key::Right);
+    press(&mut table, Key::Down);
+    table.press(Key::Return, "\r", Mods::NONE);
+    table.settle();
+    assert!(!is_open(&table));
+    assert_eq!((table.seen(), table.sent(0)), (vec![1, 2], String::new()));
+}
+
+#[test]
+fn in_a_low_window_the_wheel_and_the_arrows_reach_every_line_of_the_menu() {
+    for high in [88.0, 120.0, 200.0] {
+        let mut table = open_in([900.0, high], [10.0, 10.0]);
+        let letter = 16.0;
+        let mut seen: Vec<Act> = Vec::new();
+        for _ in 0..15 {
+            seen.extend(acts(&menu(&table)));
+            wheel(&mut table, -letter);
+        }
+        let mut names: Vec<String> = seen.iter().map(|act| format!("{act:?}")).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), 14, "{high}: all but Copy, which is grey");
+        let at_end = [(Toward::Up, true)];
+        assert_eq!(turns(&menu(&table)), at_end, "{high}: it is at its end");
+        // The arrows take it along: the lit line is always in sight.
+        for step in 0..30 {
+            table.press(Key::Up, "", Mods::NONE);
+            assert_eq!(lit(&menu(&table)).len(), 1, "{high}: step {step}");
+        }
+        // A list opens at its line, wherever the menu is turned to.
+        while lit(&menu(&table)) != [Act::Side(Side::Palette)] {
+            table.press(Key::Down, "", Mods::NONE);
+        }
+        table.press(Key::Right, "", Mods::NONE);
+        assert!(menu(&table).also.is_some());
+        assert_eq!(table.sent(0), "");
+    }
+}
+
+/// The arrow heads up and down of a sheet, by where they stand from the left.
+fn turns(sheet: &Sheet) -> Vec<(Toward, bool)> {
+    let edge = sheet.place[0] + sheet.place[2];
+    let heads = sheet.pieces.iter().filter_map(|one| {
+        if let Shows::Head(toward @ (Toward::Up | Toward::Down), _) = one.shows {
+            Some((toward, one.place[0] < edge))
+        } else {
+            None
+        }
+    });
+    heads.collect()
+}
+
+#[test]
+fn the_wheel_turns_the_menu_or_the_list_whichever_the_mouse_is_on() {
+    let mut table = open_in([900.0, 200.0], [10.0, 10.0]);
+    table.point(place_of(&menu(&table), &Act::Side(Side::Palette)));
+    let list = menu(&table);
+    let [left, top, ..] = list.also.expect("nine palettes beside the menu");
+    assert_eq!(turns(&list), [(Toward::Down, true)], "the nine have room");
+    // On the list, which has room: nothing turns, and the menu under it neither.
+    table.point([left + 20.0, top + 20.0]);
+    wheel(&mut table, -16.0);
+    assert_eq!(acts(&menu(&table)), acts(&list));
+    // On the menu: that turns, and the list closes, since its line is not under the mouse any more.
+    table.point(place_of(&menu(&table), &Act::Command(Command::Paste)));
+    wheel(&mut table, -16.0);
+    let turned = menu(&table);
+    assert_eq!(turned.also, None);
+    assert!(!has(&turned, &Act::Command(Command::NewWindow)));
+    assert_eq!(turns(&turned), [(Toward::Up, true), (Toward::Down, true)]);
+}
+
+#[test]
+fn the_menu_closes_when_the_window_gets_too_small_for_its_place_and_stays_in_a_larger_one() {
+    let mut table = open_in([900.0, 700.0], [100.0, 100.0]);
+    let place = menu(&table).place;
+    table.desk.resized([1_200.0, 900.0], 1.0, table.now);
+    assert_eq!(menu(&table).place, place);
+    table.desk.resized([600.0, 900.0], 1.0, table.now);
+    assert!(!is_open(&table), "a list has no room beside it any more");
 }

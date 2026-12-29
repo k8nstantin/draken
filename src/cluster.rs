@@ -1,73 +1,11 @@
-//! A cluster of work: a terminal as the root, its splits as the branches, and which of them are seen.
+//! A cluster of work: a terminal as the root, its splits as the branches, and which of them are seen. A split that is
+//! virtual runs behind another one of its place, or has no place at all.
 
 use std::cmp::Reverse;
 
+pub use crate::at::{At, Toward};
+use crate::away::{Away, Gone, Stepped};
 use crate::stack::Number;
-
-/// A direction in which a terminal is split or the next one is selected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Toward {
-    /// To the one above.
-    Up,
-    /// To the one below.
-    Down,
-    /// To the one on the left.
-    Left,
-    /// To the one on the right.
-    Right,
-}
-
-impl Toward {
-    /// Every direction, in the order of the menu.
-    pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::Left, Self::Right];
-}
-
-/// Where a place lies, counted from the root: above zero is to the right and further down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct At {
-    /// So many places across.
-    pub across: i32,
-    /// So many places down.
-    pub down: i32,
-}
-
-impl At {
-    /// Where the root stands.
-    pub const ROOT: Self = Self { across: 0, down: 0 };
-
-    /// As much further as another place is from the root.
-    #[must_use]
-    pub const fn moved(self, Self { across, down }: Self) -> Self {
-        Self {
-            across: self.across + across,
-            down: self.down + down,
-        }
-    }
-
-    /// The place next to it.
-    #[must_use]
-    pub const fn next(self, toward: Toward) -> Self {
-        let (across, down) = match toward {
-            Toward::Up => (0, -1),
-            Toward::Down => (0, 1),
-            Toward::Left => (-1, 0),
-            Toward::Right => (1, 0),
-        };
-        self.moved(Self { across, down })
-    }
-
-    /// How far another place lies in a direction, when it lies straight that way.
-    fn steps(self, toward: Toward, other: Self) -> Option<i32> {
-        let (across, down) = (other.across - self.across, other.down - self.down);
-        let (steps, aside) = match toward {
-            Toward::Up => (-down, across),
-            Toward::Down => (down, across),
-            Toward::Left => (-across, down),
-            Toward::Right => (across, down),
-        };
-        (steps > 0 && aside == 0).then_some(steps)
-    }
-}
 
 /// From where a place was split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,8 +16,7 @@ struct Branch {
     made: u32,
 }
 
-/// One place: a terminal that is seen, and the virtual ones behind it. A place can stand empty: then none is seen, and
-/// all that run there are virtual.
+/// One place: a terminal that is seen, and the virtual ones behind it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     /// Where it lies.
@@ -90,21 +27,13 @@ pub struct Place {
     made: Vec<Number>,
     /// None for the root.
     branch: Option<Branch>,
-    /// Whether none of them is seen.
-    empty: bool,
 }
 
 impl Place {
     /// The terminal that is seen here.
     #[must_use]
     pub fn number(&self) -> Option<Number> {
-        self.ring.first().copied().filter(|_| !self.empty)
-    }
-
-    /// Whether the place stands empty: all that run here are virtual, and none is seen.
-    #[must_use]
-    pub const fn stands_empty(&self) -> bool {
-        self.empty
+        self.ring.first().copied()
     }
 
     /// All that run here, in the order in which they are turned through: the one that is seen, then the one that was
@@ -128,7 +57,6 @@ impl Place {
         }
         self.ring.retain(|other| *other != number);
         self.ring.insert(0, number);
-        self.empty = false;
     }
 }
 
@@ -146,6 +74,8 @@ pub struct Reach {
 pub struct Cluster {
     /// The root first; the others as they were made.
     places: Vec<Place>,
+    /// The virtual ones that have no place.
+    away: Away,
     selected: At,
     /// How many places were made so far.
     made: u32,
@@ -161,8 +91,8 @@ impl Cluster {
                 ring: vec![root],
                 made: vec![root],
                 branch: None,
-                empty: false,
             }],
+            away: Away::default(),
             selected: At::ROOT,
             made: 0,
         }
@@ -186,7 +116,7 @@ impl Cluster {
         self.places.iter().find(|place| place.at == at)
     }
 
-    /// The place where a terminal runs, seen or virtual.
+    /// The place where a terminal runs, seen or behind the one that is seen. None for a virtual one without a place.
     #[must_use]
     pub fn place_of(&self, number: Number) -> Option<&Place> {
         self.places
@@ -197,7 +127,7 @@ impl Cluster {
     /// Whether a terminal belongs to it, seen or virtual.
     #[must_use]
     pub fn holds(&self, number: Number) -> bool {
-        self.place_of(number).is_some()
+        self.place_of(number).is_some() || self.away.holds(number)
     }
 
     /// Every terminal in it, the virtual ones too.
@@ -205,18 +135,25 @@ impl Cluster {
         self.places
             .iter()
             .flat_map(|place| place.ring.iter().copied())
+            .chain(self.away.numbers())
+    }
+
+    /// The splits that are virtual, behind another one or without a place, the lowest number first.
+    #[must_use]
+    pub fn virtuals(&self) -> Vec<Number> {
+        let behind = self
+            .places
+            .iter()
+            .flat_map(|place| place.ring.iter().skip(1));
+        let mut all: Vec<Number> = behind.copied().chain(self.away.numbers()).collect();
+        all.sort_unstable();
+        all
     }
 
     /// How many run in it.
     #[must_use]
     pub fn count(&self) -> usize {
-        self.places.iter().map(|place| place.ring.len()).sum()
-    }
-
-    /// How many of them are seen: one at each place that does not stand empty.
-    #[must_use]
-    pub fn seen(&self) -> usize {
-        self.places.iter().filter(|place| !place.empty).count()
+        self.numbers().count()
     }
 
     /// The place that is selected.
@@ -252,8 +189,12 @@ impl Cluster {
             })
     }
 
-    /// Selects a terminal; a virtual one is seen from now on. False when it is not in here.
+    /// Selects a terminal; a virtual one is seen from now on, at its place, or where it comes back to when it has none.
+    /// False when it is not in here.
     pub fn select(&mut self, number: Number) -> bool {
+        if let Some(gone) = self.away.take(number) {
+            self.come_back(&gone);
+        }
         let mut all = self.places.iter_mut();
         let Some(place) = all.find(|place| place.ring.contains(&number)) else {
             return false;
@@ -292,7 +233,6 @@ impl Cluster {
                 toward,
                 made: self.made,
             }),
-            empty: false,
         });
         true
     }
@@ -309,10 +249,9 @@ impl Cluster {
         true
     }
 
-    /// Makes a split virtual: it goes behind the others of its place, and the one that was seen before it steps
-    /// forward. Alone at its place it leaves the place empty, and when that place was the selected one, the nearest
-    /// place it was split from that is seen is selected. False for the root, for one that is not seen and for one
-    /// that is not in here.
+    /// Makes a split virtual. One with others at its place goes behind them, and the one that was seen before it steps
+    /// forward. One that is alone there goes from its place, which is closed up as `remove` does it. False for the
+    /// root, for one that is not seen and for one that is not in here.
     pub fn put_behind(&mut self, number: Number) -> bool {
         let mut splits = self.places.iter_mut().filter(|one| one.branch.is_some());
         let Some(place) = splits.find(|one| one.number() == Some(number)) else {
@@ -322,28 +261,112 @@ impl Cluster {
             place.ring.rotate_left(1);
             return true;
         }
-        place.empty = true;
-        let at = place.at;
-        if self.selected == at {
-            self.selected = self.seen_before(at);
+        let (at, branch) = (place.at, place.branch);
+        let from = branch.and_then(|branch| self.place(branch.from)?.number());
+        let stepped = self.close_up(at);
+        if let (Some(from), Some(branch)) = (from, branch) {
+            self.away.put(Gone {
+                number,
+                at,
+                toward: branch.toward,
+                from,
+                stepped,
+            });
         }
         true
     }
 
-    /// The nearest place on the way from a place back to the root where a terminal is seen; the place itself first.
-    fn seen_before(&self, from: At) -> At {
-        let mut at = from;
-        // bounded-by: the way back to the root has as many places as the cluster at most
-        for _ in 0..self.places.len() {
-            let Some(place) = self.place(at) else {
-                break;
-            };
-            let Some(branch) = place.branch.filter(|_| place.empty) else {
-                return at;
-            };
-            at = branch.from;
+    /// Gives a virtual split without a place one again. What had stepped in for it steps out, when that is still as it
+    /// was; else it stands where it stood, or at the next free place.
+    fn come_back(&mut self, gone: &Gone) {
+        let steps_out = self.is_as_left(gone);
+        let at = if steps_out {
+            gone.stepped.last().map_or(gone.at, |last| last.from)
+        } else {
+            self.free_for(gone)
+        };
+        let toward = match gone.stepped.last() {
+            Some(last) if steps_out => last.toward,
+            Some(_) | None => gone.toward,
+        };
+        self.made += 1;
+        self.places.push(Place {
+            at,
+            ring: vec![gone.number],
+            made: vec![gone.number],
+            branch: Some(Branch {
+                from: at.next(toward.back()),
+                toward,
+                made: self.made,
+            }),
+        });
+        if !steps_out {
+            return;
         }
-        At::ROOT
+        // From the new place back to where it stood, each one hands what it holds on to the place it had come from.
+        let mut free = at;
+        let nearer = gone.stepped.iter().rev().skip(1).map(|step| step.from);
+        for place in nearer.chain([gone.at]) {
+            self.swap(place, free);
+            free = place;
+        }
+    }
+
+    /// Lets two places change what runs there.
+    fn swap(&mut self, one: At, other: At) {
+        let (held, others) = (self.take_from(one), self.take_from(other));
+        for (at, (ring, made)) in [(one, others), (other, held)] {
+            if let Some(place) = self.places.iter_mut().find(|place| place.at == at) {
+                (place.ring, place.made) = (ring, made);
+            }
+        }
+    }
+
+    /// Takes all that runs at a place out of it: the one that is seen first, and the same as they came.
+    fn take_from(&mut self, at: At) -> (Vec<Number>, Vec<Number>) {
+        let mut all = self.places.iter_mut();
+        let place = all.find(|place| place.at == at);
+        place.map_or_else(Default::default, |place| {
+            (
+                std::mem::take(&mut place.ring),
+                std::mem::take(&mut place.made),
+            )
+        })
+    }
+
+    /// Whether those that stepped in for a split still stand where that took them, and the place the last of them came
+    /// from can be made again.
+    fn is_as_left(&self, gone: &Gone) -> bool {
+        let Some(last) = gone.stepped.last() else {
+            return false;
+        };
+        let mut now = gone.at;
+        for step in &gone.stepped {
+            if self
+                .place_of(step.number)
+                .is_none_or(|place| place.at != now)
+            {
+                return false;
+            }
+            now = step.from;
+        }
+        self.place(last.from).is_none() && self.place(last.from.next(last.toward.back())).is_some()
+    }
+
+    /// Where a split that has no place comes to stand: where it stood, when that is free and the place it was split
+    /// from is there; else the next free place in its direction from the terminal it was split from, or from the root.
+    fn free_for(&self, gone: &Gone) -> At {
+        let has_neighbour = self.place(gone.at.next(gone.toward.back())).is_some();
+        if has_neighbour && self.place(gone.at).is_none() {
+            return gone.at;
+        }
+        let from = self.place_of(gone.from).map_or(At::ROOT, |place| place.at);
+        let mut at = from.next(gone.toward);
+        // bounded-by: each turn passes one place of the cluster, and it has no two at one point
+        while self.place(at).is_some() {
+            at = at.next(gone.toward);
+        }
+        at
     }
 
     /// The nearest terminal straight on in a direction, over places where none stands or none is seen.
@@ -357,51 +380,67 @@ impl Cluster {
     /// Takes a split out, and what is next in line steps in: the next virtual one behind it, or else as `step_in` says.
     /// False at the root, with which the whole cluster goes, and for one that is not in here.
     pub fn remove(&mut self, number: Number) -> bool {
-        let selected = self.selected();
+        if self.away.take(number).is_some() {
+            return true;
+        }
         let mut splits = self.places.iter_mut().filter(|one| one.branch.is_some());
         let Some(place) = splits.find(|one| one.ring.contains(&number)) else {
             return false;
         };
-        place.ring.retain(|other| *other != number);
-        place.made.retain(|other| *other != number);
-        if !place.ring.is_empty() {
+        if place.ring.len() == 1 {
+            let at = place.at;
+            self.close_up(at);
             return true;
         }
-        let (at, from) = (place.at, place.branch.map(|branch| branch.from));
-        self.step_in(at);
-        // One that stepped in further on stays the selected one at its new place.
-        let stays = selected.is_some_and(|selected| self.select(selected));
-        if !stays {
-            let left = self
-                .place(at)
-                .map_or(from.unwrap_or(At::ROOT), |place| place.at);
-            self.selected = self.seen_before(left);
-        }
+        place.ring.retain(|other| *other != number);
+        place.made.retain(|other| *other != number);
         true
     }
 
-    /// Fills an empty place with the first in line of those split from it: straight on, then the oldest. The place that
-    /// one left is filled in the same way, up to the end of the branch, which goes.
-    fn step_in(&mut self, empty: At) {
+    /// Takes all that runs at a place out of it, and what is next in line steps in. The one that was selected stays it,
+    /// also where it stepped in further on; when it went itself, the one that stepped in is selected, or the one the
+    /// place was split from. Answers who stepped in.
+    fn close_up(&mut self, at: At) -> Vec<Stepped> {
+        let was_here = self.selected == at;
+        let selected = self.selected().filter(|_| !was_here);
+        let from = self.place(at).and_then(|place| place.branch);
+        let stepped = self.step_in(at);
+        self.selected = match selected.and_then(|selected| self.place_of(selected)) {
+            Some(place) => place.at,
+            None => self
+                .place(at)
+                .map_or(from.map_or(At::ROOT, |branch| branch.from), |place| {
+                    place.at
+                }),
+        };
+        stepped
+    }
+
+    /// Fills a place whose terminals go with the first in line of those split from it: straight on, then the oldest. The
+    /// place that one left is filled in the same way, up to the end of the branch, which goes.
+    fn step_in(&mut self, empty: At) -> Vec<Stepped> {
         let mut hole = empty;
-        while let Some(next) = self.first_in_line(hole) {
-            let Some(from) = self.places.iter_mut().find(|place| place.at == next) else {
-                break;
-            };
-            let (ring, made, empty) = (
-                std::mem::take(&mut from.ring),
-                std::mem::take(&mut from.made),
-                from.empty,
-            );
+        let mut stepped = Vec::new();
+        while let Some((next, toward)) = self.first_in_line(hole) {
+            let (ring, made) = self.take_from(next);
+            if let Some(number) = ring.first().copied() {
+                stepped.push(Stepped {
+                    number,
+                    from: next,
+                    toward,
+                });
+            }
             if let Some(place) = self.places.iter_mut().find(|place| place.at == hole) {
-                (place.ring, place.made, place.empty) = (ring, made, empty);
+                (place.ring, place.made) = (ring, made);
             }
             hole = next;
         }
         self.places.retain(|place| place.at != hole);
+        stepped
     }
 
-    fn first_in_line(&self, from: At) -> Option<At> {
+    /// The place that steps in for one, and the direction in which it was split from it.
+    fn first_in_line(&self, from: At) -> Option<(At, Toward)> {
         let straight = self.place(from)?.branch?.toward;
         let split_from_it = |place: &&Place| place.branch.is_some_and(|branch| branch.from == from);
         let first = self
@@ -413,7 +452,7 @@ impl Cluster {
                     .branch
                     .map(|branch| (branch.toward == straight, Reverse(branch.made)))
             });
-        first.map(|place| place.at)
+        first.and_then(|place| Some((place.at, place.branch?.toward)))
     }
 }
 
@@ -512,10 +551,9 @@ mod tests {
         let mut cluster = made(&[(1, Right, 2)]);
         assert!(cluster.cover(3));
         assert!(cluster.put_behind(3));
-        assert_eq!((cluster.count(), cluster.seen()), (3, 2));
+        assert_eq!((cluster.count(), cluster.virtuals()), (3, vec![3]));
         let place = cluster.place(at(1, 0)).unwrap();
         assert_eq!(place.ring(), [2, 3]);
-        assert!(!place.stands_empty());
         assert_eq!([place.count_of(2), place.count_of(3)], [Some(0), Some(1)]);
         assert_eq!(
             cluster.selected(),
@@ -532,57 +570,115 @@ mod tests {
     }
 
     #[test]
-    fn a_split_alone_at_its_place_leaves_it_empty_and_comes_back_when_it_is_selected() {
-        let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
-        assert!(cluster.select(2));
-        assert!(cluster.put_behind(2));
-        let place = cluster.place(at(1, 0)).unwrap();
-        assert!(place.stands_empty());
-        assert_eq!((place.number(), place.ring()), (None, &[2][..]));
-        assert_eq!(cluster.selected(), Some(1), "the one it was split from");
-        assert_eq!((cluster.count(), cluster.places().len()), (3, 3));
-        assert_eq!(cluster.seen(), 2, "one of the three is virtual");
-        assert!(cluster.is_taken(Right));
-        assert!(!cluster.split(Right, 9), "no split into the empty place");
-        assert_eq!(cluster.beside(Right), Some(3), "an arrow passes over it");
+    fn a_split_alone_at_its_place_goes_from_the_cluster_and_runs_on_in_it() {
+        for (toward, spot) in [
+            (Up, (0, -1)),
+            (Down, (0, 1)),
+            (Left, (-1, 0)),
+            (Right, (1, 0)),
+        ] {
+            let mut cluster = made(&[(1, toward, 2)]);
+            assert!(cluster.put_behind(2));
+            assert_eq!(seen(&cluster), [(0, 0, 1)], "no place is left of it");
+            assert_eq!(cluster.selected(), Some(1), "the one it was split from");
+            assert_eq!((cluster.count(), cluster.virtuals()), (2, vec![2]));
+            assert!(cluster.holds(2) && cluster.place_of(2).is_none());
+            assert_eq!(cluster.numbers().collect::<Vec<_>>(), [1, 2]);
+            assert!(!cluster.is_taken(toward), "a new split has room there");
+            assert!(!cluster.put_behind(2), "it is virtual already");
+            assert!(cluster.select(2));
+            assert!(
+                seen(&cluster).contains(&(spot.0, spot.1, 2)),
+                "where it stood"
+            );
+            assert_eq!((cluster.selected(), cluster.virtuals()), (Some(2), vec![]));
+        }
     }
 
     #[test]
-    fn where_the_one_it_was_split_from_is_virtual_too_the_next_seen_one_is_selected() {
-        let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
-        assert!(cluster.select(2));
+    fn what_stepped_in_for_a_virtual_one_steps_out_again() {
+        let mut cluster = made(&[(1, Right, 2), (2, Right, 3), (3, Down, 4)]);
+        let before = seen(&cluster);
+        cluster.select(4);
         assert!(cluster.put_behind(2));
-        assert!(cluster.select(3));
-        assert!(cluster.put_behind(3));
-        assert_eq!(cluster.selected(), Some(1), "the next one that is seen");
-        assert_eq!(cluster.beside(Right), None);
+        assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 3), (2, 0, 4)]);
+        assert_eq!(cluster.selected(), Some(4), "the selected one stays it");
         assert!(cluster.select(2));
-        let place = cluster.place(at(1, 0)).unwrap();
-        assert_eq!((place.number(), place.stands_empty()), (Some(2), false));
+        assert_eq!(seen(&cluster), before);
         assert_eq!(cluster.selected(), Some(2));
+        // It is split from as before: closing the one in the middle lets the next ones step in.
+        assert!(cluster.remove(2));
+        assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 3), (2, 0, 4)]);
     }
 
     #[test]
-    fn a_virtual_one_that_ends_gives_its_empty_place_to_the_next_in_line() {
-        let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
-        assert!(cluster.select(2));
+    fn two_that_went_come_back_in_either_order() {
+        for (first, second) in [(2, 3), (3, 2)] {
+            let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
+            assert!(cluster.put_behind(2));
+            assert!(cluster.put_behind(3));
+            assert_eq!(
+                (seen(&cluster), cluster.virtuals()),
+                (vec![(0, 0, 1)], vec![2, 3])
+            );
+            assert!(cluster.select(first));
+            assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, first)]);
+            assert!(cluster.select(second));
+            assert_eq!(
+                seen(&cluster),
+                [(0, 0, 1), (1, 0, 2), (2, 0, 3)],
+                "{first} first"
+            );
+        }
+    }
+
+    #[test]
+    fn one_whose_place_was_taken_meanwhile_stands_at_the_next_free_one() {
+        let mut cluster = made(&[(1, Right, 2)]);
         assert!(cluster.put_behind(2));
+        assert!(cluster.split(Right, 3));
+        assert!(cluster.select(3) && cluster.split(Right, 4));
+        assert!(cluster.select(2));
+        assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 3), (2, 0, 4), (3, 0, 2)]);
+    }
+
+    #[test]
+    fn one_whose_neighbour_went_meanwhile_stands_beside_the_one_it_was_split_from_or_the_root() {
+        // 1 2 3 in a row and 4 below 3. 4 goes, then 3 closes: nothing stands beside the place of 4 any more.
+        let mut cluster = made(&[(1, Right, 2), (2, Right, 3), (3, Down, 4)]);
+        assert!(cluster.put_behind(4));
+        assert!(cluster.remove(3));
+        assert!(cluster.select(4));
+        assert_eq!(seen(&cluster), [(0, 0, 1), (0, 1, 4), (1, 0, 2)]);
+        // The one it was split from is there, and has moved up.
+        let mut cluster = made(&[(1, Right, 2), (2, Right, 3), (3, Down, 4)]);
+        assert!(cluster.put_behind(4));
+        assert!(cluster.remove(2));
+        assert!(cluster.select(4));
+        assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 3), (1, 1, 4)]);
+    }
+
+    #[test]
+    fn a_virtual_one_without_a_place_ends_and_nothing_moves() {
+        let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
+        assert!(cluster.put_behind(2));
+        cluster.select(3);
         assert!(cluster.remove(2));
         assert_eq!(seen(&cluster), [(0, 0, 1), (1, 0, 3)]);
-        assert_eq!(cluster.selected(), Some(1));
-        // The other way round: the one that steps in is virtual, and its place is empty where it comes to.
-        let mut cluster = made(&[(1, Right, 2), (2, Right, 3)]);
-        assert!(cluster.put_behind(3));
-        assert_eq!(cluster.selected(), Some(2));
-        assert!(cluster.remove(2));
-        let place = cluster.place(at(1, 0)).unwrap();
-        assert_eq!((place.ring(), place.stands_empty()), (&[3][..], true));
-        assert_eq!(cluster.places().len(), 2);
-        assert_eq!(cluster.selected(), Some(1), "never an empty place");
+        assert_eq!((cluster.selected(), cluster.count()), (Some(3), 2));
+        assert!(!cluster.select(2), "it is gone");
     }
 
     #[test]
-    fn an_arrow_goes_straight_on_over_an_empty_place() {
+    fn the_virtual_ones_are_told_by_their_numbers_wherever_they_are() {
+        let mut cluster = made(&[(1, Right, 2), (1, Left, 3)]);
+        cluster.cover(4);
+        assert!(cluster.put_behind(2));
+        assert_eq!(cluster.virtuals(), [2, 3]);
+    }
+
+    #[test]
+    fn an_arrow_goes_straight_on_over_a_place_where_none_stands() {
         let mut cluster = made(&[(1, Up, 2), (2, Right, 3), (3, Right, 4), (4, Down, 5)]);
         cluster.select(1);
         assert_eq!(
@@ -715,6 +811,77 @@ mod tests {
             }
         }
         reached.len() == cluster.places().len()
+    }
+
+    /// Every place was split from one that is there, no two lie at one point, and each runs at one place.
+    fn is_sound(cluster: &Cluster) -> bool {
+        let places: BTreeSet<At> = cluster.places().iter().map(|place| place.at).collect();
+        let runs: BTreeSet<Number> = cluster.numbers().collect();
+        let mut splits = cluster.places().iter().skip(1);
+        let held = |place: &Place| {
+            let branch = place.branch.unwrap();
+            cluster.place(branch.from).is_some()
+                && branch.from.next(branch.toward) == place.at
+                && !place.ring.is_empty()
+        };
+        splits.all(held)
+            && places.len() == cluster.places().len()
+            && runs.len() == cluster.count()
+            && cluster.selected().is_some()
+            && cluster.places()[0].at == At::ROOT
+    }
+
+    #[test]
+    fn three_hundred_clusters_whose_splits_go_and_come_at_random_stay_sound_and_lose_nothing() {
+        let mut dice = Dice(11);
+        for round in 0..300 {
+            let mut cluster = random(&mut dice);
+            let mut all: Vec<Number> = cluster.numbers().collect();
+            all.sort_unstable();
+            for step in 0..60 {
+                let one = all[dice.under(all.len())];
+                if dice.under(2) == 0 {
+                    cluster.put_behind(one);
+                } else {
+                    assert!(cluster.select(one));
+                    assert_eq!(cluster.selected(), Some(one));
+                    assert!(!cluster.virtuals().contains(&one));
+                }
+                let mut now: Vec<Number> = cluster.numbers().collect();
+                now.sort_unstable();
+                assert_eq!(now, all, "round {round}, step {step}");
+                assert!(
+                    is_joined(&cluster),
+                    "round {round}, step {step}: {cluster:?}"
+                );
+                assert!(
+                    is_sound(&cluster),
+                    "round {round}, step {step}: {cluster:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_split_that_goes_and_comes_back_at_once_changes_nothing() {
+        let mut dice = Dice(5);
+        for round in 0..300 {
+            let mut cluster = random(&mut dice);
+            let before = seen(&cluster);
+            let all: Vec<Number> = cluster
+                .places()
+                .iter()
+                .skip(1)
+                .filter_map(Place::number)
+                .collect();
+            for one in all {
+                let is_alone = cluster.place_of(one).unwrap().ring().len() == 1;
+                if is_alone && cluster.put_behind(one) {
+                    assert!(cluster.select(one));
+                    assert_eq!(seen(&cluster), before, "round {round}, {one}");
+                }
+            }
+        }
     }
 
     #[test]

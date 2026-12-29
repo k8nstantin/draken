@@ -7,6 +7,7 @@ use crate::keys::Press;
 use crate::lanes::Ticket;
 use crate::lines::{Cursor, Line};
 use crate::menu::{Ground, lights_up, menu};
+use crate::menu_place::Stand;
 use crate::mouse::Button;
 use crate::panel::{Facts, Panel};
 use crate::question::question;
@@ -44,10 +45,12 @@ impl Aim {
 pub(super) struct Opened {
     /// Where it opened.
     pub(super) of: Aim,
-    /// The point at which it opened.
-    pub(super) at: [f32; 2],
     /// Whether text of that terminal was selected then.
     pub(super) has_text: bool,
+    /// Where it stands, for as long as it is open.
+    pub(super) stand: Stand,
+    /// Where the mouse was last.
+    pub(super) mouse: [f32; 2],
 }
 
 /// The open sheets, but for the question, which stands in `asked`.
@@ -73,10 +76,14 @@ impl Desk {
     /// The question and the settings have the colour of the terminal that the menu is for, of the selected one without
     /// a menu, and that of Draken where there is none. The menu wears its own grey, whatever this colour is.
     pub(super) fn ground(&self) -> Ground {
-        let of = match self.sheets.menu.map(|open| open.of) {
+        self.ground_of(match self.sheets.menu.map(|open| open.of) {
             Some(aim) => aim.number(),
             None => self.current(),
-        };
+        })
+    }
+
+    /// The same in the colour of this terminal.
+    pub(super) fn ground_of(&self, of: Option<Number>) -> Ground {
         let of = of.and_then(|number| self.terminals.get(&number));
         let ink = of.map_or(self.config.letters, |one| one.look.letters);
         let (scale, cell) = (self.layout.scale, self.own.cell);
@@ -112,7 +119,7 @@ impl Desk {
         }
         let cursor = &self.sheets.cursor;
         if let Some(open) = self.sheets.menu {
-            sheets.push(menu(open.at, ground, &self.known(open), cursor));
+            sheets.push(menu(&open.stand, &self.known(open), cursor));
         }
         if let Some(text) = self.question() {
             sheets.push(question(&text, ground, cursor.lit.as_ref()));
@@ -197,7 +204,9 @@ impl Desk {
             return true;
         }
         if self.sheets.menu.is_some() {
-            self.wheel_on_menu(pixels);
+            if let Some(top) = self.sheets().last() {
+                self.wheel_on_menu(top, pixels);
+            }
         } else {
             self.turn_panel(pixels);
         }
@@ -231,7 +240,7 @@ impl Desk {
     fn act(&mut self, act: Act, at: [f32; 2], now: Instant) {
         let of = self.sheets.menu.map(|open| open.of);
         match (act, of) {
-            (act @ (Act::Command(_) | Act::Folder(_)), Some(of)) => {
+            (act @ (Act::Command(_) | Act::Bring(_) | Act::Folder(_)), Some(of)) => {
                 self.close_menu();
                 self.line(of, &act, now);
             }
@@ -244,8 +253,9 @@ impl Desk {
     fn act_on_sheet(&mut self, act: Act, at: [f32; 2], now: Instant) {
         match act {
             Act::Command(command) => self.command(command, now),
-            Act::Letters(_) | Act::Palette(_) | Act::Folder(_) => {}
+            Act::Letters(_) | Act::Palette(_) | Act::Bring(_) | Act::Folder(_) => {}
             Act::Side(side) => self.open_side(side),
+            Act::Back => self.leave_side(),
             Act::Nothing => {}
             Act::Answer(reply) => self.reply(reply, now),
             Act::Tab(tab) => {

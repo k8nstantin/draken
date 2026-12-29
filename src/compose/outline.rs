@@ -1,9 +1,7 @@
-//! An empty place: a frame of broken lines over a dark ground that lets through what is behind it. On the called
-//! drum nothing is in it; in a window it stands where a split is virtual, and says how many run there.
+//! An outline of the called drum: a frame of broken lines over a dark ground that lets through what is behind it, and
+//! nothing in it.
 
-use super::Composer;
 use crate::frame::{Paint, Quad};
-use crate::store::Full;
 use crate::theme::Colour;
 use crate::units::{floor, measure};
 
@@ -15,51 +13,6 @@ pub(super) const GROUND: (Colour, u8) = (Colour::hex(0x06_0a_12), 89);
 const BROKEN: [f32; 2] = [3.0, 2.0];
 /// The shortest stroke and gap, in pixels. constant: a thin line of a far picture is still seen as broken.
 const SHORTEST: [f32; 2] = [8.0, 6.0];
-
-/// How wide the broken line of an empty place of a window is, in points. constant: the thin frame of an outline on
-/// the drum, see `GREY`.
-const THIN: f32 = 1.5;
-
-/// A place of a window that stands empty: all that run there are virtual.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Emptied {
-    /// Left, top, width and height in pixels.
-    pub place: [f32; 4],
-    /// How many run there.
-    pub count: usize,
-}
-
-impl Emptied {
-    /// What stands in its middle.
-    #[must_use]
-    pub fn says(&self) -> String {
-        format!("{} virtual", self.count)
-    }
-}
-
-impl Composer<'_> {
-    /// The empty places of the window: each an outline with its words in the middle, in the letters of Draken.
-    pub(super) fn empties(&mut self) -> Result<(), Full> {
-        let scene = self.scene;
-        let (ground, solid) = GROUND;
-        for empty in &scene.empties {
-            let [left, top, wide, high] = empty.place;
-            self.quads
-                .push(Quad::plain(empty.place, ground, solid, Paint::Always));
-            frame(
-                empty.place,
-                (THIN * scene.layout.scale).round(),
-                &mut self.quads,
-            );
-            let says = empty.says();
-            let [cell_wide, cell_high] = scene.own.cell;
-            let long = measure(says.chars().count()) * cell_wide;
-            let at = [left + (wide - long) / 2.0, top + (high - cell_high) / 2.0];
-            self.line(&says, at.map(f32::round), (GREY, 1.0, Paint::Notice))?;
-        }
-        Ok(())
-    }
-}
 
 /// The strokes of one side: from `from` over `long` pixels, each so long with such a gap after it. The strokes are
 /// spread so that the side begins and ends with a whole one.
@@ -102,15 +55,6 @@ mod tests {
     use super::*;
 
     const PLACE: [f32; 4] = [100.0, 50.0, 640.0, 360.0];
-
-    #[test]
-    fn an_empty_place_of_a_window_says_how_many_run_there() {
-        let empty = Emptied {
-            place: PLACE,
-            count: 1,
-        };
-        assert_eq!(empty.says(), "1 virtual");
-    }
 
     #[test]
     fn the_frame_is_broken_and_each_side_begins_and_ends_with_a_stroke() {

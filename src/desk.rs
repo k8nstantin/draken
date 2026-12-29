@@ -294,7 +294,7 @@ impl Desk {
     ) {
         self.canvas = Some(canvas);
         self.resized(size, scale, now);
-        self.split_as_ordered(now);
+        self.do_as_displayed(now);
     }
 
     /// Takes the fonts, which take a while to find.
@@ -327,6 +327,7 @@ impl Desk {
             let [width, height] = size.map(crate::units::whole);
             canvas.resize(width, height);
         }
+        self.close_menu_out_of_place();
     }
 
     /// Something of the window has to be drawn again.

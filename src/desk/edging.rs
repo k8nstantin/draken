@@ -7,6 +7,7 @@ use crate::grab::Near;
 use crate::keys::Mods;
 use crate::layout::holds;
 use crate::mouse::Button;
+use crate::sheet::Sheet;
 
 impl Desk {
     /// Says whether the window fills the screen. There it has no edge and cannot be grabbed.
@@ -27,10 +28,15 @@ impl Desk {
         }
     }
 
-    /// The outer side of the cluster where the mouse is, if it is on one. Beyond the window it is on none.
+    /// The outer side of the cluster where the mouse is, if it is on one. Beyond the window it is on none, and on a sheet
+    /// neither: beside a place where no split stands a menu lies over the edge, and its lines take the click.
     fn near(&self) -> Option<Near> {
         let ([x, y], [width, height]) = (self.pointer.at, self.layout.window);
         if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) || self.layout.edge <= 0.0 {
+            return None;
+        }
+        let is_on_sheet = |top: &Sheet| top.holds(self.flat());
+        if self.covered() && self.sheets().last().is_some_and(is_on_sheet) {
             return None;
         }
         let cluster = self.cluster()?;

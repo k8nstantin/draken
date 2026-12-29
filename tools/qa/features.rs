@@ -197,6 +197,8 @@ fn dimmed(qa: &mut Qa, w: usize) {
                 let solid = stand
                     .iter()
                     .any(|one| (one.window, one.number) == (w, t) && one.solid[1] == 1_000);
+                // The ground gets solid, or clear, over a moment: on a fast screen the check would come before its end.
+                qa.until(1.0, move |app| is_clear(app, w, t) != solid);
                 let clear = qa.ask(move |app, _| is_clear(app, w, t));
                 qa.check(
                     format!(

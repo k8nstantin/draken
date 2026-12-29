@@ -26,8 +26,18 @@ struct LayerData {
     melt: f32,
     tilt: [f32; 4],
     middle: [f32; 2],
+    light: f32,
     /// The chip takes four numbers at a time.
-    rest: [f32; 2],
+    rest: f32,
+}
+
+/// What of a scene is painted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Part {
+    /// The light of what shines, from which the glow is made.
+    Light,
+    /// All that is seen.
+    Seen,
 }
 
 /// How much the belt that carries quads to the chip holds at once. It is used again and again: a new buffer for each
@@ -125,16 +135,21 @@ impl Quads {
     }
 }
 
-/// The numbers of every layer on the graphics chip, and where each one's begin.
-struct Layers {
+/// The numbers of every layer on the graphics chip, once for each part, and where each one's begin.
+pub(super) struct Layers {
     group: wgpu::BindGroup,
     step: u32,
+    count: u32,
 }
 
 impl Layers {
     /// Lets a pass draw the quads of this layer.
-    fn use_for(&self, pass: &mut wgpu::RenderPass<'_>, index: u32) {
-        pass.set_bind_group(0, &self.group, &[index * self.step]);
+    fn use_for(&self, pass: &mut wgpu::RenderPass<'_>, part: Part, index: u32) {
+        let first = match part {
+            Part::Light => 0,
+            Part::Seen => self.count,
+        };
+        pass.set_bind_group(0, &self.group, &[(first + index) * self.step]);
     }
 }
 
@@ -201,17 +216,15 @@ impl Scene {
         }
     }
 
-    /// Paints the layers of a frame over each other.
-    pub(super) fn paint(
+    /// Brings what a frame is painted from to the chip, with its halos, once for both parts. `None` without a layer.
+    pub(super) fn lay(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         frame: &Frame,
-        onto: &wgpu::TextureView,
-    ) {
+    ) -> Option<Layers> {
         if frame.layers.is_empty() {
-            drop(painting(encoder, onto));
-            return;
+            return None;
         }
         let belt = &mut self.belt;
         self.quads.take(device, belt, encoder, &frame.quads);
@@ -224,18 +237,32 @@ impl Scene {
         for ((index, layer), halos) in (0_u32..).zip(&frame.layers).zip(&self.halos) {
             if has_shade(layer) {
                 let mut pass = painting(encoder, &halos.onto);
-                layers.use_for(&mut pass, index);
+                layers.use_for(&mut pass, Part::Seen, index);
                 pass.set_bind_group(1, &self.sheets.group, &[]);
                 pass.set_vertex_buffer(0, self.halo_quads.0.slice(..));
                 pass.set_pipeline(&self.tools.halo);
                 pass.draw(0..4, layer.halos.clone());
             }
         }
+        Some(layers)
+    }
+
+    /// Paints a part of the layers of a frame over each other.
+    pub(super) fn paint(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        (frame, layers): (&Frame, Option<&Layers>),
+        part: Part,
+        onto: &wgpu::TextureView,
+    ) {
         let mut pass = painting(encoder, onto);
+        let Some(layers) = layers else {
+            return;
+        };
         pass.set_bind_group(1, &self.sheets.group, &[]);
         pass.set_vertex_buffer(0, self.quads.0.slice(..));
         for ((index, layer), halos) in (0_u32..).zip(&frame.layers).zip(&self.halos) {
-            layers.use_for(&mut pass, index);
+            layers.use_for(&mut pass, part, index);
             for (tool, quads) in frame.batches(layer) {
                 match tool {
                     Tool::Plain => pass.set_pipeline(&self.tools.plain),
@@ -272,8 +299,12 @@ impl Scene {
     fn layers(&self, device: &wgpu::Device, layers: &[Layer]) -> Layers {
         let step = device.limits().min_uniform_buffer_offset_alignment;
         let window = self.size.map(|side| side as f32);
-        let mut bytes = Vec::with_capacity(step as usize * layers.len());
-        for layer in layers {
+        let parts = [Part::Light, Part::Seen]; // constant: the order that `Layers::use_for` counts on
+        let mut bytes = Vec::with_capacity(step as usize * layers.len() * parts.len());
+        let all = parts
+            .iter()
+            .flat_map(|part| layers.iter().map(move |layer| (*part, layer)));
+        for (part, layer) in all {
             let (tilt, middle) = layer.tilt.map_or(([0.0, 1.0, 0.0, 0.0], [0.0; 2]), |tilt| {
                 let (sin, cos) = tilt.angle.sin_cos();
                 ([sin, cos, tilt.deep, tilt.eye], tilt.middle)
@@ -290,7 +321,8 @@ impl Scene {
                 melt: layer.melt,
                 tilt,
                 middle,
-                rest: [0.0; 2],
+                light: if part == Part::Light { 1.0 } else { 0.0 },
+                rest: 0.0,
             };
             bytes.extend_from_slice(bytemuck::bytes_of(&data));
             bytes.resize(bytes.len().next_multiple_of(step as usize), 0);
@@ -312,7 +344,11 @@ impl Scene {
                 }),
             }],
         });
-        Layers { group, step }
+        Layers {
+            group,
+            step,
+            count: u32::try_from(layers.len()).unwrap_or(u32::MAX),
+        }
     }
 }
 

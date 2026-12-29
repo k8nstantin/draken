@@ -64,10 +64,10 @@ fn a_colour_is_picked_while_it_stays_open_and_what_is_made_from_it_has_it() {
     table.choose(&Act::Letters(green));
     let sheets = table.desk.sheets();
     assert_eq!(sheets.len(), 1, "it stays open");
-    let ground = &sheets[0].pieces[1].shows;
+    let ground = &sheets[0].pieces[0].shows;
     assert_eq!(
         *ground,
-        Shows::Frame(draken::menu::PLATE.line),
+        Shows::Plate(draken::menu::PLATE),
         "it keeps its own grey"
     );
     let look = |table: &Table, number| table.desk.terminal(number).unwrap().look;

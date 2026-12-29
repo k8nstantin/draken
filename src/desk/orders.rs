@@ -89,6 +89,8 @@ pub enum ForOne {
     Letters(Colour),
     /// It is dressed in this palette, with all its splits.
     Palette(Palette),
+    /// This virtual split of it is seen again and selected. It is displayed first, as for a new split.
+    Brings(Number),
     /// It closes with its splits, as the operator answered where the question stood.
     Closes(SaveFirst),
 }

@@ -8,6 +8,7 @@ use draken::frame::{Frame, Paint, Quad};
 use draken::front::Counts;
 use draken::keys::{Key, Mods};
 use draken::mouse::Button;
+use draken::spin::{EMPTY, HELD, HELP};
 use draken::turn::Shows;
 
 use super::drum::{cards, quads};
@@ -99,6 +100,11 @@ pub fn click(table: &mut Table, at: [f32; 2]) {
 pub fn said(quads: &[Quad]) -> usize {
     let is_letter = |quad: &&Quad| quad.paint == Paint::Notice as u32;
     quads.iter().filter(is_letter).count()
+}
+
+/// How many letters a text has without its spaces.
+fn letters(text: &str) -> usize {
+    text.chars().filter(|letter| *letter != ' ').count()
 }
 
 /// The layers of a frame that are not tilted: the veil first, then what stands beside the drum.
@@ -327,25 +333,25 @@ fn it_flies_in_from_a_corner_growing_while_the_screen_darkens_and_has_its_arrows
         .iter()
         .zip(&ready)
         .filter(|(one, other)| one != other);
-    assert_eq!((working.len(), ready.len(), others.count()), (199, 199, 6));
+    assert_eq!((working.len(), ready.len(), others.count()), (198, 198, 6));
 }
 
 #[test]
 fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
-    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 2 hidden": the
+    // Draken, AI 大师, 孙子 Sun Tzu, the phrase of day 9 in its marks, and "3 terminals · 0 splits · 2 virtual": the
     // window displays one of the three.
     let table = called(3);
     let counted = Counts {
         terminals: 3,
         splits: 0,
-        hidden: 2,
+        virtuals: 2,
     };
     assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
     let (middle, quads) = nearest(&frame);
     assert_eq!(middle, MIDDLE);
     // And the last line, "Right click: the menu · ⌘ T: new tab", which has 28 letters.
-    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 26 + 28);
+    assert_eq!(said(quads), 6 + 4 + 8 + 24 + 27 + 28);
     let white = |quad: &&Quad| quad.paint == Paint::Notice as u32 && quad.ink[..3] == [255; 3];
     let whites = quads.iter().filter(white).count();
     assert_eq!(whites, 6 + 24, "Draken and the phrase, in white");
@@ -358,7 +364,7 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
         .collect();
     assert_eq!(others, [(-2.0, 0), (2.0, 31), (-1.0, 0), (1.0, 31)]);
 
-    // With splits, a virtual one counted, and one terminal hidden behind the other: "2 terminals · 2 splits · 1 hidden".
+    // With splits, a virtual one counted, and one terminal out of sight behind the other: "2 terminals · 2 splits · 2 virtual".
     let mut table = Table::new("");
     table.press(Key::Right, "", SHIFTED);
     table.settle();
@@ -370,11 +376,11 @@ fn the_front_has_draken_its_names_the_phrase_of_the_day_and_the_report() {
     let counted = Counts {
         terminals: 2,
         splits: 2,
-        hidden: 1,
+        virtuals: 2,
     };
     assert_eq!(table.desk.counts(&[]), counted);
     let frame = table.over_frame();
-    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 26 + 28);
+    assert_eq!(said(nearest(&frame).1), 6 + 4 + 8 + 24 + 27 + 28);
 
     // With none: "No terminal yet · Return or a click makes one".
     let table = started();
@@ -395,9 +401,9 @@ fn said_on_front(table: &mut Table, away: f32) -> usize {
 
 #[test]
 fn every_turn_of_the_drum_gives_the_front_the_next_phrase_and_a_turn_back_does_too() {
-    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 hidden" 26, the last line 28: 72 letters beside
+    // Draken 6, AI 大师 4, 孙子 Sun Tzu 8, "3 terminals · 0 splits · 2 virtual" 27, the last line 28: 73 letters beside
     // the phrase in its two marks. The phrases of the days 9, 10 and 11 have 22, 63 and 67 letters.
-    let beside = 6 + 4 + 8 + 26 + 28;
+    let beside = 6 + 4 + 8 + 27 + 28;
     let mut table = called(3);
     assert_eq!(table.desk.phrase(), "In war, speed comes first.");
     assert_eq!(said_on_front(&mut table, 0.0), beside + 22 + 2, "day 9");
@@ -483,6 +489,16 @@ fn an_arrow_turns_one_picture_on_either_side_and_the_words_do_nothing() {
     click(&mut table, [UP[0][0] - 40.0, UP[0][1]]);
     assert!(table.desk.drum().is_none());
 
+    // So is one in the corner of its square: the button is round.
+    call(&mut table);
+    click(&mut table, [UP[0][0] - 19.0, 787.0]);
+    assert!(table.desk.drum().is_none());
+}
+
+#[test]
+fn a_drum_that_flies_and_one_of_issue_28_have_no_arrows() {
+    let mut table = called(2);
+    table.press(Key::Escape, "", Mods::NONE);
     // While it flies it has no arrows: a click where they will stand closes it.
     table.press(Key::Char('D'), "D", SHIFTED);
     table.pass(Duration::from_millis(300));
@@ -490,12 +506,63 @@ fn an_arrow_turns_one_picture_on_either_side_and_the_words_do_nothing() {
     click(&mut table, DOWN[0]);
     assert!(table.desk.drum().is_none());
 
-    // The drums of issue 28 have none: a click there closes them, as before.
+    // The drums of issue 28 have none, but a bar of help: a click there closes them, as before.
     table.press(Key::Char('J'), "J", SHIFTED);
     table.pass(SECOND);
-    assert_eq!(flat(&table.over_frame()).len(), 1, "the veil alone");
+    let frame = table.over_frame();
+    assert_eq!(flat(&frame).len(), 2, "the veil and the bar");
+    assert_eq!(said(flat(&frame)[1]), letters(HELD));
     table.click_over(DOWN[0]);
     assert!(table.desk.drum().is_none());
+}
+
+#[test]
+fn the_bar_says_what_can_be_done_with_the_one_in_the_middle_and_stands_clear_of_it() {
+    let mut table = called(1);
+    let bar = |table: &Table| {
+        let frame = table.over_frame();
+        let quads = flat(&frame)[1].to_vec();
+        let ground = quads
+            .iter()
+            .rfind(|quad| quad.ink[..3] == [0xdf, 0xe9, 0xf2] && quad.place[2] > 100.0);
+        let [_, top, _, _] = ground.unwrap().place;
+        (said(&quads) - 12, top)
+    };
+    assert_eq!(bar(&table).0, letters(HELP));
+    // An outline in the middle: two steps down, after the one terminal.
+    for wanted in [HELP, EMPTY] {
+        table.press(Key::Down, "", Mods::NONE);
+        table.pass(SECOND);
+        assert_eq!(bar(&table).0, letters(wanted), "{:?}", chosen(&table));
+    }
+    // At every size the bar is below the picture in the middle.
+    for _ in 0..12 {
+        table.cmd('-');
+    }
+    for _ in 0..19 {
+        table.pass(SECOND);
+        let frame = table.over_frame();
+        let (middle, quads) = nearest(&frame);
+        let ground = quads.iter().find(|quad| quad.ink[3] == 255).unwrap();
+        let foot = middle[1] + ground.place[3] / 2.0;
+        assert!(bar(&table).1 > foot, "{foot}: {:?}", bar(&table));
+        table.cmd('=');
+    }
+}
+
+#[test]
+fn at_the_smallest_size_the_front_says_only_what_has_letters_of_nine_points() {
+    let mut table = Table::new("");
+    table.desk.stands_on([0.0, 30.0, 1_400.0, 875.0]);
+    call(&mut table);
+    let on_front = |table: &Table| said(nearest(&table.over_frame()).1);
+    // "1 terminal · 0 splits · 0 virtual".
+    assert_eq!(on_front(&table), 6 + 4 + 8 + 24 + 26 + 28);
+    for _ in 0..12 {
+        table.cmd('-');
+    }
+    table.pass(SECOND);
+    assert_eq!(on_front(&table), 6 + 8 + 26, "Draken, Sun Tzu, the counts");
 }
 
 #[test]
@@ -517,16 +584,17 @@ fn the_front_makes_a_terminal_when_there_is_none_and_else_says_what_it_is() {
     // With terminals nothing is taken, the drum stays, and the line is said where it is read: on the drum's window.
     let mut table = called(2);
     let lines = |table: &Table| said(flat(&table.over_frame())[1]);
-    assert_eq!(lines(&table), 12, "spin me, twice");
+    let help = 12 + letters(HELP);
+    assert_eq!(lines(&table), help, "spin me, twice, and the bar of help");
     table.press(Key::Return, "\r", Mods::NONE);
     assert_eq!(table.notice().as_deref(), Some(NO_TERMINAL));
     assert_eq!((is_called(&table), chosen(&table)), (true, Some(FRONT)));
     assert_eq!(table.desk.current(), Some(2));
     table.pass(SECOND / 10);
-    assert_eq!(lines(&table), 12 + 47, "and the line, without its spaces");
+    assert_eq!(lines(&table), 12 + 47, "the line in its place");
     // The line goes when its time is over.
     table.pass(10 * SECOND);
-    assert_eq!((table.notice(), lines(&table)), (None, 12));
+    assert_eq!((table.notice(), lines(&table)), (None, help));
     // A click on the front, also when it is not in the middle.
     table.press(Key::Down, "", Mods::NONE);
     table.pass(SECOND);

@@ -54,7 +54,7 @@ impl Composer<'_> {
             cell[1] * 1.6,
         ];
         self.quads
-            .push(Quad::plain(plate, colour.hollow(), 235, Paint::Always));
+            .push(Quad::plain(plate, colour.hollow(), 235, Paint::Always).dull());
         self.quads.push(Quad::plain(
             [plate[0], plate[1], plate[2], self.scene.layout.scale],
             colour,

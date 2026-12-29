@@ -37,7 +37,7 @@ const ENDS: [i32; 2] = [-11, 7];
 /// More points of the wheel than one picture of a drum takes.
 const PICTURE: f64 = 45.0;
 /// Longer than a look at the folder of the saved text takes, in seconds.
-const READ: f64 = 5.0;
+pub const READ: f64 = 5.0;
 /// Longer than the flight of the drum takes, in milliseconds.
 const FLIGHT: u64 = 3_500;
 /// How many steps larger the drum is left in the run of its own, for the start after it.
@@ -126,11 +126,12 @@ fn is_grey(app: &App, w: usize) -> bool {
     let own = [LETTERS, FAINT, GREY, Colour::WHITE];
     let all = sheet.pieces.iter().all(|piece| match &piece.shows {
         Drawn::Text(_, ink) | Drawn::Head(_, ink) | Drawn::Mark(ink) => own.contains(ink),
-        Drawn::Frame(line) => *line == PLATE.line,
+        Drawn::Plate(plate) => *plate == PLATE,
+        Drawn::Frame(_) => false,
         _ => true,
     });
     let ground = sheet.pieces.first().map(|piece| &piece.shows);
-    all && ground == Some(&Drawn::Fill(PLATE.ground, PLATE.solid))
+    all && ground == Some(&Drawn::Plate(PLATE))
 }
 
 /// How many thin lines the open menu has, with its side list.
@@ -153,14 +154,6 @@ fn count_of(app: &App, w: usize, fits: impl Fn(&Act) -> bool) -> usize {
 fn wears(app: &App, w: usize, t: u8) -> Option<(&'static str, String)> {
     let look = &app.windows.desk(w)?.terminal(t)?.look;
     Some((look.palette.name(), look.letters.code()))
-}
-
-/// The places of a window that stand empty, each with what it says.
-fn empty(app: &App, w: usize) -> Vec<String> {
-    let Some(desk) = app.windows.desk(w) else {
-        return Vec::new();
-    };
-    desk.emptied().iter().map(|one| one.says()).collect()
 }
 
 /// How many pictures the drum of Draken has in a window and which one is in the middle; none while it is not called.
@@ -242,7 +235,7 @@ impl Qa {
     }
 
     /// A right click on the picture in the middle of the drum of Draken. Answers whether the menu is open over it.
-    fn opens_menu_on_drum(&self, w: usize) -> bool {
+    pub(super) fn opens_menu_on_drum(&self, w: usize) -> bool {
         let Some(spot) = self.ask(move |app, _| middle(app, w)) else {
             return false;
         };
@@ -254,7 +247,7 @@ impl Qa {
     }
 
     /// Clicks a line of the menu that stands over the drum. Answers whether it was there.
-    fn clicks_line_on_drum(&self, w: usize, wanted: Act) -> bool {
+    pub(super) fn clicks_line_on_drum(&self, w: usize, wanted: Act) -> bool {
         let spot = self.ask(move |app, _| spot_over(app, w, &wanted));
         let Some(spot) = spot else { return false };
         self.click_over(w, spot);
@@ -269,6 +262,10 @@ impl Qa {
         nap(WATCHED);
     }
 }
+
+/// The size of that window, in points: wide enough for a side list beside its menu, and high enough for all its lines.
+/// In smaller ones a list takes the place of the menu, and the menu is turned: the parts of the rejection try that.
+const ROOM: [f64; 2] = [600.0, 440.0];
 
 /// The part as it runs in a whole QA, after the parts before it: in a window of its own, beside all the others.
 pub fn all(qa: &mut Qa) {
@@ -324,7 +321,7 @@ fn room_for_a_window(qa: &mut Qa) {
 }
 
 /// Cmd-N from the window in front. Answers the new window and its terminal.
-fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
+pub fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
     room_for_a_window(qa);
     let from = qa.front();
     let had: &'static [usize] = qa.ask(|app, _| app.windows.order()).leak();
@@ -345,7 +342,7 @@ fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
     let opens = qa.ready(w, 1);
     let main = qa.top(w);
     let screen = qa.ask(|_, _| main_screen());
-    qa.place(w, ([screen[0] * 0.25, screen[1] * 0.3], [460.0, 300.0]));
+    qa.place(w, ([screen[0] * 0.25, screen[1] * 0.3], ROOM));
     qa.check(
         format!("issue 34: Cmd-N opens window {w} for this part"),
         opens,
@@ -495,48 +492,48 @@ fn split_by_the_menu(qa: &mut Qa, w: usize, main: u8) -> Option<u8> {
     Some(split)
 }
 
-/// A split that is alone at its place: by the line and by the key it leaves an outline, and a click on that and Cmd
-/// with the wheel over it bring it back. It runs on meanwhile.
+/// What ended the checks of the outline that a virtual split left.
+const OUTLINE: &str = "the operator rejected the outline on 2026-12-28: a virtual split is gone, and comes back from its terminal alone";
+
+/// A split that is alone at its place: by the line and by the key it goes from the window, and the menu of its terminal
+/// brings it back. It runs on meanwhile.
 fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
-    let home = qa.outline(w);
     qa.click_on(w, split);
     qa.line("sleep 2; echo q$((40+2))ranon");
     let state = move |app: &App| {
         let desk = app.windows.desk(w).unwrap();
-        (
-            row(app, w),
-            desk.current(),
-            empty(app, w),
-            desk.numbers().len(),
-        )
+        let places = desk.cluster().map_or(0, |one| one.places().len());
+        (row(app, w), desk.current(), places, desk.numbers().len())
     };
-    type State = (Vec<u8>, Option<u8>, Vec<String>, usize);
-    let gone: &'static State =
-        Box::leak(Box::new((vec![main], Some(main), vec!["1 virtual".to_owned()], 2)));
-    let back: &'static State = Box::leak(Box::new((vec![main, split], Some(split), Vec::new(), 2)));
+    type State = (Vec<u8>, Option<u8>, usize, usize);
+    let gone: &'static State = Box::leak(Box::new((vec![main], Some(main), 1, 2)));
+    let back: &'static State = Box::leak(Box::new((vec![main, split], Some(split), 2, 2)));
+    for what in [
+        format!("window {w}: Make virtual on {split}, alone at its place, leaves an outline that says 1 virtual: {main} is selected, and the window stays as it is"),
+        format!("window {w}: a click on the outline brings {split} back, selected, and it ran on meanwhile"),
+        format!("window {w}: no split can be made into the place that stands empty, and Draken says why"),
+        format!("window {w}: Cmd with the wheel over the outline brings {split} back too, and opens no drum"),
+    ] {
+        qa.ended(&what, OUTLINE);
+    }
     let chose = qa.choose(w, split, |act| {
         *act == Act::Command(Command::MakeVirtual)
     });
     let went = qa.until(COMES, move |app| state(app) == *gone);
     qa.check(
-        format!("window {w}: Make virtual on {split}, alone at its place, leaves an outline that says 1 virtual: {main} is selected, and the window stays as it is"),
-        chose && went && near(qa.outline(w), home),
-        (chose, qa.ask(move |app, _| state(app)), qa.outline(w), home),
+        format!("window {w}: Make virtual on {split}, alone at its place, takes it from the window: {main} is selected, and both run"),
+        chose && went,
+        qa.ask(move |app, _| state(app)),
     );
-    let spot = qa.ask(move |app, _| {
-        let [left, top, wide, high] = app.windows.desk(w)?.emptied().first()?.place;
-        Some(aimed(app, w, [left + wide / 2.0, top + high / 2.0]))
-    });
-    let Some(spot) = spot else { return };
-    qa.click(w, spot, NONE);
+    let chose = qa.choose(w, main, move |act| *act == Act::Bring(split));
     let came = qa.until(COMES, move |app| state(app) == *back);
     let ran = qa.until(COMES, move |app| {
         text(app, w, split).iter().any(|line| line == "q42ranon")
     });
     qa.check(
-        format!("window {w}: a click on the outline brings {split} back, selected, and it ran on meanwhile"),
-        came && ran,
-        (came, ran, qa.ask(move |app, _| state(app))),
+        format!("window {w}: the line of {split} in the menu of {main} brings it back, selected, and it ran on meanwhile"),
+        chose && came && ran,
+        (chose, ran, qa.ask(move |app, _| state(app))),
     );
     qa.makes_virtual(w);
     let went = qa.until(COMES, move |app| state(app) == *gone);
@@ -545,27 +542,12 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
         went && qa.ask(move |app, _| app.shown.contains_key(&w)),
         qa.ask(move |app, _| state(app)),
     );
-    // A split into the place that stands empty is refused, and an arrow passes over it to nothing.
-    qa.keys(&[(WAYS_RIGHT, "")], CMD | Held::Shift);
-    qa.lets_go(w);
-    nap(WATCHED);
-    let said = qa.notice(w);
-    qa.check(
-        format!("window {w}: no split can be made into the place that stands empty, and Draken says why"),
-        said.as_deref() == Some("A split stands there: Cmd B adds a virtual one behind it")
-            && qa.ask(move |app, _| state(app)) == *gone,
-        (said, qa.ask(move |app, _| state(app))),
-    );
-    nap(RESTS);
-    qa.wheel(w, spot, [0.0, -PICTURE], CMD);
-    nap(WATCHED);
-    qa.release(w);
+    let chose = qa.choose(w, main, move |act| *act == Act::Bring(split));
     let came = qa.until(COMES, move |app| state(app) == *back);
-    let no_drum = qa.ask(move |app, _| app.windows.desk(w).unwrap().drum().is_none());
     qa.check(
-        format!("window {w}: Cmd with the wheel over the outline brings {split} back too, and opens no drum"),
-        came && no_drum,
-        (came, no_drum, qa.ask(move |app, _| state(app))),
+        format!("window {w}: and it comes back a second time from the menu of {main}"),
+        chose && came,
+        qa.ask(move |app, _| state(app)),
     );
     qa.types(
         &format!("window {w}: and typing goes to {split}"),
@@ -576,7 +558,7 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
 }
 
 /// The arrow to the right, as the Mac names it.
-const WAYS_RIGHT: char = '\u{f703}';
+pub const WAYS_RIGHT: char = '\u{f703}';
 
 /// With a virtual one behind it a split goes behind, and that one is seen.
 fn one_behind_another(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
@@ -597,11 +579,11 @@ fn one_behind_another(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
     });
     let stepped = qa.until(COMES, move |app| {
         let desk = app.windows.desk(w).unwrap();
-        row(app, w) == [main, split] && desk.current() == Some(split) && empty(app, w).is_empty()
+        row(app, w) == [main, split] && desk.current() == Some(split)
     });
     let all = qa.ask(move |app, _| app.windows.desk(w).unwrap().numbers().len());
     qa.check(
-        format!("window {w}: Make virtual on {front}, which has {split} behind it, puts it behind: {split} is seen and selected, no place stands empty, and all three run"),
+        format!("window {w}: Make virtual on {front}, which has {split} behind it, puts it behind: {split} is seen and selected, and all three run"),
         opens && chose && stepped && all == 3,
         (opens, chose, stepped, all, qa.row(w)),
     );

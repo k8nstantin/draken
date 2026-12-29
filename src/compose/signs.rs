@@ -1,4 +1,5 @@
-//! The small signs of a sheet, each cut into strips a pixel across: an arrow head, a check mark and a dot.
+//! The small signs of a sheet, each cut into strips a pixel across: an arrow head, a check mark and a dot, and a ground
+//! with round corners.
 
 use crate::cluster::Toward;
 use crate::units::{floor, measure};
@@ -56,6 +57,41 @@ pub(super) fn dot([left, top, wide, high]: [f32; 4]) -> Vec<[f32; 4]> {
         [left + (wide - length) / 2.0, y, length, each]
     };
     (0..count).map(strip).collect()
+}
+
+/// The round corners of a ground, in pixels.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Corner {
+    /// How far from the edges a corner begins.
+    pub(super) round: f32,
+    /// How high the strips are that it is made of.
+    pub(super) strip: f32,
+}
+
+impl Corner {
+    /// One as smooth as it can be.
+    pub(super) const fn fine(round: f32) -> Self {
+        Self { round, strip: 1.0 }
+    }
+}
+
+/// A ground with round corners: one piece for its middle, and strips above and below that. A corner is never larger than
+/// half of the place.
+pub(super) fn rounded(place: [f32; 4], corner: Corner) -> Vec<[f32; 4]> {
+    let [left, top, wide, high] = place;
+    let round = corner.round.min(wide / 2.0).min(high / 2.0).max(0.0);
+    let count = floor((round / corner.strip.max(1.0)).round());
+    let each = round / measure(count.max(1));
+    let mut all = vec![[left, top + round, wide, high - 2.0 * round]];
+    for at in 0..count {
+        let from = measure(at) * each;
+        let away = round - from - each / 2.0;
+        let aside = round - (round * round - away * away).max(0.0).sqrt();
+        for y in [top + from, top + high - from - each] {
+            all.push([left + aside, y, wide - 2.0 * aside, each]);
+        }
+    }
+    all
 }
 
 /// A check mark in a place: its strips from the left, each a pixel wide.
@@ -144,6 +180,28 @@ mod tests {
         }
         assert_eq!(dot([0.0, 0.0, 0.2, 0.2]).len(), 1);
         assert_eq!(head([0.0, 0.0, 0.0, 0.0], Toward::Up).len(), 1);
+    }
+
+    #[test]
+    fn a_ground_with_round_corners_is_a_quarter_of_a_circle_short_in_each() {
+        let place = [10.0, 20.0, 100.0, 60.0];
+        let all = rounded(place, Corner::fine(16.0));
+        assert_eq!(all.len(), 33, "its middle, and 16 strips above and below");
+        assert_inside(&all, place);
+        assert_eq!(all[0], [10.0, 36.0, 100.0, 28.0]);
+        let gone = 6_000.0 - area(&all);
+        let corners = (4.0 - std::f32::consts::PI) * 256.0;
+        assert!((gone - corners).abs() < 8.0, "{gone} and not {corners}");
+        // The strip at the top is the shortest, and each strip below it is longer.
+        let above: Vec<f32> = all[1..].iter().step_by(2).map(|strip| strip[2]).collect();
+        assert!(above.is_sorted() && above[0] < 80.0, "{above:?}");
+        // Without a corner it is the place itself, and a corner that has no room is as large as there is room for.
+        assert_eq!(rounded(place, Corner::fine(0.0)), [place]);
+        assert_eq!(rounded(place, Corner::fine(-3.0)), [place]);
+        assert_eq!(
+            area(&rounded(place, Corner::fine(500.0))),
+            area(&rounded(place, Corner::fine(30.0)))
+        );
     }
 
     #[test]

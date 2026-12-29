@@ -16,7 +16,7 @@ use crate::mood::ASKS;
 use crate::prompt::live_mark;
 use crate::screen::{Cell, Cursor, Screen};
 use crate::sheet::shortened;
-use crate::spin::Arrows;
+use crate::spin::{Arrows, Bar};
 use crate::sprites::{HIGH, WIDE};
 use crate::stock::{Laid, Source};
 use crate::store::{Cut, Full};
@@ -92,9 +92,8 @@ pub struct Turned<'a> {
     pub solid: f32,
     /// The arrows beside it, when it has them.
     pub arrows: Option<[Arrows; 2]>,
-    /// What Draken says meanwhile, when the operator called for the drum: the bar of the terminals is behind the veil,
-    /// or not there at all.
-    pub said: Option<&'a str>,
+    /// The bar of help, or what Draken says meanwhile: the bar of the terminals is behind the veil, or not there at all.
+    pub bar: Option<Bar<'a>>,
 }
 
 /// A picture and where it stands.
@@ -110,7 +109,7 @@ pub struct Shot<'a> {
 }
 
 impl Composer<'_> {
-    /// The pictures over the darkened screen, the nearest last, and the arrows beside them. A picture in flight is laid
+    /// The pictures over the darkened screen, the nearest last, and what stands beside them. A picture in flight is laid
     /// out where it rests, and its layer is shrunk and moved as a whole.
     pub(super) fn drum(
         &mut self,
@@ -120,7 +119,7 @@ impl Composer<'_> {
         let from = self.quads.len();
         let [wide, high] = self.scene.layout.window;
         let solid = part(u8::MAX, turned.solid.clamp(0.0, 1.0) * turned.come);
-        let veil = Quad::plain([0.0, 0.0, wide, high], VEIL, solid, Paint::Always);
+        let veil = Quad::plain([0.0, 0.0, wide, high], VEIL, solid, Paint::Always).dull();
         self.quads.push(veil);
         layers.push(self.flat(from));
         let grounds = (turned.solid / DRUM_OPACITY).clamp(0.0, 1.0);
@@ -142,8 +141,8 @@ impl Composer<'_> {
         if let Some(arrows) = &turned.arrows {
             self.arrows(arrows)?;
         }
-        if let Some(said) = turned.said {
-            self.said(said)?;
+        if let Some(bar) = &turned.bar {
+            self.bar(bar)?;
         }
         if self.quads.len() > from {
             layers.push(self.flat(from));
@@ -188,7 +187,7 @@ impl Composer<'_> {
             Side::Empty => GROUND,
             Side::Front(_) | Side::Terminal(_) => (letters.hollow(), u8::MAX),
         };
-        let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always);
+        let ground = Quad::plain(place, ground, part(solid, grounds), Paint::Always).dull();
         self.quads.push(ground);
         let [thick, thin] = FRAME;
         match &shot.shows {
@@ -251,7 +250,7 @@ impl Composer<'_> {
         let cell = self.scene.own.cell;
         let ground = view.letters.toward(Colour::BLACK, 0.82);
         let solid = part(u8::MAX, grounds);
-        let ground = Quad::plain([left, top, wide, high], ground, solid, Paint::Always);
+        let ground = Quad::plain([left, top, wide, high], ground, solid, Paint::Always).dull();
         self.quads.push(ground);
         let pixel = high * 0.8 / measure(HIGH);
         let face = [
@@ -268,23 +267,28 @@ impl Composer<'_> {
         let from = face[0] + pixel * measure(WIDE) + cell[0];
         let to = left + wide - cell[0];
         let row = top + ((high - cell[1]) / 2.0).round();
+        let most = floor((to - from).max(0.0) / cell[0]);
+        // That it needs the operator is always said, then its name; the rest only where the name has room beside it.
+        let long = shows.name.chars().count();
         let (says, ink) = if shows.calls {
             (ASKS, Colour::ALARM)
-        } else {
+        } else if long + 2 + shows.says.chars().count() <= most {
             (shows.says.as_str(), view.letters)
+        } else {
+            ("", view.letters)
         };
-        let most = floor((to - from).max(0.0) / cell[0]);
-        // The name goes on where what is said ends; in a narrow picture that gives way first.
         let count = says.chars().count();
-        let is_wide = most > count + 4;
-        let for_name = if is_wide { most - count - 2 } else { most };
-        let name = shortened(shows.name.clone(), for_name);
-        self.line(&name, [from, row], (Colour::WHITE, 1.0, Paint::Notice))?;
-        if is_wide {
-            let at = to - measure(count) * cell[0];
-            self.line(says, [at, row], (ink, 1.0, Paint::Notice))?;
+        let for_name = if count > 0 {
+            most.saturating_sub(count + 2)
+        } else {
+            most
+        };
+        if for_name > 0 {
+            let name = shortened(shows.name.clone(), for_name);
+            self.line(&name, [from, row], (Colour::WHITE, 1.0, Paint::Notice))?;
         }
-        Ok(())
+        let at = (to - measure(count) * cell[0]).max(from);
+        self.line(says, [at, row], (ink, 1.0, Paint::Notice))
     }
 
     /// One small screen: its background, so much of solid, its cells and its monsters. Of its rows only these are
@@ -296,10 +300,12 @@ impl Composer<'_> {
         grounds: f32,
     ) -> Result<(), Full> {
         let solid = part(u8::MAX, grounds);
-        let ground = Quad::plain(view.room.place, view.background, solid, Paint::Always);
+        let ground = Quad::plain(view.room.place, view.background, solid, Paint::Always).dull();
         self.quads.push(ground);
         if let Some(rows) = rows {
+            let from = self.quads.len();
             self.small_cells(view, rows)?;
+            self.dull_the_dark(from, view.background);
         }
         let line = if view.calls {
             Colour::ALARM

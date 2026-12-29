@@ -5,10 +5,11 @@ use crate::commands::Command;
 use crate::config::{About, Config, Entry, Tab};
 use crate::control::{Slide, field, read, slider, step, told};
 use crate::keys::Key;
-use crate::look::LETTERS;
+use crate::look::{LETTERS, PALETTE};
 use crate::menu::Ground;
+use crate::palettes::for_the_eye;
 use crate::shape::{Control, Live, OneOf};
-use crate::sheet::{Act, Sheet, Shows, shortened};
+use crate::sheet::{Act, CORNER, Sheet, Shows, shortened};
 use crate::strips::{Look, Strip, Strips, height, place};
 use crate::theme::Colour;
 use crate::units::{measure, narrow};
@@ -152,10 +153,13 @@ impl Panel {
             shown += 1;
         }
         if page.last > 0 {
-            let room = top + high - from;
+            // Clear of the round corners: in a low window it begins at the top of the panel.
+            let corner = CORNER * facts.ground.scale;
+            let from = from.max(top + corner);
+            let room = (top + high - corner - from).max(0.0);
             let all = measure(page.list.len());
             let bar = BAR * facts.ground.scale;
-            let long = (room * measure(shown) / all).max(bar);
+            let long = (room * measure(shown) / all).max(bar.min(room));
             let down = (room - long) * measure(first) / measure(page.last);
             let at = [left + wide - 2.0 * bar, from + down, bar, long];
             sheet.put(at, Shows::Fill(facts.ground.ink, 150));
@@ -277,7 +281,12 @@ impl Panel {
             }
             Control::OneOf(names) => {
                 for own in names {
-                    strips.button(own, set((*own).into()), pick(value.as_str() == Some(own)));
+                    let says = if name == PALETTE {
+                        for_the_eye(own)
+                    } else {
+                        (*own).to_owned()
+                    };
+                    strips.button(&says, set((*own).into()), pick(value.as_str() == Some(own)));
                 }
             }
             Control::Colour => {

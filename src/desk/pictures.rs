@@ -11,7 +11,7 @@ use crate::config::NAME;
 use crate::front::{Counts, Says, phrase, report};
 use crate::layout::{Room, places};
 use crate::stack::Number;
-use crate::turn::{Card, Drum, Shows, Through};
+use crate::turn::{Card, Shows, Through};
 
 /// The most small screens that are drawn with their text. constant: five pictures with five each, and so many stay
 /// inside the budget of a frame.
@@ -54,15 +54,14 @@ impl Desk {
         })
     }
 
-    /// The drum as it is drawn now: its pictures, how far it has flown in, and its arrows.
+    /// The drum as it is drawn now: its pictures, how far it has flown in, its arrows and its bar.
     pub(super) fn turned_drum<'a>(&'a self, others: Others<'a>, now: Instant) -> Turned<'a> {
-        let is_called = self.drum().is_some_and(Drum::is_called);
         Turned {
             shots: self.shots(others, now),
             come: self.drum().map_or(1.0, |drum| drum.come(now)),
             solid: self.over.level.now(now, self.config.glass_fade_ms),
             arrows: self.arrows(now),
-            said: self.notice().filter(|_| is_called),
+            bar: self.bar_of_drum(now),
         }
     }
 
@@ -129,7 +128,7 @@ impl Desk {
                 all.with(Counts {
                     terminals: 1,
                     splits: kept.cluster.count().saturating_sub(1),
-                    hidden: usize::from(shown != Some(*root)),
+                    virtuals: usize::from(shown != Some(*root)) + kept.cluster.virtuals().len(),
                 })
             };
             desk.clusters.iter().fold(Counts::default(), count)
@@ -154,13 +153,13 @@ impl Desk {
             self.small_view(place.number()?, [left, top, wide, high], now)
         };
         let splits = cluster.count().saturating_sub(1);
-        let hidden = cluster.count().saturating_sub(cluster.seen());
-        let says = match (splits, hidden) {
+        let virtuals = cluster.virtuals().len();
+        let says = match (splits, virtuals) {
             (0, _) => "no splits".to_owned(),
             (1, 0) => "1 split".to_owned(),
             (_, 0) => format!("{splits} splits"),
-            (1, _) => format!("1 split, {hidden} virtual"),
-            (..) => format!("{splits} splits, {hidden} virtual"),
+            (1, _) => format!("1 split, {virtuals} virtual"),
+            (..) => format!("{splits} splits, {virtuals} virtual"),
         };
         Some(Pictured {
             shape: Shape::Cluster(cluster.reach(), [wide, high]),
@@ -183,6 +182,14 @@ impl Desk {
             says: format!("{} of {}", place.count_of(number)? + 1, place.ring().len()),
             calls: self.is_calling(number),
         })
+    }
+
+    /// The virtual splits of a terminal, the lowest number first, each with its name as its bar has it.
+    pub(super) fn virtuals_of(&self, root: Number) -> Vec<(Number, String)> {
+        let kept = self.clusters.get(&root).into_iter();
+        let all = kept.flat_map(|kept| kept.cluster.virtuals());
+        all.filter_map(|number| Some((number, self.name_of(number)?)))
+            .collect()
     }
 
     fn name_of(&self, number: Number) -> Option<String> {

@@ -138,6 +138,8 @@ fn the_menu_that_is_opened_ten_times_asks_for_one_reading_while_one_is_under_way
         table.turn();
         table.press(Key::Escape, "", Mods::NONE);
     }
+    // The helper asks on a thread of its own, which may come later than the ten openings.
+    table.wait_for(|table| table.world.calls("read_saved") > 0);
     assert_eq!(table.world.calls("read_saved"), 1);
     table.world.goes("read_saved", Goes::Well);
     table.settle();
