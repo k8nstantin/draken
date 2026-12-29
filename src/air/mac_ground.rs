@@ -250,7 +250,9 @@ impl Ground for MacGround {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::Deref;
     use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
     use std::time::{Duration, Instant};
 
     use super::{CERTIFICATE, KEY, MacGround, PHONE, said};
@@ -263,11 +265,30 @@ mod tests {
 
     const LIMIT: Duration = Duration::from_secs(10);
 
-    fn ground(of: &str) -> MacGround {
-        let folder =
-            std::env::temp_dir().join(format!("draken-ground-{of}-{}", std::process::id()));
-        std::fs::remove_dir_all(&folder).unwrap_or_default();
-        MacGround::new(folder.join("phone"))
+    /// The Mac with a folder of its own, which goes with it.
+    struct Stage {
+        whole: PathBuf,
+        ground: MacGround,
+    }
+
+    impl Deref for Stage {
+        type Target = MacGround;
+
+        fn deref(&self) -> &MacGround {
+            &self.ground
+        }
+    }
+
+    impl Drop for Stage {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.whole).unwrap_or_default();
+        }
+    }
+
+    fn ground(of: &str) -> Stage {
+        let whole = std::env::temp_dir().join(format!("draken-ground-{of}-{}", std::process::id()));
+        let ground = MacGround::new(whole.join("phone"));
+        Stage { whole, ground }
     }
 
     fn kept() -> Kept {
