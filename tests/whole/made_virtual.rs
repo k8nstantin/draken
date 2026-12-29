@@ -9,6 +9,7 @@ use draken::sheet::{Act, Sheet, Shows as Drawn, Side};
 use draken::turn::Shows;
 
 use super::aimed::grey;
+use super::logging::Book;
 use super::moving::{SECOND, hide, shown, two};
 use super::support::several::Several;
 use super::support::table::{PLACE, Table, place_of};
@@ -262,6 +263,26 @@ fn what_stepped_in_for_a_virtual_split_steps_out_when_it_comes_back() {
     assert_eq!(cluster.place_of(3).unwrap().at.across, 2);
     assert_eq!(table.desk.current(), Some(2));
     assert!(cluster.is_taken(Toward::Right));
+}
+
+#[test]
+fn the_log_says_that_a_split_is_made_virtual_and_that_it_is_seen_again() {
+    let book = Book::new("made_virtual", 1_000_000);
+    let kept = tracing::subscriber::set_default(book.log.subscriber());
+    let mut table = with_split();
+    table.click(IN_SPLIT);
+    key(&mut table);
+    table.right_click(IN_MAIN);
+    table.choose(&Act::Bring(2));
+    table.settle();
+    drop(kept);
+    let text = book.read();
+    for line in [
+        "a split is made virtual number=2",
+        "a virtual split is seen again number=2",
+    ] {
+        assert_eq!(text.matches(line).count(), 1, "{line}: {text}");
+    }
 }
 
 #[test]

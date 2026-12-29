@@ -186,7 +186,7 @@ impl Desk {
                 self.command(command, now);
             }
             Some((root, Due::Brings(split))) if self.root_of(split) == Some(root) => {
-                self.select(split);
+                self.seen_again(split);
             }
             Some((_, Due::Brings(_))) | None => {}
         }
