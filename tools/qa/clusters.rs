@@ -126,6 +126,9 @@ pub fn alone(qa: &mut Qa, which: &str) {
     if which == "drum_menu" {
         return super::drum_menu_look::all(qa);
     }
+    if which == "judged" {
+        return super::judged::all(qa);
+    }
     for w in CLUSTERED {
         open(qa, w);
     }
@@ -1006,10 +1009,14 @@ impl Qa {
             all.find(|place| {
                 let desk = app.windows.desk_mut(w).unwrap();
                 let pixel = place.map(|side| side as f32 * scale);
+                // A letter of another terminal that shows through means that one, in this window as in one behind.
                 desk.is_plain(pixel)
                     && desk.lies(pixel) == Some(t)
-                    && (!matches!(desk.shows(pixel, now), Showing::Behind)
-                        || app.windows.behind(w, pixel, false, now).is_none())
+                    && match desk.shows(pixel, now) {
+                        Showing::Letter(shows) => shows == t,
+                        Showing::Solid => true,
+                        Showing::Behind => app.windows.behind(w, pixel, false, now).is_none(),
+                    }
             })
         });
         self.click(w, spot.unwrap_or(middle), NONE);

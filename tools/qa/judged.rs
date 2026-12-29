@@ -1,0 +1,215 @@
+//! What the operator rejected on 2026-12-28, tried in real windows: a virtual split is gone and comes back from its
+//! terminal alone, nothing shows through a sheet, and the side lists of a menu stand on one side, beside it. The part
+//! of specs/qa.xml that was appended with the rejection. It asks whether the thing is right for the one who uses it, and
+//! not whether it is as a spec says. script.rs runs it.
+
+use super::clusters::{WATCHED, spot_of};
+use super::drum_menu_look::{READ, WAYS_RIGHT, window_of_its_own};
+use super::*;
+use crate::sheet::{Act, Shows as Drawn, Side};
+
+/// The widths of the window in points, and where in it the right button goes down, as a part of its width.
+const WIDTHS: [f64; 3] = [420.0, 640.0, 900.0];
+const CLICKS: [f64; 3] = [0.1, 0.5, 0.9];
+/// Longer than a side list takes to open, in seconds.
+const OPENS: f64 = 1.0;
+const LISTS: [Side; 4] = [Side::Split, Side::Palette, Side::Colour, Side::History];
+
+/// Where the side list of the open menu stands against the menu.
+fn stands_at(app: &App, w: usize) -> &'static str {
+    let sheets = app.windows.desk(w).unwrap().sheets();
+    let Some(sheet) = sheets.last() else {
+        return "no menu";
+    };
+    let [left, _, wide, _] = sheet.place;
+    match sheet.also {
+        None => "no list",
+        Some([x, ..]) if x >= left + wide - 1.0 => "right",
+        Some([x, _, long, _]) if x + long <= left + 1.0 => "left",
+        Some(_) => "over the menu",
+    }
+}
+
+/// How solid the ground of the topmost sheet is, of 255.
+fn solid(app: &App, w: usize) -> Option<u8> {
+    let sheets = app.windows.desk(w).unwrap().sheets();
+    match sheets.last()?.pieces.first()?.shows {
+        Drawn::Fill(_, solid) => Some(solid),
+        _ => None,
+    }
+}
+
+/// Whether a text of the topmost sheet has these words in it.
+fn names(app: &App, w: usize, words: &str) -> bool {
+    let sheets = app.windows.desk(w).unwrap().sheets();
+    let mut pieces = sheets.iter().flat_map(|sheet| &sheet.pieces);
+    pieces.any(|piece| matches!(&piece.shows, Drawn::Text(text, _) if text.contains(words)))
+}
+
+impl Qa {
+    /// A right click at a point of a window. Answers whether the menu is open.
+    fn opens_menu_at(&mut self, w: usize, at: Point) -> bool {
+        self.go(w, at);
+        self.button(w, Kind::RightMouseDown, NONE);
+        self.button(w, Kind::RightMouseUp, NONE);
+        self.until(COMES, move |app| sheets(app, w) == 1)
+    }
+
+    /// Esc, until no sheet is open.
+    fn leaves_sheets(&self, w: usize) {
+        for _ in 0..4 {
+            if self.ask(move |app, _| sheets(app, w)) == 0 {
+                return;
+            }
+            self.keys(&[('\u{1b}', "\u{1b}")], NONE);
+            nap(WATCHED);
+        }
+    }
+
+    /// Opens a side list by a click on its line. Answers where it stands as soon as it is there, and where it
+    /// stands a moment later, when a folder that it shows is read.
+    fn list_stands(&mut self, w: usize, list: Side) -> [&'static str; 2] {
+        let line = self.ask(move |app, _| spot_of(app, w, &|act| *act == Act::Side(list)));
+        let Some(line) = line else {
+            return ["no line"; 2];
+        };
+        // A move of the script reaches a window only while a button is down: a click on the line opens its list too.
+        self.click(w, line, NONE);
+        self.until(OPENS, move |app| stands_at(app, w) != "no list");
+        let first = self.ask(move |app, _| stands_at(app, w));
+        nap(if list == Side::History {
+            4 * WATCHED
+        } else {
+            WATCHED
+        });
+        [first, self.ask(move |app, _| stands_at(app, w))]
+    }
+}
+
+/// The part as it runs: in a window of its own.
+pub fn all(qa: &mut Qa) {
+    let Some((w, main)) = window_of_its_own(qa) else {
+        return;
+    };
+    one_side(qa, w);
+    nothing_through(qa, w, main);
+    gone_and_back(qa, w, main);
+}
+
+/// Every side list, in three widths of the window and at three places of the click.
+fn one_side(qa: &mut Qa, w: usize) {
+    let (corner, size) = qa.outline(w);
+    let first = qa.save(w, None);
+    for wide in WIDTHS {
+        qa.place(w, (corner, [wide, 640.0]));
+        for part in CLICKS {
+            let opens = qa.opens_menu_at(w, [wide * part, 200.0]);
+            let all: Vec<_> = LISTS.map(|list| (list, qa.list_stands(w, list))).into();
+            qa.leaves_sheets(w);
+            let sides: Vec<&str> = all.iter().flat_map(|(_, both)| *both).collect();
+            let one = sides.first().copied().unwrap_or("none");
+            qa.check(
+                format!("window {w}, {wide} wide, right click at {part} of it: the four side lists stand on one side of the menu, beside it, and stay there"),
+                opens && ["left", "right"].contains(&one) && sides.iter().all(|side| *side == one),
+                &all,
+            );
+        }
+    }
+    qa.check(
+        format!("window {w}: text was saved for See history"),
+        first.is_some(),
+        (),
+    );
+    qa.place(w, (corner, size));
+}
+
+/// The ground of the menu, of the question and of the settings.
+fn nothing_through(qa: &mut Qa, w: usize, t: u8) {
+    let middle = qa.center(w, t);
+    let mut opened = vec![("menu", qa.opens_menu_at(w, middle))];
+    let mut found = vec![qa.ask(move |app, _| solid(app, w))];
+    qa.leaves_sheets(w);
+    qa.command('w');
+    opened.push(("question", qa.until(COMES, move |app| asks(app, w))));
+    found.push(qa.ask(move |app, _| solid(app, w)));
+    qa.leaves_sheets(w);
+    qa.command(',');
+    opened.push((
+        "settings panel",
+        qa.until(COMES, move |app| sheets(app, w) == 1),
+    ));
+    found.push(qa.ask(move |app, _| solid(app, w)));
+    qa.leaves_sheets(w);
+    qa.lets_go(w);
+    for ((name, opens), solid) in opened.into_iter().zip(found) {
+        qa.check(
+            format!("window {w}: the {name} is solid, and no text shows through it"),
+            opens && solid == Some(255),
+            (opens, solid),
+        );
+    }
+}
+
+/// A split alone at its place is made virtual: nothing of it is left, and its terminal brings it back.
+fn gone_and_back(qa: &mut Qa, w: usize, main: u8) {
+    let alone = qa.outline(w);
+    qa.click_on(w, main);
+    qa.keys(&[(WAYS_RIGHT, "")], CMD | Held::Shift);
+    qa.lets_go(w);
+    if !qa.ready(w, 2) {
+        qa.check(format!("window {w}: a split comes to the right"), false, ());
+        return;
+    }
+    let split = qa.top(w);
+    // Draken saves the text of a terminal only when it was used, and the end of a whole run counts all of them.
+    qa.types(
+        &format!("window {w}: typing goes to {split}"),
+        w,
+        split,
+        &format!("w{w}t{split}e"),
+    );
+    qa.line("sleep 3; echo q$((40+2))ranon");
+    qa.keys(&[('M', "M")], CMD);
+    qa.lets_go(w);
+    let went = qa.until(COMES, move |app| row(app, w) == [main]);
+    nap(2 * WATCHED);
+    let left = qa.ask(move |app, _| app.windows.desk(w).unwrap().emptied().len());
+    qa.check(
+        format!(
+            "window {w}: {split} made virtual is gone: no outline and no word stands where it was"
+        ),
+        went && left == 0,
+        (went, left),
+    );
+    let now = qa.outline(w);
+    qa.check(
+        format!("window {w}: and the window is as large as what is left in it"),
+        near((now.0, now.1), (now.0, alone.1)),
+        (alone, now),
+    );
+    let middle = qa.center(w, main);
+    let opens = qa.opens_menu_at(w, middle);
+    let own: &'static str = Box::leak(format!("split {split}").into_boxed_str());
+    let mut named = qa.ask(move |app, _| names(app, w, own));
+    for list in LISTS {
+        qa.list_stands(w, list);
+        named |= qa.ask(move |app, _| names(app, w, own));
+    }
+    qa.leaves_sheets(w);
+    qa.check(
+        format!("window {w}: the menu of {main} names its virtual split {split}, to bring it back"),
+        opens && named,
+        (opens, named),
+    );
+    // Whatever Draken does, the split is seen again in the end, for the parts after this one.
+    qa.ask(move |app, _| app.windows.desk_mut(w).unwrap().select(split));
+    let back = qa.until(READ, move |app| row(app, w) == [main, split]);
+    let ran = qa.until(COMES, move |app| {
+        text(app, w, split).iter().any(|line| line == "q42ranon")
+    });
+    qa.check(
+        format!("window {w}: {split} ran on while it was virtual"),
+        back && ran,
+        (back, ran),
+    );
+}

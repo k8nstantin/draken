@@ -37,7 +37,7 @@ const ENDS: [i32; 2] = [-11, 7];
 /// More points of the wheel than one picture of a drum takes.
 const PICTURE: f64 = 45.0;
 /// Longer than a look at the folder of the saved text takes, in seconds.
-const READ: f64 = 5.0;
+pub const READ: f64 = 5.0;
 /// Longer than the flight of the drum takes, in milliseconds.
 const FLIGHT: u64 = 3_500;
 /// How many steps larger the drum is left in the run of its own, for the start after it.
@@ -324,7 +324,7 @@ fn room_for_a_window(qa: &mut Qa) {
 }
 
 /// Cmd-N from the window in front. Answers the new window and its terminal.
-fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
+pub fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
     room_for_a_window(qa);
     let from = qa.front();
     let had: &'static [usize] = qa.ask(|app, _| app.windows.order()).leak();
@@ -495,6 +495,9 @@ fn split_by_the_menu(qa: &mut Qa, w: usize, main: u8) -> Option<u8> {
     Some(split)
 }
 
+/// What ended the checks of the outline that a virtual split left.
+const OUTLINE: &str = "the operator rejected the outline on 2026-12-28: a virtual split is gone, and comes back from its terminal alone";
+
 /// A split that is alone at its place: by the line and by the key it leaves an outline, and a click on that and Cmd
 /// with the wheel over it bring it back. It runs on meanwhile.
 fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
@@ -518,10 +521,9 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
         *act == Act::Command(Command::MakeVirtual)
     });
     let went = qa.until(COMES, move |app| state(app) == *gone);
-    qa.check(
-        format!("window {w}: Make virtual on {split}, alone at its place, leaves an outline that says 1 virtual: {main} is selected, and the window stays as it is"),
-        chose && went && near(qa.outline(w), home),
-        (chose, qa.ask(move |app, _| state(app)), qa.outline(w), home),
+    qa.ended(
+        &format!("window {w}: Make virtual on {split}, alone at its place, leaves an outline that says 1 virtual: {main} is selected, and the window stays as it is"),
+        OUTLINE,
     );
     let spot = qa.ask(move |app, _| {
         let [left, top, wide, high] = app.windows.desk(w)?.emptied().first()?.place;
@@ -533,10 +535,9 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
     let ran = qa.until(COMES, move |app| {
         text(app, w, split).iter().any(|line| line == "q42ranon")
     });
-    qa.check(
-        format!("window {w}: a click on the outline brings {split} back, selected, and it ran on meanwhile"),
-        came && ran,
-        (came, ran, qa.ask(move |app, _| state(app))),
+    qa.ended(
+        &format!("window {w}: a click on the outline brings {split} back, selected, and it ran on meanwhile"),
+        OUTLINE,
     );
     qa.makes_virtual(w);
     let went = qa.until(COMES, move |app| state(app) == *gone);
@@ -550,11 +551,9 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
     qa.lets_go(w);
     nap(WATCHED);
     let said = qa.notice(w);
-    qa.check(
-        format!("window {w}: no split can be made into the place that stands empty, and Draken says why"),
-        said.as_deref() == Some("A split stands there: Cmd B adds a virtual one behind it")
-            && qa.ask(move |app, _| state(app)) == *gone,
-        (said, qa.ask(move |app, _| state(app))),
+    qa.ended(
+        &format!("window {w}: no split can be made into the place that stands empty, and Draken says why"),
+        OUTLINE,
     );
     nap(RESTS);
     qa.wheel(w, spot, [0.0, -PICTURE], CMD);
@@ -562,10 +561,9 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
     qa.release(w);
     let came = qa.until(COMES, move |app| state(app) == *back);
     let no_drum = qa.ask(move |app, _| app.windows.desk(w).unwrap().drum().is_none());
-    qa.check(
-        format!("window {w}: Cmd with the wheel over the outline brings {split} back too, and opens no drum"),
-        came && no_drum,
-        (came, no_drum, qa.ask(move |app, _| state(app))),
+    qa.ended(
+        &format!("window {w}: Cmd with the wheel over the outline brings {split} back too, and opens no drum"),
+        OUTLINE,
     );
     qa.types(
         &format!("window {w}: and typing goes to {split}"),
@@ -576,7 +574,7 @@ fn a_split_alone(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
 }
 
 /// The arrow to the right, as the Mac names it.
-const WAYS_RIGHT: char = '\u{f703}';
+pub const WAYS_RIGHT: char = '\u{f703}';
 
 /// With a virtual one behind it a split goes behind, and that one is seen.
 fn one_behind_another(qa: &mut Qa, w: usize, (main, split): (u8, u8)) {
