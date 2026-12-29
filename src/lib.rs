@@ -49,6 +49,7 @@ pub mod log;
 pub mod look;
 pub mod mac;
 pub mod menu;
+pub mod menu_place;
 pub mod monster;
 pub mod mood;
 pub mod mouse;

@@ -9,9 +9,6 @@ use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 use crate::units::{floor, measure};
 
-/// How solid the ground under Draken's own letters is, of 255. constant: the look of the menu.
-const GROUND: u8 = 242;
-
 /// What the operator answers when something closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reply {
@@ -47,6 +44,8 @@ pub enum Act {
     Palette(Palette),
     /// Opens the side list of a line of the menu.
     Side(Side),
+    /// Leads from a side list back to the menu whose place it took.
+    Back,
     /// Brings back this virtual split of the terminal.
     Bring(Number),
     /// Opens a folder of the saved text in the Finder: that of a day by its name, or the folder of all days.
@@ -101,13 +100,11 @@ pub struct Piece {
     pub act: Option<Act>,
 }
 
-/// What a sheet lies on: the colour of its ground, how solid that is of 255, and the colour of the line around it.
+/// What a sheet lies on: the colour of its ground, through which nothing shows, and the colour of the line around it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plate {
     /// The colour of the ground.
     pub ground: Colour,
-    /// How solid the ground is, of 255.
-    pub solid: u8,
     /// The colour of the line around it.
     pub line: Colour,
 }
@@ -119,7 +116,6 @@ impl Plate {
     pub fn of(ink: Colour) -> Self {
         Self {
             ground: ink.hollow(),
-            solid: GROUND,
             line: ink,
         }
     }
@@ -155,7 +151,7 @@ impl Sheet {
             also: None,
             pieces: Vec::new(),
         };
-        sheet.put(place, Shows::Fill(plate.ground, plate.solid));
+        sheet.put(place, Shows::Fill(plate.ground, 255));
         sheet.put(place, Shows::Frame(plate.line));
         sheet
     }
@@ -166,7 +162,7 @@ impl Sheet {
         self.also = Some(place);
         self.pieces.push(Piece {
             place,
-            shows: Shows::Fill(plate.ground, plate.solid),
+            shows: Shows::Fill(plate.ground, 255),
             act: Some(Act::Nothing),
         });
         self.put(place, Shows::Frame(plate.line));

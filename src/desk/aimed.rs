@@ -49,6 +49,7 @@ impl Desk {
             Act::Bring(split) => self.bring(of, *split, now),
             Act::Folder(day) => self.open_folder(day.clone(), now),
             Act::Side(_)
+            | Act::Back
             | Act::Nothing
             | Act::Answer(_)
             | Act::Tab(_)

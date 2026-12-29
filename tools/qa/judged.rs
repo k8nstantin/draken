@@ -10,6 +10,10 @@ use crate::sheet::{Act, Shows as Drawn, Side};
 
 /// The widths of the window in points, and where in it the right button goes down, as a part of its width.
 const WIDTHS: [f64; 3] = [420.0, 640.0, 900.0];
+/// constant: from this width on a window has room for the menu and a list beside it.
+const NARROW: f64 = 576.0;
+/// The arrow to the left, as the Mac names it.
+const WAYS_LEFT: char = '\u{f702}';
 const CLICKS: [f64; 3] = [0.1, 0.5, 0.9];
 /// Longer than a side list takes to open, in seconds.
 const OPENS: f64 = 1.0;
@@ -22,6 +26,9 @@ fn stands_at(app: &App, w: usize) -> &'static str {
         return "no menu";
     };
     let [left, _, wide, _] = sheet.place;
+    if sheet.pieces.iter().any(|piece| piece.act == Some(Act::Back)) {
+        return "in its place";
+    }
     match sheet.also {
         None => "no list",
         Some([x, ..]) if x >= left + wide - 1.0 => "right",
@@ -82,7 +89,13 @@ impl Qa {
         } else {
             WATCHED
         });
-        [first, self.ask(move |app, _| stands_at(app, w))]
+        let then = self.ask(move |app, _| stands_at(app, w));
+        if then == "in its place" {
+            // The arrow to the left leads back to the menu, for the next list.
+            self.keys(&[(WAYS_LEFT, "")], NONE);
+            nap(WATCHED);
+        }
+        [first, then]
     }
 }
 
@@ -107,10 +120,15 @@ fn one_side(qa: &mut Qa, w: usize) {
             let all: Vec<_> = LISTS.map(|list| (list, qa.list_stands(w, list))).into();
             qa.leaves_sheets(w);
             let sides: Vec<&str> = all.iter().flat_map(|(_, both)| *both).collect();
-            let one = sides.first().copied().unwrap_or("none");
+            // Item 47 of issue 34: a window of less than 576 points is too narrow for both.
+            let (wanted, says) = if wide < NARROW {
+                ("in its place", "stand in the place of the menu, each leads back to it,")
+            } else {
+                ("right", "stand on the right side of the menu, beside it,")
+            };
             qa.check(
-                format!("window {w}, {wide} wide, right click at {part} of it: the four side lists stand on one side of the menu, beside it, and stay there"),
-                opens && ["left", "right"].contains(&one) && sides.iter().all(|side| *side == one),
+                format!("window {w}, {wide} wide, right click at {part} of it: the four side lists {says} and stay there"),
+                opens && sides.iter().all(|side| *side == wanted),
                 &all,
             );
         }

@@ -1,12 +1,13 @@
 //! The lines of the menu as plain values, with no window at hand: what each says, its key and what it does, which have
 //! a side list and what stands in that, which are grey at the place the menu was opened on, where the arrows of the
-//! keyboard lead, and which lines of a side list show while it is turned.
+//! keyboard lead.
 
 use crate::cluster::Toward;
 use crate::commands::Command;
 use crate::control::{OFF, ON};
+use crate::menu_place::{Lists, Rows, Stand};
 use crate::shape::OneOf;
-use crate::sheet::{Act, Side};
+use crate::sheet::{Act, Side, shortened};
 use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
@@ -15,9 +16,10 @@ pub const COUNT: usize = 15;
 /// After so many lines of the menu a thin line ends a group. constant: the six groups of the clickable sample 5.
 pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
 
-/// How many letters a line of a side list has at most, with what stands at its right end. constant: so the menu knows
-/// when it opens how much room its lists need beside it.
-pub const WIDEST: usize = 36;
+/// The room between what a line says and what stands at its right end, in letters. constant: the look of the menu.
+pub const BETWEEN: usize = 3;
+/// So many letters of the path of the folder stay before its key goes. constant: the last two names of most paths.
+const PATH: usize = 12;
 
 /// The colours of the fallback by their names. constant: the names of the clickable sample 5.
 const NAMED: [(u32, &str); 6] = [
@@ -122,6 +124,39 @@ impl Line {
         }
     }
 
+    /// What it says and what stands at its right end, in so many letters. Where there is no room for both, the second
+    /// part of what stands at the right end goes, then all of it, and then the end of what it says. Of the path of the
+    /// folder the front goes first: its end tells which one it is.
+    #[must_use]
+    pub fn in_letters(&self, most: usize) -> (String, String) {
+        let long = self.says.chars().count();
+        let is_path = self.act == Some(Act::Folder(None));
+        let needs = if is_path { long.min(PATH) } else { long };
+        let whole = self.key.as_str();
+        let first = whole.split_once(" · ").map_or(whole, |(first, _)| first);
+        for key in [whole, first] {
+            let taken = match key.chars().count() {
+                0 => 0,
+                letters => letters + BETWEEN,
+            };
+            if needs + taken <= most {
+                let room = most - taken;
+                let says = if is_path {
+                    cut_at_front(&self.says, room)
+                } else {
+                    self.says.clone()
+                };
+                return (says, key.to_owned());
+            }
+        }
+        let says = if is_path {
+            cut_at_front(&self.says, most)
+        } else {
+            shortened(self.says.clone(), most)
+        };
+        (says, String::new())
+    }
+
     fn with_side(says: &str, side: Side) -> Self {
         Self {
             side: Some(side),
@@ -157,6 +192,8 @@ pub struct Known<'a> {
     pub virtuals: Vec<(Number, String)>,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
+    /// Where the side lists of the menu stand.
+    pub lists: Lists,
 }
 
 /// What the closing line says.
@@ -216,13 +253,14 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
     ]
 }
 
-/// A name in so many letters at most: the end of a longer one goes, and says so.
-fn cut(name: &str, most: usize) -> String {
-    if name.chars().count() <= most {
-        return name.to_owned();
+/// A path in so many letters at most: the front of a longer one goes, and says so.
+fn cut_at_front(path: &str, most: usize) -> String {
+    let long = path.chars().count();
+    if long <= most {
+        return path.to_owned();
     }
-    let kept = name.chars().take(most.saturating_sub(1));
-    kept.chain(['…']).collect()
+    let kept = path.chars().skip(long + 1 - most.max(1));
+    std::iter::once('…').chain(kept).collect()
 }
 
 /// The name of a colour: one of the six of the fallback by its word, another one by its code.
@@ -261,9 +299,7 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
                 split("Left", Toward::Left).keyed("⌘⇧←"),
                 split("Right", Toward::Right).keyed("⌘⇧→"),
             ];
-            let brings = |(number, name): &(Number, String)| {
-                Line::does(&cut(name, WIDEST), Act::Bring(*number))
-            };
+            let brings = |(number, name): &(Number, String)| Line::does(name, Act::Bring(*number));
             let virtual_one = virtual_one.keyed("⌘B").only_where(is_split);
             four.into_iter()
                 .chain([virtual_one])
@@ -296,90 +332,53 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
     }
 }
 
-/// How many lines at the top of a side list stay in their place while it is turned, with a thin line under them: the
-/// folder of the saved text, and the four directions of Split, under which Virtual stands.
-#[must_use]
-pub const fn fixed(side: Side) -> usize {
+/// The line of the menu that a side list belongs to.
+const fn name_of(side: Side) -> &'static str {
     match side {
-        Side::History => 1,
-        Side::Split => 4,
-        Side::Palette | Side::Colour => 0,
+        Side::Split => "Split",
+        Side::Palette => "Palette",
+        Side::Colour => "Color",
+        Side::History => "See history",
     }
 }
 
-/// The lines of a list that show.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Shown {
-    /// The first of the lines that are turned, after those that stay in their place.
-    pub first: usize,
-    /// How many of them show.
-    pub count: usize,
-    /// Whether more are above them.
-    pub above: bool,
-    /// Whether more are below them.
-    pub below: bool,
+/// The lines of a side list as it stands: one that took the place of the menu begins with the line that leads back.
+#[must_use]
+pub fn listed(of: Side, known: &Known<'_>) -> Vec<Line> {
+    let back = (known.lists == Lists::InPlace).then(|| Line::does(name_of(of), Act::Back));
+    back.into_iter().chain(side(of, known)).collect()
 }
 
-/// A list in the room it has, turned so far.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TurnedList {
-    /// How many lines the list has.
-    pub count: usize,
-    /// How many of them, at its top, stay in their place while it is turned.
-    pub fixed: usize,
-    /// For how many lines there is room.
-    pub room: usize,
-    /// By how many lines it is turned.
-    pub turned: usize,
+/// How a side list with so many lines is divided. While it is turned the line that leads back stays in its place, the
+/// folder of the saved text and the four directions of Split; under these and under Virtual is a thin line.
+#[must_use]
+pub fn rows(of: Side, known: &Known<'_>, count: usize) -> Rows {
+    let back = usize::from(known.lists == Lists::InPlace);
+    let (fixed, seams): (usize, &[usize]) = match of {
+        Side::History => (1, &[1]),
+        Side::Split => (4, &[4, 5]),
+        Side::Palette | Side::Colour => (0, &[]),
+    };
+    let leads_back = (back > 0).then_some(back);
+    let seams = seams.iter().map(|seam| seam + back);
+    Rows {
+        count,
+        fixed: (fixed + back).min(count),
+        seams: leads_back
+            .into_iter()
+            .chain(seams)
+            .filter(|seam| *seam < count)
+            .collect(),
+    }
 }
 
-impl TurnedList {
-    /// How far the list can be turned.
-    const fn most(self) -> usize {
-        let window = if self.room > self.fixed {
-            self.room - self.fixed
-        } else {
-            1
-        };
-        (self.count.saturating_sub(self.fixed)).saturating_sub(window)
-    }
-
-    /// Which lines show. The first `fixed` always show, and are not counted here. A list that has room shows all, and
-    /// one that is turned too far stops at its last line.
-    #[must_use]
-    pub fn shown(self) -> Shown {
-        let most = self.most();
-        let turned = self.turned.min(most);
-        let window = self.room.saturating_sub(self.fixed).max(1);
-        Shown {
-            first: self.fixed + turned,
-            count: window.min(self.count.saturating_sub(self.fixed)),
-            above: turned > 0,
-            below: turned < most,
-        }
-    }
-
-    /// How far it is turned after so many lines more; above zero is on to its end. It stops at its first and at its
-    /// last line.
-    #[must_use]
-    pub fn further(self, by: isize) -> usize {
-        let most = self.most();
-        self.turned.min(most).saturating_add_signed(by).min(most)
-    }
-
-    /// How far it is turned when it is turned as little as it takes for one of its lines to show.
-    #[must_use]
-    pub fn to_show(self, line: usize) -> usize {
-        let now = self.shown();
-        if line < self.fixed {
-            now.first - self.fixed
-        } else if line < now.first {
-            line - self.fixed
-        } else if line >= now.first + now.count {
-            line + 1 - now.count - self.fixed
-        } else {
-            now.first - self.fixed
-        }
+/// How the menu itself is divided.
+#[must_use]
+pub fn menu_rows() -> Rows {
+    Rows {
+        count: COUNT,
+        fixed: 0,
+        seams: SEAMS.to_vec(),
     }
 }
 
@@ -392,6 +391,21 @@ pub struct Cursor {
     pub side: Option<Side>,
     /// How many lines the side list is turned.
     pub turned: usize,
+    /// How many lines the menu itself is turned, in a window that is too low for it.
+    pub menu: usize,
+}
+
+impl Cursor {
+    /// The menu with no side list open, and this line lit. It stays turned as it is.
+    #[must_use]
+    pub const fn on_menu(&self, lit: Option<Act>) -> Self {
+        Self {
+            lit,
+            side: None,
+            turned: 0,
+            menu: self.menu,
+        }
+    }
 }
 
 /// A key that the menu takes.
@@ -440,54 +454,60 @@ fn next(list: &[Line], lit: Option<&Act>, toward: Nav) -> Option<(usize, Act)> {
     next.map(|(at, act)| (*at, (*act).clone()))
 }
 
-/// Opens a side list by a key: its first line that is not grey is lit, and its own line where it has none.
-fn opened(side_list: Side, known: &Known<'_>) -> Cursor {
-    let first = next(&side(side_list, known), None, Nav::Down);
+/// Opens a side list by a key: its first line that is not grey is lit, and where it has none its own line, or the one
+/// that leads back.
+fn opened(cursor: &Cursor, of: Side, known: &Known<'_>) -> Cursor {
+    let first = next(&side(of, known), None, Nav::Down).map(|(_, act)| act);
+    let own = match known.lists {
+        Lists::Beside => Act::Side(of),
+        Lists::InPlace => Act::Back,
+    };
     Cursor {
-        lit: Some(first.map_or(Act::Side(side_list), |(_, act)| act)),
-        side: Some(side_list),
-        turned: 0,
+        side: Some(of),
+        ..cursor.on_menu(first.or(Some(own)))
     }
 }
 
-/// What a key does in the open menu. A side list has room for so many lines.
+/// What a key does in the open menu, which stands there.
 #[must_use]
-pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, room: usize) -> Outcome {
+pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, stand: &Stand) -> Outcome {
     let on_side = match &cursor.lit {
         Some(Act::Side(side)) => Some(*side),
         Some(_) | None => None,
     };
+    let leads_back = nav == Nav::Return && cursor.lit == Some(Act::Back);
     match (nav, cursor.side, on_side) {
-        (Nav::Up | Nav::Down, Some(open), _) => {
-            let list = side(open, known);
-            let found = next(&list, cursor.lit.as_ref(), nav);
-            let Some((at, act)) = found else {
+        (Nav::Up | Nav::Down, open, _) => {
+            let (list, rows) = match open {
+                Some(open) => {
+                    let list = listed(open, known);
+                    let rows = rows(open, known, list.len());
+                    (list, rows)
+                }
+                None => (lines(known), menu_rows()),
+            };
+            let Some((at, act)) = next(&list, cursor.lit.as_ref(), nav) else {
                 return Outcome::Stays(cursor.clone());
             };
-            let turned = TurnedList {
-                count: list.len(),
-                fixed: fixed(open),
-                room,
-                turned: cursor.turned,
-            };
-            Outcome::Stays(Cursor {
+            let mut then = Cursor {
                 lit: Some(act),
-                side: Some(open),
-                turned: turned.to_show(at),
-            })
+                ..cursor.clone()
+            };
+            let turned = if open.is_some() {
+                &mut then.turned
+            } else {
+                &mut then.menu
+            };
+            *turned = stand.turned(&rows, *turned).to_show(at);
+            Outcome::Stays(then)
         }
-        (Nav::Up | Nav::Down, None, _) => {
-            let found = next(&lines(known), cursor.lit.as_ref(), nav);
-            Outcome::Stays(Cursor {
-                lit: found.map(|(_, act)| act),
-                ..Cursor::default()
-            })
+        (Nav::Right | Nav::Return, _, Some(side)) => Outcome::Stays(opened(cursor, side, known)),
+        (Nav::Left | Nav::Escape, Some(open), _) => {
+            Outcome::Stays(cursor.on_menu(Some(Act::Side(open))))
         }
-        (Nav::Right | Nav::Return, _, Some(side)) => Outcome::Stays(opened(side, known)),
-        (Nav::Left | Nav::Escape, Some(open), _) => Outcome::Stays(Cursor {
-            lit: Some(Act::Side(open)),
-            ..Cursor::default()
-        }),
+        (Nav::Return, Some(open), None) if leads_back => {
+            Outcome::Stays(cursor.on_menu(Some(Act::Side(open))))
+        }
         (Nav::Return, _, None) => cursor.lit.clone().map_or(Outcome::Passes, Outcome::Does),
         (Nav::Escape, None, _) => Outcome::Closes,
         (Nav::Right, _, None) | (Nav::Left, None, _) => Outcome::Passes,
@@ -497,6 +517,7 @@ pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, room: usize) -> Outcom
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::menu_place::{Ground, TurnedList};
 
     const COLOURS: [Colour; 6] = [
         Colour::hex(0x4f_d8_ff),
@@ -522,7 +543,20 @@ mod tests {
             any_displayed: true,
             virtuals: Vec::new(),
             history: &[],
+            lists: Lists::Beside,
         }
+    }
+
+    /// Where the menu stands in a window with room for ten lines of a list.
+    fn low() -> Stand {
+        let ground = Ground {
+            inside: [0.0, 0.0, 2_000.0, 177.0],
+            strip: 0.0,
+            scale: 1.0,
+            cell: [8.0, 16.0],
+            ink: Colour::WHITE,
+        };
+        Stand::new([0.0; 2], ground, &menu_rows(), [224.0, 320.0])
     }
 
     fn says(list: &[Line]) -> Vec<&str> {
@@ -684,11 +718,11 @@ mod tests {
         // A grey line with a side list still shows that it has one, and opens none.
         assert_eq!(list[1].side, Some(Side::Split));
         let cursor = Cursor::default();
-        let Outcome::Stays(first) = step(&cursor, Nav::Down, &front, 10) else {
+        let Outcome::Stays(first) = step(&cursor, Nav::Down, &front, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(first.lit, Some(Act::Command(Command::NewWindow)));
-        let Outcome::Stays(second) = step(&first, Nav::Down, &front, 10) else {
+        let Outcome::Stays(second) = step(&first, Nav::Down, &front, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(
@@ -696,7 +730,7 @@ mod tests {
             Some(Act::Command(Command::MakeVirtual)),
             "past Split, which is grey here"
         );
-        let Outcome::Stays(third) = step(&second, Nav::Down, &front, 10) else {
+        let Outcome::Stays(third) = step(&second, Nav::Down, &front, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(third.lit, Some(Act::Command(Command::NewTerminal)));
@@ -791,82 +825,6 @@ mod tests {
     }
 
     #[test]
-    fn a_list_that_has_room_shows_all_and_one_that_has_not_is_turned_between_its_ends() {
-        // Twenty days under the folder, in a room for ten lines: the folder and the nine newest.
-        let list = |turned| TurnedList {
-            count: 21,
-            fixed: 1,
-            room: 10,
-            turned,
-        };
-        let all = Shown {
-            first: 1,
-            count: 9,
-            above: false,
-            below: true,
-        };
-        assert_eq!(list(0).shown(), all);
-        assert_eq!(list(0).further(1), 1, "a line at a time");
-        let middle = Shown {
-            first: 6,
-            count: 9,
-            above: true,
-            below: true,
-        };
-        assert_eq!(list(5).shown(), middle);
-        // It stops at its last line, and at its first.
-        assert_eq!(list(5).further(100), 11);
-        assert_eq!(list(11).further(1), 11);
-        let end = Shown {
-            first: 12,
-            count: 9,
-            above: true,
-            below: false,
-        };
-        assert_eq!(list(11).shown(), end);
-        assert_eq!(list(99).shown(), end, "turned too far");
-        assert_eq!(list(11).further(-100), 0);
-        assert_eq!(list(0).further(-1), 0);
-    }
-
-    #[test]
-    fn thirty_colours_in_a_room_for_ten_are_turned_and_a_list_that_has_room_is_not() {
-        // The first ten, and the last ten at its end.
-        let of = |count, fixed, room| {
-            move |turned| TurnedList {
-                count,
-                fixed,
-                room,
-                turned,
-            }
-        };
-        let thirty = of(30, 0, 10);
-        let shows = |turned| {
-            let now = thirty(turned).shown();
-            (now.first, now.count, now.above, now.below)
-        };
-        assert_eq!(shows(0), (0, 10, false, true));
-        assert_eq!(shows(7), (7, 10, true, true));
-        assert_eq!(shows(20), (20, 10, true, false));
-        assert_eq!(thirty(18).further(5), 20);
-        // A list that has room is not turned at all.
-        let whole = Shown {
-            first: 0,
-            count: 6,
-            above: false,
-            below: false,
-        };
-        assert_eq!(of(6, 0, 10)(0).shown(), whole);
-        assert_eq!(of(6, 0, 10)(3).shown(), whole);
-        assert_eq!(of(6, 0, 10)(0).further(1), 0);
-        // A list that was shortened while it was turned to its end stops at its new last line.
-        assert_eq!(of(15, 1, 10)(11).shown().first, 6);
-        // A room for one line still shows one.
-        assert_eq!(of(5, 1, 1)(0).shown().count, 1);
-        assert_eq!(of(0, 0, 10)(0).shown().count, 0);
-    }
-
-    #[test]
     fn four_hundred_days_are_all_reached_by_the_wheel_and_by_the_arrows() {
         let history = days(400);
         let with = Known {
@@ -894,14 +852,14 @@ mod tests {
             lit: Some(Act::Side(Side::History)),
             ..Cursor::default()
         };
-        let Outcome::Stays(opened) = step(&cursor, Nav::Right, &with, 10) else {
+        let Outcome::Stays(opened) = step(&cursor, Nav::Right, &with, &low()) else {
             panic!("the side list opens");
         };
         assert_eq!(opened.side, Some(Side::History));
         assert_eq!(opened.lit, Some(Act::Folder(None)), "its first line is lit");
         cursor = opened;
         for day in 0..400 {
-            let Outcome::Stays(next) = step(&cursor, Nav::Down, &with, 10) else {
+            let Outcome::Stays(next) = step(&cursor, Nav::Down, &with, &low()) else {
                 panic!("the menu stays open");
             };
             assert_eq!(next.lit, Some(Act::Folder(Some(format!("day {day}")))));
@@ -912,11 +870,11 @@ mod tests {
         }
         assert_eq!(cursor.turned, 391, "at its last line");
         // One more goes around to the folder, which stays in its place, and up from there to the oldest day.
-        let Outcome::Stays(around) = step(&cursor, Nav::Down, &with, 10) else {
+        let Outcome::Stays(around) = step(&cursor, Nav::Down, &with, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(around.lit, Some(Act::Folder(None)));
-        let Outcome::Stays(back) = step(&around, Nav::Up, &with, 10) else {
+        let Outcome::Stays(back) = step(&around, Nav::Up, &with, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(back.lit, Some(Act::Folder(Some("day 399".to_owned()))));
@@ -932,7 +890,7 @@ mod tests {
         let mut cursor = Cursor::default();
         let mut lit = Vec::new();
         for _ in 0..15 {
-            let Outcome::Stays(next) = step(&cursor, Nav::Down, &without, 10) else {
+            let Outcome::Stays(next) = step(&cursor, Nav::Down, &without, &low()) else {
                 panic!("the menu stays open");
             };
             lit.push(next.lit.clone().unwrap());
@@ -956,7 +914,7 @@ mod tests {
             Act::Command(Command::NewWindow),
         ];
         assert_eq!(lit, wanted, "around, past Copy");
-        let Outcome::Stays(up) = step(&Cursor::default(), Nav::Up, &without, 10) else {
+        let Outcome::Stays(up) = step(&Cursor::default(), Nav::Up, &without, &low()) else {
             panic!("the menu stays open");
         };
         assert_eq!(
@@ -977,43 +935,46 @@ mod tests {
             ..known()
         };
         for key in [Nav::Right, Nav::Return] {
-            let Outcome::Stays(open) = step(&on_split, key, &taken, 10) else {
+            let Outcome::Stays(open) = step(&on_split, key, &taken, &low()) else {
                 panic!("the side list opens");
             };
             assert_eq!(open.side, Some(Side::Split), "{key:?}");
             let down = Act::Command(Command::Split(Toward::Down));
             assert_eq!(open.lit, Some(down), "its first line that is not grey");
             // In it the arrows go through its lines.
-            let Outcome::Stays(next) = step(&open, Nav::Down, &taken, 10) else {
+            let Outcome::Stays(next) = step(&open, Nav::Down, &taken, &low()) else {
                 panic!("the menu stays open");
             };
             assert_eq!(next.lit, Some(Act::Command(Command::Split(Toward::Left))));
             assert_eq!(next.side, Some(Side::Split));
             // Return does the lit line, and the menu closes.
-            let does = step(&next, Nav::Return, &taken, 10);
+            let does = step(&next, Nav::Return, &taken, &low());
             assert_eq!(
                 does,
                 Outcome::Does(Act::Command(Command::Split(Toward::Left)))
             );
             for back in [Nav::Left, Nav::Escape] {
                 assert_eq!(
-                    step(&next, back, &taken, 10),
+                    step(&next, back, &taken, &low()),
                     Outcome::Stays(on_split.clone())
                 );
             }
         }
         // With no side list open: Esc closes the menu, Return does the lit line, and other keys go on.
-        assert_eq!(step(&on_split, Nav::Escape, &taken, 10), Outcome::Closes);
-        assert_eq!(step(&on_split, Nav::Left, &taken, 10), Outcome::Passes);
+        assert_eq!(
+            step(&on_split, Nav::Escape, &taken, &low()),
+            Outcome::Closes
+        );
+        assert_eq!(step(&on_split, Nav::Left, &taken, &low()), Outcome::Passes);
         let on_copy = Cursor {
             lit: Some(Act::Command(Command::Copy)),
             ..Cursor::default()
         };
-        assert_eq!(step(&on_copy, Nav::Right, &taken, 10), Outcome::Passes);
+        assert_eq!(step(&on_copy, Nav::Right, &taken, &low()), Outcome::Passes);
         let does = Outcome::Does(Act::Command(Command::Copy));
-        assert_eq!(step(&on_copy, Nav::Return, &taken, 10), does);
+        assert_eq!(step(&on_copy, Nav::Return, &taken, &low()), does);
         assert_eq!(
-            step(&Cursor::default(), Nav::Return, &taken, 10),
+            step(&Cursor::default(), Nav::Return, &taken, &low()),
             Outcome::Passes
         );
     }
@@ -1029,17 +990,15 @@ mod tests {
             lit: Some(Act::Side(Side::History)),
             ..Cursor::default()
         };
-        let Outcome::Stays(open) = step(&on_history, Nav::Right, &with, 10) else {
+        let Outcome::Stays(open) = step(&on_history, Nav::Right, &with, &low()) else {
             panic!("the side list opens");
         };
         assert_eq!(open.side, Some(Side::History));
         assert_eq!(open.lit, Some(Act::Side(Side::History)));
         assert_eq!(
-            step(&open, Nav::Down, &with, 10),
+            step(&open, Nav::Down, &with, &low()),
             Outcome::Stays(open.clone())
         );
         assert_eq!(side(Side::History, &with), reading);
-        assert_eq!(fixed(Side::History), 1);
-        assert_eq!(fixed(Side::Colour), 0);
     }
 }

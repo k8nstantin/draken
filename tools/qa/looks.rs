@@ -9,6 +9,8 @@ const READABLE: f64 = 3.0;
 const SEEN: u8 = 8;
 /// How much light may change under a sheet when the text behind it does. constant: less is not seen.
 const THROUGH: u8 = 4;
+/// From this width on, in points, a window has room for the menu and a list beside it. constant: item 47 of issue 34.
+const NARROW: u32 = 576;
 /// How far from the edge of a sheet that is looked at, in pixels: the glow of the letters beside it reaches over it.
 const INSET: usize = 40;
 const MAKE_VIRTUAL: (Key, Mods) = (Key::Char('M'), SHIFTED);
@@ -55,10 +57,21 @@ fn no_sheet(window: &mut Window) {
 fn list(window: &mut Window, of: List) -> &'static str {
     let menu = sheet(window);
     let line = menu.pieces.iter().find(|piece| piece.act == Some(Act::Side(of)));
-    let [x, y, wide, high] = line.expect("its line").place;
-    window.table.point([x + wide / 2.0, y + high / 2.0]);
+    let [x, y, wide_of_line, high] = line.expect("its line").place;
+    window.table.point([x + wide_of_line / 2.0, y + high / 2.0]);
     let menu = sheet(window);
     let [left, _, wide, _] = menu.place;
+    if menu.also.is_none() {
+        // Item 47 of issue 34: too narrow for both, a click opens the list in the place of the menu, and its first
+        // line leads back.
+        window.table.click([x + wide_of_line / 2.0, y + high / 2.0]);
+        let list = sheet(window);
+        if !list.pieces.iter().any(|piece| piece.act == Some(Act::Back)) {
+            return "no list";
+        }
+        window.table.choose(&Act::Back);
+        return "in its place";
+    }
     match menu.also {
         None => "no list",
         Some([x, ..]) if x >= left + wide - 1.0 => "right",
@@ -121,13 +134,18 @@ fn sides() {
             let mut all = vec![first];
             all.extend(LISTS.map(|of| list(&mut window, of)));
             if part == 0.5 {
+                if all[0] == "in its place" {
+                    window.table.choose(&Act::Side(List::Split));
+                }
                 save(&alone(&window.picture(1.0)), &format!("side_{wide}"));
             }
-            if all.iter().any(|side| *side != all[0]) || !["left", "right"].contains(&all[0]) {
+            let wanted = if wide < NARROW { "in its place" } else { "right" };
+            if all.iter().any(|side| *side != wanted) {
                 wrong.push(format!("click at {part}: history while it is read, split, palette, color, history: {}", all.join(", ")));
             }
         }
-        check(&format!("in a window {wide} points wide every side list stands beside the menu, on one side, and stays there"), wrong.is_empty(), &wrong.join("; "));
+        let stands = if wide < NARROW { "in the place of the menu and leads back to it" } else { "beside the menu, on its right side, and stays there" };
+        check(&format!("in a window {wide} points wide every side list stands {stands}"), wrong.is_empty(), &wrong.join("; "));
     }
 }
 

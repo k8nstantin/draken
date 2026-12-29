@@ -7,9 +7,10 @@ use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
 use crate::lines::{
-    Cursor, Known, Nav, Outcome, Place, Terminals, TurnedList, Whose, fixed, side, step,
+    Cursor, Known, Nav, Outcome, Place, Terminals, Whose, listed, menu_rows, rows, step,
 };
-use crate::menu::{lights_up, room};
+use crate::menu::{lights_up, stand};
+use crate::menu_place::{Lists, TurnedList};
 use crate::pace::Seen;
 use crate::sheet::{Act, Sheet, Side};
 use crate::stack::Number;
@@ -47,7 +48,15 @@ impl Desk {
 
     /// What is known where the menu is open.
     pub(super) fn known(&self, open: Opened) -> Known<'_> {
-        let number = open.of.number();
+        Known {
+            lists: open.stand.lists,
+            ..self.known_of(open.of, open.has_text)
+        }
+    }
+
+    /// What is known of a terminal, or of a place without one, where the menu opens.
+    fn known_of(&self, of: Aim, has_text: bool) -> Known<'_> {
+        let number = of.number();
         let terminal = number.and_then(|number| self.terminals.get(&number));
         let of_one = number.and_then(|number| self.in_its_cluster(number));
         // A picture whose terminal another window has shows a main one, of which that window tells.
@@ -70,12 +79,12 @@ impl Desk {
             (None, None) => Vec::new(),
         };
         Known {
-            place: match open.of {
+            place: match of {
                 Aim::Terminal(_) => Place::Terminal,
                 Aim::Picture(_) => Place::Picture,
                 Aim::Front | Aim::Outline => Place::Nothing,
             },
-            has_text: open.has_text,
+            has_text,
             whose,
             taken,
             click_through: self.config.click_through,
@@ -84,10 +93,11 @@ impl Desk {
             palette: terminal
                 .map(|one| one.look.palette)
                 .or_else(|| far.and_then(|far| far.palette)),
-            terminals: self.terminals_at(open.of),
+            terminals: self.terminals_at(of),
             any_displayed: self.any_displayed(),
             virtuals,
             history: &self.sheets.history,
+            lists: Lists::Beside,
         }
     }
 
@@ -131,7 +141,14 @@ impl Desk {
         let far = of.number().and_then(|number| self.far_one(number));
         let has_text = far.is_some_and(|far| far.has_text)
             || of.number().is_some_and(|number| self.has_text(number));
-        self.sheets.menu = Some(Opened { of, at, has_text });
+        let ground = self.ground_of(of.number());
+        let stand = stand(at, ground, &self.known_of(of, has_text));
+        self.sheets.menu = Some(Opened {
+            of,
+            has_text,
+            stand,
+            mouse: at,
+        });
         self.sheets.cursor = Cursor::default();
         self.texts.wanted = true;
         self.pacing.changed = true;
@@ -196,17 +213,25 @@ impl Desk {
         }
     }
 
-    /// A side list in the room it has, turned as far as it is now.
-    pub(super) fn turned_list(&self, open: Opened, of: Side) -> TurnedList {
-        TurnedList {
-            count: side(of, &self.known(open)).len(),
-            fixed: fixed(of),
-            room: room(self.ground(), of),
-            turned: self.sheets.cursor.turned,
+    /// The window has another size: when the place that the menu was given does not hold any more, it closes.
+    pub(super) fn close_menu_out_of_place(&mut self) {
+        let Some(open) = self.sheets.menu else {
+            return;
+        };
+        if !open.stand.holds_in(self.ground().inside) {
+            self.close_menu();
         }
     }
 
-    /// A click on a line with a side list opens that, as the mouse on it did before.
+    /// A side list in the room it has, turned as far as it is now.
+    pub(super) fn turned_list(&self, open: Opened, of: Side) -> TurnedList {
+        let known = self.known(open);
+        let rows = rows(of, &known, listed(of, &known).len());
+        open.stand.turned(&rows, self.sheets.cursor.turned)
+    }
+
+    /// A click on a line with a side list opens that, as the mouse on it did before. In a window that is too narrow
+    /// for both, the list takes the place of the menu.
     pub(super) fn open_side(&mut self, of: Side) {
         let cursor = &mut self.sheets.cursor;
         if cursor.side != Some(of) {
@@ -214,6 +239,13 @@ impl Desk {
         }
         cursor.side = Some(of);
         cursor.lit = Some(Act::Side(of));
+        self.menu_changed();
+    }
+
+    /// A click on the first line of a list that took the place of the menu leads back to it.
+    pub(super) fn leave_side(&mut self) {
+        let cursor = &mut self.sheets.cursor;
+        *cursor = cursor.on_menu(cursor.side.map(Act::Side));
         self.menu_changed();
     }
 
@@ -228,20 +260,23 @@ impl Desk {
     }
 
     /// The mouse moved over the open menu. A side list opens when the mouse comes onto its line, stays while the mouse
-    /// is on that line or on the list, and closes when the mouse comes onto another line of the menu. A grey line
-    /// lights nothing.
+    /// is on that line or on the list, and closes when the mouse comes onto another line of the menu. Where a list
+    /// takes the place of the menu it opens by a click alone. A grey line lights nothing.
     pub(super) fn moved_on_menu(&mut self, top: &Sheet, at: [f32; 2]) {
+        let Some(open) = &mut self.sheets.menu else {
+            return;
+        };
+        open.mouse = at;
+        let beside = open.stand.lists == Lists::Beside;
         let old = self.sheets.cursor.clone();
-        let on_list = top.holds_beside(at);
+        let on_list = top.holds_beside(at) || (!beside && old.side.is_some());
         match top.at(at) {
             Some(act) if on_list && lights_up(act) => self.sheets.cursor.lit = Some(act.clone()),
             Some(_) if on_list => {}
-            Some(Act::Side(of)) => self.open_side(*of),
+            Some(Act::Side(of)) if beside => self.open_side(*of),
             Some(act) => {
-                self.sheets.cursor = Cursor {
-                    lit: lights_up(act).then(|| act.clone()),
-                    ..Cursor::default()
-                };
+                let lit = lights_up(act).then(|| act.clone());
+                self.sheets.cursor = old.on_menu(lit);
             }
             None => {}
         }
@@ -250,16 +285,34 @@ impl Desk {
         }
     }
 
-    /// The wheel turns the side list that is open a line at a time. It stops at its first and at its last line.
-    pub(super) fn wheel_on_menu(&mut self, pixels: f32) {
+    /// The wheel turns what the mouse is on, a line at a time: the menu, where it has more lines than the window, or
+    /// the side list that is open. Each stops at its first and at its last line.
+    pub(super) fn wheel_on_menu(&mut self, top: &Sheet, pixels: f32) {
         let by = self.wheel_lines(pixels);
-        let (Some(open), Some(of)) = (self.sheets.menu, self.sheets.cursor.side) else {
+        let Some(open) = self.sheets.menu else {
             return;
         };
-        let turned = self.turned_list(open, of).further(by);
-        if turned != self.sheets.cursor.turned {
-            self.sheets.cursor.turned = turned;
-            self.menu_changed();
+        let cursor = &self.sheets.cursor;
+        let list = cursor.side.map(|of| self.turned_list(open, of));
+        let menu = open.stand.turned(&menu_rows(), cursor.menu);
+        let in_place = open.stand.lists == Lists::InPlace && list.is_some();
+        let on_menu = !in_place && !top.holds_beside(open.mouse) && menu.most() > 0;
+        if on_menu {
+            let further = menu.further(by);
+            if further != self.sheets.cursor.menu {
+                // Another line is under the mouse now: the list of the one before closes.
+                self.sheets.cursor = Cursor {
+                    menu: further,
+                    ..Cursor::default()
+                };
+                self.menu_changed();
+            }
+        } else if let Some(list) = list {
+            let further = list.further(by);
+            if further != self.sheets.cursor.turned {
+                self.sheets.cursor.turned = further;
+                self.menu_changed();
+            }
         }
     }
 
@@ -275,9 +328,8 @@ impl Desk {
             self.close_menu();
             return false;
         };
-        let room = self.sheets.cursor.side.map(|of| room(self.ground(), of));
         let known = self.known(open);
-        let outcome = step(&self.sheets.cursor, *nav, &known, room.unwrap_or(1));
+        let outcome = step(&self.sheets.cursor, *nav, &known, &open.stand);
         self.pacing.changed = true;
         match outcome {
             Outcome::Stays(cursor) => self.sheets.cursor = cursor,

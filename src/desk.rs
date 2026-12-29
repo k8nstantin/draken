@@ -327,6 +327,7 @@ impl Desk {
             let [width, height] = size.map(crate::units::whole);
             canvas.resize(width, height);
         }
+        self.close_menu_out_of_place();
     }
 
     /// Something of the window has to be drawn again.

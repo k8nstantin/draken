@@ -12,6 +12,7 @@ use crate::error::Error;
 use crate::history::{Day, Prune, Pruned, READING, UNREADABLE, lines};
 use crate::lanes::Job;
 use crate::lines::Line;
+use crate::menu_place::Lists;
 use crate::sheet::{Act, Side};
 
 /// What follows a look that did not go well, as the log says it. constant: the words of the log.
@@ -124,7 +125,11 @@ impl Desk {
             self.sheets.cursor.turned = turned;
         }
         if lit_is_gone {
-            self.sheets.cursor.lit = Some(Act::Side(Side::History));
+            let lists = self.sheets.menu.map(|open| open.stand.lists);
+            self.sheets.cursor.lit = Some(match lists {
+                Some(Lists::InPlace) => Act::Back,
+                Some(Lists::Beside) | None => Act::Side(Side::History),
+            });
         }
         self.pacing.changed = true;
         self.over.changed = true;
