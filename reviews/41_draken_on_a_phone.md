@@ -28,8 +28,8 @@ file: android/app/src/main/res/drawable/octopus.xml a0f5579b204265da2994eb985f2f
 file: android/app/src/main/res/values/values.xml 931e28a57c27f0a49b7df335cd328bc5eb8a998bf20771f1edab6541bbcde075
 file: android/app/src/main/res/xml/network.xml 7282318fb3cb2e1289a67103c886b5a65dfdaecc1aa7897afc276be3c0d54b5d
 file: android/app/src/main/res/xml/nothing_leaves.xml 7578d504490ae7c0f127ce6b85128a0ff41cb8fc8d990838baf1920cda8ca10e
-file: android/app/src/test/kotlin/local/draken/phone/CourseTest.kt 676364f4456103f02951a6c1ae84a8b2271df759e8a95c2e1c28364c44ec934a
-file: android/app/src/test/kotlin/local/draken/phone/WordsTest.kt fff1f74bbc29c6d0d1033ef08cfd04043f5db75adc778b1ec6afd8d3b14c3ab6
+file: android/app/src/test/kotlin/local/draken/phone/CourseTest.kt d5f55de4f78218524f20b09471013c1028c1a8d4757e0c5d77cb99e722fc8746
+file: android/app/src/test/kotlin/local/draken/phone/WordsTest.kt c47cad911867dfe52dd48c91fd434ed44f6b11665857150685d0b7d7938189b2
 file: android/build.gradle.kts 950bcaba4ed8cf4c8811b9af4f975d71ed05eb7f0138140289e807ab528fe214
 file: android/gradle.properties 11dd647bfd9f681453926a7a7f632776d2095c7bf83da0db3489a4250078216b
 file: android/gradle/verification-metadata.xml d592c1e78837e257016cd19262eb7e430f5451c48cceb50fef4ba357785ee596
@@ -197,7 +197,7 @@ file: tests/whole/trouble.rs a4b51cd68676efa438c0eacfdd1e2c8d35c2239c6afb541a393
 file: tests/whole/typing.rs 03b0dbac0e44e33e7628fee77a931ae0b823e914be067ed8c59924a02f976e9a
 file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601d2450cb124d22
 file: tests/whole/wireless.rs a25044c687bc887ee3db776805d3525dccb078965714ece0e64f36fa4df16ed3
-file: tools/phone/drive.mjs 226be80ea7dd3bc1dc79ce7bc92081a1a9575e880d296128e74450cdacb949dd
+file: tools/phone/drive.mjs ab1f6641997b3a8ad7ecb7c5d4608f41d5bfb04e6def8b9f80c0e6e8d0716b0c
 file: tools/phone/run.sh bb8db6135ae14f040f068f0c5841751bb852ef181ac7965a8c042a78191b7479
 file: tools/pictures/draw.py b1e3acf563dbb549e7e2f4c5bdb73200041d98a2cff448e7de863b95cad7fc22
 file: tools/pictures/main.rs ac033f4641893567f4ef8563c1cb3353bc4a551e0c097a47cbc24a67dea94607
@@ -241,9 +241,9 @@ file: tools/qa/script.rs d05821f611b48a2e960960eae91cca46cb5036ed38f53bdd5ecc1a2
 - [ok] a-failure-log-says-what-next: src/air/tower.rs:249 a script listed the warns of the change: each has a next and the cause
 - [ok] logs-hold-no-content: src/air/hall.rs:324 the fields are addresses, times, counts and causes; no name of a phone or a terminal and no line of a screen
 - [breach] a-test-for-every-behaviour: android/app/src/main/kotlin/local/draken/phone/Link.kt:40 what the Mac decides, the course of the app and its page have tests; no automatic test covers Link, Keys, Scan and Bridge of the app, which were tried by hand on the simulated phone; of the 14 budgets the drawing of three full terminals missed its 8 ms by 0.3 on a Mac that was not at rest, where the published version took 13.2
-- [ok] a-test-can-fail: tests/air/talk.rs:683 this one fails with the String that stood there before; it was shown for some tests and not for each, and the pull request says so
+- [ok] a-test-can-fail: tests/air/talk.rs:683 this one fails with the String that stood there before; it was shown for some tests and not for each
 - [ok] the-failures-are-tested: tests/air/talk.rs:621 a file that cannot be written, a damaged one, no Wi-Fi, a taken port, a program that hangs and a phone that is silent or reads nothing each have a test
-- [ok] tests-touch-nothing-real: tests/air/talk.rs:144 the ports are free ones of 127.0.0.1 and the files lie under target/tmp; the tests of the app know no network
+- [ok] tests-touch-nothing-real: tests/air/talk.rs:144 the ports are free ones of 127.0.0.1 and the files lie in folders of their own in the temporary folder; the tests of the app know no network
 - [ok] tests-clean-up-after-themselves: src/air/mac_ground.rs:282 the review found that the folders of four tests stayed in the temporary folder of the Mac; they go in a Drop now, and the 28 that lay there are deleted; the talk ends in its own Drop
 - [ok] no-test-is-weakened: src/menu.rs:522 the tests that counted fifteen lines of the menu count sixteen, as the line Go wireless is ordered; no assertion was taken away
 - [ok] say-what-was-tested-and-what-was-not: tools/phone/run.sh:1 the pull request names it: no real phone yet, no camera of a phone, no name with .local, the firewall of the Mac not yet allowed, no real click on Go wireless
