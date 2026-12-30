@@ -111,6 +111,9 @@ class Bridge(
     /** The gesture back, inside a terminal. */
     fun back() = hear("""{"back":true}""")
 
+    /** The keyboard was put away. */
+    fun noKeyboard() = hear("""{"keyboard":false}""")
+
     /** This did not go to the Mac, since it is away. */
     fun unsent(message: String) = hear("""{"unsent":$message}""")
 

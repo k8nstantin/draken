@@ -132,6 +132,11 @@ async function tablets([short, long]) {
   await hear(screen(1, (across.open ?? across).size, {cursor: [10, 2]})); await wait(400); await shot('across'); is('every column is seen across', await seen(), true);
   await fits('across', ['#drum', '#top', '#deck', '#write', '#talk', '#toggle']);
   await tap('#toggle'); await shot('across_disc'); await tap('#toggle');
+  await size(short, long); await wait(500); await type('ls'); await size(long, short); await wait(500);
+  const arranged = () => js(`[document.querySelector('main').classList.contains('wide'), document.activeElement.id === 'say']`);
+  is('while words are typed nothing is arranged anew', await arranged(), [false, true]);
+  await hear({keyboard: false}); await wait(700); is('without the keyboard it is, and the words stand there', [await arranged(), await js(`document.getElementById('say').value`)], [[true, false], 'ls']);
+  await shot('across_words'); await tap('#drop');
   await js('document.getElementById("stage").focus()');
   while (await front() !== 'Draken') { await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'ArrowUp'}); await wait(700); }
   await wait(600); await shot('across_draken'); await fits('across, Draken', ['#drum', '#home canvas', '#home .made']);

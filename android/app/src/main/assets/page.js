@@ -89,7 +89,7 @@ const tells = text => { if (S.open !== null) talk.note(text); else drumTalk.dNot
 function newTerminal() { if (isAway()) return tells('Your Mac is away'); sending.settle(); app.tell({new: screen.size(1)}); }
 
 window.hear = json => {
-  const {stage, drum: news, screen: rows, said: what, unsent, heard, deaf, hears, letters, back} = JSON.parse(json);
+  const {stage, drum: news, screen: rows, said: what, unsent, heard, deaf, hears, letters, back, keyboard} = JSON.parse(json);
   if (hears !== undefined) main.classList.toggle('mute', !hears);
   if (letters !== undefined) setLetters(letters);
   if (stage) stand(JSON.parse(json));
@@ -100,6 +100,7 @@ window.hear = json => {
   if (heard) { talk.heard(heard); drumTalk.heard(heard); }
   if (deaf) { talk.deaf(deaf); drumTalk.deaf(deaf); }
   if (back) leave();
+  if (keyboard === false) { talk.leaveField(); orient(); }
 };
 
 // A screen whose shorter side has so many px is a tablet: spec 41, item 64.

@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -41,6 +42,11 @@ class MainActivity : Activity() {
     private var isShown = false
     private var isReady = false
 
+    private var hasKeyboard = false
+
+    /** Whether the phone was held in landscape when the keyboard came. */
+    private var wasWide = false
+
     /** In a terminal, and not on the drum. */
     private var isInside = false
 
@@ -54,6 +60,7 @@ class MainActivity : Activity() {
         room.setOnApplyWindowInsetsListener { view, insets ->
             val kinds = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
             insets.getInsets(kinds).run { view.setPadding(left, top, right, bottom) }
+            keyboard(insets.isVisible(WindowInsets.Type.ime()))
             WindowInsets.CONSUMED
         }
         setContentView(room)
@@ -78,6 +85,26 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         opened(intent)
     }
+
+    /**
+     * Android leaves the line of the page chosen when its keyboard goes: the page is told, and leaves it. A phone that
+     * is turned over has none for a moment, and that does not count.
+     */
+    private fun keyboard(isThere: Boolean) {
+        if (hasKeyboard && !isThere) web.postDelayed(::keyboardWent, GONE_MILLIS)
+        if (isThere && !hasKeyboard) wasWide = isWide()
+        hasKeyboard = isThere
+    }
+
+    private fun keyboardWent() {
+        if (wasWide == isWide()) noKeyboard() else web.postDelayed(::noKeyboard, TURNED_MILLIS)
+    }
+
+    private fun noKeyboard() {
+        if (!hasKeyboard) bridge.noKeyboard()
+    }
+
+    private fun isWide() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /** A page or another app opened this one, maybe with the letters of a code. */
     private fun opened(intent: Intent) {
@@ -304,6 +331,12 @@ class MainActivity : Activity() {
         const val NAME = 40
         const val ASKS_CAMERA = 1
         const val ASKS_MICROPHONE = 2
+
+        /** After this it is seen whether the keyboard went because the phone is turned over. */
+        const val GONE_MILLIS = 400L
+
+        /** By then it is there again on a phone that was turned over. */
+        const val TURNED_MILLIS = 1_500L
 
         /** The size of the letters in a terminal, until the operator has chosen another. */
         const val LETTERS = 14
