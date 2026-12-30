@@ -172,7 +172,7 @@ form{display:flex;align-items:flex-end;gap:10px;margin:0}
 #keys .halt.holds::after{transform:none;transition:transform .6s linear}
 
 #newest{position:absolute;z-index:3;right:14px;bottom:calc(100% + 14px);background:var(--ink);color:#15171b}
-.flies{position:fixed;z-index:9;font:700 14px/1.55 var(--mono);white-space:nowrap;pointer-events:none}
+.flies{position:fixed;z-index:9;color:#e9ffee;font:700 14px/1.32 var(--mono);white-space:nowrap;pointer-events:none}
 #terminal.typing :is(#others,#map,#words,#answers){display:none}
 #terminal.keys :is(#words,#answers){display:none}
  /* landscape */
@@ -226,6 +226,63 @@ form{display:flex;align-items:flex-end;gap:10px;margin:0}
 .wide:has(#terminal.typing){--wheel:0px}.wide:has(#terminal.typing) #drum{display:none}
 .wide .typing #pages{top:0}.wide .typing #top{display:none}
 @media(prefers-reduced-motion:reduce){.wave{display:none}#keys,#hears i{animation:none}#drum{transition:none}}
+/* the inside: Draken's own colours, and rows as high as the letters need for the frames to close */
+.page,.wide .page{background:#000;color:#4fd8ff;padding:12px 10px;line-height:1.3;line-height:round(down,1.32em,1px);font-variant-ligatures:none;font-feature-settings:'calt' 0}
+.page.busy::after{content:none}
+.r{white-space:pre;height:1.3em;height:round(down,1.32em,1px);overflow:hidden}
+.g{display:inline-block;width:1ch;overflow:visible}
+.hi{color:#e9ffee;font-weight:700}.dim{color:#4b8fa3}.cel{color:#4fd8ff}.red{color:#ff4a3d}.grn{color:#35e07a}.yel{color:#e8e337}.blu{color:#3fa9ff}.cya{color:#35e0a1}
+.now{color:#e9ffee;font-weight:700}
+.r.me{color:#e9ffee;font-weight:700}.r.me:not(:has(.blu)){background:#12262d}
+.r.more{background:#06331a;color:#b8ffc9}.r.less{background:#3d1512;color:#ffb3ac}
+.cursor{background:#4fd8ff;animation:cursor 1.1s steps(2,jump-none) infinite}@keyframes cursor{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cursor{animation:none}}
+/* Talk: one large key that stays under the thumb, and above it the keys of the moment. */
+#deck{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding-bottom:15px}
+#deck.long{grid-template-columns:1fr}#deck:empty{display:none}
+.key{position:relative;overflow:hidden;min-height:58px;padding:6px 14px;border-radius:17px;font-size:17px;line-height:1.18;text-wrap:balance;color:var(--ink);background:linear-gradient(#303742,#232830);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 0 #050607;transition:transform .09s,box-shadow .09s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.key:active,.key.down{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 1px 0 #050607}
+.key:last-child:nth-child(odd):not(:only-child){grid-column:1/-1}.key:only-child{grid-column:1/-1}
+.key small{display:block;font-size:13px;color:var(--soft);margin-top:1px}
+.key.on{background:linear-gradient(#ffd468,#eeb736);color:#1f1700;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 0 #6e4f08}.key.on:active{box-shadow:0 1px 0 #6e4f08}
+.key.halt{color:#ff8b7d}.key.next{color:#ffd468}.key.code{font:15px/1.2 var(--mono)}
+.key.halt::after{content:"";position:absolute;inset:0;background:var(--red);opacity:.36;transform:scaleX(0);transform-origin:left}
+.key.halt.holds::after{transform:none;transition:transform .6s linear}
+#talk,#send{flex:1;height:74px;border-radius:37px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px;font-weight:500;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#talk svg,#send svg{flex:none;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#talk{color:#d9f6ff;border:2px solid var(--celeste);background:radial-gradient(120% 150% at 50% 0,#1d4a5a,#10242c);box-shadow:0 0 26px rgba(79,216,255,.16)}
+.hears #talk{background:var(--celeste);color:#06222b;box-shadow:0 0 44px rgba(79,216,255,.5)}
+#send{position:relative;width:auto;padding:0;background:var(--celeste);color:#06222b}
+#send small{display:block;font-size:14px;font-weight:400;line-height:1.1}
+#hears{flex:none;height:36px;border:0;gap:4px}#hears i{background:#06222b}
+.hears #talk svg{display:none}
+form{align-items:center;flex-wrap:wrap}
+.round{height:62px;width:62px;border-radius:31px}
+#say{flex:1 0 100%;order:-1;height:auto;border-radius:20px;padding:13px 18px;font-size:20px;line-height:27px;display:none}
+:is(.hears,.lined,.typing) #say{display:block}.hears #say{border-color:var(--celeste)}
+.meant:not(.typing) #say{display:none}
+#terminal:is(.lined,.typing,.hears,.keys):not(.meant) #deck{display:none}
+#terminal.meant #deck .key:not(.said){opacity:.35}#terminal.meant #deck .key.said{outline:3px solid var(--celeste);outline-offset:1px}
+.typing form{flex-wrap:nowrap}.typing #say{flex:1;order:0;min-width:0;font-size:18px}
+.typing :is(#toggle,#write,#drop){display:none}.typing :is(#talk,#send){flex:none;width:62px;height:62px}.typing :is(#talk,#send) .t{display:none}
+#write{display:grid}#keys{margin-bottom:14px}#keys button{background:linear-gradient(#303742,#232830);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 0 #050607;transition:transform .09s,box-shadow .09s}#keys button:active{transform:translateY(3px);box-shadow:0 1px 0 #050607}
+.hears #write{visibility:hidden}#disc{transition:none}
+#disc i{position:absolute;inset:5px;border-radius:50%;transform:rotate(var(--dial,0deg));pointer-events:none;background:repeating-conic-gradient(rgba(150,226,255,.42) 0 1.2deg,transparent 1.2deg 15deg);-webkit-mask:radial-gradient(closest-side,transparent 90%,#000 91%);mask:radial-gradient(closest-side,transparent 90%,#000 91%)}
+.inv{background:#4fd8ff;color:#000}
+.wide #dock #deck{position:absolute;left:10px;right:98px;bottom:12px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:9px;padding:0}
+.wide .key{grid-column:auto!important;font-size:15.5px;padding:4px 8px}.wide .key.code{font-size:13px}
+.wide .page{padding-bottom:88px}
+.wide #pages{right:88px}
+.wide form :is(.round,#talk,#send){position:absolute;right:12px;width:64px}
+.wide form :is(#talk,#send){top:auto;bottom:86px;height:min(150px,calc(100vh - 172px));flex-direction:column;border-radius:32px;font-size:15px;line-height:1.15;gap:8px;text-align:center}
+.wide #send small{display:none}
+.wide form :is(#write,#drop){bottom:auto;top:12px}
+.wide #hears{position:static;background:none;height:36px}
+.wide #say{left:10px;right:98px;bottom:12px;display:none}.wide :is(.hears,.lined,.typing) #say{display:block;opacity:1;pointer-events:auto}.wide .meant:not(.typing) #say{display:none}
+.wide.wide .typing form :is(#talk,#send){bottom:12px;height:62px}.wide .typing form #write{display:none}
+.wide #newest,.wide .asks #newest,.wide .lined #newest{right:102px;bottom:88px}
+.wide #keys{right:92px}
+@media(prefers-reduced-motion:reduce){.key{transition:none}}
 </style>
 </head>
 <body>
@@ -240,9 +297,9 @@ form{display:flex;align-items:flex-end;gap:10px;margin:0}
     <div class="tabs" id="map"></div>
     <div id="pages"></div>
     <div id="dock"><button id="newest" class="round press" hidden aria-label="To the newest line"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg></button>
-    <div id="answers"></div><div id="words"></div>
+    <div id="deck" role="group" aria-label="What you can do now"></div>
     <div id="keys" hidden><button type="button" class="press" data-key="Esc">Esc</button><div id="disc" role="group" aria-label="Arrows, with Enter in the middle"><b>Enter</b></div><button type="button" class="press" data-key="Space">Space</button><button type="button" class="press" data-key="Tab">Tab</button><button type="button" class="press halt" aria-label="Hold to stop, Ctrl C"><span>Stop<small>hold</small></span></button></div>
-    <form id="form"><button type="button" id="toggle" class="round press" aria-label="Keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.1v.01M12 18.9v.01M5.1 12h.01M18.9 12h.01" stroke-width="2.6"/></svg></button><textarea id="say" rows="1" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type or speak"></textarea><div id="hears" hidden aria-label="Listening"></div><button type="button" id="write" class="round press" aria-label="Type"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12.5" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.5h8"/></svg></button><button type="button" id="mic" class="round press" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button id="send" class="round press" aria-label="Enter" hidden><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></form></div>
+    <form id="form"><textarea id="say" rows="1" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type here"></textarea><button type="button" id="write" class="round press" aria-label="Type"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12.5" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.5h8"/></svg></button><button type="button" id="drop" class="round press" hidden aria-label="Throw it away"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" id="talk" class="press" aria-label="Hold and speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="hears" hidden></span><span class="t">Hold to talk</span></button><button id="send" class="press" aria-label="Send" hidden><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><span class="t">Send</span></button><button type="button" id="toggle" class="round press" aria-label="Keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.1v.01M12 18.9v.01M5.1 12h.01M18.9 12h.01" stroke-width="2.6"/></svg></button></form></div>
   </section>
 </main>
 <script>
@@ -329,9 +386,8 @@ const start = () => [
       '$ npm run dev', '  ready in 340 ms', '  watching 212 files'], {shell: true}),
     part('database', 'quiet', 58, null, [
       '$ psql shop', '  shop=# select count(*) from orders;', '  98,304', '  shop=#'], {shell: true})]},
-  {id: 8, name: 'notes', parts: [
-    part('notes', 'quiet', 95, [0, 0], [
-      '$ cat today.md', '  - answer the agents', '  - walk', '$'], {shell: true})]}
+  {id: 8, name: 'draken', parts: [
+    part('draken', 'quiet', 95, [0, 0], ['$ git log'], {shell: true})]}
 ];
 
 const RANK = {asks: 0, failed: 1, works: 2, stopped: 3, done: 3, quiet: 4};
@@ -355,6 +411,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const front = () => ring[mod(Math.round(pos), ring.length)];
 
 function lineOf(text) {
+  text = text.replace(/\x1b\[\d*m/g, '');
   const kind = {'>': 'me', '$': 'me', '*': 'say', '!': 'bad'}[text[0]] || '';
   const t = text[0] === '>' ? '\u203a' + text.slice(1) : kind && text[0] !== '$' ? text.slice(2) : text;
   return el('p', 'l ' + kind, t || ' ');
@@ -643,7 +700,7 @@ function answerHere(id, n) {
   $('again').hidden = true;
   $('undo').onclick = () => {
     later.forEach(clearTimeout); answered.delete(id); settleUndo();
-    p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = 'asks'; p.since = kept.since; p.waits = 0;
+    p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = kept.state || 'asks'; if (kept.next) { p.next = kept.next; p.end = kept.end; } p.since = kept.since; p.waits = 0;
     touched = Date.now(); buzz(12); all(); turnTo(ring.indexOf(id));
   };
   undoing = setTimeout(settleUndo, 4000);
@@ -668,13 +725,107 @@ $('again').onclick = () => { settleUndo(); clusters = start(); for (const [id, c
 
 const now = () => byId(open)?.parts[shown];
 
+// ---- the inside of a terminal: rows and columns of one size of letter, in Draken's own colours ----
+
+const REAL = {"git log": ["*   \u001b[33mc0c9a64\u001b[0m Merge pull request #40 from k8nstantin/38_film_who_is_looking_for_you", "\u001b[31m|\u001b[0m\u001b[32m\\\u001b[0m  ", "\u001b[31m|\u001b[0m * \u001b[33md08e5d1\u001b[0m The review of issue 38, answered again for the film that asks who is looking for you", "\u001b[31m|\u001b[0m * \u001b[33mf6e01c1\u001b[0m The film asks who is looking for you, goes close to what it tells so that it can be read on a telephone, and begins with the team; 23 seconds", "\u001b[31m|\u001b[0m * \u001b[33m2019a59\u001b[0m The spec of issue 38: the film begins with the drum, without tabs", "\u001b[31m|\u001b[0m * \u001b[33m880abfe\u001b[0m The spec of issue 38: the film begins with the tabs of today, asks who is looking for you, and goes close to what it tells", "\u001b[31m|\u001b[0m\u001b[31m/\u001b[0m  ", "*   \u001b[33m5225528\u001b[0m Merge pull request #39 from k8nstantin/38_release_0_2_0"], "git diff": ["\u001b[1m+++ b/src/desk/moving.rs\u001b[0m", "\u001b[36m@@ -250,6 +250,8 @@\u001b[0m \u001b[0mimpl Desk {\u001b[0m", "         if self.canvas.is_none() {\u001b[0m", "             // The window is still to open, on the same screen.\u001b[0m", "             self.layout.scale = scale;\u001b[0m", "\u001b[32m+            // Its fonts came first, and made the letters of its menu for another scale.\u001b[0m", "\u001b[32m+            self.set_letters();\u001b[0m", "             self.standing.takes_shape();\u001b[0m", "         }\u001b[0m", "         kept.scale_by(self.layout.scale / scale);\u001b[0m"], "git status": ["On branch \u001b[36m41_draken_on_a_phone\u001b[0m", "nothing to commit, working tree clean"]};
+const NAMES_LS = ["air.rs", "app.rs", "arrows.rs", "bar.rs", "boxes.rs", "cells.rs", "cluster.rs", "compose.rs", "config.rs", "copying.rs", "curve.rs", "decode.rs", "desk.rs", "dock.rs", "drum.rs", "engine.rs", "flight.rs", "frame.rs", "front.rs", "keys.rs", "menu.rs", "monster.rs", "mood.rs", "screen.rs", "terminal.rs"];
+const DIFFS = {
+  'src/search.rs': [[' ', 88, 'for word in &self.words {'], ['-', 89, '    if word == asked {'], ['+', 89, '    if near(word, asked) <= 1 {'], [' ', 90, '        found.push(word);']],
+  'src/basket.rs': [[' ', 40, 'let item = basket.get(id)?;'], ['-', 41, 'let price = item.stored_price;'], ['+', 41, 'let price = shop.price_of(id)?;']],
+  'app/buttons.kt': [['-', 12, 'height = 32.dp'], ['+', 12, 'height = 52.dp']],
+  'tests/basket.rs': [['-', 61, 'sleep(50 ms);'], ['+', 61, 'database.answers();']]
+};
+const span = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
+// A sign that the letters may not have stands in a cell of its own, so that the columns stay.
+const sign = (cls, text) => span('g ' + cls, text);
+const row = (cls, ...parts) => { const r = el('div', 'r ' + cls); r.append(...parts.length ? parts : [' ']); return r; };
+function wrap(text, wide) {
+  const rows = []; let rest = text;
+  while (rest.length > wide) { let cut = rest.lastIndexOf(' ', wide); if (cut < wide / 3) cut = wide; rows.push(rest.slice(0, cut)); rest = rest.slice(cut).trimStart(); }
+  return [...rows, rest];
+}
+const INKS = {31: 'red', 32: 'grn', 33: 'yel', 34: 'blu', 35: 'blu', 36: 'cya', 1: 'hi'};
+// What a program writes, with the colours it asks for, broken where the row is full.
+function plain(text, wide) {
+  const rows = [row('')]; rows[0].textContent = ''; let ink = '', at = 0;
+  for (const piece of text.split(/(\x1b\[\d*m)/)) {
+    const code = piece.match(/^\x1b\[(\d*)m$/); if (code) { ink = INKS[code[1]] || ''; continue; }
+    let rest = piece;
+    while (rest) { if (at === wide) { rows.push(row('')); rows.at(-1).textContent = ''; at = 0; } const now = rest.slice(0, wide - at); rows.at(-1).append(span(ink, now)); at += now.length; rest = rest.slice(now.length); }
+  }
+  if (!text) rows[0].textContent = ' ';
+  return rows;
+}
+const DOTS = '\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f';
+setInterval(() => { if (document.hidden) return; const i = Math.floor(performance.now() / 90) % DOTS.length; for (const s of document.querySelectorAll('#pages .spin')) s.textContent = DOTS[i]; }, 90);
+
+function boxed(lines, wide, cls) {
+  const inner = wide - 4, rows = [row(cls, '\u256d' + '\u2500'.repeat(wide - 2) + '\u256e')];
+  for (const [ink, text, mark] of lines) wrap(text, inner - (mark === undefined ? 0 : 2)).forEach((part, i) => {
+    const before = mark === undefined ? [] : [i || !mark ? span('', '  ') : sign('now', '\u276f'), ...(i || !mark ? [] : [' '])];
+    rows.push(row('', span(cls, '\u2502 '), ...before, span(ink, part.padEnd(inner - (mark === undefined ? 0 : 2))), span(cls, ' \u2502')));
+  });
+  return [...rows, row(cls, '\u2570' + '\u2500'.repeat(wide - 2) + '\u256f')];
+}
+
+function ofAgent(p, wide) {
+  const rows = boxed([['hi', 'your agent'], ['dim', '~/' + p.name]], Math.min(wide, 34), 'dim'), told = (ink, mark, text) => {
+    rows.push(row('')); wrap(text, wide - 2).forEach((part, i) => rows.push(row('', ...(i ? ['  '] : [sign(ink, mark), ' ']), span(ink === 'red' ? 'red' : '', part)))); };
+  let first = true;
+  const under = (ink, text) => { wrap(text, wide - 4).forEach((part, i) => rows.push(row('', '  ', ...(first && !i ? [sign('dim', '\u23bf'), ' '] : ['  ']), span(ink, part)))); first = false; };
+  for (const line of p.lines) {
+    const change = line.match(/^  (edit|new|delete) (\S+)(?:\s+(\+\d+))?(?:\s+(-\d+))?/);
+    if (line[0] === '>') { rows.push(row('')); wrap(line.slice(2), wide - 2).forEach((part, i) => rows.push(row('me', (i ? '  ' : '> ') + part.padEnd(wide - 2)))); first = true; }
+    else if (line[0] === '*') { told('hi', '\u25cf', line.slice(2)); first = true; }
+    else if (line[0] === '!') { told('red', '\u25cf', line.slice(2)); first = true; }
+    else if (change) {
+      const [, does, file, more, less] = change;
+      rows.push(row('')); rows.push(row('', sign('grn', '\u25cf'), ' ', span('hi', {edit: 'Edit', new: 'Write', delete: 'Delete'}[does]), '(' + file + ')')); first = true;
+      if (more || less) under('dim', [more && more.slice(1) + ' lines added', less && less.slice(1) + ' taken out'].filter(Boolean).join(', '));
+      for (const [kind, number, text] of DIFFS[file] || []) rows.push(row({'+': 'more', '-': 'less'}[kind] || '', ('    ' + String(number).padStart(3) + ' ' + kind + ' ' + text).slice(0, wide).padEnd(wide)));
+    } else if (/^  (cargo|commit)/.test(line)) { rows.push(row('')); rows.push(row('', sign('grn', '\u25cf'), ' ', span('hi', 'Run'), '(' + line.trim() + ')')); first = true; }
+    else under(/passed|good$|drawn/.test(line) ? 'grn' : /failed|look$/.test(line) ? 'yel' : 'dim', line.trim());
+  }
+  rows.push(row(''));
+  if (p.state === 'asks' && p.ask) return [...rows, ...boxed([['hi', p.ask.q], ['', ''], ...p.ask.o.map(([text], i) => [i === p.ask.pick ? 'now' : '', i + 1 + '. ' + text, i === p.ask.pick])], wide, 'cel'), row('dim', '  up, down, Enter to choose')];
+  if (p.state === 'works') rows.push(row('', sign('spin yel', DOTS[0]), ' ', span('yel', 'Working'), span('dim', '  Esc to stop')), row(''));
+  return [...rows, row('dim', '\u2500'.repeat(wide)), row('', '> ', span('cursor', ' ')), row('dim', '\u2500'.repeat(wide)), row('dim', '  ? for help')];
+}
+
+function ofShell(p, wide) {
+  const rows = [], prompt = (...after) => row('', span('blu', '~/' + p.name), ' ', sign('cel', '\u276f'), ' ', ...after);
+  const lines = p.lines.at(-1) === '$' ? p.lines.slice(0, -1) : p.lines;
+  for (const line of lines) {
+    if (line[0] === '$') { if (rows.length) rows.push(row('')); const r = prompt(span('hi', line.slice(2))); r.classList.add('me'); rows.push(r); }
+    else if (line.startsWith('!')) rows.push(row('red', line.slice(2)));
+    else rows.push(...plain(line, wide));
+  }
+  if (p.state !== 'works') { if (rows.length) rows.push(row('')); rows.push(prompt(span('cursor', ' '))); }
+  return rows;
+}
+
+const columns = page => Math.max(20, Math.floor((page.clientWidth - 2 * parseFloat(getComputedStyle(page).paddingLeft)) / letterWide()));
+function redraw(i = shown) {
+  const c = byId(open), page = $('pages').children[i]; if (!c || !page) return;
+  const p = c.parts[i], atEnd = page.scrollHeight - page.scrollTop - page.clientHeight < 60;
+  page.replaceChildren(...p.pager !== undefined ? ofPager(p, page) : (p.shell ? ofShell : ofAgent)(p, columns(page)));
+  if (atEnd) page.scrollTop = page.scrollHeight;
+}
+// Some commands answer as they did in the folder of this project; the others do not run in a mock.
+function answers(text, wide) {
+  if (text === 'ls') { const cell = Math.max(...NAMES_LS.map(n => n.length)) + 2, n = Math.floor(wide / cell), high = Math.ceil(NAMES_LS.length / n); return Array.from({length: high}, (_, r) => Array.from({length: n}, (_, k) => (NAMES_LS[k * high + r] || '').padEnd(cell)).join('').trimEnd()); }
+  return REAL[text] || ['(a mock: only ls, git status, git log and git diff answer here)'];
+}
+document.fonts?.ready.then(() => { letter = 0; if (open !== null) { redraw(); bottom(); } });
+
+
 function enter(id) {
   const c = byId(id);
   open = id; settleUndo(); undo = null; keys(false);
-  $('pages').replaceChildren(...c.parts.map(p => { const d = el('div', 'page'); d.append(...p.lines.map(lineOf)); return d; }));
+  $('pages').replaceChildren(...c.parts.map(p => { return el('div', 'page'); }));
   $('terminal').classList.remove('away'); $('drum').inert = !isWide; $('terminal').inert = false;
   show(best(c).state === 'asks' ? c.parts.indexOf(best(c)) : 0, false);
-  for (const d of $('pages').children) d.scrollTop = d.scrollHeight;
+  c.parts.forEach((_, i) => { redraw(i); const d = $('pages').children[i]; d.scrollTop = d.scrollHeight; });
   if (!isWide && location.hash !== '#terminal') location.hash = 'terminal';
 }
 
@@ -707,14 +858,9 @@ function around() {
   const rest = asking().filter(o => o.id !== open), line = $('others');
   line.hidden = !rest.length;
   line.textContent = rest.length || ''; line.setAttribute('aria-label', rest.length > 1 ? rest.length + ' others are looking for you' : 'One other is looking for you');
-  const asks = p.state === 'asks';
-  $('answers').replaceChildren(...(asks ? p.ask.o : []).map(([label], n) => {
-    const b = el('button', n === p.ask.pick ? 'on' : '', label); b.onclick = () => answer(n); return b; }));
-  if (undo?.p === p) { const b = el('button', 'back', 'Undo'); b.onclick = takeBack; $('answers').replaceChildren(b); }
-  offer(); far();
-  if (asks && !page.querySelector('.asked')) { const q = lineOf('* ' + p.ask.q); q.classList.add('asked'); page.append(q); }
-  if (asks) page.scrollTop = page.scrollHeight;
-  const wide = Math.floor((page.clientWidth - 32) / letterWide());
+  deck(); far();
+  redraw();
+  const wide = columns(page);
   const state = $('name').children[1]; state.className = 'state ' + TINT[p.state]; state.replaceChildren(dot(p), SAYS[p.state] + ', ' + wide + ' wide');
 }
 
@@ -727,9 +873,7 @@ function letterWide() {
 function write(c, p, text) {
   p.lines.push(text);
   if (c.id !== open) return;
-  const page = $('pages').children[c.parts.indexOf(p)], atEnd = page.scrollHeight - page.scrollTop - page.clientHeight < 60;
-  page.append(lineOf(text));
-  if (atEnd) page.scrollTop = page.scrollHeight;
+  redraw(c.parts.indexOf(p));
 }
 
 function become(p, state) { p.state = state; p.since = Date.now(); }
@@ -751,8 +895,8 @@ function answer(n) {
 }
 function takeBack() {
   const {p, kept, ends} = undo, page = $('pages').children[shown]; clearTimeout(ends); undo = null;
-  p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = 'asks'; p.since = kept.since; p.waits = 0;
-  page.replaceChildren(...p.lines.map(lineOf)); buzz(12); around(); bottom();
+  p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = kept.state || 'asks'; if (kept.next) { p.next = kept.next; p.end = kept.end; } p.since = kept.since; p.waits = 0;
+  buzz(12); around(); bottom();
 }
 const bottom = () => { const page = $('pages').children[shown]; if (page) page.scrollTop = page.scrollHeight; };
 
@@ -760,7 +904,8 @@ function say(text) {
   const c = byId(open), p = now();
   sentBefore = text;
   if (p.shell && /^(agent)\b/.test(text)) { p.shell = false; write(c, p, '$ ' + text); write(c, p, '* I am ready. What shall I do?'); become(p, 'quiet'); around(); return bottom(); }
-  if (p.shell) { write(c, p, '$ ' + text); write(c, p, '  (a sample: commands do not run here)'); return bottom(); }
+  if (p.shell && text === 'git log') { p.lines.push('$ ' + text); p.pager = 0; return around(); }
+  if (p.shell) { write(c, p, '$ ' + text); for (const line of answers(text, columns($('pages').children[shown]))) write(c, p, line); return bottom(); }
   if (p.state === 'asks') { write(c, p, '* ' + p.ask.q); $('pages').children[shown].querySelector('.asked')?.remove(); p.ask = null; }
   write(c, p, '> ' + text);
   p.next = ['* I read it, and I am on it.', '  (a sample: a real agent would work now)', '* Done. What is next?']; p.end = 'done';
@@ -770,60 +915,151 @@ function say(text) {
 
 const field = $('say');
 function grow() {
-  const has = field.value.length > 0;
-  $('send').hidden = !has; $('mic').hidden = has; $('toggle').hidden = has; $('write').hidden = has; $('terminal').classList.toggle('lined', has);
-  field.style.height = '60px'; if (has) field.style.height = Math.min(150, field.scrollHeight + 2) + 'px';
+  const has = field.value.length > 0 && !hearing, t = $('terminal').classList;
+  $('send').hidden = !has; talk.hidden = has; $('drop').hidden = !has; $('write').hidden = has;
+  t.toggle('lined', has); t.toggle('meant', has && meant?.key !== undefined);
+  [...$('deck').children].forEach((b, i) => b.classList.toggle('said', i === meant?.key));
+  const p = open !== null && now(); says($('send'), !p ? 'Send' : meant ? 'Do it' : p.shell ? 'Run' : 'Send', !p ? '' : meant ? meant.t : (p.state === 'asks' ? 'as your answer' : 'to ' + (p.name || byId(open).name)));
+  field.style.height = 'auto'; if (field.value) field.style.height = Math.min(150, field.scrollHeight + 2) + 'px';
 }
-field.oninput = grow;
-field.onfocus = () => { keys(false); $('terminal').classList.add('typing'); grow(); setTimeout(bottom, 350); };
+field.oninput = () => { meant = null; grow(); };
+field.onfocus = () => { meant = null; keys(false); $('terminal').classList.add('typing'); grow(); setTimeout(bottom, 350); };
 field.onblur = () => $('terminal').classList.remove('typing');
 // The return key of the keyboard sends, also from those that give no name of the key.
 field.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak') { e.preventDefault(); enterLine(); } });
 $('form').onsubmit = e => { e.preventDefault(); enterLine(); };
 function enterLine() {
+  if (meant !== null) { const k = meant; meant = null; field.value = ''; grow(); return k.does(); }
   const text = field.value.trim(), p = now(), from = field.getBoundingClientRect();
   field.value = ''; grow(); buzz(10);
-  if (text) { say(text); flies(text, from); } else if (p.state === 'asks') answer(p.ask.pick);
+  if (text) { if (p.shell) say(text); else later(byId(open), p, text); flies(text, from); } else if (p.state === 'asks') answer(p.ask.pick);
 }
 // What was typed is seen to go up into the terminal.
 function flies(text, from) {
-  const all = $('pages').children[shown].querySelectorAll('.l.me'), line = all[all.length - 1];
+  const all = $('pages').children[shown].querySelectorAll('.r.me'), line = all[all.length - 1];
   if (still || !line) return;
   const to = line.getBoundingClientRect(), one = el('div', 'flies', text);
   one.style.left = from.left + 22 + 'px'; one.style.top = from.top + 18 + 'px'; document.body.append(one);
   line.style.opacity = 0;
   one.animate([{}, {transform: `translate(${to.left - from.left - 6}px,${to.top - from.top - 18}px)`}], {duration: 300, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards'}).onfinish = () => { one.remove(); line.style.opacity = ''; };
 }
-$('send').onpointerdown = $('toggle').onpointerdown = $('mic').onpointerdown = e => e.preventDefault(); // the keyboard stays
+$('send').onpointerdown = $('toggle').onpointerdown = e => e.preventDefault(); // the keyboard stays
 
-// Words that are used again and again: a tap puts them into the line, Enter sends them.
-function offer() {
-  const p = now(), said = p.lines.filter(l => l[0] === (p.shell ? '$' : '>') && l.length > 2).map(l => l.slice(2));
-  const list = p.shell ? [...new Set([...said.reverse(), 'git status', 'ls'])] : ['Go on', 'Yes', 'No', 'Show me what changed', 'Run the tests'];
-  $('words').replaceChildren(...list.slice(0, 6).map(word => { const b = el('button', 'press', word); b.type = 'button'; b.onclick = () => { field.value = word; grow(); }; return b; }));
-  $('words').hidden = p.state === 'asks' || !!undo;
-}
 
-// Speaking. In this sample the words are made up; in the app the phone writes down what it hears.
-let hearing = 0;
-$('hears').append(...[0, .2, .45, .1, .35, .55, .25].map(late => { const i = el('i'); i.style.animationDelay = -late + 's'; return i; }));
-$('mic').onclick = () => {
-  if (hearing) return heardAll();
-  keys(false); field.hidden = true; $('hears').hidden = false; $('terminal').classList.add('hears'); $('mic').style.background = 'var(--celeste)'; $('mic').style.color = '#06222b';
-  hearing = setTimeout(heardAll, 2200);
+// ---- the keys of the moment ----
+
+// Keys change under the finger. One counts only if the finger also went down on it, so that letting go never presses the one that came.
+let under = null, onKey = false;
+for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { if (onKey) { onKey = false; setTimeout(() => { if (open !== null) deck(); }); } }, true);
+document.addEventListener('pointerdown', e => { under = e.target.closest?.('button') || null; onKey = !!under?.closest('#deck'); }, true);
+document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (e.detail && b && b !== under) { e.preventDefault(); e.stopPropagation(); } under = null; }, true);
+
+const LONG_LOG = ["c0c9a64 Merge pull request #40 from k8nstantin/38_film_who_is_looking_for_you", "d08e5d1 The review of issue 38, answered again for the film that asks who is looking for you", "f6e01c1 The film asks who is looking for you, goes close to what it tells so that it can be read on a telephone, and begins with the team; 23 seconds", "2019a59 The spec of issue 38: the film begins with the drum, without tabs", "880abfe The spec of issue 38: the film begins with the tabs of today, asks who is looking for you, and goes close to what it tells", "5225528 Merge pull request #39 from k8nstantin/38_release_0_2_0", "00db7e5 The review of issue 38, and the two older ones that the new version line opened again", "32908fd Draken is 0.2.0, and tools/pictures/film.py makes a film of it: the drum with seven agents, the one that needs an answer, a whole team that goes out of sight and comes back, the history; the README begins with it", "a76878c The spec of issue 38: Draken 0.2.0, with a film that Draken's own renderer draws, made-up agents running in its terminals", "0293f1a Merge pull request #37 from k8nstantin/34_drum_menu_look_history_redo", "fd31d91 The light of the scene is painted first into the picture of the scene and the glow made from it, step 23 of issue 34: a window takes no more memory than before the redo, 194 MiB instead of 257, and looks the same to the byte in all 51 pictures; the whole QA after it passes with 2098 checks and none failed, specs/qa.xml and the reviews say so, with what the graphics chip pays for it", "e75986f The spec of issue 34, step 23 and check 39: the light of the scene is painted first into the picture of the scene and the glow made from it, so that the second picture goes again, which took 57 MiB more for each window, number 19 of the issue", "398a177 The five older reviews that the redo of issue 34 opened again are renewed, each answer found again in the code of today, and the review of the redo no longer says that the speed tests hold, which nobody had run: 11 of 14 pass, and the second picture of the light takes 57 MiB more for each window, number 19 of issue 34, not corrected yet", "ed1f27a The review of the redo of issue 34 names the right line of the corrected edge", "3e0e923 The whole QA of the redo of issue 34 is run and clean, 2091 passed and 0 failed: its script gives the windows room on the small built-in screen, waits for the end of a fade and for a drum to rest, spins the wheel for a second as it says, and does not click on letters that show through; specs/qa.xml and the review say how the runs went and what was not tried", "0dbbeef A menu takes the click on its lines also where it lies over the outer edge of a terminal, beside a place where no split stands: the whole QA of the redo of issue 34 found that the edge took it, so that the line did nothing and the window could be pulled; a test holds it, the script closes a menu whole before it clicks elsewhere and says more when that step fails", "1521d45 Two tests that the review of the redo of issue 34 found missing, when the code was broken on purpose in 15 places and two of them went unnoticed: on a small screen the front of the drum at its smallest size says only what has letters of 9 points, and a long name in the bar of a picture ends before needs you begins", "14bd2ce The log says again that a virtual split is seen again, which the redo of issue 34 had lost and its review found, with a test that holds both lines; the review of the redo is written", "4428b8e What the review of the redo of issue 34 found: no function takes two numbers of one kind side by side any more, the corner of a ground and the count of lines with their thin lines have names, and specs/qa.xml says rightly what the settings panel shows in the lowest window", "9951c53 The QA, README.md and the review of the redo, item 53 of issue 34: a virtual split is also brought back with the keys alone, from the drum of its window and from the drum of another one; the question and the settings panel are drawn in the narrow and the low windows of the menu, and the drum at both ends of its size; the scroll bar of the settings panel keeps clear of the round corners, which the new pictures showed; the check of the grey of the menu knows its ground with round corners; the names of the palettes and the colours stand with the palettes, and what was written twice is written once; specs/qa.xml is appended, README.md says how a virtual split comes back, and its pictures are drawn again", "9876b78 What sample 5 showed is in the app, items 51 and 52 and step 21 of issue 34: the menu, its lists, the question and the settings panel have round corners of 8 points and a soft shadow 12 points below them that is gone after 34 points and lies on no sheet; every drum has the bar of help, which says what can be done with a drum that nothing holds, with an outline in the middle and while Cmd holds it, gives its place to what Draken has to say, takes two lines on a narrow screen and stands clear of the picture in the middle at every size, at the head of the screen where that picture is at the foot; the four arrows are round buttons of 44 points with spin me between them, and a press beside the round is one beside the pictures; the settings panel names the palettes as the menu does, and the file keeps its names", "7973fe9 The drum can be read at every size, item 50 and step 20 of issue 34: no line of the front has letters lower than 9 points, and what finds no room goes in the order of the item, the line with the right click, the phrase, the Chinese line and the name of Sun Tzu, while the name of Draken and the counts stay at every size, clear of the frame, with the last part of a report that is too wide on a line of its own; in the bar of a picture needs you always has its place, then comes the name, and the rest goes when the name has no room beside it; a test of the history waits for the helper that it counts, for on a busy machine it counted too early; the QA draws the front and a picture at the smallest and the largest size of the drum", "39a24e8 Each palette has the ground of its table, item 49 and step 19 of issue 34, a fault that the QA found on 2026-12-28 when Solarized Light was white on white: the glow is the light of what shines alone; the scene is painted into two pictures in one pass, what is seen and the light of letters, cursors, lines, signs, the rain, the fire and the octopus, and the glow is made from the second one, which is there only while there is a glow; a ground covers the light below it and has none, and letters that are darker than the ground of their terminal have none either; the correction of a patch of colour against the glow is not needed any more and goes; tests on the graphics chip hold all palettes to their tables with the glow at 0, 1 and 3", "ccba3fc The sheets are solid, stand still and can be read, items 46 to 48 and step 18 of issue 34, which the operator rejected on 2026-12-28 because text showed through the menu and the history stood now left and now right: the grounds of the menu, its lists, the question and the settings are 255 of 255; the menu opens with room for its widest list, so every list stands right of it, See history has its width from the start, and neither moves; in a window that is too narrow for both a list opens by a click in the place of the menu, and its first line leads back; in a low window the lines come closer together, down to 16 points, and then the menu is turned by the wheel and the arrows; what has no room in a line is cut and says so; a thin line stands before the names of the virtual splits; src/menu_place.rs works out the places as plain numbers; the QA judges the narrow windows by the new rule", "a5c774e A virtual split disappears whole and comes back from its terminal alone, items 44 and 45 and step 17 of issue 34, which the operator rejected on 2026-12-28 because an outline was left and a click on it brought the split: a split that is alone at its place gives that place up as on closing, so the window shrinks to what is seen and a new split has room there, and it runs on with its size; the side list of Split names every virtual split of the terminal, on each of its splits and on its picture on the drum, also when the terminal is out of sight or in another window, and a click or Return brings it back, seen and selected, where it stood, with those that stepped in stepping out again; the front of the drum counts what is virtual; src/away.rs holds the splits without a place and src/at.rs the places and the directions; the tests that held the outline for right are written anew, 300 random clusters stay whole through 60 steps each, and the scripts of the QA bring the split back by the menu", "3137d23 The spec of issue 34, the redo: src/at.rs holds the places and the directions, which the cluster and its virtual splits both use", "5d822e6 The spec of issue 34, the redo after the operator rejected the release, on their yes to the plan of 2026-12-28: a virtual split disappears whole and comes back from its terminal alone; the sheets are solid; the side lists stand right of the menu, always, and never cover it; the menu can be read in a low window; a ground does not glow, so each palette has its own; the drum says virtual and shows only what can be read; the corners, the shadow, the bar of help and the round buttons of sample 5; one name for a palette; items 44 to 53, checks 30 to 38, steps 17 to 22", "1a3166b The QA amended after the operator rejected the release of issue 34, on their order: 33 pictures drawn by Draken's own renderer and judged (looks.rs), a part in real windows for the side lists, the solid grounds and a split made virtual (judged.rs), both in a whole run and alone with --looks and --judged; the four checks that held the outline for right are ended; three faults of the script corrected: a window keeps terminals out of sight, a click took a letter of another terminal, a split was never used and so not saved; the whole run of 22:04 on 2026-12-28 gave 2050 passed and 31 failed, 30 of them faults of Draken, all in issue 34", "b3e340c Merge pull request #36 from k8nstantin/34_icon_finds_the_octopus", "6e2a140 The reviews again after step 16 of issue 34, the icon script: the review of issue 34 with the gates of 18:47 (765 tests), the break that makes the new test fail, and the plain word that neither the QA nor a test ran the build script, so that the fault was found by the build from main; the reviews of draken, kterm, rightclick, sign and windows are renewed with their answers found again in the code", "a7167fb The icon script finds the octopus again, item 43 and step 16 of issue 34, a fault that the build from main found on 2026-12-28: with one monster left the octopus is the constant BODY in src/sprites.rs and has no mouth, and macos/icon.py looked for SQUID and for the field mouth, so macos/bundle.sh stopped and no app was made; the pattern of the script looks for the octopus as it stands now, and nothing else of it changes; a test of the program runs the script into a folder of its own and looks at the ten pictures and their sizes, and fails with the name of before", "0f21fdf The spec of issue 34, one item more for a fault of its step 4 that the build from main found on 2026-12-28: the icon script still looked for the octopus by the name SQUID and by the field mouth, both gone with the five monsters, so macos/bundle.sh could not make the app and nothing was installed; the script finds the octopus as src/sprites.rs holds it now, and a test runs the script; item 43, check 29, step 16, the file macos/icon.py; on the operator's yes", "bf9ba69 Merge pull request #35 from k8nstantin/34_drum_menu_look_history", "1a9ab38 The QA spec, one sentence of today's block of issue 34 said more plainly: of the seven whole runs one ran to its end with two checks failed by a fault of the script", "dedbce8 The reviews again after the steps 14 and 15 of issue 34 and its QA: the review of issue 34 with the gates of 18:26 (764 tests), 12 breaks more of the new code, of which 11 made tests fail and one, the guard of Make virtual where there is no terminal, made none and is said, the speed tests (13 of 14, the memory of a further terminal wavers as before), and the whole QA; the reviews of draken, kterm, rightclick, sign and windows are renewed with their answers found again in the code", "6b6a19f The QA of issue 34, written on the operator's order of 2026-12-28 and run whole: a new script, tools/qa/drum_menu_look.rs, for the menu, its side lists, both lines that make virtual, the key that is none any more, See history, the size and the darkness of the drum in every form, in another window and after a restart, the menu on the drum, the phrase with every turn, and two short runs in one home for Make virtual all, Close all, the time the history is kept and the second start; run.py starts them, counts what a later issue ended, and has --drum-menu for the part alone; the scripts of before are brought to what issue 34 changed: Cmd-Shift-M is pressed with the main terminal selected, since the key is for a split now, the two checks of the drum without arrows and of the monster key are counted as ended, a side list is opened to choose from it; the script waits until a covered window is seen again before it holds it for the one in front, and makes room when Draken has its 16 windows; every terminal of the new part types its own mark, by which its saved text is known; whole run with full screen from 17:56 to 18:15: 2023 passed, 0 failed, 18 ended; no fault of Draken was found", "9568b4b The QA spec gets its part for issue 34, appended after the last block and with nothing above it changed, on the operator's order of 2026-12-28: the one menu of 15 lines in its grey with its side lists, Make virtual for what the menu was opened on and Make virtual all, no monster key, See history, the one size of the drum that is kept in every form, in another window and after a restart, its darkness, the drum that stays, the menu on the drum, the phrase with every turn, Close all with its question, the time the history is kept, the checks of before that this issue ended, what a covered window needs, what is not tried, and the time and the count of the whole run of 17:56 to 18:15: 2023 passed, 0 failed, 18 ended", "7dfec27 The phrase of Sun Tzu with every turn of the drum, item 42 and step 15 of issue 34, as the operator ordered it on 2026-12-28: the phrase is that of a day and of a count of turns, the next of the 14 with each turn and the first after the last; a drum counts each turn once in the one function every turn goes through, down, up or over several pictures, and none for its flight; the window over the screen keeps the turns of the drums that were open in it, puts a drum there and takes it away in one place each, so the phrase goes on when the drum closes and opens again; the desk gives the phrase of its front; the tests: the phrase by day and turns, the count of the drum with the wheel and the keys, and on the front of the called drum the phrases of the days 9, 10, 11 and 12 after a step down, the step back, a new call and a turn of the drum of the terminals; the test of the outline counts the letters of the phrase after its one turn; the README says it", "dc05b84 The spec of issue 34, one item more on the operator's word of 2026-12-28, \"every time the drum rotates, a new Sun Tzu message\", and their answer to one question, every turn: the phrase on the front is another one with every turn of the drum, in the order of the 14, beginning with the phrase of the day; a turn back is a turn; the flight is none; the count goes on when the drum closes and opens again, is kept for each window, and is not remembered after Draken ends; item 42, check 28, step 15", "04d30b4 The menu as the operator ordered it on 2026-12-28, step 14 of issue 34: it is grey as sample 5 showed it, in colours of its own that are the same on every terminal, with every palette and on the drum, and never the colour of a terminal: ground, line around it, letters, fainter keys and arrow heads, the lit line white on its ground, thin lines, and a grey line a third as strong; a sheet can be given its plate, and the question and the settings keep the colour of the terminal; \"Make virtual\" stands before \"Click through\" and is for what the menu was opened on, grey on the front and on an outline of the drum, where Cmd Shift M does nothing either; \"Make virtual all\" is a line of its own where \"Hide all\" stood, before \"Close all\", without a key: from a terminal, a picture, the front or an outline every terminal of every window goes out of sight and runs on, one window keeps them all and the drum remains, grey while none is displayed; the menu has 15 lines with thin lines after the lines 4, 7, 9, 10 and 14; the side list of Split has a thin line between the four directions and Virtual; the tests of the order, of the colours and of both lines; the README says both; the picture of the menu is drawn anew, and the picture tool draws the menu on the front of the drum and on the picture of a terminal to look at", "3eb446f The spec of issue 34: step 14 names two files more that the code needed, src/together.rs for the words above its function and tools/pictures/main.rs for two pictures of the menu on the drum to look at; the volume counts the 15 lines of the menu", "883bf80 The spec of issue 34, changed on the operator's answer of 2026-12-28: there are two lines that make virtual; \"Make virtual\", before \"Click through\", is for what the menu was opened on, and is grey on the front and on an outline of the drum, where there is nothing to point at; \"Make virtual all\" stands where \"Hide all\" stood, before \"Close all\", has no key, and puts every terminal of every window out of sight from wherever it is ordered, grey while none is displayed; the menu has 15 lines; items 10, 14, 15, 17, 24 and 25, checks 15, 26 and 27, step 14", "6f18def The spec of issue 34, one thing more that sample 5 showed and the app lacks, found on 2026-12-28 when the two were laid side by side: a thin line between the four directions and Virtual in the side list of Split; item 11, check 27, step 14", "9f5e9fa The spec of issue 34, changed on the operator's word of 2026-12-28, who found two faults in the picture of the menu: \"Make virtual\" stands before \"Click through\", with the lines that are for what the menu was opened on, and no longer where \"Hide all\" stood; and the menu with its side lists is grey as sample 5 showed it, in colours of its own that are the same on every terminal, with every palette and on the drum, each written down; the question before something closes and the settings panel keep the colour of the terminal; items 10 and 24, check 27, step 14", "0d2b9a3 The reviews after step 13 of issue 34, Make virtual: the review of issue 34 answers its 36 questions with step 13 in them, the 18 places where the new code was broken to see the tests fail, each of which made tests fail, the gates of 14:54 with 759 tests and the speed tests as they ran, 13 of 14, the one that fails being the memory test that wavers on the code of before too; and the five older reviews that its changed files opened again, kterm, draken, sign, windows and rightclick, 47 answers, each with its line found again in the code of today"];
+const later = (c, p, text) => {
+  // What goes to an agent waits four seconds, so that it can be taken back.
+  const kept = {ask: p.ask, since: p.since, lines: p.lines.length, state: p.state, next: p.next, end: p.end};
+  say(text); p.waits = Date.now() + 4000;
+  undo = {p, kept, ends: setTimeout(() => { undo = null; if (open !== null) around(); }, 4000)};
+  buzz(16); around(); bottom();
 };
+const goes = text => ({t: text, does: () => later(byId(open), now(), text)});
+const stands = text => ({t: text, cls: 'code', does: () => { field.value = text; grow(); buzz(8); }});
+function moment() {
+  const p = now(), next = asking().find(o => o.id !== open);
+  const on = next ? [{t: 'Next', small: next.name + ' needs you', cls: 'next', does: () => { buzz(12); if (isWide) $('calls').click(); else enter(next.id); }}] : [];
+  if (undo?.p === p) return [{t: 'Undo', does: takeBack}, ...on];
+  if (p.pager !== undefined) return [{t: 'Page up', does: () => turnPage(-1)}, {t: 'Page down', does: () => turnPage(1)}, {t: 'Close', small: 'q', does: () => { delete p.pager; buzz(10); around(); bottom(); }}];
+  if (p.state === 'asks') return p.ask.o.map(([t], n) => ({t, cls: n === p.ask.pick ? 'on' : '', does: () => answer(n)}));
+  if (p.state === 'works') return [{t: 'Stop', small: 'hold', cls: 'halt', holds: stop}, ...on];
+  if (p.shell) {
+    const said = p.lines.filter(l => l[0] === '$' && l.length > 2).map(l => l.slice(2)).reverse();
+    return p.state === 'failed' ? [stands(said[0] || 'ls'), stands('git status')] : [...new Set(['git status', 'git diff', 'git log', 'ls', ...said])].slice(0, 4).map(stands);
+  }
+  if (p.state === 'failed') return [goes('Try again'), goes('What went wrong?')];
+  if (p.state === 'stopped') return [goes('Go on'), goes('Do it another way')];
+  if (p.state === 'quiet') return [goes('Read this project'), goes('What is left to do?')];
+  return [goes('Show me what changed'), goes('Run the tests'), goes('Go on'), goes('Commit it')];
+}
+let drawnDeck = '', nowKeys = [], meant = null;
+function deck() {
+  if (onKey) return; // no key changes under a finger
+  nowKeys = moment();
+  const is = open + '/' + shown + JSON.stringify(nowKeys); if (is === drawnDeck) return;
+  drawnDeck = is; if (meant !== null) { meant = null; field.value = ''; grow(); }
+  $('deck').className = nowKeys.some(k => k.t.length > 22) && !isWide ? 'long' : '';
+  $('deck').replaceChildren(...nowKeys.map(k => {
+    const b = el('button', 'key ' + (k.cls || '')); b.type = 'button'; b.append(k.t); if (k.small) b.append(el('small', '', k.small));
+    if (k.holds) holdable(b, k.holds); else b.onclick = () => { if (meant !== null) { meant = null; field.value = ''; grow(); } k.does(); };
+    return b; }));
+}
+function holdable(b, does) {
+  let holds = 0;
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('holds', 'down'); buzz(8); holds = setTimeout(() => { b.classList.remove('holds', 'down'); buzz([20, 40, 20]); does(); }, 600); };
+  b.onpointerup = b.onpointercancel = () => { clearTimeout(holds); b.classList.remove('holds', 'down'); };
+  b.oncontextmenu = e => e.preventDefault();
+}
+const pagerHigh = page => Math.max(4, Math.floor((page.clientHeight - 24 - (isWide ? 76 : 0)) / Math.floor(letters * (isWide ? .9 : 1) * 1.32)) - 1);
+function ofPager(p, page) {
+  const all = LONG_LOG.flatMap(l => plain('\x1b[33m' + l.slice(0, 7) + '\x1b[0m' + l.slice(7), columns(page))), high = pagerHigh(page);
+  p.pager = Math.max(0, Math.min(p.pager, all.length - high));
+  return [...all.slice(p.pager, p.pager + high), row('', span('inv', p.pager + high >= all.length ? '(END)' : ':'))];
+}
+function turnPage(by) { const p = now(); p.pager += by * (pagerHigh($('pages').children[shown]) - 1); buzz(8); around(); }
+
+// ---- speaking: hold, speak, let go. In this mock the words are made up; in the app the phone writes down what it hears ----
+
+let hearing = 0, coming = 0, began = 0, hands = false;
+// Each time the key is held, this mock hears the next of these.
+const HEARD = () => { const p = now(), c = byId(open);
+  if (p.pager !== undefined) return ['page down', 'close'];
+  if (p.shell) return ['git diff', 'open search'];
+  if (p.state === 'asks') return [c.name === 'search' ? 'no, only index the titles and keep it under 40 MB' : 'neither, show me both side by side first', 'yes', 'open build'];
+  if (p.state === 'works') return ['and keep the old name working too', 'stop', 'next'];
+  return ['run the tests again and tell me what fails', 'show me what changed', 'back to the drum']; };
+let turnOf = 0, turnIn = '';
+const SAID = () => HEARD()[turnOf % HEARD().length];
+const plainly = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+// What was said is a key of the moment, a command to Draken, or words for this terminal.
+function understood(text) {
+  const p = now(), said = plainly(text);
+  if (!p.shell || p.pager !== undefined) {
+    const found = nowKeys.map((k, key) => ({t: k.t, key, does: k.does || k.holds})).filter(k => (plainly(k.t) + ' ').startsWith(said + ' '));
+    if (found.length === 1) return found[0];
+  }
+  if (/^(back to )?(the )?drum$/.test(said)) return {t: 'Back to the drum', does: () => isWide ? null : leave()};
+  const name = said.match(/^(?:open|go to) (.+)$/)?.[1];
+  for (const c of clusters) for (const [i, o] of c.parts.entries()) if (name && plainly(o.name || c.name) === name) return {t: 'Open ' + name, does: () => { if (isWide) { sort(c.id); all(); rests(); } else enter(c.id); show(i, false); }};
+  return null;
+}
+$('hears').append(...[0, .2, .45, .1, .35].map(late => { const i = el('i'); i.style.animationDelay = -late + 's'; return i; }));
+const talk = $('talk');
+function listen() {
+  keys(false); began = Date.now(); hearing = 1; hands = false; meant = null; const where = open + '/' + shown + now().state + now().pager; if (where !== turnIn) { turnIn = where; turnOf = 0; } field.value = ''; field.readOnly = true; buzz(18);
+  $('terminal').classList.add('hears'); $('hears').hidden = false; field.placeholder = 'Listening'; says(talk, isWide ? 'Let go' : 'Let go to end'); grow();
+  const all = SAID().split(' '); let n = 0;
+  coming = setInterval(() => { if (n < all.length) { field.value = all.slice(0, ++n).join(' '); grow(); buzz(3); } else if (hands) heardAll(); }, 210);
+  bottom();
+}
+const says = (b, text, small) => { const t = b.querySelector('.t'); t.replaceChildren(text); if (small) t.append(el('small', '', small)); };
 function heardAll() {
   if (!hearing) return;
-  clearTimeout(hearing); hearing = 0; field.hidden = false; $('hears').hidden = true; $('terminal').classList.remove('hears'); $('mic').style.background = $('mic').style.color = '';
+  clearInterval(coming); hearing = 0; $('hears').hidden = true; $('terminal').classList.remove('hears'); field.readOnly = false; field.placeholder = 'Type here'; says(talk, 'Hold to talk');
   if (open === null) return;
-  field.value = now().shell ? 'git status' : 'Run the tests again and tell me what fails'; grow(); buzz(10);
+  const text = SAID(); turnOf++;
+  field.value = now().shell && now().pager === undefined ? text : text[0].toUpperCase() + text.slice(1);
+  meant = understood(text); if (meant) field.value = meant.t;
+  grow(); buzz([12, 30, 12]); bottom();
 }
+talk.onpointerdown = e => { e.preventDefault(); talk.setPointerCapture(e.pointerId); if (hearing) return heardAll(); listen(); };
+talk.onpointerup = () => { if (!hearing) return; if (Date.now() - began > 350) heardAll(); else { hands = true; says(talk, isWide ? 'Tap' : 'Tap to end'); } };
+talk.onpointercancel = heardAll; talk.oncontextmenu = e => e.preventDefault();
+$('drop').onclick = () => { meant = null; field.value = ''; grow(); buzz(8); };
 
 // ---- the keys ----
 
 function keys(are) {
   $('keys').hidden = !are; $('toggle').classList.toggle('on', are); $('terminal').classList.toggle('keys', are);
-  if (are) field.blur();
+  if (are) { field.blur(); if (field.value) { meant = null; field.value = ''; grow(); } }
   if (open !== null) bottom();
 }
 $('toggle').onclick = () => keys($('keys').hidden);
@@ -834,16 +1070,25 @@ for (const [, , line, x, y] of SIDES) {
   const v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), l = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   v.setAttribute('viewBox', '0 0 24 24'); l.setAttribute('d', line); v.append(l); v.style.left = x + '%'; v.style.top = y + '%'; disc.append(v);
 }
-let again = 0;
+let again = 0, dial = null;
+disc.append(el('i'));
 disc.onpointerdown = e => {
   e.preventDefault(); disc.setPointerCapture(e.pointerId);
   const r = disc.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
-  buzz(8);
+  buzz(8); dial = Math.hypot(x, y) < 42 ? null : {at: Math.atan2(y, x), sum: 0, turned: dial?.turned || 0, moved: false};
   if (Math.hypot(x, y) < 42) { disc.classList.add('enter'); disc.dataset.last = 'enter'; return enterLine(); }
   const [side, turned] = SIDES[Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0)];
   disc.style.setProperty('--to', turned + 'deg'); disc.classList.add('lit'); disc.dataset.last = side; DOES[side]();
   // Held, it goes on.
   again = setTimeout(function more() { DOES[side](); buzz(5); again = setTimeout(more, 130); }, 420);
+};
+disc.onpointermove = e => {
+  if (!dial || !e.buttons) return;
+  const r = disc.getBoundingClientRect(), at = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2);
+  let by = at - dial.at; if (by > Math.PI) by -= 2 * Math.PI; if (by < -Math.PI) by += 2 * Math.PI;
+  dial.at = at; dial.sum += by; dial.turned += by; disc.style.setProperty('--dial', dial.turned + 'rad');
+  const step = Math.PI / 6;
+  while (Math.abs(dial.sum) >= step) { clearTimeout(again); disc.classList.remove('lit'); const to = Math.sign(dial.sum); dial.sum -= to * step; dial.moved = true; pick(to); disc.dataset.last = to > 0 ? 'on' : 'back'; buzz(6); }
 };
 disc.onpointerup = disc.onpointercancel = () => { clearTimeout(again); disc.classList.remove('lit', 'enter'); };
 for (const b of $('keys').querySelectorAll('[data-key]')) b.onclick = () => { buzz(8); if (b.dataset.key === 'Esc') stop(); else if (b.dataset.key === 'Tab') pick(1); };
@@ -871,7 +1116,7 @@ function far() { const page = $('pages').children[shown]; if (page) $('newest').
 
 // A light where the finger is.
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest?.('.press,#calls.calls,#undo,#new,#back,#others,#map button,#answers button');
+  const b = e.target.closest?.('.press,#calls.calls,#undo,#new,#back,#others,#map button,.key');
   if (!b || still) return;
   const r = b.getBoundingClientRect(), w = el('span', 'wave'); w.style.left = e.clientX - r.left + 'px'; w.style.top = e.clientY - r.top + 'px';
   b.append(w); setTimeout(() => w.remove(), 520);
@@ -923,6 +1168,7 @@ function work() {
 setInterval(work, 2200);
 setInterval(comeForward, 250);
 
+{ const p = clusters.at(-1).parts[0]; p.lines.push(...REAL['git log'], '$ git diff', ...REAL['git diff'], '$'); }
 function begin(d) {
   if (d && d.clusters) clusters = d.clusters;
   own(); sort(d && d.front); all(); measure(); all(); octopus();
@@ -930,7 +1176,7 @@ function begin(d) {
   if (location.hash === '#terminal') history.replaceState(null, '', location.pathname + location.search);
 }
 $('terminal').inert = true;
-$('write').onclick = () => field.focus();
+$('write').onclick = () => { $('terminal').classList.add('typing'); field.focus(); };
 const sizes = new ResizeObserver(() => { orient(); if (open === null || isWide) measure(); if (open !== null) { show(shown, false); bottom(); } });
 sizes.observe(document.querySelector('main'));
 begin();
@@ -939,9 +1185,9 @@ begin();
 const at = id => { sort(id); all(); rests(); }, to = (id, i = 0) => { if (isWide) at(id); else enter(id); show(i, false); };
 const line = text => { field.value = text; grow(); };
 const SHOWS = {
-  R8: () => at(6), R9: () => at(1), R10: () => {}, R11: () => at(5), R13: () => to(2, 0), R14: () => { to(5); line('make the text larger too'); }, R15: () => { to(8); say('git status'); },
-  R17: () => at(-1), R18: () => at(1), R19: () => { at(1); answerHere(1, 0); }, R25: () => to(2, 1), R26: () => to(7), R27: () => { to(2, 1); keys(true); },
-  R28: () => { to(5); $('mic').click(); clearTimeout(hearing); }, R29: () => to(5), R30: () => { to(5); letters = 20; letter = 0; $('terminal').style.setProperty('--letters', '20px'); around(); }
+  R8: () => at(6), inside: () => to(1), shell: () => to(8), keys: () => { to(1); keys(true); }, R9: () => at(1), R10: () => {}, R11: () => at(5), R13: () => to(2, 0), R14: () => { to(5); line('make the text larger too'); }, R15: () => { to(8); say('git status'); },
+  R17: () => at(-1), R18: () => at(1), R19: () => { if (isWide) { to(1); answer(0); } else { at(1); answerHere(1, 0); } }, R25: () => to(2, 1), R26: () => to(7), R27: () => { to(2, 1); keys(true); },
+  talk: () => to(1), works: () => to(2, 0), done: () => to(5), failed: () => to(4), reads: () => { to(8); say('git log'); }, heard: () => { to(5); listen(); heardAll(); }, meant: () => { to(1); listen(); heardAll(); listen(); heardAll(); }, R33: () => { to(1); listen(); heardAll(); }, R34: () => { to(1); for (let i = 0; i < 3; i++) { listen(); heardAll(); } }, answer: () => { to(1); listen(); heardAll(); }, command: () => { to(1); for (let i = 0; i < 3; i++) { listen(); heardAll(); } }, R28: () => { to(5); listen(); clearInterval(coming); field.value = 'run the tests again and'; }, R29: () => to(5), R30: () => { to(5); letters = 20; letter = 0; $('terminal').style.setProperty('--letters', '20px'); around(); }
 };
 const wanted = new URLSearchParams(location.search).get('show');
 if (wanted && wanted !== 'R10') { orient(); land(); SHOWS[wanted]?.(); }
