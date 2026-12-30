@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::phone::card::Card;
+use crate::phone::does::{Does, Said};
+use crate::phone::rows::ScreenNews;
 
 /// The number of these words. An app with another one is too old or too new. constant: it goes up with every change
 /// that the other side cannot pass over.
@@ -39,6 +41,9 @@ pub enum FromPhone {
     },
     /// It is still there.
     Alive,
+    /// It wants something of a terminal.
+    #[serde(untagged)]
+    Does(Does),
 }
 
 /// A secret that somebody tells. It is never printed.
@@ -71,6 +76,10 @@ pub enum ToPhone {
     No,
     /// What is new on the drum.
     Drum(DrumNews),
+    /// What is new on the screen of the terminal that is open.
+    Screen(ScreenNews),
+    /// What came of something it wanted.
+    Said(Said),
     /// The answer to `Alive`.
     Alive,
 }
@@ -169,7 +178,8 @@ pub fn next(came: &mut Vec<u8>, most_bytes: usize) -> Result<Option<FromPhone>, 
 #[cfg(test)]
 mod tests {
     use super::{Broken, Drum, FromPhone, ToPhone, Told, next, written};
-    use crate::phone::card::{Card, Part, State};
+    use crate::phone::card::{Card, Part, State, What};
+    use crate::phone::does::Does;
 
     fn framed(json: &str) -> Vec<u8> {
         let long = u32::try_from(json.len()).unwrap();
@@ -186,6 +196,9 @@ mod tests {
                 state: State::Working,
                 since_ms: 5,
                 is_virtual: false,
+                what: What::Agent,
+                is_whole: false,
+                ask: None,
             }],
             said: said.to_owned(),
             last: Vec::new(),
@@ -197,6 +210,7 @@ mod tests {
         let two = [
             framed(r#""alive""#),
             framed(r#"{"login":{"sign":"abc","more":1}}"#),
+            framed(r#""leave""#),
         ]
         .concat();
         let mut came = Vec::new();
@@ -207,7 +221,9 @@ mod tests {
         }
         let sign = "abc".to_owned();
         let code = None;
-        assert_eq!(heard, [FromPhone::Alive, FromPhone::Login { sign, code }]);
+        let login = FromPhone::Login { sign, code };
+        let leave = FromPhone::Does(Does::Leave);
+        assert_eq!(heard, [FromPhone::Alive, login, leave]);
         assert!(came.is_empty());
     }
 

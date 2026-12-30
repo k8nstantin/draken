@@ -1,0 +1,441 @@
+//! What a phone does in the terminals: typing, answers, the size it holds one at, a new terminal, and its screen.
+
+use std::time::Duration;
+
+use draken::frame::{Paint, Quad};
+use draken::keys::{Key, Mods};
+use draken::mouse::Asked;
+use draken::outside::{AirNews, Scroll, ShellEvent};
+use draken::phone::ask::Question;
+use draken::phone::card::{State, What};
+use draken::phone::does::{Does, PhoneKey, Said, With};
+use draken::phone::words::Told;
+
+use super::support::several::Several;
+
+const SECOND: Duration = Duration::from_secs(1); // constant: some frames
+const MOMENT: Duration = Duration::from_millis(10); // constant: less than any pause of the phone
+/// A question as an agent asks it, with the mark at the first choice.
+const ASKS: [&str; 5] = [
+    "● I read the file.",
+    "",
+    "Keep the change?",
+    "❯ 1. Yes",
+    "  2. No",
+];
+
+/// Draken with a phone that is in.
+fn with_phone(settings: &str) -> Several {
+    let mut several = Several::new(settings);
+    let news = [
+        AirNews::Kept {
+            paired: Some("My phone".to_owned()),
+            is_on: true,
+        },
+        AirNews::In,
+    ];
+    several.world.state.lock().unwrap().kept.extend(news);
+    // The talk that has nothing kept has ended: the next order starts one that is there.
+    several.right_click([100.0, 30.0]);
+    several.choose(&draken::sheet::Act::Command(
+        draken::commands::Command::ControlRemotely,
+    ));
+    several.press(Key::Escape, "\u{1b}", Mods::NONE);
+    several.pass(SECOND);
+    several.sent();
+    several
+}
+
+/// The phone wants something, and a moment passes.
+fn does(several: &mut Several, does: Does) {
+    let news = AirNews::Does(does);
+    several.world.air().lock().unwrap().news.push_back(news);
+    several.pass(MOMENT);
+}
+
+fn types(id: u8, text: &str) -> Does {
+    Does::Type {
+        id,
+        text: Told(text.to_owned()),
+    }
+}
+
+fn answers(id: u8, text: &str, with: With) -> Does {
+    let asked = Question {
+        text: text.to_owned(),
+        choices: vec!["Yes".to_owned(), "No".to_owned()],
+    };
+    Does::Answer { id, asked, with }
+}
+
+fn words(text: &str) -> With {
+    With::Words(Told(text.to_owned()))
+}
+
+/// What the phone was told since this was last asked.
+fn said(several: &Several) -> Vec<Said> {
+    std::mem::take(&mut several.world.air().lock().unwrap().said)
+}
+
+/// An agent in a terminal gives a mark.
+fn marks(several: &mut Several, id: u8, word: &str) {
+    let front = several.front();
+    let token = several.desk(front).terminal(id).unwrap().token.clone();
+    let title = ShellEvent::Title(format!("draken:{token}:{word}"));
+    let shell = several.shell(usize::from(id) - 1);
+    shell.lock().unwrap().events.push_back(title);
+    several.pass(MOMENT);
+}
+
+/// The first terminal asks, with the mark at this choice.
+fn asks(several: &mut Several, at: usize) {
+    let mut lines = ASKS;
+    if at == 2 {
+        (lines[3], lines[4]) = ("  1. Yes", "❯ 2. No");
+    }
+    several.show(0, &lines);
+}
+
+fn size(several: &Several, index: usize) -> [usize; 2] {
+    let size = several.shell(index).lock().unwrap().size.unwrap();
+    [size.columns, size.rows]
+}
+
+#[test]
+fn a_line_is_typed_as_a_whole_and_return_follows_as_a_message_of_its_own() {
+    let mut several = with_phone("");
+    several.shell(0).lock().unwrap().screen.scrolled_back = 3;
+    several.shell(0).lock().unwrap().output = true;
+    several.pass(SECOND);
+    does(&mut several, types(1, "cargo test"));
+    assert_eq!(several.sent(), ["cargo test"]);
+    assert_eq!(several.shell(0).lock().unwrap().scrolled, [Scroll::Bottom]);
+    several.pass(Duration::from_millis(60));
+    assert_eq!(several.sent(), ["\r"]);
+    let front = several.front();
+    assert!(several.desk(front).terminal(1).unwrap().used);
+    // An empty line is Return alone, and what follows a line waits for its Return.
+    does(&mut several, types(1, ""));
+    assert_eq!(several.sent(), ["\r"]);
+    does(&mut several, types(1, "one"));
+    does(&mut several, types(1, "two"));
+    assert_eq!(several.sent(), ["one"]);
+    several.pass(SECOND);
+    assert_eq!(several.sent(), ["\rtwo\r"]);
+    assert_eq!(said(&several), []);
+}
+
+#[test]
+fn long_lines_go_as_a_paste_to_who_asked_for_that() {
+    let mut several = with_phone("");
+    let long = "a".repeat(201);
+    does(&mut several, types(1, &long));
+    assert_eq!(several.sent(), [long.as_str()]);
+    several.shell(0).lock().unwrap().screen.modes.wrapped_paste = true;
+    several.shell(0).lock().unwrap().output = true;
+    several.pass(SECOND);
+    several.sent();
+    does(&mut several, types(1, &long));
+    assert_eq!(several.sent(), [format!("\x1b[200~{long}\x1b[201~")]);
+    several.pass(SECOND);
+    several.sent();
+    does(&mut several, types(1, "short"));
+    assert_eq!(several.sent(), ["short"]);
+}
+
+#[test]
+fn keys_follow_what_the_program_asked_of_the_keyboard() {
+    let mut several = with_phone("");
+    let up = Does::Key {
+        id: 1,
+        key: PhoneKey::Up,
+    };
+    does(&mut several, up.clone());
+    assert_eq!(several.sent(), ["\x1b[A"]);
+    let shell = several.shell(0);
+    let mut puppet = shell.lock().unwrap();
+    puppet.screen.modes.keys.application_cursor = true;
+    puppet.output = true;
+    drop(puppet);
+    several.pass(SECOND);
+    does(&mut several, up);
+    assert_eq!(several.sent(), ["\x1bOA"]);
+}
+
+#[test]
+fn a_card_that_asks_has_its_question_and_choices() {
+    let mut several = with_phone("");
+    marks(&mut several, 1, "needs-you");
+    asks(&mut several, 1);
+    let air = several.world.air();
+    let card = air.lock().unwrap().shown.last().unwrap().cards[0].clone();
+    assert_eq!(card.said, "Keep the change?");
+    assert_eq!(card.last, ["● I read the file."]);
+    let part = &card.parts[0];
+    assert_eq!((part.state, part.what), (State::Asks, What::Agent));
+    let ask = part.ask.clone().unwrap();
+    assert_eq!((ask.question.choices.len(), ask.at), (2, 1));
+    // The same list is no question once the agent works.
+    marks(&mut several, 1, "working");
+    several.pass(SECOND);
+    let card = air.lock().unwrap().shown.last().unwrap().cards[0].clone();
+    assert_eq!(card.parts[0].ask, None);
+}
+
+#[test]
+fn a_choice_is_typed_and_confirmed_once_where_the_mark_went_to_it() {
+    let mut several = with_phone("");
+    marks(&mut several, 1, "needs-you");
+    asks(&mut several, 1);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(2)),
+    );
+    assert_eq!(several.sent(), ["2"]);
+    let mut lines = ASKS;
+    (lines[3], lines[4]) = ("  1. Yes", "❯ 2. No");
+    several.show(0, &lines);
+    assert_eq!(several.sent(), ["\r"]);
+    several.pass(3 * SECOND);
+    assert_eq!(
+        (several.sent(), said(&several)),
+        (vec![String::new()], vec![])
+    );
+}
+
+#[test]
+fn a_choice_that_was_taken_at_once_gets_no_return() {
+    let mut several = with_phone("");
+    asks(&mut several, 1);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(1)),
+    );
+    assert_eq!(several.sent(), ["1"]);
+    several.show(0, &["● I keep it."]);
+    several.pass(SECOND);
+    assert_eq!(
+        (several.sent(), said(&several)),
+        (vec![String::new()], vec![])
+    );
+}
+
+#[test]
+fn a_choice_that_the_mark_does_not_stand_at_is_not_confirmed_and_the_terminal_asks_again() {
+    let mut several = with_phone("");
+    marks(&mut several, 1, "needs-you");
+    asks(&mut several, 1);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(2)),
+    );
+    let front = several.front();
+    let state = |several: &mut Several| several.desk(front).terminal(1).unwrap().moods.state();
+    assert_ne!(state(&mut several), State::Asks);
+    several.pass(SECOND);
+    assert_eq!(several.sent(), ["2"]);
+    assert_eq!(said(&several), [Said::NotAnswered(1)]);
+    assert_eq!(state(&mut several), State::Asks);
+}
+
+#[test]
+fn an_answer_to_another_question_types_nothing() {
+    let mut several = with_phone("");
+    asks(&mut several, 1);
+    for (id, with, wanted) in [
+        (1, With::Choice(1), Said::NotAnswered(1)),
+        (1, words("later"), Said::NotSent(1)),
+        (9, With::Choice(1), Said::NotAnswered(9)),
+    ] {
+        does(&mut several, answers(id, "Delete all of it?", with));
+        several.pass(SECOND);
+        assert_eq!(several.sent(), [""]);
+        assert_eq!(said(&several), [wanted]);
+    }
+    several.show(0, &["● Nothing is asked."]);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(1)),
+    );
+    assert_eq!(said(&several), [Said::NotAnswered(1)]);
+}
+
+#[test]
+fn words_end_the_question_first_and_are_typed_when_it_is_gone() {
+    let mut several = with_phone("");
+    asks(&mut several, 1);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", words("make it smaller")),
+    );
+    assert_eq!(several.sent(), ["\x1b"]);
+    several.show(0, &["● What then?", "> "]);
+    assert_eq!(several.sent(), ["make it smaller\r"]);
+    assert_eq!(said(&several), []);
+    // A question that stands after Escape gets no word.
+    asks(&mut several, 1);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", words("make it smaller")),
+    );
+    several.pass(2 * SECOND);
+    assert_eq!(several.sent(), ["\x1b"]);
+    assert_eq!(said(&several), [Said::NotSent(1)]);
+}
+
+#[test]
+fn the_terminal_that_is_open_has_the_size_of_the_phone_and_only_that_one() {
+    let mut several = with_phone("");
+    several.cmd('d');
+    let both = [size(&several, 0), size(&several, 1)];
+    let open = Does::Open {
+        id: 1,
+        size: [39, 60],
+    };
+    does(&mut several, open.clone());
+    assert_eq!([size(&several, 0), size(&several, 1)], [[39, 60], both[1]]);
+    // What is done on the Mac meanwhile leaves it as it is.
+    several.cmd('t');
+    assert_eq!(size(&several, 0), [39, 60]);
+    does(&mut several, Does::Size([67, 12]));
+    assert_eq!(size(&several, 0), [67, 12]);
+    does(&mut several, Does::Leave);
+    assert_eq!([size(&several, 0), size(&several, 1)], both);
+    // A lost phone holds it for a while.
+    does(&mut several, open);
+    let out = AirNews::Out;
+    several.world.air().lock().unwrap().news.push_back(out);
+    several.pass(29 * SECOND);
+    assert_eq!(size(&several, 0), [39, 60]);
+    several.pass(2 * SECOND);
+    assert_eq!(size(&several, 0), both[0]);
+}
+
+#[test]
+fn a_held_terminal_is_drawn_within_its_place() {
+    let mut several = with_phone("");
+    let front = several.front();
+    let letters = |several: &Several| {
+        let frame = several.shown[&front].lock().unwrap().last.clone();
+        let is_letter = |quad: &&Quad| quad.paint == Paint::Letter as u32;
+        frame.quads.iter().filter(is_letter).count()
+    };
+    several.show(0, &["ab"]);
+    let before = letters(&several);
+    let open = Does::Open {
+        id: 1,
+        size: [200, 60],
+    };
+    does(&mut several, open);
+    let wide = format!("ab{}", " ".repeat(150) + "beyond");
+    several.show(0, &[&wide]);
+    several.pass(3 * SECOND);
+    assert_eq!(letters(&several), before);
+}
+
+#[test]
+fn a_new_terminal_is_on_the_drum_and_in_no_window() {
+    let mut several = with_phone("");
+    several.sent();
+    does(&mut several, Does::New([39, 40]));
+    several.pass(SECOND);
+    assert_eq!(said(&several), [Said::New(2)]);
+    assert_eq!(size(&several, 1), [39, 40]);
+    let front = several.front();
+    assert_eq!(several.windows.order().len(), 1);
+    assert_eq!(several.desk(front).current(), Some(1));
+    several.press(Key::Char('x'), "x", Mods::NONE);
+    assert_eq!(several.sent(), ["x", ""]);
+    let air = several.world.air();
+    let shown = air.lock().unwrap().shown.last().cloned().unwrap();
+    let of = |at: usize| (shown.cards[at].id, shown.cards[at].parts[0].is_virtual);
+    assert_eq!([of(0), of(1)], [(1, false), (2, true)]);
+    let screen = air.lock().unwrap().screens.last().cloned().unwrap();
+    assert_eq!(screen.map(|screen| screen.id), Some(2));
+}
+
+#[test]
+fn without_a_number_left_no_terminal_is_made() {
+    let mut several = with_phone("");
+    for _ in 1..255 {
+        does(&mut several, Does::New([39, 40]));
+    }
+    said(&several);
+    does(&mut several, Does::New([39, 40]));
+    let why = "255 terminals are the most".to_owned();
+    assert_eq!(said(&several), [Said::NotNew(why)]);
+}
+
+#[test]
+fn a_finger_scrolls_as_the_wheel_does() {
+    let mut several = with_phone("");
+    let scroll = |rows| Does::Scroll { id: 1, rows };
+    does(&mut several, scroll(4));
+    assert_eq!(
+        several.shell(0).lock().unwrap().scrolled,
+        [Scroll::Lines(4)]
+    );
+    let set = |several: &mut Several, full_screen, mouse| {
+        let shell = several.shell(0);
+        let mut puppet = shell.lock().unwrap();
+        puppet.screen.modes.full_screen = full_screen;
+        puppet.screen.modes.mouse = mouse;
+        puppet.output = true;
+        drop(puppet);
+        several.pass(SECOND);
+    };
+    set(&mut several, true, Asked::Nothing);
+    does(&mut several, scroll(-2));
+    assert_eq!(several.sent(), ["\x1b[B\x1b[B"]);
+    set(&mut several, true, Asked::Clicks);
+    does(&mut several, scroll(1));
+    let sent = several.sent();
+    assert!(
+        sent[0].starts_with("\x1b[M"),
+        "the wheel of the mouse: {sent:?}"
+    );
+}
+
+#[test]
+fn the_phone_sees_the_screen_that_is_open_and_no_faster_than_it_may() {
+    let mut several = with_phone("");
+    several.show(0, &["hello"]);
+    let air = several.world.air();
+    let last = || air.lock().unwrap().screens.last().cloned().flatten();
+    assert_eq!(last(), None);
+    let open = Does::Open {
+        id: 1,
+        size: [39, 40],
+    };
+    does(&mut several, open);
+    several.pass(SECOND);
+    let screen = last().unwrap();
+    assert_eq!((screen.id, screen.rows[0][0].text.as_str()), (1, "hello"));
+    air.lock().unwrap().screens.clear();
+    for letter in ["a", "b", "c", "d"] {
+        let shell = several.shell(0);
+        let mut puppet = shell.lock().unwrap();
+        puppet.screen.cells[0].char = letter.chars().next().unwrap();
+        puppet.output = true;
+        drop(puppet);
+        several.pass(MOMENT);
+    }
+    assert!(air.lock().unwrap().screens.len() <= 1);
+    several.pass(SECOND);
+    assert_eq!(last().unwrap().rows[0][0].text, "dello");
+    // One that closes is open no more, also when its number is given to another one.
+    several.cmd('d');
+    let split = Does::Open {
+        id: 2,
+        size: [39, 40],
+    };
+    does(&mut several, split);
+    several.pass(SECOND);
+    assert_eq!(last().map(|screen| screen.id), Some(2));
+    several.cmd('w');
+    several.pass(SECOND);
+    assert_eq!(last(), None);
+    several.cmd('d');
+    several.pass(SECOND);
+    assert_eq!((size(&several, 2), last()), (size(&several, 0), None));
+}

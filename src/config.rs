@@ -281,6 +281,14 @@ parameters! {
     phone_finger_secs: Duration = secs(60), Secs(10, 300), Yes, Phone;
     /// How soon the cards of the phone may change again.
     phone_drum_ms: Duration = ms(500), Millis(100, 10_000), Yes, Phone;
+    /// How soon the screen of the terminal that is open on the phone may change again.
+    phone_screen_ms: Duration = ms(100), Millis(30, 5_000), Yes, Phone;
+    /// How long a phone that was lost holds the size of the terminal it had open.
+    phone_hold_secs: Duration = secs(30), Secs(0, 600), Yes, Phone;
+    /// The pause between a line from the phone and its Return.
+    phone_return_ms: Duration = ms(60), Millis(0, 1_000), Yes, Phone;
+    /// When it is looked at what came of an answer from the phone.
+    phone_check_ms: Duration = ms(700), Millis(200, 5_000), Yes, Phone;
     /// How often the phone says that it is there.
     phone_alive_secs: Duration = secs(15), Secs(5, 60), Yes, Phone;
     /// After what silence the phone is gone.

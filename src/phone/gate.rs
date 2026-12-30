@@ -102,7 +102,7 @@ impl Gate {
                 }
                 Ok(Entry::In(paired))
             }
-            FromPhone::Alive => Err(Why::NoProof),
+            FromPhone::Alive | FromPhone::Does(_) => Err(Why::NoProof),
         }
     }
 

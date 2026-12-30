@@ -12,6 +12,8 @@ use draken::outside::{
     Air, AirLimits, AirNews, AirOrder, Keeps, Outside, SaveOrder, Scroll, Select, Shell,
     ShellEvent, ShellOrder, Size, ToldColours, Wake, WholeText,
 };
+use draken::phone::does::Said;
+use draken::phone::rows::Shown;
 use draken::phone::words::Drum;
 use draken::screen::Screen;
 use uuid::Uuid;
@@ -241,6 +243,10 @@ pub struct Aired {
     pub news: VecDeque<AirNews>,
     /// What the phone was shown.
     pub shown: Vec<Drum>,
+    /// The screens it was shown.
+    pub screens: Vec<Option<Shown>>,
+    /// What it was told of what it wanted.
+    pub said: Vec<Said>,
     pub has_ended: bool,
 }
 
@@ -259,6 +265,14 @@ impl Air for PuppetAir {
 
     fn show(&mut self, drum: Drum) {
         self.0.lock().unwrap().shown.push(drum);
+    }
+
+    fn show_screen(&mut self, screen: Option<Shown>) {
+        self.0.lock().unwrap().screens.push(screen);
+    }
+
+    fn say(&mut self, said: Said) {
+        self.0.lock().unwrap().said.push(said);
     }
 
     fn stop(&mut self) {

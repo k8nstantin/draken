@@ -149,6 +149,30 @@ impl Screen {
         self.cells.chunks(self.columns.max(1))
     }
 
+    /// The part of it that so many columns and rows from the left top show.
+    #[must_use]
+    pub fn left_top(&self, columns: usize, rows: usize) -> Self {
+        let columns = columns.min(self.columns);
+        let lines = self.lines().take(rows);
+        let cells: Vec<Cell> = lines
+            .flat_map(|line| line.iter().take(columns).copied())
+            .collect();
+        let marked = self.marked.iter().filter_map(|(at, text)| {
+            let (row, column) = (at / self.columns.max(1), at % self.columns.max(1));
+            (row < rows && column < columns).then(|| (row * columns + column, text.clone()))
+        });
+        Self {
+            columns,
+            rows: rows.min(self.rows),
+            cells,
+            marked: marked.collect(),
+            cursor: self
+                .cursor
+                .filter(|cursor| cursor.column < columns && cursor.row < rows),
+            ..*self
+        }
+    }
+
     /// The letter at a place with the marks on it.
     #[must_use]
     pub fn marked_at(&self, place: usize) -> Option<&str> {

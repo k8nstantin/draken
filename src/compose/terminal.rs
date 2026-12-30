@@ -40,8 +40,25 @@ impl Composer<'_> {
         self.title(view, place.depth)
     }
 
-    /// The cells, and the monsters and their signs among them. A screen that did not change is not laid out again.
+    /// The cells, and the monsters and their signs among them. What a screen has beyond its room is left out: one that
+    /// is open on the phone may be larger than its place here.
     fn cells(&mut self, view: &View<'_>, selected: bool) -> Result<(), Full> {
+        let (columns, rows) = (view.room.columns, view.room.rows);
+        if view.screen.columns <= columns && view.screen.rows <= rows {
+            return self.all_cells(view, selected);
+        }
+        let screen = &view.screen.left_top(columns, rows);
+        let edition = None;
+        let view = View {
+            screen,
+            edition,
+            ..view.clone()
+        };
+        self.all_cells(&view, selected)
+    }
+
+    /// All cells of a view. A screen that did not change is not laid out again.
+    fn all_cells(&mut self, view: &View<'_>, selected: bool) -> Result<(), Full> {
         let scene = self.scene;
         let live = live_mark(view.screen);
         let lasts = scene.config.decode_ms;

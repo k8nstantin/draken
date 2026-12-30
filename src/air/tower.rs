@@ -13,13 +13,13 @@ use tracing::{info, warn};
 use crate::air::ground::{Ground, Kept};
 use crate::air::hall::{Hall, Made, knock};
 use crate::air::identity::Identity;
-use crate::air::{Call, Teller, lock};
+use crate::air::{Call, Newest, Teller, lock};
 use crate::error::Error;
 use crate::outside::{AirLimits, AirNews, AirOrder};
 use crate::phone::code::{Code, Place};
 use crate::phone::proof::Seal;
 use crate::phone::waits::{grown, spread};
-use crate::phone::words::{Drum, Told};
+use crate::phone::words::Told;
 
 /// The least wait before it is tried again to listen. constant: the least of the code rules.
 const LEAST: Duration = Duration::from_secs(1); // constant: see above
@@ -33,7 +33,7 @@ struct Listening {
 }
 
 /// Where the hall is put for the windows, and what the phone sees.
-type Shared = (Arc<Mutex<Option<Arc<Hall>>>>, Arc<Mutex<Arc<Drum>>>);
+type Shared = (Arc<Mutex<Option<Arc<Hall>>>>, Arc<Mutex<Newest>>);
 
 pub(crate) struct Tower {
     ground: Arc<dyn Ground>,
@@ -42,7 +42,7 @@ pub(crate) struct Tower {
     called: Receiver<Call>,
     tells: Teller,
     hall: Arc<Mutex<Option<Arc<Hall>>>>,
-    drum: Arc<Mutex<Arc<Drum>>>,
+    newest: Arc<Mutex<Newest>>,
     stops: Arc<AtomicBool>,
     kept: Kept,
     seal: Option<Seal>,
@@ -62,7 +62,7 @@ impl Tower {
         (ground, limits): (Arc<dyn Ground>, AirLimits),
         (calls, called): (SyncSender<Call>, Receiver<Call>),
         tells: Teller,
-        (hall, drum): Shared,
+        (hall, newest): Shared,
         stops: Arc<AtomicBool>,
     ) -> Self {
         Self {
@@ -72,7 +72,7 @@ impl Tower {
             called,
             tells,
             hall,
-            drum,
+            newest,
             stops,
             kept: Kept::default(),
             seal: None,
@@ -328,7 +328,7 @@ impl Tower {
             speaks: identity.speaks()?,
             tells: self.tells.clone(),
             calls: self.calls.clone(),
-            drum: Arc::clone(&self.drum),
+            newest: Arc::clone(&self.newest),
         }));
         self.seal = Some(seal);
         *lock(&self.hall) = Some(Arc::clone(&hall));

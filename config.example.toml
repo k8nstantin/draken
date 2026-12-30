@@ -166,6 +166,14 @@ phone_code_secs = 600
 phone_finger_secs = 60
 # How soon the cards of the phone may change again.
 phone_drum_ms = 500
+# How soon the screen of the terminal that is open on the phone may change again.
+phone_screen_ms = 100
+# How long a phone that was lost holds the size of the terminal it had open.
+phone_hold_secs = 30
+# The pause between a line from the phone and its Return.
+phone_return_ms = 60
+# When it is looked at what came of an answer from the phone.
+phone_check_ms = 700
 # How often the phone says that it is there.
 phone_alive_secs = 15
 # After what silence the phone is gone.

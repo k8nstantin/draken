@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::phone::ask::Ask;
 use crate::screen::{Screen, Style};
 use crate::stack::Number;
 
@@ -32,6 +33,18 @@ pub enum State {
     Quiet,
 }
 
+/// What stands in a terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    /// A shell at its prompt.
+    Shell,
+    /// An agent.
+    Agent,
+    /// Another program.
+    Program,
+}
+
 /// One split of a terminal, or the terminal itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Part {
@@ -46,6 +59,13 @@ pub struct Part {
     /// Whether it is out of sight on the Mac.
     #[serde(rename = "virtual")]
     pub is_virtual: bool,
+    /// What stands in it.
+    pub what: What,
+    /// Whether that has the other screen, as a pager has it.
+    #[serde(rename = "whole")]
+    pub is_whole: bool,
+    /// What it asks, when that has choices.
+    pub ask: Option<Ask>,
 }
 
 /// One terminal with its splits.
@@ -82,7 +102,7 @@ pub fn name(title: Option<&str>, folder: Option<&str>, number: Number) -> String
 }
 
 /// So many letters of a text at most. A longer one ends with a sign that it goes on.
-fn cut(text: &str, most: usize) -> String {
+pub(super) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most {
         return text.to_owned();
     }
@@ -110,12 +130,12 @@ pub fn rows(screen: &Screen) -> Vec<String> {
 }
 
 /// Whether a letter belongs to a frame.
-const fn is_frame(letter: char) -> bool {
+pub(super) const fn is_frame(letter: char) -> bool {
     matches!(letter, '\u{2500}'..='\u{259f}')
 }
 
 /// Whether a row is a rule: a long run of frame signs, and hardly anything else.
-fn is_rule(row: &str) -> bool {
+pub(super) fn is_rule(row: &str) -> bool {
     row.chars().filter(|letter| is_frame(*letter)).count() >= RULE
         && row
             .chars()
@@ -163,9 +183,21 @@ pub fn says(rows: &[String]) -> (String, Vec<String>) {
     (cut(said, LINE), last)
 }
 
+/// What a card says of a screen with a question: its words, and the last rows above it.
+#[must_use]
+pub fn says_of(ask: &Ask, rows: &[String]) -> (String, Vec<String>) {
+    let above = rows.get(..ask.row).unwrap_or(rows);
+    let has_words = |row: &&String| row.chars().any(char::is_alphanumeric);
+    let told: Vec<&String> = above.iter().filter(has_words).collect();
+    let first = told.len().saturating_sub(LINES);
+    let last = told.into_iter().skip(first).map(|row| cut(row, LINE));
+    (ask.question.text.clone(), last.collect())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Part, State, above_box, cut, name, says, speaks};
+    use super::{Part, State, What, above_box, cut, name, says, says_of, speaks};
+    use crate::phone::ask::read;
 
     fn rows(text: &str) -> Vec<String> {
         text.lines().map(str::to_owned).collect()
@@ -189,6 +221,9 @@ mod tests {
             state,
             since_ms,
             is_virtual: false,
+            what: What::Agent,
+            is_whole: false,
+            ask: None,
         };
         let id = |parts: &[Part]| speaks(parts).map(|part| part.id);
         assert_eq!(id(&[]), None);
@@ -223,6 +258,14 @@ mod tests {
         assert_eq!((said.as_str(), last.len()), ("line 19", 8));
         assert_eq!(last.first().map(String::as_str), Some("line 11"));
         assert_eq!(says(&rows("\n  \n")), (String::new(), Vec::new()));
+    }
+
+    #[test]
+    fn a_card_that_asks_says_the_question_and_what_stands_above_it() {
+        let screen = rows("● I read it.\n\n  edit a.rs\n\nKeep it?\n❯ 1. Yes\n  2. No");
+        let (said, last) = says_of(&read(&screen).unwrap(), &screen);
+        assert_eq!(said, "Keep it?");
+        assert_eq!(last, ["● I read it.", "  edit a.rs"]);
     }
 
     #[test]

@@ -13,13 +13,13 @@ use tracing::{debug, info, warn};
 
 use crate::air::door::{Door, End, Turned};
 use crate::air::ground::{Ground, Kept};
-use crate::air::{Call, Teller, lock};
+use crate::air::{Call, Newest, Teller, lock};
 use crate::outside::{AirLimits, AirNews};
 use crate::phone::code::Code;
 use crate::phone::gate::{Entry, Gate, Paired};
 use crate::phone::proof::Seal;
 use crate::phone::waits::{Refusals, grown};
-use crate::phone::words::{Drum, FromPhone, STRANGER_MAX_BYTES, ToPhone, VERSION};
+use crate::phone::words::{FromPhone, STRANGER_MAX_BYTES, ToPhone, VERSION};
 
 /// The wait after the first time that nobody could be let in by the Mac itself. constant: the least of the code rules.
 const ACCEPT_AGAIN: Duration = Duration::from_secs(1); // constant: see above
@@ -33,7 +33,7 @@ pub(crate) struct Made {
     pub(crate) speaks: Arc<ServerConfig>,
     pub(crate) tells: Teller,
     pub(crate) calls: SyncSender<Call>,
-    pub(crate) drum: Arc<Mutex<Arc<Drum>>>,
+    pub(crate) newest: Arc<Mutex<Newest>>,
 }
 
 /// All doors of one identity of this Mac.
@@ -53,7 +53,7 @@ pub struct Hall {
     inside: Mutex<Option<Arc<Door>>>,
     /// Every door, so that all can be shut.
     doors: Mutex<Vec<Weak<Door>>>,
-    drum: Arc<Mutex<Arc<Drum>>>,
+    newest: Arc<Mutex<Newest>>,
 }
 
 /// Counts one while it lives.
@@ -91,7 +91,7 @@ impl Hall {
             speaks: made.speaks,
             tells: made.tells,
             calls: made.calls,
-            drum: made.drum,
+            newest: made.newest,
             refusals: Mutex::default(),
             strangers: AtomicUsize::new(0),
             threads: AtomicUsize::new(0),
@@ -115,11 +115,19 @@ impl Hall {
         self.threads.load(Ordering::Acquire)
     }
 
-    /// The drum may be another one.
-    pub(crate) fn drum_is_new(&self) {
+    /// The drum or the screen may be another one.
+    pub(crate) fn has_news(&self) {
         let inside = lock(&self.inside).clone();
         if let Some(door) = inside {
-            door.drum_is_new();
+            door.has_news();
+        }
+    }
+
+    /// Says something to the phone, when it is there.
+    pub(crate) fn say(&self, message: ToPhone) {
+        let inside = lock(&self.inside).clone();
+        if let Some(door) = inside {
+            door.say(message);
         }
     }
 
@@ -198,8 +206,11 @@ impl Hall {
         let (hall, door) = (Arc::clone(self), Arc::clone(door));
         thread::spawn(move || {
             let _counted = Counted::new(&hall.threads);
-            let drum = || Arc::clone(&lock(&hall.drum));
-            if let Err(error) = door.write(&woken, drum) {
+            let newest = || {
+                let newest = lock(&hall.newest);
+                (Arc::clone(&newest.drum), newest.screen.clone())
+            };
+            if let Err(error) = door.write(&woken, newest) {
                 debug!(%error, from = %door.from(), next = "the door is shut", "nothing more can be said");
             }
             door.shut();
@@ -235,7 +246,7 @@ impl Hall {
             }
             heard.borrow_mut().is_in = Some(Instant::now());
             if is_in {
-                self.take(door, &message);
+                self.take(door, message);
             }
             Ok(self.limits.message_max_bytes)
         };
@@ -322,15 +333,22 @@ impl Hall {
         door.say(ToPhone::In {
             alive_secs: self.limits.alive.as_secs(),
         });
-        door.shows_drum();
+        door.shows_all();
         self.tells.tell(AirNews::In);
         Ok(())
     }
 
     /// Does what the phone says once it is in.
-    fn take(&self, door: &Door, said: &FromPhone) {
+    fn take(&self, door: &Arc<Door>, said: FromPhone) {
         match said {
             FromPhone::Alive => door.say(ToPhone::Alive),
+            FromPhone::Does(does) => {
+                // One that was removed, or whose place was taken, has no hand in the terminals any more.
+                let inside = lock(&self.inside).clone();
+                if inside.is_some_and(|one| Arc::ptr_eq(&one, door)) {
+                    self.tells.tell(AirNews::Does(does));
+                }
+            }
             FromPhone::Pair { .. } | FromPhone::Login { .. } => {
                 debug!("the phone proves once more what it has proved");
             }

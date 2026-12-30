@@ -13,7 +13,7 @@ use crate::look::Theme;
 use crate::pace::{Seen, sooner};
 use crate::stack::Number;
 use crate::store::Fonts;
-use crate::wireless::Wireless;
+use crate::wireless::{Times, Wireless};
 
 /// A window, by the number it keeps as long as it is open, counted from 1.
 pub type WindowNumber = usize;
@@ -427,14 +427,10 @@ impl Windows {
     pub fn next(&self, now: Instant) -> Option<Instant> {
         let wants = self.order.iter().map(|one| one.desk.next(now));
         let wants = wants.fold(None, sooner);
-        let least = self
-            .order
-            .first()
-            .map(|one| one.desk.config().phone_drum_ms);
-        sooner(
-            wants,
-            least.and_then(|least| self.wireless.next(least, now)),
-        )
+        let first = self.order.first();
+        let times = first.map(|one| Times::of(one.desk.config()));
+        let phone = times.and_then(|times| self.wireless.next(times, now));
+        sooner(wants, phone)
     }
 
     /// Ends every window here and now, for when the Mac ends Draken. They wait for their programs at the same time.

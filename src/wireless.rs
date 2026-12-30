@@ -8,7 +8,10 @@ use tracing::info;
 
 use crate::config::Config;
 use crate::outside::{Air, AirLimits, AirNews, AirOrder, Outside, Wake};
+use crate::phone::does::{Does, Said};
 use crate::phone::face::{Face, Qr, Stands};
+use crate::phone::hand::Hand;
+use crate::phone::rows::Shown;
 use crate::phone::words::{Drum, Told};
 
 /// The code that pairs a phone, as the card shows it.
@@ -31,6 +34,47 @@ struct Newest {
     came: Option<Instant>,
 }
 
+/// Something the phone is shown no more often than a while apart.
+#[derive(Debug, Default)]
+struct Pace {
+    /// When it was shown last.
+    last: Option<Instant>,
+    /// Whether something may have changed since.
+    owes: bool,
+}
+
+impl Pace {
+    /// Whether it is to be shown now.
+    fn is_due(&mut self, least: Duration, now: Instant) -> bool {
+        let is_due = self.last.is_none_or(|last| now >= last + least);
+        self.owes = !is_due;
+        is_due
+    }
+
+    /// When it is to be shown, if it is owed.
+    fn next(&self, least: Duration) -> Option<Instant> {
+        self.last.filter(|_| self.owes).map(|last| last + least)
+    }
+}
+
+/// How soon each thing may be shown again, and how long a size is held, from the settings.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Times {
+    pub(crate) drum: Duration,
+    pub(crate) screen: Duration,
+    pub(crate) hold: Duration,
+}
+
+impl Times {
+    pub(crate) const fn of(config: &Config) -> Self {
+        Self {
+            drum: config.phone_drum_ms,
+            screen: config.phone_screen_ms,
+            hold: config.phone_hold_secs,
+        }
+    }
+}
+
 /// The talk with the phone, as the windows see it.
 pub(crate) struct Wireless {
     outside: Arc<dyn Outside>,
@@ -50,10 +94,12 @@ pub(crate) struct Wireless {
     fails: Option<String>,
     /// What could not be written or deleted.
     trouble: Option<String>,
-    /// When the drum of the phone was put together last.
-    shown: Option<Instant>,
-    /// Whether something may have changed since.
-    owes_drum: bool,
+    /// How often it is shown the drum.
+    drum: Pace,
+    /// How often it is shown the screen of the terminal that is open.
+    screen: Pace,
+    /// What it has open and wants.
+    pub(crate) hand: Hand,
 }
 
 /// The limits of the talk, from the settings.
@@ -91,8 +137,9 @@ impl Wireless {
             code: Code::None,
             fails: None,
             trouble: None,
-            shown: None,
-            owes_drum: false,
+            drum: Pace::default(),
+            screen: Pace::default(),
+            hand: Hand::default(),
         }
     }
 
@@ -138,7 +185,8 @@ impl Wireless {
         }
         if self.air.as_ref().is_some_and(|air| air.stopped()) {
             self.air = None;
-            (self.is_in, self.fails) = (false, None);
+            self.is_out(now);
+            self.fails = None;
             if let Some(owed) = self.owed.take() {
                 self.start(owed, config);
             }
@@ -148,12 +196,16 @@ impl Wireless {
     fn take(&mut self, news: AirNews, now: Instant) {
         match news {
             AirNews::Kept { paired, is_on } => {
+                if paired.is_none() {
+                    self.hand.leaves();
+                }
                 self.paired = paired.map(|name| (name, is_on));
                 self.owed = None;
             }
             AirNews::Paired { name, before } => {
                 (self.paired, self.code) = (Some((name, true)), Code::None);
                 self.newest = Some(Newest { before, came: None });
+                self.hand.leaves();
                 self.owed = None;
             }
             AirNews::Code(Told(letters)) => {
@@ -170,12 +222,43 @@ impl Wireless {
             AirNews::Fails(why) => (self.fails, self.owed) = (Some(why), None),
             AirNews::Trouble(why) => self.trouble = Some(why),
             AirNews::In => {
-                (self.is_in, self.shown) = (true, None);
+                self.is_in = true;
+                (self.drum, self.screen) = (Pace::default(), Pace::default());
                 if let Some(newest) = &mut self.newest {
                     newest.came.get_or_insert(now);
                 }
             }
-            AirNews::Out => self.is_in = false,
+            AirNews::Out => self.is_out(now),
+            AirNews::Does(does) => self.does(does, now),
+        }
+    }
+
+    fn is_out(&mut self, now: Instant) {
+        if std::mem::take(&mut self.is_in) {
+            self.hand.is_lost(now);
+        }
+    }
+
+    fn does(&mut self, does: Does, now: Instant) {
+        let id = match &does {
+            Does::Type { id, .. } | Does::Key { id, .. } | Does::Answer { id, .. } => Some(*id),
+            Does::Open { .. }
+            | Does::Leave
+            | Does::Size(_)
+            | Does::Scroll { .. }
+            | Does::New(_) => None,
+        };
+        if !self.hand.hear(does, now)
+            && let Some(id) = id
+        {
+            self.say(Said::Busy(id));
+        }
+    }
+
+    /// Tells the phone what came of something it wanted.
+    pub(crate) fn say(&mut self, said: Said) {
+        if let Some(air) = &mut self.air {
+            air.say(said);
         }
     }
 
@@ -222,28 +305,40 @@ impl Wireless {
 
     /// Whether the drum of the phone is to be put together now: it is there, and the last time is long enough ago.
     pub(crate) fn wants_drum(&mut self, least: Duration, now: Instant) -> bool {
-        let is_due = self.shown.is_none_or(|shown| now >= shown + least);
-        self.owes_drum = self.is_in && !is_due;
-        self.is_in && is_due
+        self.is_in && self.drum.is_due(least, now)
+    }
+
+    /// Whether the screen that is open on the phone is to be shown to it now.
+    pub(crate) fn wants_screen(&mut self, least: Duration, now: Instant) -> bool {
+        self.is_in && self.screen.is_due(least, now)
+    }
+
+    /// Shows the phone this screen of the terminal that it has open.
+    pub(crate) fn show_screen(&mut self, screen: Option<Shown>, now: Instant) {
+        self.screen.last = Some(now);
+        if let Some(air) = &mut self.air {
+            air.show_screen(screen);
+        }
     }
 
     /// Shows the phone this drum.
     pub(crate) fn show(&mut self, drum: Drum, now: Instant) {
-        self.shown = Some(now);
+        self.drum.last = Some(now);
         if let Some(air) = &mut self.air {
             air.show(drum);
         }
     }
 
     /// When it wants the next turn, if nothing happens before.
-    pub(crate) fn next(&self, least: Duration, now: Instant) -> Option<Instant> {
-        let shown = self.shown.filter(|_| self.owes_drum && self.is_in);
-        let drum = shown.map(|shown| shown + least);
+    pub(crate) fn next(&self, times: Times, now: Instant) -> Option<Instant> {
+        let drum = self.drum.next(times.drum);
+        let shown = drum.into_iter().chain(self.screen.next(times.screen));
+        let shown = shown.filter(|_| self.is_in);
         let hint = match self.code {
             Code::Shown(_, since) => Some(since + HINTS).filter(|hint| *hint > now),
             Code::None | Code::Asked | Code::Over => None,
         };
-        drum.into_iter().chain(hint).min()
+        shown.chain(hint).chain(self.hand.next(times.hold)).min()
     }
 
     /// Ends the talk, and waits for it until then.

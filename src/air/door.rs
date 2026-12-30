@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use rustls::{ServerConfig, ServerConnection};
 
 use crate::air::lock;
+use crate::phone::rows::Shown;
 use crate::phone::words::{Broken, Drum, FromPhone, ToPhone, next, written};
 
 /// How many bytes are read at a time. constant: a TLS record is at most as long.
@@ -24,13 +25,18 @@ const WAITING: usize = 16;
 #[derive(Default)]
 struct Mail {
     queue: VecDeque<ToPhone>,
-    /// Whether the phone sees the drum.
-    sees_drum: bool,
-    /// What it saw last.
-    seen: Option<Arc<Drum>>,
+    /// Whether the phone sees the terminals.
+    sees_all: bool,
+    /// The drum that it saw last.
+    drum: Option<Arc<Drum>>,
+    /// The screen that it saw last.
+    screen: Option<Arc<Shown>>,
     /// Whether the connection ends when all is written.
     is_last: bool,
 }
+
+/// The newest drum, and the newest screen of the terminal that is open.
+type Now = (Arc<Drum>, Option<Arc<Shown>>);
 
 /// One connection, as both of its threads and the hall hold it.
 pub struct Door {
@@ -124,14 +130,14 @@ impl Door {
         self.say(message);
     }
 
-    /// From now on the phone sees the drum.
-    pub fn shows_drum(&self) {
-        lock(&self.mail).sees_drum = true;
+    /// From now on the phone sees the terminals.
+    pub fn shows_all(&self) {
+        lock(&self.mail).sees_all = true;
         self.wake_writer();
     }
 
-    /// The drum may be another one.
-    pub fn drum_is_new(&self) {
+    /// The drum or the screen may be another one.
+    pub fn has_news(&self) {
         self.wake_writer();
     }
 
@@ -224,15 +230,15 @@ impl Door {
         Ok(())
     }
 
-    /// Writes until the end: whenever it is woken, all there is. `drum` gives the newest one.
+    /// Writes until the end: whenever it is woken, all there is. `now` gives the newest drum and screen.
     ///
     /// # Errors
     /// What the connection says when it is gone, or when a write takes too long.
-    pub fn write(&self, woken: &Receiver<()>, drum: impl Fn() -> Arc<Drum>) -> io::Result<()> {
+    pub fn write(&self, woken: &Receiver<()>, now: impl Fn() -> Now) -> io::Result<()> {
         let mut bytes = Vec::new();
         while woken.recv().is_ok() && !self.is_shut.load(Ordering::Acquire) {
             // bounded-by: what there is to say, as each turn takes some of it away
-            while self.sealed(&drum, &mut bytes)? {
+            while self.sealed(&now, &mut bytes)? {
                 (&self.socket).write_all(&bytes)?;
             }
             let mail = lock(&self.mail);
@@ -246,9 +252,9 @@ impl Door {
     }
 
     /// The bytes that go out next. Answers whether there are any.
-    fn sealed(&self, drum: impl Fn() -> Arc<Drum>, into: &mut Vec<u8>) -> io::Result<bool> {
+    fn sealed(&self, now: impl Fn() -> Now, into: &mut Vec<u8>) -> io::Result<bool> {
         into.clear();
-        let message = self.next_said(drum);
+        let message = self.next_said(now);
         let mut tls = lock(&self.tls);
         if let Some(message) = message {
             let plain = written(&message).map_err(io::Error::other)?;
@@ -261,18 +267,25 @@ impl Door {
         Ok(!into.is_empty())
     }
 
-    /// The next message: what waits first, and then what is new on the drum.
-    fn next_said(&self, drum: impl Fn() -> Arc<Drum>) -> Option<ToPhone> {
+    /// The next message: what waits first, then what is new on the screen that is open, and then on the drum.
+    fn next_said(&self, now: impl Fn() -> Now) -> Option<ToPhone> {
         let mut mail = lock(&self.mail);
         if let Some(message) = mail.queue.pop_front() {
             return Some(message);
         }
-        if !mail.sees_drum {
+        if !mail.sees_all {
             return None;
         }
-        let drum = drum();
-        let news = drum.news(mail.seen.as_deref())?;
-        mail.seen = Some(drum);
+        let (drum, screen) = now();
+        let news = screen
+            .as_ref()
+            .and_then(|screen| screen.news(mail.screen.as_deref()));
+        mail.screen = screen;
+        if let Some(news) = news {
+            return Some(ToPhone::Screen(news));
+        }
+        let news = drum.news(mail.drum.as_deref())?;
+        mail.drum = Some(drum);
         Some(ToPhone::Drum(news))
     }
 }

@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use super::{Desk, Order};
 use crate::cluster::Place;
 use crate::outside::AirOrder;
-use crate::phone::card::{Card, Part, State, above_box, name, rows, says, speaks};
+use crate::phone::ask::read;
+use crate::phone::card::{Card, Part, State, above_box, name, rows, says, says_of, speaks};
 use crate::phone::face::{Face, Stands};
 use crate::stack::Number;
 use crate::terminal::Life;
@@ -131,13 +132,22 @@ impl Desk {
                 state,
                 since_ms: u64::try_from(since.as_millis()).unwrap_or(u64::MAX),
                 is_virtual: !is_shown || !seen.contains(&id),
+                what: one.moods.what(),
+                is_whole: one.modes().full_screen,
+                ask: (state == State::Asks)
+                    .then(|| read(&rows(&one.screen)))
+                    .flatten(),
             })
         };
         let parts: Vec<Part> = cluster.numbers().filter_map(part).collect();
-        let screen = &self.terminals.get(&speaks(&parts)?.id)?.screen;
+        let speaks = speaks(&parts)?;
+        let screen = &self.terminals.get(&speaks.id)?.screen;
         let rows = rows(screen);
         let cursor = screen.cursor.map(|cursor| cursor.row);
-        let (said, last) = says(above_box(&rows, cursor));
+        let (said, last) = speaks
+            .ask
+            .as_ref()
+            .map_or_else(|| says(above_box(&rows, cursor)), |ask| says_of(ask, &rows));
         Some(Card {
             id: root,
             name: parts.iter().find(|part| part.id == root)?.name.clone(),

@@ -24,6 +24,9 @@ use crate::turn::Drum;
 /// The longest title that is kept. constant: more never fits the strip.
 const TITLE: usize = 200;
 
+/// What is said when no number is free: a `Number` counts to 255. constant: the words of the notice.
+const TOO_MANY: &str = "255 terminals are the most";
+
 /// What a new terminal takes over from the one it is made from.
 pub(super) struct Like {
     look: Look,
@@ -51,7 +54,7 @@ impl Desk {
     pub(super) fn free_number(&mut self, now: Instant) -> Option<Number> {
         let free = self.among.numbers.free();
         if free.is_none() {
-            self.say(format!("{} terminals are the most", Number::MAX), now);
+            self.say(TOO_MANY, now);
         }
         free
     }
@@ -86,8 +89,45 @@ impl Desk {
         self.open(number, like, now);
     }
 
+    /// Opens a terminal that nobody here has asked for: it is out of sight, with the look of a first one, and what is in
+    /// front stays there. Answers its number.
+    ///
+    /// # Errors
+    /// Why there is none, in words for the operator.
+    pub fn open_hidden(&mut self, now: Instant) -> Result<Number, String> {
+        if !self.ready() {
+            return Err("Draken is still starting: try again".to_owned());
+        }
+        let Some(number) = self.among.numbers.free() else {
+            return Err(TOO_MANY.to_owned());
+        };
+        let like = Like {
+            look: self.first_look(),
+            print: self.print(self.config.font_size),
+            folder: None,
+        };
+        self.clusters
+            .insert(number, Kept::new(Cluster::new(number)));
+        self.stack.put_last(number);
+        self.make(number, &like, now);
+        self.fit();
+        self.start_shell(number, like.folder, now);
+        self.over.changed = true;
+        Ok(number)
+    }
+
     /// Opens a terminal that has its place already, and is selected.
     pub(super) fn open(&mut self, number: Number, like: Like, now: Instant) {
+        self.make(number, &like, now);
+        self.filled = false;
+        self.arrange();
+        self.fit();
+        self.start_shell(number, like.folder, now);
+        self.front_changed();
+    }
+
+    /// Makes a terminal that has no program yet.
+    fn make(&mut self, number: Number, like: &Like, now: Instant) {
         let size = Size {
             columns: 0,
             rows: 0,
@@ -98,11 +138,6 @@ impl Desk {
         let terminal = Terminal::new((session, 0), String::new(), look, size, now);
         self.terminals.insert(number, terminal);
         self.among.numbers.note(number, true);
-        self.filled = false;
-        self.arrange();
-        self.fit();
-        self.start_shell(number, like.folder, now);
-        self.front_changed();
     }
 
     /// Orders a shell for a terminal, in a folder or where Draken was started.
@@ -114,8 +149,9 @@ impl Desk {
             return;
         };
         let (like, size) = ((terminal.look, terminal.print), terminal.size());
-        let names = (terminal.session, ticket);
+        let (names, held) = ((terminal.session, ticket), terminal.held);
         *terminal = Terminal::new(names, token.clone(), like, size, now);
+        terminal.held = held;
         let order = ShellOrder {
             token,
             program: self.config.shell.clone(),

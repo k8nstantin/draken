@@ -88,6 +88,8 @@ pub struct Terminal {
     /// How often the screen has changed.
     changes: u64,
     size: Size,
+    /// The columns and rows that a phone holds it at, while it is open there.
+    pub held: Option<[usize; 2]>,
     /// The size its program was ordered with.
     ordered: Size,
     spare: Screen,
@@ -127,6 +129,7 @@ impl Terminal {
             stale: false,
             changes: 0,
             size,
+            held: None,
             ordered: size,
             spare: Screen::default(),
             rows: Vec::new(),
@@ -200,8 +203,13 @@ impl Terminal {
         self.size
     }
 
-    /// Takes a size.
+    /// Takes a size; while a phone holds it, that of the phone.
     pub fn resize(&mut self, size: Size) {
+        let size = self.held.map_or(size, |[columns, rows]| Size {
+            columns,
+            rows,
+            ..size
+        });
         if self.size == size {
             return;
         }

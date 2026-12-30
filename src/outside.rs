@@ -10,6 +10,8 @@ use uuid::Uuid;
 use crate::config::Prompt;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
+use crate::phone::does::{Does, Said};
+use crate::phone::rows::Shown;
 use crate::phone::words::{Drum, Told};
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
@@ -286,6 +288,8 @@ pub enum AirNews {
     In,
     /// The phone has left.
     Out,
+    /// The phone wants something of a terminal.
+    Does(Does),
 }
 
 /// The talk with a phone, on threads of its own. Nothing here waits.
@@ -296,6 +300,10 @@ pub trait Air: Send {
     fn next(&mut self) -> Option<AirNews>;
     /// What the drum of the phone shows from now on; what was not sent yet is not sent any more.
     fn show(&mut self, drum: Drum);
+    /// The screen of the terminal that is open on the phone from now on, or that none is.
+    fn show_screen(&mut self, screen: Option<Shown>);
+    /// Tells the phone what came of something it wanted.
+    fn say(&mut self, said: Said);
     /// Ends it.
     fn stop(&mut self);
     /// Whether all of it has ended, be it by a stop or because there is nothing to listen for.

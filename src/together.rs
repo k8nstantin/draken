@@ -5,11 +5,14 @@ use std::time::Instant;
 
 use tracing::info;
 
-use crate::desk::{Cargo, Comes, FILLING, ForOne, SaveFirst};
+use crate::desk::{Cargo, Comes, Desk, Did, FILLING, ForOne, SaveFirst};
 use crate::phone::card::Card;
+use crate::phone::does::Said;
+use crate::phone::hand::Want;
 use crate::phone::words::Drum;
 use crate::stack::Number;
 use crate::windows::{BUSY, WindowNumber, Windows};
+use crate::wireless::Times;
 
 /// What is said when not every terminal could change its window. constant: the words of the notice.
 const ONE_BUSY: &str = "One starts or closes just now: try again";
@@ -168,17 +171,76 @@ impl Windows {
         let Some(config) = first.map(|one| one.desk.config()) else {
             return;
         };
-        let least = config.phone_drum_ms;
+        let times = Times::of(config);
         self.wireless.begin(config);
         self.wireless.hear(config, now);
         let stands = self.wireless.stands(now);
+        self.do_for_phone(now);
+        let open = self.wireless.hand.opened(times.hold, now);
+        if open.is_some_and(|open| self.holder(open.id).is_none()) {
+            // It was closed. Its number may stand for another one soon, which nobody has opened.
+            self.wireless.hand.leaves();
+        }
         for one in &mut self.order {
             one.desk.phone_stands(&stands);
+            one.desk.hold(open);
         }
-        if self.wireless.wants_drum(least, now) {
+        if self.wireless.wants_screen(times.screen, now) {
+            let holder = open.and_then(|open| self.holder(open.id).zip(Some(open.id)));
+            let screen = holder.and_then(|(desk, id)| desk.phone_screen(id, now));
+            self.wireless.show_screen(screen, now);
+        }
+        if self.wireless.wants_drum(times.drum, now) {
             let drum = self.phone_drum(now);
             self.wireless.show(drum, now);
         }
+    }
+
+    /// The window that has a terminal or a split.
+    fn holder(&mut self, id: Number) -> Option<&mut Desk> {
+        let mut all = self.order.iter_mut().map(|one| &mut one.desk);
+        all.find(|desk| desk.holds(id))
+    }
+
+    /// Does what the phone wants of the terminals and what is due by now.
+    fn do_for_phone(&mut self, now: Instant) {
+        for want in self.wireless.hand.take_wants() {
+            match want {
+                Want::Scroll(id, rows) => {
+                    if let Some(desk) = self.holder(id) {
+                        desk.phone_scrolls(id, rows, now);
+                    }
+                }
+                Want::New(size) => self.new_for_phone(size, now),
+            }
+        }
+        // bounded-by: what waits, since what follows a turn is due later
+        while let Some(turn) = self.wireless.hand.turns.take(now) {
+            let did = self
+                .holder(turn.id)
+                .map_or_else(|| Did::nothing(&turn), |desk| desk.phone_turn(&turn, now));
+            if let Some((input, due)) = did.next {
+                self.wireless.hand.turns.follow(&turn, input, due);
+            }
+            if let Some(said) = did.said {
+                self.wireless.say(said);
+            }
+        }
+    }
+
+    /// Makes a terminal that is on the drum and in no window, and is open on the phone.
+    fn new_for_phone(&mut self, size: [usize; 2], now: Instant) {
+        let Some(one) = self.order.first_mut() else {
+            return;
+        };
+        let said = match one.desk.open_hidden(now) {
+            Ok(id) => {
+                self.wireless.hand.opens(id, size);
+                Said::New(id)
+            }
+            Err(why) => Said::NotNew(why),
+        };
+        self.wireless.say(said);
     }
 
     /// What the drum of the phone shows: every terminal of every window, and the phrase of the front.

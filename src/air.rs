@@ -20,7 +20,9 @@ use crate::air::ground::Ground;
 use crate::air::hall::Hall;
 use crate::air::tower::Tower;
 use crate::outside::{Air, AirLimits, AirNews, AirOrder, Wake};
-use crate::phone::words::Drum;
+use crate::phone::does::Said;
+use crate::phone::rows::Shown;
+use crate::phone::words::{Drum, ToPhone};
 
 /// So many orders and so many news may wait. constant: more than the operator and one phone cause in one turn of the
 /// windows; the one who has more waits.
@@ -34,6 +36,15 @@ pub(crate) enum Call {
     Paired,
     /// Look whether it is to end.
     Stop,
+}
+
+/// What the phone sees from now on.
+#[derive(Default)]
+pub struct Newest {
+    /// The drum.
+    pub drum: Arc<Drum>,
+    /// The screen of the terminal that is open on it.
+    pub screen: Option<Arc<Shown>>,
 }
 
 /// Tells what happened, and wakes the windows.
@@ -62,7 +73,7 @@ pub struct Talk {
     news: Receiver<AirNews>,
     /// The hall, once there is one: before that nobody is in.
     hall: Arc<Mutex<Option<Arc<Hall>>>>,
-    drum: Arc<Mutex<Arc<Drum>>>,
+    newest: Arc<Mutex<Newest>>,
     /// Whether it is to end.
     stops: Arc<AtomicBool>,
     ended: Arc<AtomicBool>,
@@ -75,7 +86,7 @@ impl Talk {
         let (calls, called) = sync_channel(WAITING);
         let (news, heard) = sync_channel(WAITING);
         let hall = Arc::new(Mutex::new(None));
-        let drum = Arc::new(Mutex::new(Arc::new(Drum::default())));
+        let newest = Arc::<Mutex<Newest>>::default();
         let (stops, ended) = (Arc::default(), Arc::<AtomicBool>::default());
         let tower = Tower::new(
             (ground, limits),
@@ -84,7 +95,7 @@ impl Talk {
                 news,
                 wake: Arc::clone(&wake),
             },
-            (Arc::clone(&hall), Arc::clone(&drum)),
+            (Arc::clone(&hall), Arc::clone(&newest)),
             Arc::clone(&stops),
         );
         let has_ended = Arc::clone(&ended);
@@ -97,9 +108,18 @@ impl Talk {
             calls,
             news: heard,
             hall,
-            drum,
+            newest,
             stops,
             ended,
+        }
+    }
+}
+
+impl Talk {
+    fn with_hall(&self, does: impl FnOnce(&Hall)) {
+        let hall = lock(&self.hall).clone();
+        if let Some(hall) = hall {
+            does(&hall);
         }
     }
 }
@@ -130,11 +150,17 @@ impl Air for Talk {
     }
 
     fn show(&mut self, drum: Drum) {
-        *lock(&self.drum) = Arc::new(drum);
-        let hall = lock(&self.hall).clone();
-        if let Some(hall) = hall {
-            hall.drum_is_new();
-        }
+        lock(&self.newest).drum = Arc::new(drum);
+        self.with_hall(Hall::has_news);
+    }
+
+    fn show_screen(&mut self, screen: Option<Shown>) {
+        lock(&self.newest).screen = screen.map(Arc::new);
+        self.with_hall(Hall::has_news);
+    }
+
+    fn say(&mut self, said: Said) {
+        self.with_hall(|hall| hall.say(ToPhone::Said(said)));
     }
 
     fn stop(&mut self) {

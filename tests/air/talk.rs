@@ -17,9 +17,11 @@ use draken::air::ground::{Ground, Kept};
 use draken::air::identity::{CALLED, Identity};
 use draken::error::Error;
 use draken::outside::{Air, AirLimits, AirNews, AirOrder};
-use draken::phone::card::{Card, Part, State};
+use draken::phone::card::{Card, Part, State, What};
+use draken::phone::does::{Does, Said};
 use draken::phone::letters64;
 use draken::phone::proof::{PhoneKey, Purpose, Seal, signed};
+use draken::phone::rows::{Run, Shown};
 use draken::phone::words::{self, Drum};
 
 /// Longer than anything here takes, also on a busy Mac.
@@ -204,7 +206,8 @@ impl Mac {
             | AirNews::Fails(_)
             | AirNews::Trouble(_)
             | AirNews::In
-            | AirNews::Out => None,
+            | AirNews::Out
+            | AirNews::Does(_) => None,
         });
         let mac = lock(&self.ground.told).identity.clone();
         Scanned::read(&letters, mac.unwrap())
@@ -294,6 +297,16 @@ impl Phone {
         Ok(serde_json::from_slice(&body).unwrap())
     }
 
+    /// The next message of this kind; what comes before it is passed over.
+    fn hears_of(&mut self, kind: &str) -> Value {
+        loop {
+            let message = self.hear().unwrap();
+            if let Some(found) = message.get(kind) {
+                return found.clone();
+            }
+        }
+    }
+
     fn say(&mut self, message: &Value) {
         let body = message.to_string();
         let head = u32::try_from(body.len()).unwrap().to_be_bytes();
@@ -349,6 +362,9 @@ fn drum(said: &str) -> Drum {
                 state: State::Asks,
                 since_ms: 0,
                 is_virtual: false,
+                what: What::Agent,
+                is_whole: false,
+                ask: None,
             }],
             said: said.to_owned(),
             last: Vec::new(),
@@ -393,6 +409,69 @@ fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     assert!(kept.is_on && kept.paired.is_some());
     drop(phone);
     mac.hears_of(&AirNews::Out);
+}
+
+/// A screen with this one row.
+fn screen(text: &str) -> Shown {
+    let run = Run {
+        text: text.to_owned(),
+        ink: None,
+        paper: None,
+        style: 0,
+    };
+    Shown {
+        id: 1,
+        columns: 39,
+        rows: vec![vec![run], Vec::new()],
+        cursor: Some([1, 0]),
+        back: 0,
+        ink: 1,
+        paper: 0,
+    }
+}
+
+#[test]
+fn what_a_phone_wants_is_heard_and_what_it_sees_is_the_newest() {
+    let (mut mac, _, _, mut phone) = paired(limits());
+    phone.say(&json!({"open": {"id": 1, "size": [39, 40]}}));
+    let open = Does::Open {
+        id: 1,
+        size: [39, 40],
+    };
+    mac.hears_of(&AirNews::Does(open));
+    mac.talk.show_screen(Some(screen("one")));
+    let first = phone.hears_of("screen");
+    assert_eq!(first["is_whole"], json!(true));
+    assert_eq!(first["rows"], json!([[0, [{"t": "one"}]], [1, []]]));
+    assert_eq!(first["cursor"], json!([1, 0]));
+    mac.talk.show_screen(Some(screen("two")));
+    let second = phone.hears_of("screen");
+    assert_eq!(second["rows"], json!([[0, [{"t": "two"}]]]));
+    mac.talk.say(Said::NotSent(1));
+    assert_eq!(phone.hears_of("said"), json!({"not_sent": 1}));
+    // The same screen again is nothing new, and after another one was open it is whole.
+    mac.talk.show_screen(Some(screen("two")));
+    mac.talk.show_screen(None);
+    mac.talk.say(Said::New(2));
+    assert_eq!(phone.hears_of("said"), json!({"new": 2}));
+    mac.talk.show_screen(Some(screen("two")));
+    assert_eq!(phone.hears_of("screen")["is_whole"], json!(true));
+}
+
+#[test]
+fn a_stranger_has_no_hand_in_a_terminal() {
+    let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
+    let scanned = mac.code();
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    phone.say(&json!({"type": {"id": 1, "text": "rm"}}));
+    assert_eq!(phone.hear().unwrap(), json!("no"));
+    assert!(phone.is_ended());
+    let heard = std::iter::from_fn(|| mac.talk.next());
+    assert!(
+        !heard
+            .into_iter()
+            .any(|news| matches!(news, AirNews::Does(_)))
+    );
 }
 
 #[test]
@@ -720,7 +799,8 @@ fn a_port_that_is_taken_is_told() {
         | AirNews::Listens
         | AirNews::Trouble(_)
         | AirNews::In
-        | AirNews::Out => None,
+        | AirNews::Out
+        | AirNews::Does(_) => None,
     });
     assert!(
         why.starts_with(&format!("listening at port {port}")),
