@@ -356,3 +356,22 @@ form{align-items:center;flex-wrap:wrap}
 .scan,.scan #before{background:none}
 #before button{width:100%;max-width:340px;min-height:50px;border-radius:12px;font-size:17px;font-weight:500;border:1px solid #59616d}
 #before button.first{background:var(--ink);border-color:var(--ink);color:#15171b}
+/* A tablet: the whole screen, and what is touched stays in the middle upright, and at the right in landscape. */
+.tablet{max-width:none;--side:max(20px,calc(50% - 320px))}
+.tablet:not(.wide) .card{left:var(--side);right:var(--side);padding:22px 28px 24px}
+.tablet:not(.wide) .card header b{font-size:24px}
+.tablet:not(.wide) .card .ask{font-size:26px}
+.tablet:not(.wide) .card .last{font-size:15px}
+.tablet:not(.wide) #terminal.away{clip-path:inset(var(--cut,20%) var(--side) var(--cut,20%) var(--side) round 18px)}
+.tablet:not(.wide) :is(#foot,#dline){left:var(--side);right:var(--side);padding-left:0;padding-right:0}
+.tablet:not(.wide) #dline{padding:14px 18px}
+.tablet:not(.wide) #dock>:is(#deck,#keys,#note,form){width:100%;max-width:640px;margin-left:auto;margin-right:auto}
+.tablet.wide{--wheel:232px}
+.tablet.wide .card{padding:16px 18px;gap:8px}
+.tablet.wide .card header b{font-size:20px}
+.tablet.wide .card>.ask{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:16px;line-height:1.3;color:var(--soft)}
+.tablet.wide .card.front>.ask{color:var(--ink)}
+.tablet.wide #dock #deck{left:auto;width:min(640px,calc(100% - 108px))}
+.tablet.wide :is(#say,#note){left:auto;width:min(640px,calc(100% - 108px))}
+.tablet.wide #home canvas{flex-basis:300px;width:300px}
+.tablet.wide #home>div{max-width:440px}

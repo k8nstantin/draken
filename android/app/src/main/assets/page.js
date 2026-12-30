@@ -102,9 +102,13 @@ window.hear = json => {
   if (back) leave();
 };
 
+// A screen whose shorter side has so many px is a tablet: spec 41, item 64.
+const TABLET = 600;
 // Turned over, or with a keyboard: while words are typed the way it is held does not count.
 function orient() {
-  const isWide = document.activeElement === $('say') ? S.isWide : innerWidth > innerHeight && innerHeight < 600;
+  if (document.activeElement === $('say')) return;
+  main.classList.toggle('tablet', Math.min(innerWidth, innerHeight) >= TABLET);
+  const isWide = innerWidth > innerHeight;
   if (isWide === S.isWide) return;
   S.isWide = isWide; main.classList.toggle('wide', isWide); disc.closeKeys(); setLetters(S.letters); turnedOver();
 }

@@ -100,6 +100,43 @@ async function thumbs(...sizes) {
   }
 }
 
+// A tablet: upright and in landscape the whole screen, with nothing cut and nothing on top of another.
+async function tablets([short, long]) {
+  const box = what => js(`(r=>[r.left,r.top,r.right,r.bottom].map(Math.round))(document.querySelector(${JSON.stringify(what)}).getBoundingClientRect())`);
+  const fits = async (name, all) => {
+    const [wide, high] = await js('[innerWidth, innerHeight]'), boxes = [];
+    for (const one of all) boxes.push([one, await box(one)]);
+    is(`${name}: nothing is cut`, boxes.filter(([, [l, t, r, b]]) => l < 0 || t < 0 || r > wide || b > high || r <= l || b <= t).map(([one]) => one), []);
+    const apart = ([, [l, t, r, b]], [, [l2, t2, r2, b2]]) => r <= l2 || r2 <= l || b <= t2 || b2 <= t;
+    const pairs = boxes.flatMap((one, i) => boxes.slice(i + 1).filter(other => !apart(one, other)).map(other => `${one[0]} on ${other[0]}`));
+    is(`${name}: nothing is on another`, pairs, []);
+  };
+  await size(short, long); await isIn(); await shot('draken');
+  is('the whole width is used', await js('document.querySelector("main").offsetWidth'), short);
+  await fits('the drum', ['.card.front', '#calls', '#dtalk']);
+  await tap('#calls'); await shot('asks'); is('the line leads on', await front(), 'search');
+  const [left, , right] = await box('.card.front');
+  is('a card is in the middle, and no wider than two thumbs reach', [Math.abs(left + right - short) <= 1, right - left <= 640], [true, true]);
+  await told(); await tap('.card.front header'); const upright = (await told())[0].open;
+  is('the terminal is as wide as the tablet', upright.id === 1 && upright.size[0] > short / 10, true);
+  await hear(screen(1, upright.size, {cursor: [10, 2]})); await wait(700); await shot('terminal');
+  const seen = () => js(`(p => Math.max(...[...p.querySelectorAll('.r>*')].map(r => r.getBoundingClientRect().right)) <= p.getBoundingClientRect().right)(document.querySelector('.page'))`);
+  is('every column is seen', await seen(), true);
+  await fits('the terminal', ['#top', '#pages', '#deck', '#write', '#talk', '#toggle']);
+  await tap('#toggle'); await shot('disc'); await fits('the keys', ['#pages', '#disc', '#talk', '#toggle']); await tap('#toggle');
+  await type('git log'); await wait(700); await shot('line'); await told(); await tap('#send'); await js('Phone.now()');
+  is('a line goes to it', (await told()).some(one => one.answer?.id === 1 || one.type?.id === 1), true);
+  await js('document.activeElement.blur()'); await told();
+  await size(long, short); await wait(700); const across = (await told()).at(-1);
+  is('turned over the same one is open, and wider', [await text('#name b'), (across.open ?? {size: across.size}).size[0] > upright.size[0]], ['search', true]);
+  await hear(screen(1, (across.open ?? across).size, {cursor: [10, 2]})); await wait(400); await shot('across'); is('every column is seen across', await seen(), true);
+  await fits('across', ['#drum', '#top', '#deck', '#write', '#talk', '#toggle']);
+  await tap('#toggle'); await shot('across_disc'); await tap('#toggle');
+  await js('document.getElementById("stage").focus()');
+  while (await front() !== 'Draken') { await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'ArrowUp'}); await wait(700); }
+  await wait(600); await shot('across_draken'); await fits('across, Draken', ['#drum', '#home canvas', '#home .made']);
+}
+
 const parts = {
   async before() {
     for (const stage of ['seek', 'scan', 'finger', 'locked', 'lost', 'used', 'strange', 'old', 'no_finger', 'no_camera']) {
@@ -320,6 +357,8 @@ const parts = {
     await size(WIDTH, HEIGHT); await wait(500); is('turned over the same one is open', [await text('#name b'), await js(`document.getElementById('terminal').classList.contains('away')`)], ['tests', false]);
     is('and has the size of upright', (await told()).at(-1).open, {id: 6, size: [40, 24]}); await shot('upright');
   },
+  async tablet() { await tablets([800, 1280]); },
+  async tablet_small() { await tablets([600, 960]); },
   async thumb() { await thumbs([360, 780], [780, 360]); },
   async thumb_large() { await thumbs([393, 852], [852, 393]); },
   async thumb_low() { await thumbs([360, 640], [640, 360]); },

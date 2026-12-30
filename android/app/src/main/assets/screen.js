@@ -25,7 +25,9 @@ export function size(splits) {
   const {wide, high} = measured(), main = document.querySelector('main'), box = main.getBoundingClientRect();
   if (wideThen !== box.width) { wideThen = box.width; tall = 0; }
   tall = Math.max(tall, box.height); // the keyboard makes the page lower, and is no reason for another size
-  const across = S.isWide ? box.width - 152 - 88 : box.width;
+  // The wheel is as wide as page.css has it, also while it is out of the way of the keyboard.
+  const wheel = main.classList.contains('tablet') ? 232 : 152;
+  const across = S.isWide ? box.width - wheel - 88 : box.width;
   const down = S.isWide ? tall - 62 - 88 : tall - $('top').offsetHeight - (splits > 1 ? 66 : 0) - RESERVED - 74 - 24 - 2 - PAD;
   const [columns, rows] = [Math.floor((across - 2 * EDGE) / wide), Math.floor((down - PAD) / high)];
   return [Math.max(LEAST[0], columns), Math.max(LEAST[1], rows)];
