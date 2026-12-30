@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use rustls::{ServerConfig, ServerConnection};
 
 use crate::air::lock;
+use crate::phone::gate::PhoneId;
 use crate::phone::rows::Shown;
 use crate::phone::words::{Broken, Drum, FromPhone, ToPhone, next, written};
 
@@ -25,8 +26,8 @@ const WAITING: usize = 16;
 #[derive(Default)]
 struct Mail {
     queue: VecDeque<ToPhone>,
-    /// Whether the phone sees the terminals.
-    sees_all: bool,
+    /// The phone that it belongs to, which sees the terminals; none before that has proved itself.
+    who: Option<PhoneId>,
     /// The drum that it saw last.
     drum: Option<Arc<Drum>>,
     /// The screen that it saw last.
@@ -35,7 +36,7 @@ struct Mail {
     is_last: bool,
 }
 
-/// The newest drum, and the newest screen of the terminal that is open.
+/// The newest drum, and the newest screen of the terminal that is open on one phone.
 type Now = (Arc<Drum>, Option<Arc<Shown>>);
 
 /// One connection, as both of its threads and the hall hold it.
@@ -130,9 +131,9 @@ impl Door {
         self.say(message);
     }
 
-    /// From now on the phone sees the terminals.
-    pub fn shows_all(&self) {
-        lock(&self.mail).sees_all = true;
+    /// From now on it belongs to this phone, which sees the terminals.
+    pub fn belongs_to(&self, who: PhoneId) {
+        lock(&self.mail).who = Some(who);
         self.wake_writer();
     }
 
@@ -230,11 +231,11 @@ impl Door {
         Ok(())
     }
 
-    /// Writes until the end: whenever it is woken, all there is. `now` gives the newest drum and screen.
+    /// Writes until the end: whenever it is woken, all there is. `now` gives the newest drum and the screen of a phone.
     ///
     /// # Errors
     /// What the connection says when it is gone, or when a write takes too long.
-    pub fn write(&self, woken: &Receiver<()>, now: impl Fn() -> Now) -> io::Result<()> {
+    pub fn write(&self, woken: &Receiver<()>, now: impl Fn(PhoneId) -> Now) -> io::Result<()> {
         let mut bytes = Vec::new();
         while woken.recv().is_ok() && !self.is_shut.load(Ordering::Acquire) {
             // bounded-by: what there is to say, as each turn takes some of it away
@@ -252,7 +253,7 @@ impl Door {
     }
 
     /// The bytes that go out next. Answers whether there are any.
-    fn sealed(&self, now: impl Fn() -> Now, into: &mut Vec<u8>) -> io::Result<bool> {
+    fn sealed(&self, now: impl Fn(PhoneId) -> Now, into: &mut Vec<u8>) -> io::Result<bool> {
         into.clear();
         let message = self.next_said(now);
         let mut tls = lock(&self.tls);
@@ -268,15 +269,12 @@ impl Door {
     }
 
     /// The next message: what waits first, then what is new on the screen that is open, and then on the drum.
-    fn next_said(&self, now: impl Fn() -> Now) -> Option<ToPhone> {
+    fn next_said(&self, now: impl Fn(PhoneId) -> Now) -> Option<ToPhone> {
         let mut mail = lock(&self.mail);
         if let Some(message) = mail.queue.pop_front() {
             return Some(message);
         }
-        if !mail.sees_all {
-            return None;
-        }
-        let (drum, screen) = now();
+        let (drum, screen) = now(mail.who?);
         let news = screen
             .as_ref()
             .and_then(|screen| screen.news(mail.screen.as_deref()));

@@ -132,10 +132,7 @@ pub fn side_of(act: &Act) -> Option<Side> {
         Some(Side::Palette)
     } else if matches!(act, Act::Folder(_)) {
         Some(Side::History)
-    } else if matches!(
-        act,
-        Act::Command(Command::WirelessOn | Command::WirelessOff | Command::RemovePhone)
-    ) {
+    } else if matches!(act, Act::Command(Command::Wireless(_))) {
         Some(Side::Phone)
     } else {
         None

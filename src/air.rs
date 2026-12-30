@@ -1,9 +1,10 @@
-//! The talk with a phone over the Wi-Fi: it listens, lets the one phone in that is paired, and hands on what is said.
+//! The talk with the phones over the Wi-Fi: it listens, lets the phones in that are paired, and hands on what is said.
 //! It is the edge: who may come in is decided by `phone::gate`.
 //!
 //! One thread, the tower, carries out the orders and looks after the address. One accepts. Each door has two: one reads
 //! and one writes.
 
+mod book;
 pub mod door;
 pub mod ground;
 pub mod hall;
@@ -11,6 +12,7 @@ pub mod identity;
 pub mod mac_ground;
 mod tower;
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -21,30 +23,31 @@ use crate::air::hall::Hall;
 use crate::air::tower::Tower;
 use crate::outside::{Air, AirLimits, AirNews, AirOrder, Wake};
 use crate::phone::does::Said;
+use crate::phone::gate::PhoneId;
 use crate::phone::rows::Shown;
 use crate::phone::words::{Drum, ToPhone};
 
-/// So many orders and so many news may wait. constant: more than the operator and one phone cause in one turn of the
-/// windows; the one who has more waits.
+/// So many orders and so many news may wait. constant: more than the operator and a few phones cause in one turn of
+/// the windows; the one who has more waits.
 const WAITING: usize = 64;
 
 /// What the tower hears.
 pub(crate) enum Call {
     /// An order of the operator.
     Order(AirOrder),
-    /// A phone was paired.
-    Paired,
+    /// A phone has used the code.
+    Used,
     /// Look whether it is to end.
     Stop,
 }
 
-/// What the phone sees from now on.
+/// What the phones see from now on.
 #[derive(Default)]
 pub struct Newest {
     /// The drum.
     pub drum: Arc<Drum>,
-    /// The screen of the terminal that is open on it.
-    pub screen: Option<Arc<Shown>>,
+    /// The screens of the terminals that are open, one for each phone that has one open.
+    pub screens: HashMap<PhoneId, Arc<Shown>>,
 }
 
 /// Tells what happened, and wakes the windows.
@@ -154,13 +157,17 @@ impl Air for Talk {
         self.with_hall(Hall::has_news);
     }
 
-    fn show_screen(&mut self, screen: Option<Shown>) {
-        lock(&self.newest).screen = screen.map(Arc::new);
-        self.with_hall(Hall::has_news);
+    fn show_screen(&mut self, who: PhoneId, screen: Option<Shown>) {
+        let screens = &mut lock(&self.newest).screens;
+        match screen {
+            Some(screen) => screens.insert(who, Arc::new(screen)),
+            None => screens.remove(&who),
+        };
+        self.with_hall(|hall| hall.has_screen(who));
     }
 
-    fn say(&mut self, said: Said) {
-        self.with_hall(|hall| hall.say(ToPhone::Said(said)));
+    fn say(&mut self, who: PhoneId, said: Said) {
+        self.with_hall(|hall| hall.say(who, ToPhone::Said(said)));
     }
 
     fn stop(&mut self) {

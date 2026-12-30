@@ -1,9 +1,11 @@
-//! What the card of the phone shows on the drum of the Mac.
+//! What the card of the phones shows on the drum of the Mac.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use qrcode::{Color, EcLevel, QrCode};
+
+use crate::phone::gate::PhoneId;
 
 /// A QR code as its modules.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,34 +57,49 @@ pub enum Face {
     /// A code was asked for and is on its way.
     Coming,
     /// A code to scan.
-    Code {
-        /// Its squares.
-        qr: Arc<Qr>,
-        /// The name of the phone that is paired, whose place another one takes.
-        instead_of: Option<String>,
-    },
+    Code(Arc<Qr>),
     /// The same code after a while: no phone has come, and something may be in the way.
     Hint(Arc<Qr>),
     /// The time of the code is over: a click brings a new one.
     Over,
-    /// The phone that is paired, and how it stands.
+    /// The phones that are paired: the name of the one, or how many are connected, and below that how they stand.
     Paired {
-        /// Its name.
-        name: String,
-        /// How it stands.
+        /// The first line.
+        first: String,
+        /// The second line.
         says: String,
     },
     /// Why there is no code.
     Trouble(String),
 }
 
-/// What the windows know of the phone.
+/// A phone that is paired, as the menu lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// Its number.
+    pub id: PhoneId,
+    /// Its name.
+    pub name: String,
+    /// Whether it is connected.
+    pub is_in: bool,
+}
+
+/// The phones that are paired, as the menu needs them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Phones {
+    /// Whether they are listened for.
+    pub is_on: bool,
+    /// Each of them, in the order they were paired.
+    pub all: Vec<Listed>,
+}
+
+/// What the windows know of the phones.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Stands {
     /// What the card shows.
     pub face: Face,
-    /// Whether wireless is on, when a phone is paired.
-    pub paired: Option<bool>,
+    /// The phones that are paired.
+    pub phones: Phones,
     /// Since when the phone is in that has used the code, until the drum closes.
     pub came: Option<Instant>,
 }
@@ -98,7 +115,7 @@ impl Stands {
     #[must_use]
     pub const fn has_code(&self) -> bool {
         match self.face {
-            Face::Coming | Face::Code { .. } | Face::Hint(_) => true,
+            Face::Coming | Face::Code(_) | Face::Hint(_) => true,
             Face::None | Face::Over | Face::Paired { .. } | Face::Trouble(_) => false,
         }
     }

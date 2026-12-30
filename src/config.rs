@@ -297,6 +297,8 @@ parameters! {
     phone_send_secs: Duration = secs(10), Secs(1, 60), Yes, Phone;
     /// How many that are not known are heard at once.
     phone_doors: usize = 4, Whole(1, 16), Yes, Phone;
+    /// How many phones and tablets are paired at most.
+    phone_most: usize = 16, Whole(1, 64), Yes, Phone;
     /// The largest message from the phone.
     phone_message_max_bytes: usize = 65_536, Whole(4_096, 1_048_576), Yes, Phone;
     /// How often the address of this Mac is looked at.

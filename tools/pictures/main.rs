@@ -122,20 +122,19 @@ fn cards_of_the_phone() -> [(&'static str, Face); 5] {
     );
     let code = Qr::of(&letters).expect("a code");
     let qr = Arc::new(code);
-    let shown = |instead_of| Face::Code {
-        qr: Arc::clone(&qr),
-        instead_of,
-    };
-    let paired = Face::Paired {
-        name: "Pixel 9".to_owned(),
-        says: "Connected".to_owned(),
+    let paired = |first: &str, says: &str| Face::Paired {
+        first: first.to_owned(),
+        says: says.to_owned(),
     };
     [
         ("drum-hint", Face::Hint(Arc::clone(&qr))),
-        ("drum-code", shown(None)),
-        ("drum-instead", shown(Some("Pixel 9".to_owned()))),
+        ("drum-code", Face::Code(Arc::clone(&qr))),
         ("drum-over", Face::Over),
-        ("drum-paired", paired),
+        ("drum-paired", paired("Pixel 9", "Connected")),
+        (
+            "drum-several",
+            paired("2 of 3 connected", "Galaxy S24, Tab S9"),
+        ),
     ]
 }
 

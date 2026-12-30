@@ -9,7 +9,6 @@ use crate::commands::Command;
 use crate::config::{Config, Effects, GLOW_MOST};
 use crate::lanes::Job;
 use crate::look::{Look, after};
-use crate::outside::AirOrder;
 use crate::paste;
 use crate::prompt::without_monster;
 use crate::settings::short;
@@ -71,9 +70,7 @@ impl Desk {
             Command::MakeVirtualAll => self.hide_all(),
             Command::CloseAll => self.close_all_by_line(now),
             Command::ControlRemotely => self.control_remotely(now),
-            Command::WirelessOn => self.orders.push(Order::Wireless(AirOrder::On)),
-            Command::WirelessOff => self.orders.push(Order::Wireless(AirOrder::Off)),
-            Command::RemovePhone => self.orders.push(Order::Wireless(AirOrder::Remove)),
+            Command::Wireless(order) => self.orders.push(Order::Wireless(order)),
             Command::Settings => self.flip_panel(),
             Command::OpenSettings => {
                 self.give(Job::OpenSettings, now);

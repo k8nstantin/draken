@@ -182,6 +182,8 @@ phone_quiet_secs = 45
 phone_send_secs = 10
 # How many that are not known are heard at once.
 phone_doors = 4
+# How many phones and tablets are paired at most.
+phone_most = 16
 # The largest message from the phone.
 phone_message_max_bytes = 65536
 # How often the address of this Mac is looked at.

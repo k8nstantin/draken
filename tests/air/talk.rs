@@ -19,6 +19,7 @@ use draken::error::Error;
 use draken::outside::{Air, AirLimits, AirNews, AirOrder};
 use draken::phone::card::{Card, Part, State, What};
 use draken::phone::does::{Does, Said};
+use draken::phone::gate::PhoneId;
 use draken::phone::letters64;
 use draken::phone::proof::{PhoneKey, Purpose, Seal, signed};
 use draken::phone::rows::{Run, Shown};
@@ -153,6 +154,7 @@ fn limits() -> AirLimits {
         quiet: PATIENCE,
         send: PATIENCE,
         doors: 4,
+        most: 3,
         message_max_bytes: 65_536,
         look: PATIENCE,
         look_max: PATIENCE,
@@ -205,9 +207,10 @@ impl Mac {
             | AirNews::Listens
             | AirNews::Fails(_)
             | AirNews::Trouble(_)
-            | AirNews::In
-            | AirNews::Out
-            | AirNews::Does(_) => None,
+            | AirNews::Full(_)
+            | AirNews::In(_)
+            | AirNews::Out(_)
+            | AirNews::Does(..) => None,
         });
         let mac = lock(&self.ground.told).identity.clone();
         Scanned::read(&letters, mac.unwrap())
@@ -342,10 +345,17 @@ fn is_in(answer: &Value) {
 }
 
 /// The news of a phone that was paired, or that has used the code.
-fn news(before: Option<&str>) -> AirNews {
-    AirNews::Paired {
-        name: "A phone".to_owned(),
-        before: before.map(str::to_owned),
+fn news(id: PhoneId, name: &str) -> AirNews {
+    let name = name.to_owned();
+    AirNews::Paired { id, name }
+}
+
+/// The news of what is kept: these phones, all of them called the same by themselves.
+fn kept(phones: &[(PhoneId, &str)], is_on: bool) -> AirNews {
+    let phones = phones.iter().map(|(id, name)| (*id, (*name).to_owned()));
+    AirNews::Kept {
+        phones: phones.collect(),
+        is_on,
     }
 }
 
@@ -378,24 +388,21 @@ fn paired(limits: AirLimits) -> (Mac, Signer, Scanned, Phone) {
     let (scanned, signer) = (mac.code(), Signer::new());
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
     is_in(&phone.pair(&signer, &scanned));
-    mac.hears_of(&AirNews::In);
+    mac.hears_of(&AirNews::In(1));
     (mac, signer, scanned, phone)
 }
 
 #[test]
 fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     let mut mac = Mac::start(&Made::new(), limits(), AirOrder::Code);
-    mac.hears_of(&AirNews::Kept {
-        paired: None,
-        is_on: false,
-    });
+    mac.hears_of(&kept(&[], false));
     mac.hears_of(&AirNews::Listens);
     let scanned = mac.code();
     mac.talk.show(drum("one"));
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
     is_in(&phone.pair(&Signer::new(), &scanned));
-    mac.hears_of(&news(None));
-    mac.hears_of(&AirNews::In);
+    mac.hears_of(&news(1, "A phone"));
+    mac.hears_of(&AirNews::In(1));
     let first = phone.hear().unwrap();
     assert_eq!(first["drum"]["all"], json!([1]));
     assert_eq!(first["drum"]["cards"][0]["said"], "one");
@@ -406,9 +413,9 @@ fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     phone.say(&json!("alive"));
     assert_eq!(phone.hear().unwrap(), json!("alive"));
     let kept = mac.ground.kept().unwrap();
-    assert!(kept.is_on && kept.paired.is_some());
+    assert!(kept.is_on && kept.phones.len() == 1);
     drop(phone);
-    mac.hears_of(&AirNews::Out);
+    mac.hears_of(&AirNews::Out(1));
 }
 
 /// A screen with this one row.
@@ -438,23 +445,23 @@ fn what_a_phone_wants_is_heard_and_what_it_sees_is_the_newest() {
         id: 1,
         size: [39, 40],
     };
-    mac.hears_of(&AirNews::Does(open));
-    mac.talk.show_screen(Some(screen("one")));
+    mac.hears_of(&AirNews::Does(1, open));
+    mac.talk.show_screen(1, Some(screen("one")));
     let first = phone.hears_of("screen");
     assert_eq!(first["is_whole"], json!(true));
     assert_eq!(first["rows"], json!([[0, [{"t": "one"}]], [1, []]]));
     assert_eq!(first["cursor"], json!([1, 0]));
-    mac.talk.show_screen(Some(screen("two")));
+    mac.talk.show_screen(1, Some(screen("two")));
     let second = phone.hears_of("screen");
     assert_eq!(second["rows"], json!([[0, [{"t": "two"}]]]));
-    mac.talk.say(Said::NotSent(1));
+    mac.talk.say(1, Said::NotSent(1));
     assert_eq!(phone.hears_of("said"), json!({"not_sent": 1}));
     // The same screen again is nothing new, and after another one was open it is whole.
-    mac.talk.show_screen(Some(screen("two")));
-    mac.talk.show_screen(None);
-    mac.talk.say(Said::New(2));
+    mac.talk.show_screen(1, Some(screen("two")));
+    mac.talk.show_screen(1, None);
+    mac.talk.say(1, Said::New(2));
     assert_eq!(phone.hears_of("said"), json!({"new": 2}));
-    mac.talk.show_screen(Some(screen("two")));
+    mac.talk.show_screen(1, Some(screen("two")));
     assert_eq!(phone.hears_of("screen")["is_whole"], json!(true));
 }
 
@@ -470,7 +477,7 @@ fn a_stranger_has_no_hand_in_a_terminal() {
     assert!(
         !heard
             .into_iter()
-            .any(|news| matches!(news, AirNews::Does(_)))
+            .any(|news| matches!(news, AirNews::Does(..)))
     );
 }
 
@@ -478,10 +485,10 @@ fn a_stranger_has_no_hand_in_a_terminal() {
 fn a_phone_comes_back_with_its_key_as_often_as_it_likes() {
     let (mut mac, signer, scanned, phone) = paired(limits());
     drop(phone);
-    mac.hears_of(&AirNews::Out);
+    mac.hears_of(&AirNews::Out(1));
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
     is_in(&phone.login(&signer, &scanned.seal));
-    mac.hears_of(&AirNews::In);
+    mac.hears_of(&AirNews::In(1));
     // What was signed for the connection before is of no use on another one.
     let old = signer.sign(Purpose::Login, &phone.random, &scanned.seal);
     let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
@@ -497,39 +504,115 @@ fn a_phone_comes_back_with_its_key_as_often_as_it_likes() {
     while again.hear().unwrap() != json!("alive") {}
 }
 
-#[test]
-fn a_new_phone_takes_the_place_of_the_one_that_is_in() {
-    let (mut mac, signer, _, mut phone) = paired(limits());
+/// One more phone, with a new code.
+fn one_more(mac: &mut Mac, wanted: (PhoneId, &str)) -> (Signer, Phone) {
     mac.talk.order(AirOrder::Code);
-    let scanned = mac.code();
-    // With a code that is none the first one stays.
-    let wrong = Scanned {
-        code: "x".to_owned(),
-        ..scanned.clone()
-    };
-    let other = Signer::new();
-    let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    assert_eq!(stranger.pair(&other, &wrong), json!("no"));
+    let (scanned, signer) = (mac.code(), Signer::new());
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    is_in(&phone.pair(&signer, &scanned));
+    mac.hears_of(&news(wanted.0, wanted.1));
+    mac.hears_of(&AirNews::In(wanted.0));
+    (signer, phone)
+}
+
+/// Whether a phone that is in is heard, and hears.
+fn is_there(phone: &mut Phone) {
     phone.say(&json!("alive"));
     while phone.hear().unwrap() != json!("alive") {}
+}
+
+#[test]
+fn many_phones_are_in_at_once_and_each_sees_its_own_screen() {
+    let (mut mac, first, scanned, mut phone) = paired(limits());
+    // With a code that is none nobody comes in, and the first one stays.
+    mac.talk.order(AirOrder::Code);
+    let wrong = Scanned {
+        code: "x".to_owned(),
+        ..mac.code()
+    };
+    let mut stranger = Phone::connect(wrong.at, &wrong.mac).unwrap();
+    assert_eq!(stranger.pair(&Signer::new(), &wrong), json!("no"));
     rests(millis(5));
-    let mut second = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    is_in(&second.pair(&other, &scanned));
-    mac.hears_of(&news(Some("A phone")));
+    let (second, mut tablet) = one_more(&mut mac, (2, "A phone 2"));
+    let (third, mut other) = one_more(&mut mac, (3, "A phone 3"));
+    for one in [&mut phone, &mut tablet, &mut other] {
+        is_there(one);
+    }
+    mac.talk.show(drum("for all"));
+    for one in [&mut phone, &mut tablet, &mut other] {
+        let mut said = String::new();
+        while said != "for all" {
+            let cards = one.hears_of("drum")["cards"].clone();
+            said = cards[0]["said"].as_str().unwrap_or_default().to_owned();
+        }
+    }
+    // What one sees, is told and wants is its own.
+    mac.talk.show_screen(1, Some(screen("one")));
+    mac.talk.show_screen(2, Some(screen("two")));
+    mac.talk.say(3, Said::New(4));
+    assert_eq!(phone.hear().unwrap()["screen"]["rows"][0][1][0]["t"], "one");
+    assert_eq!(
+        tablet.hear().unwrap()["screen"]["rows"][0][1][0]["t"],
+        "two"
+    );
+    assert_eq!(other.hear().unwrap(), json!({"said": {"new": 4}}));
+    tablet.say(&json!("leave"));
+    mac.hears_of(&AirNews::Does(2, Does::Leave));
+    // As many as may be: there is no code for one more.
+    mac.talk.order(AirOrder::Code);
+    mac.hears_of(&AirNews::Full(3));
+    // After a restart all of them come in.
+    mac.talk.stop();
+    mac.ends();
+    let ground = Arc::clone(&mac.ground);
+    let port = free_port();
+    let mut mac = Mac::start(&ground, AirLimits { port, ..limits() }, AirOrder::AsKept);
+    mac.hears_of(&AirNews::Listens);
+    let at = (Ipv4Addr::LOCALHOST, port).into();
+    let mut lines = Vec::new();
+    for (id, signer) in [(1, &first), (2, &second), (3, &third)] {
+        let mut one = Phone::connect(at, &scanned.mac).unwrap();
+        is_in(&one.login(signer, &scanned.seal));
+        mac.hears_of(&AirNews::In(id));
+        lines.push(one);
+    }
+    lines.iter_mut().for_each(is_there);
+}
+
+#[test]
+fn removing_one_of_many_ends_that_one_alone() {
+    let (mut mac, first, scanned, mut phone) = paired(limits());
+    let (second, mut tablet) = one_more(&mut mac, (2, "A phone 2"));
+    mac.talk.order(AirOrder::Remove(1));
     while !phone.is_ended() {}
+    mac.hears_of(&kept(&[(2, "A phone 2")], true));
+    is_there(&mut tablet);
     let mut old = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    assert_eq!(old.login(&signer, &scanned.seal), json!("no"));
-    second.say(&json!("alive"));
-    while second.hear().unwrap() != json!("alive") {}
-    let kept = mac.ground.kept().unwrap().paired.unwrap();
-    assert_eq!(kept.key, PhoneKey::read(&other.key()).unwrap());
-    // What is written down later is the new one.
-    mac.talk.order(AirOrder::Off);
-    mac.hears_of(&AirNews::Kept {
-        paired: Some("A phone".to_owned()),
-        is_on: false,
-    });
-    assert_eq!(mac.ground.kept().unwrap().paired, Some(kept));
+    assert_eq!(old.login(&first, &scanned.seal), json!("no"));
+    rests(millis(5));
+    // The other one leaves and comes back, and what is written down is it alone.
+    drop(tablet);
+    mac.hears_of(&AirNews::Out(2));
+    let mut tablet = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    is_in(&tablet.login(&second, &scanned.seal));
+    let kept = mac.ground.kept().unwrap();
+    let keys: Vec<PhoneKey> = kept.phones.into_iter().map(|phone| phone.key).collect();
+    assert_eq!(keys, [PhoneKey::read(&second.key()).unwrap()]);
+    assert!(mac.ground.identity().unwrap().is_some());
+    // One that cannot be deleted from the disk is let in no more all the same.
+    let (third, mut other) = one_more(&mut mac, (3, "A phone"));
+    mac.ground.cannot_write.store(true, Ordering::SeqCst);
+    mac.talk.order(AirOrder::Remove(3));
+    while !other.is_ended() {}
+    mac.hears(|news| matches!(news, AirNews::Trouble(_)).then_some(()));
+    let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert_eq!(other.login(&third, &scanned.seal), json!("no"));
+    // All at once: nothing of any is left.
+    mac.talk.order(AirOrder::RemoveAll);
+    while !tablet.is_ended() {}
+    mac.ends();
+    assert_eq!(mac.ground.kept().unwrap(), Kept::default());
+    assert_eq!(mac.ground.identity().unwrap(), None);
 }
 
 #[test]
@@ -545,7 +628,7 @@ fn the_paired_phone_that_scans_a_code_uses_it_and_wireless_is_on() {
     let sign = signer.sign(Purpose::Login, &phone.random, &scanned.seal);
     phone.say(&json!({"login": {"sign": sign, "code": scanned.code}}));
     is_in(&phone.hear().unwrap());
-    mac.hears_of(&news(None));
+    mac.hears_of(&news(1, "A phone"));
     assert!(ground.kept().unwrap().is_on);
     // Nobody can use it any more, and it is listened on when the drum with the code closes.
     let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
@@ -567,18 +650,12 @@ fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
     let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
     mac.hears_of(&AirNews::Listens);
     mac.talk.order(AirOrder::Off);
-    mac.hears_of(&AirNews::Kept {
-        paired: Some("A phone".to_owned()),
-        is_on: false,
-    });
+    mac.hears_of(&kept(&[(1, "A phone")], false));
     mac.ends();
     let looks = ground.looks.load(Ordering::SeqCst);
     let mut mac = Mac::start(&ground, limits(), AirOrder::AsKept);
     mac.ends();
-    mac.hears_of(&AirNews::Kept {
-        paired: Some("A phone".to_owned()),
-        is_on: false,
-    });
+    mac.hears_of(&kept(&[(1, "A phone")], false));
     assert_eq!(mac.talk.next(), None);
     assert_eq!(
         ground.looks.load(Ordering::SeqCst),
@@ -653,7 +730,7 @@ fn a_message_over_the_limit_ends_the_connection_before_it_is_there() {
     assert!(stranger.is_ended());
     phone.line.write_all(&65_537_u32.to_be_bytes()).unwrap();
     while !phone.is_ended() {}
-    mac.hears_of(&AirNews::Out);
+    mac.hears_of(&AirNews::Out(1));
 }
 
 #[test]
@@ -708,8 +785,8 @@ fn who_is_silent_is_not_waited_for() {
     assert!(stranger.is_ended());
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
     is_in(&phone.pair(&Signer::new(), &scanned));
-    mac.hears_of(&AirNews::In);
-    mac.hears_of(&AirNews::Out);
+    mac.hears_of(&AirNews::In(1));
+    mac.hears_of(&AirNews::Out(1));
 }
 
 #[test]
@@ -733,12 +810,9 @@ fn a_code_that_nobody_uses_ends_all_of_it() {
 #[test]
 fn removing_ends_the_connection_and_the_old_key_is_refused() {
     let (mut mac, signer, scanned, mut phone) = paired(limits());
-    mac.talk.order(AirOrder::Remove);
+    mac.talk.order(AirOrder::Remove(1));
     while !phone.is_ended() {}
-    mac.hears_of(&AirNews::Kept {
-        paired: None,
-        is_on: false,
-    });
+    mac.hears_of(&kept(&[], false));
     mac.ends();
     assert_eq!(mac.ground.kept().unwrap(), Kept::default());
     assert_eq!(mac.ground.identity().unwrap(), None);
@@ -798,9 +872,10 @@ fn a_port_that_is_taken_is_told() {
         | AirNews::CodeOver
         | AirNews::Listens
         | AirNews::Trouble(_)
-        | AirNews::In
-        | AirNews::Out
-        | AirNews::Does(_) => None,
+        | AirNews::Full(_)
+        | AirNews::In(_)
+        | AirNews::Out(_)
+        | AirNews::Does(..) => None,
     });
     assert!(
         why.starts_with(&format!("listening at port {port}")),
@@ -843,5 +918,5 @@ fn a_phone_that_reads_nothing_holds_up_nobody() {
         rests(millis(5));
     }
     assert!(longest < millis(100), "{longest:?}");
-    mac.hears_of(&AirNews::Out);
+    mac.hears_of(&AirNews::Out(1));
 }

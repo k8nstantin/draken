@@ -17,28 +17,34 @@ use crate::air::ground::{Ground, Kept};
 use crate::air::identity::Identity;
 use crate::config::{ADDRESS_OF, NAME_OF};
 use crate::error::Error;
-use crate::phone::gate::Paired;
+use crate::phone::gate::{Paired, PhoneId};
 use crate::phone::proof::PhoneKey;
 
 /// The key of this Mac. constant: a file of Draken's own.
 const KEY: &str = "mac.key";
 /// Its certificate. constant: a file of Draken's own.
 const CERTIFICATE: &str = "mac.cert";
-/// The phone. constant: a file of Draken's own.
+/// The phones. constant: a file of Draken's own.
 const PHONE: &str = "phone.toml";
-/// The largest of these files that is read, in bytes. constant: each has less than a quarter of it.
-const MOST_BYTES: usize = 8_192;
+/// The largest of these files that is read, in bytes. constant: twice what the most phones take, 64 of 300 bytes.
+const MOST_BYTES: usize = 65_536;
 /// The most that is read of what a program says, in bytes. constant: an address or a name.
 const SAID_BYTES: u64 = 1_024;
 /// How often it is looked whether a program has ended. constant: the thread that waits has nothing else to do.
 const LOOKS: Duration = Duration::from_millis(5); // constant: see above
 
-/// The phone as its file has it.
+/// What is kept of the phones as its file has it.
 #[derive(Serialize, Deserialize)]
 struct Written {
+    is_on: bool,
+    phones: Vec<Phone>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Phone {
+    id: PhoneId,
     name: String,
     key: String,
-    is_on: bool,
 }
 
 /// The Mac itself.
@@ -190,25 +196,29 @@ impl Ground for MacGround {
         };
         let text = String::from_utf8(bytes).map_err(|_| damaged())?;
         let written: Written = toml::from_str(&text).map_err(|_| damaged())?;
-        let key = PhoneKey::read(&written.key).ok_or_else(damaged)?;
+        let read = |phone: Phone| {
+            Some(Paired {
+                id: phone.id,
+                name: phone.name,
+                key: PhoneKey::read(&phone.key)?,
+            })
+        };
+        let phones: Option<Vec<Paired>> = written.phones.into_iter().map(read).collect();
         Ok(Kept {
-            paired: Some(Paired {
-                name: written.name,
-                key,
-            }),
+            phones: phones.ok_or_else(damaged)?,
             is_on: written.is_on,
         })
     }
 
     fn keep(&self, kept: &Kept) -> Result<(), Error> {
-        let Some(paired) = &kept.paired else {
-            let path = self.folder.join(PHONE);
-            return remove(&path).map_err(|cause| failed("deleting", &path, cause));
-        };
-        let written = toml::to_string(&Written {
+        let phone = |paired: &Paired| Phone {
+            id: paired.id,
             name: paired.name.clone(),
             key: paired.key.written(),
+        };
+        let written = toml::to_string(&Written {
             is_on: kept.is_on,
+            phones: kept.phones.iter().map(phone).collect(),
         });
         let written = written.map_err(|cause| {
             failed("writing", &self.folder.join(PHONE), io::Error::other(cause))
@@ -292,11 +302,15 @@ mod tests {
     }
 
     fn kept() -> Kept {
+        let phone = |id| Paired {
+            id,
+            // The longest name there is, in the letters that take the most.
+            name: format!("\"{}", "\u{1f600}".repeat(39)),
+            key: PhoneKey::read(&Signer::made().key()).unwrap(),
+        };
+        // As many as the settings allow.
         Kept {
-            paired: Some(Paired {
-                name: "A \"phone\"".to_owned(),
-                key: PhoneKey::read(&Signer::made().key()).unwrap(),
-            }),
+            phones: (1..=64).map(phone).collect(),
             is_on: true,
         }
     }
@@ -330,12 +344,12 @@ mod tests {
         for bytes in [
             &b"name = 7"[..],
             b"\xff",
-            b"name=\"a\"\nkey=\"b\"\nis_on=true",
+            b"is_on=true\n[[phones]]\nid=1\nname=\"a\"\nkey=\"b\"",
         ] {
             std::fs::write(ground.folder.join(PHONE), bytes).unwrap();
             assert!(matches!(ground.kept(), Err(Error::Damaged { .. })));
         }
-        std::fs::write(ground.folder.join(PHONE), vec![b' '; 8_193]).unwrap();
+        std::fs::write(ground.folder.join(PHONE), vec![b' '; 65_537]).unwrap();
         assert!(matches!(ground.kept(), Err(Error::TooLarge { .. })));
     }
 

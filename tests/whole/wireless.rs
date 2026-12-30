@@ -58,7 +58,7 @@ fn gone() -> Several {
 
 fn paired(is_on: bool) -> AirNews {
     AirNews::Kept {
-        paired: Some("My phone".to_owned()),
+        phones: vec![(1, "My phone".to_owned())],
         is_on,
     }
 }
@@ -264,7 +264,7 @@ fn after_a_while_the_card_says_what_may_be_in_the_way() {
         [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
     several.pass(17 * SECOND);
-    assert!(matches!(several.desk(front).phone(), Face::Code { .. }));
+    assert!(matches!(several.desk(front).phone(), Face::Code(_)));
     // Nothing else happens, and it is turned at the time of the hint all the same.
     several.pass(5 * SECOND);
     assert!(matches!(several.desk(front).phone(), Face::Hint(_)));
@@ -317,17 +317,15 @@ fn an_order_that_comes_as_the_talk_ends_is_not_lost() {
 
 fn says(several: &mut Several) -> String {
     let front = several.front();
-    let Face::Paired { name, says } = several.desk(front).phone() else {
+    let Face::Paired { first, says } = several.desk(front).phone() else {
         panic!("no phone");
     };
-    format!("{name}: {says}")
+    format!("{first}: {says}")
 }
 
-fn new_one(name: &str, before: Option<&str>) -> AirNews {
-    AirNews::Paired {
-        name: name.to_owned(),
-        before: before.map(str::to_owned),
-    }
+fn new_one(id: u32, name: &str) -> AirNews {
+    let name = name.to_owned();
+    AirNews::Paired { id, name }
 }
 
 #[test]
@@ -337,7 +335,7 @@ fn two_seconds_after_the_phone_has_come_the_drum_closes() {
         &mut several,
         [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
-    let news = [new_one("My phone", None), AirNews::In];
+    let news = [new_one(1, "My phone"), AirNews::In(1)];
     several.world.air().lock().unwrap().news.extend(news);
     several.pass(Duration::from_millis(1_900));
     assert_eq!(chosen(&mut several), Some(Shows::Phone));
@@ -353,15 +351,15 @@ fn two_seconds_after_the_phone_has_come_the_drum_closes() {
     // One that has been turned away from the card is left alone.
     let mut several = gone();
     several.press(Key::Down, "", Mods::NONE);
-    tells(&mut several, [new_one("My phone", None), AirNews::In]);
+    tells(&mut several, [new_one(1, "My phone"), AirNews::In(1)]);
     several.pass(5 * SECOND);
     assert_eq!(chosen(&mut several), Some(Shows::Terminal(1)));
 }
 
 #[test]
-fn with_a_phone_paired_there_is_a_new_code_and_another_phone_takes_its_place() {
+fn with_a_phone_paired_there_is_a_new_code_and_another_one_comes_beside_it() {
     let mut several = gone();
-    tells(&mut several, [new_one("Old phone", None), AirNews::In]);
+    tells(&mut several, [new_one(1, "My phone"), AirNews::In(1)]);
     several.pass(2 * SECOND);
     several.right_click([100.0, 30.0]);
     several.choose(&GO);
@@ -370,37 +368,59 @@ fn with_a_phone_paired_there_is_a_new_code_and_another_phone_takes_its_place() {
     assert_eq!(last, Some(AirOrder::Code), "a new one each time");
     tells(&mut several, [AirNews::Code(Told(LETTERS.to_owned()))]);
     let front = several.front();
-    let Face::Code { instead_of, .. } = several.desk(front).phone() else {
-        panic!("no code");
-    };
-    assert_eq!(instead_of.as_deref(), Some("Old phone"));
-    // The old one leaves and comes back meanwhile: the code stays.
-    tells(&mut several, [AirNews::Out, AirNews::In]);
-    assert!(matches!(several.desk(front).phone(), Face::Code { .. }));
-    let news = [new_one("New phone", Some("Old phone")), AirNews::In];
-    tells(&mut several, news);
-    let told = says(&mut several);
-    assert_eq!(told, "New phone: took the place of Old phone");
+    // The first one leaves and comes back meanwhile: the code stays.
+    tells(&mut several, [AirNews::Out(1), AirNews::In(1)]);
+    assert!(matches!(several.desk(front).phone(), Face::Code(_)));
+    tells(&mut several, [new_one(2, "My tablet"), AirNews::In(2)]);
+    assert_eq!(says(&mut several), "My tablet: Connected");
     several.pass(2 * SECOND);
     assert_eq!(chosen(&mut several), None);
-    assert_eq!(says(&mut several), "New phone: Connected");
+    assert_eq!(
+        says(&mut several),
+        "2 of 2 connected: My phone, My tablet",
+        "both are in"
+    );
+    tells(&mut several, [AirNews::Out(1)]);
+    assert_eq!(says(&mut several), "1 of 2 connected: My tablet");
+    tells(&mut several, [AirNews::Out(2)]);
+    assert_eq!(says(&mut several), "2 devices: None here now");
+    // One is removed from the menu, by its name.
+    several.right_click([100.0, 30.0]);
+    several.choose(&Act::Command(Command::Wireless(AirOrder::Remove(2))));
+    several.pass(SECOND);
+    let last = with(&several, |air| air.orders.last().copied());
+    assert_eq!(last, Some(AirOrder::Remove(2)));
+    tells(&mut several, [paired(true)]);
+    assert_eq!(says(&mut several), "My phone: Not here now");
+}
+
+#[test]
+fn with_as_many_paired_as_may_be_the_card_says_so_and_the_drum_closes_by_a_click() {
+    let mut several = gone();
+    tells(&mut several, [AirNews::Full(16)]);
+    assert_eq!(
+        says(&mut several),
+        "16 are paired, which is the most: Remove one in the menu first"
+    );
+    several.over_press([5.0, 5.0]);
+    assert_eq!(chosen(&mut several), None);
 }
 
 #[test]
 fn a_paired_phone_is_told_on_its_card_and_is_turned_off_and_removed_from_the_menu() {
     let mut several = gone();
-    tells(&mut several, [new_one("My phone", None), AirNews::In]);
+    tells(&mut several, [new_one(1, "My phone"), AirNews::In(1)]);
     several.pass(2 * SECOND);
     let front = several.front();
     assert_eq!(says(&mut several), "My phone: Connected");
-    tells(&mut several, [AirNews::Out]);
+    tells(&mut several, [AirNews::Out(1)]);
     assert_eq!(says(&mut several), "My phone: Not here now");
     tells(&mut several, [AirNews::Fails("No Wi-Fi".to_owned())]);
     assert_eq!(says(&mut several), "My phone: No Wi-Fi");
     tells(&mut several, [AirNews::Listens]);
     for (line, order) in [
-        (Command::WirelessOff, AirOrder::Off),
-        (Command::RemovePhone, AirOrder::Remove),
+        (Command::Wireless(AirOrder::Off), AirOrder::Off),
+        (Command::Wireless(AirOrder::Remove(1)), AirOrder::Remove(1)),
     ] {
         several.right_click([100.0, 30.0]);
         several.choose(&Act::Command(line));
@@ -415,7 +435,7 @@ fn a_paired_phone_is_told_on_its_card_and_is_turned_off_and_removed_from_the_men
     several.press(Key::Down, "", Mods::NONE);
     assert_eq!(chosen(&mut several), Some(Shows::Phone));
     let gone = AirNews::Kept {
-        paired: None,
+        phones: Vec::new(),
         is_on: false,
     };
     tells(&mut several, [gone]);
@@ -429,7 +449,7 @@ fn turning_it_off_throws_a_code_away_that_is_shown() {
     let code = AirNews::Code(Told(LETTERS.to_owned()));
     tells(&mut several, [paired(true), code]);
     several.over_right(MIDDLE);
-    several.choose_over(&Act::Command(Command::WirelessOff));
+    several.choose_over(&Act::Command(Command::Wireless(AirOrder::Off)));
     tells(&mut several, [paired(false)]);
     assert_eq!(says(&mut several), "My phone: Wireless is off");
 }
@@ -443,7 +463,7 @@ fn the_phone_is_shown_every_terminal_and_only_what_is_new() {
     several.show(0, &["● It works.", "  22 passed"]);
     several.right_click([100.0, 30.0]);
     several.choose(&GO);
-    tells(&mut several, [paired(true), AirNews::In]);
+    tells(&mut several, [paired(true), AirNews::In(1)]);
     let shown = with(&several, |air| air.shown.last().cloned()).unwrap();
     let ids: Vec<u8> = shown.cards.iter().map(|card| card.id).collect();
     assert_eq!(ids, [1, 2], "of both windows");
@@ -455,7 +475,7 @@ fn the_phone_is_shown_every_terminal_and_only_what_is_new() {
     let shown = with(&several, |air| air.shown.last().cloned()).unwrap();
     assert_eq!(shown.cards[0].said, "Shall I go on?");
     // With the phone away nothing is put together.
-    tells(&mut several, [AirNews::Out]);
+    tells(&mut several, [AirNews::Out(1)]);
     let count = with(&several, |air| air.shown.len());
     several.show(0, &["● Later."]);
     several.pass(2 * SECOND);

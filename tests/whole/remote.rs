@@ -9,6 +9,7 @@ use draken::outside::{AirNews, Scroll, ShellEvent};
 use draken::phone::ask::Question;
 use draken::phone::card::{State, What};
 use draken::phone::does::{Does, PhoneKey, Said, With};
+use draken::phone::rows::Shown;
 use draken::phone::words::Told;
 
 use super::support::several::Several;
@@ -29,10 +30,10 @@ fn with_phone(settings: &str) -> Several {
     let mut several = Several::new(settings);
     let news = [
         AirNews::Kept {
-            paired: Some("My phone".to_owned()),
+            phones: vec![(1, "My phone".to_owned()), (2, "My tablet".to_owned())],
             is_on: true,
         },
-        AirNews::In,
+        AirNews::In(1),
     ];
     several.world.state.lock().unwrap().kept.extend(news);
     // The talk that has nothing kept has ended: the next order starts one that is there.
@@ -48,7 +49,12 @@ fn with_phone(settings: &str) -> Several {
 
 /// The phone wants something, and a moment passes.
 fn does(several: &mut Several, does: Does) {
-    let news = AirNews::Does(does);
+    one_does(several, 1, does);
+}
+
+/// The phone or the tablet wants something, and a moment passes.
+fn one_does(several: &mut Several, who: u32, does: Does) {
+    let news = AirNews::Does(who, does);
     several.world.air().lock().unwrap().news.push_back(news);
     several.pass(MOMENT);
 }
@@ -74,7 +80,29 @@ fn words(text: &str) -> With {
 
 /// What the phone was told since this was last asked.
 fn said(several: &Several) -> Vec<Said> {
+    let said = all_said(several).into_iter();
+    said.filter_map(|(who, said)| (who == 1).then_some(said))
+        .collect()
+}
+
+/// What each of them was told since this was last asked.
+fn all_said(several: &Several) -> Vec<(u32, Said)> {
     std::mem::take(&mut several.world.air().lock().unwrap().said)
+}
+
+/// The tablet comes in, too.
+fn tablet_comes(several: &mut Several) {
+    let news = AirNews::In(2);
+    several.world.air().lock().unwrap().news.push_back(news);
+    several.pass(MOMENT);
+}
+
+/// The screen that one of them was shown last.
+fn last_screen(several: &Several, who: u32) -> Option<Shown> {
+    let air = several.world.air();
+    let air = air.lock().unwrap();
+    let mut of_one = air.screens.iter().rev().filter(|(whose, _)| *whose == who);
+    of_one.next().and_then(|(_, screen)| screen.clone())
 }
 
 /// An agent in a terminal gives a mark.
@@ -303,7 +331,7 @@ fn the_terminal_that_is_open_has_the_size_of_the_phone_and_only_that_one() {
     assert_eq!([size(&several, 0), size(&several, 1)], both);
     // A lost phone holds it for a while.
     does(&mut several, open);
-    let out = AirNews::Out;
+    let out = AirNews::Out(1);
     several.world.air().lock().unwrap().news.push_back(out);
     several.pass(29 * SECOND);
     assert_eq!(size(&several, 0), [39, 60]);
@@ -350,7 +378,7 @@ fn a_new_terminal_is_on_the_drum_and_in_no_window() {
     let shown = air.lock().unwrap().shown.last().cloned().unwrap();
     let of = |at: usize| (shown.cards[at].id, shown.cards[at].parts[0].is_virtual);
     assert_eq!([of(0), of(1)], [(1, false), (2, true)]);
-    let screen = air.lock().unwrap().screens.last().cloned().unwrap();
+    let screen = last_screen(&several, 1);
     assert_eq!(screen.map(|screen| screen.id), Some(2));
 }
 
@@ -401,15 +429,14 @@ fn the_phone_sees_the_screen_that_is_open_and_no_faster_than_it_may() {
     let mut several = with_phone("");
     several.show(0, &["hello"]);
     let air = several.world.air();
-    let last = || air.lock().unwrap().screens.last().cloned().flatten();
-    assert_eq!(last(), None);
+    assert_eq!(last_screen(&several, 1), None);
     let open = Does::Open {
         id: 1,
         size: [39, 40],
     };
     does(&mut several, open);
     several.pass(SECOND);
-    let screen = last().unwrap();
+    let screen = last_screen(&several, 1).unwrap();
     assert_eq!((screen.id, screen.rows[0][0].text.as_str()), (1, "hello"));
     air.lock().unwrap().screens.clear();
     for letter in ["a", "b", "c", "d"] {
@@ -422,7 +449,7 @@ fn the_phone_sees_the_screen_that_is_open_and_no_faster_than_it_may() {
     }
     assert!(air.lock().unwrap().screens.len() <= 1);
     several.pass(SECOND);
-    assert_eq!(last().unwrap().rows[0][0].text, "dello");
+    assert_eq!(last_screen(&several, 1).unwrap().rows[0][0].text, "dello");
     // One that closes is open no more, also when its number is given to another one.
     several.cmd('d');
     let split = Does::Open {
@@ -431,11 +458,82 @@ fn the_phone_sees_the_screen_that_is_open_and_no_faster_than_it_may() {
     };
     does(&mut several, split);
     several.pass(SECOND);
-    assert_eq!(last().map(|screen| screen.id), Some(2));
+    assert_eq!(last_screen(&several, 1).map(|screen| screen.id), Some(2));
     several.cmd('w');
     several.pass(SECOND);
-    assert_eq!(last(), None);
+    assert_eq!(last_screen(&several, 1), None);
     several.cmd('d');
     several.pass(SECOND);
-    assert_eq!((size(&several, 2), last()), (size(&several, 0), None));
+    let now = (size(&several, 2), last_screen(&several, 1));
+    assert_eq!(now, (size(&several, 0), None));
+}
+
+#[test]
+fn a_phone_and_a_tablet_have_a_terminal_each_and_share_the_smaller_size_of_one() {
+    let mut several = with_phone("");
+    tablet_comes(&mut several);
+    several.cmd('t');
+    let own = size(&several, 0);
+    several.show(0, &["one"]);
+    several.show(1, &["two"]);
+    let open = |id, size| Does::Open { id, size };
+    one_does(&mut several, 1, open(1, [39, 40]));
+    one_does(&mut several, 2, open(2, [100, 30]));
+    several.pass(SECOND);
+    assert_eq!(
+        [size(&several, 0), size(&several, 1)],
+        [[39, 40], [100, 30]]
+    );
+    let shown = |several: &Several, who| last_screen(several, who).map(|screen| screen.id);
+    assert_eq!([shown(&several, 1), shown(&several, 2)], [Some(1), Some(2)]);
+    // Both on the same one: each sees all of it.
+    one_does(&mut several, 2, open(1, [100, 30]));
+    several.pass(SECOND);
+    assert_eq!(size(&several, 0), [39, 30]);
+    assert_eq!([shown(&several, 1), shown(&several, 2)], [Some(1), Some(1)]);
+    // When the phone leaves, the tablet has all of its own, and at last the Mac.
+    one_does(&mut several, 1, Does::Leave);
+    several.pass(SECOND);
+    assert_eq!(size(&several, 0), [100, 30]);
+    assert_eq!([shown(&several, 1), shown(&several, 2)], [None, Some(1)]);
+    one_does(&mut several, 2, Does::Leave);
+    assert_eq!(size(&several, 0), own);
+}
+
+#[test]
+fn what_a_phone_and_a_tablet_type_at_once_does_not_mix_and_one_answer_is_given() {
+    let mut several = with_phone("");
+    tablet_comes(&mut several);
+    let news = [
+        AirNews::Does(1, types(1, "one")),
+        AirNews::Does(2, types(1, "two")),
+    ];
+    several.world.air().lock().unwrap().news.extend(news);
+    several.pass(SECOND);
+    assert_eq!(several.sent(), ["one\rtwo\r"]);
+    // Both answer the same question: it is answered once, and the one that came late is told.
+    asks(&mut several, 1);
+    marks(&mut several, 1, "needs_you");
+    several.sent();
+    let news = [
+        AirNews::Does(1, answers(1, "Keep the change?", With::Choice(1))),
+        AirNews::Does(2, answers(1, "Keep the change?", With::Choice(2))),
+    ];
+    several.world.air().lock().unwrap().news.extend(news);
+    several.pass(MOMENT);
+    several.show(0, &["● Kept."]);
+    several.pass(2 * SECOND);
+    assert_eq!(several.sent(), ["1"]);
+    assert_eq!(all_said(&several), [(2, Said::NotAnswered(1))]);
+}
+
+#[test]
+fn a_new_terminal_is_open_on_the_one_that_wanted_it() {
+    let mut several = with_phone("");
+    tablet_comes(&mut several);
+    one_does(&mut several, 2, Does::New([90, 40]));
+    several.pass(SECOND);
+    assert_eq!(all_said(&several), [(2, Said::New(2))]);
+    assert_eq!(last_screen(&several, 2).map(|screen| screen.id), Some(2));
+    assert_eq!(last_screen(&several, 1), None);
 }

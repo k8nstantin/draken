@@ -1,4 +1,4 @@
-//! The phone on a desk: Control remotely and the card of the phone on the called drum, and what the phone is shown of the
+//! The phones on a desk: Control remotely and their card on the called drum, and what a phone is shown of the
 //! terminals here.
 
 use std::time::{Duration, Instant};
@@ -80,7 +80,7 @@ impl Desk {
 
     /// The drum has closed that had asked for a code: that goes with it.
     pub(super) fn leave_phone(&mut self) {
-        if self.phone.paired.is_none() {
+        if self.phone.phones.all.is_empty() {
             self.phone.face = Face::None;
         }
         self.orders.push(Order::Wireless(AirOrder::NoCode));

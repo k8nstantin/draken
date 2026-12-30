@@ -10,8 +10,8 @@ use crate::phone::gate::Paired;
 /// What is remembered over a restart.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Kept {
-    /// The phone that is paired.
-    pub paired: Option<Paired>,
+    /// The phones that are paired, in the order they were.
+    pub phones: Vec<Paired>,
     /// Whether wireless is on.
     pub is_on: bool,
 }
@@ -48,7 +48,7 @@ pub trait Ground: Send + Sync {
     /// # Errors
     /// When it cannot be written whole.
     fn keep_identity(&self, identity: &Identity) -> Result<(), Error>;
-    /// Deletes the phone and what this Mac was known by.
+    /// Deletes the phones and what this Mac was known by.
     ///
     /// # Errors
     /// When something of it is left.

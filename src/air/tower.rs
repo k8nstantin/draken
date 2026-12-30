@@ -10,13 +10,15 @@ use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
-use crate::air::ground::{Ground, Kept};
+use crate::air::book::Book;
+use crate::air::ground::Ground;
 use crate::air::hall::{Hall, Made, knock};
 use crate::air::identity::Identity;
 use crate::air::{Call, Newest, Teller, lock};
 use crate::error::Error;
 use crate::outside::{AirLimits, AirNews, AirOrder};
 use crate::phone::code::{Code, Place};
+use crate::phone::gate::PhoneId;
 use crate::phone::proof::Seal;
 use crate::phone::waits::{grown, spread};
 use crate::phone::words::Told;
@@ -32,7 +34,7 @@ struct Listening {
     closed: Arc<AtomicBool>,
 }
 
-/// Where the hall is put for the windows, and what the phone sees.
+/// Where the hall is put for the windows, and what the phones see.
 type Shared = (Arc<Mutex<Option<Arc<Hall>>>>, Arc<Mutex<Newest>>);
 
 pub(crate) struct Tower {
@@ -44,7 +46,7 @@ pub(crate) struct Tower {
     hall: Arc<Mutex<Option<Arc<Hall>>>>,
     newest: Arc<Mutex<Newest>>,
     stops: Arc<AtomicBool>,
-    kept: Kept,
+    book: Arc<Book>,
     seal: Option<Seal>,
     /// A code that is shown.
     code: Option<Code>,
@@ -65,6 +67,10 @@ impl Tower {
         (hall, newest): Shared,
         stops: Arc<AtomicBool>,
     ) -> Self {
+        let (book, error) = Book::open(Arc::clone(&ground));
+        if let Some(error) = error {
+            tells.tell(AirNews::Trouble(error.to_string()));
+        }
         Self {
             ground,
             limits,
@@ -74,7 +80,7 @@ impl Tower {
             hall,
             newest,
             stops,
-            kept: Kept::default(),
+            book: Arc::new(book),
             seal: None,
             code: None,
             owes_code: false,
@@ -86,13 +92,6 @@ impl Tower {
 
     /// Runs until there is nothing to listen for, or it is stopped.
     pub(crate) fn run(mut self, first: AirOrder) {
-        match self.ground.kept() {
-            Ok(kept) => self.kept = kept,
-            Err(error) => {
-                warn!(%error, next = "no phone is paired, and wireless is off", "what was kept of the phone is not read");
-                self.tells.tell(AirNews::Trouble(error.to_string()));
-            }
-        }
         self.tell_kept();
         self.carry_out(first);
         // bounded-by: a stop, or the end of all reasons to listen; each turn waits for a call or a time
@@ -100,12 +99,9 @@ impl Tower {
             self.listen();
             match self.wait() {
                 Ok(Call::Order(order)) => self.carry_out(order),
-                Ok(Call::Paired) => self.is_paired(),
+                Ok(Call::Used) => self.is_used(),
                 Ok(Call::Stop) => {}
-                Err(RecvTimeoutError::Timeout) => {
-                    self.know_the_phone();
-                    self.time_is_over();
-                }
+                Err(RecvTimeoutError::Timeout) => self.time_is_over(),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
@@ -113,16 +109,17 @@ impl Tower {
     }
 
     fn tell_kept(&self) {
-        let name = self.kept.paired.as_ref().map(|phone| phone.name.clone());
+        let kept = self.book.kept();
+        let known = kept.phones.into_iter().map(|phone| (phone.id, phone.name));
         self.tells.tell(AirNews::Kept {
-            paired: name,
-            is_on: self.kept.is_on,
+            phones: known.collect(),
+            is_on: kept.is_on,
         });
     }
 
     /// Whether there is somebody to listen for.
-    const fn has_reason(&self) -> bool {
-        self.code.is_some() || (self.kept.paired.is_some() && self.kept.is_on)
+    fn has_reason(&self) -> bool {
+        self.code.is_some() || self.book.has_reason()
     }
 
     /// Waits for a call, and no longer than until something is due.
@@ -155,7 +152,6 @@ impl Tower {
 
     fn carry_out(&mut self, order: AirOrder) {
         info!(?order, "wireless is ordered");
-        self.know_the_phone();
         match order {
             AirOrder::AsKept => {}
             AirOrder::Code => self.new_code(),
@@ -165,7 +161,8 @@ impl Tower {
                 self.no_code();
                 self.turn(false);
             }
-            AirOrder::Remove => self.remove(),
+            AirOrder::Remove(who) => self.remove(who),
+            AirOrder::RemoveAll => self.remove_all(),
         }
         // What the operator orders is tried at once.
         self.again = None;
@@ -173,6 +170,16 @@ impl Tower {
     }
 
     fn new_code(&mut self) {
+        let count = self.book.phones().len();
+        if count >= self.limits.most {
+            info!(
+                count,
+                "no code is shown, since no more phones may be paired"
+            );
+            self.no_code();
+            self.tells.tell(AirNews::Full(count));
+            return;
+        }
         let mut random = [0; 16];
         if let Err(error) = self.ground.random(&mut random) {
             warn!(%error, next = "no code is shown", "no random numbers");
@@ -193,53 +200,56 @@ impl Tower {
 
     /// Wireless goes on or off, and that is remembered.
     fn turn(&mut self, is_on: bool) {
-        self.kept.is_on = is_on;
-        if self.kept.paired.is_some()
-            && let Err(error) = self.ground.keep(&self.kept)
-        {
+        if let Err(error) = self.book.turn(is_on) {
             warn!(%error, next = "it is as ordered until Draken ends", "whether wireless is on could not be written");
             self.tells.tell(AirNews::Trouble(error.to_string()));
         }
         self.tell_kept();
     }
 
-    /// Forgets the phone, and what this Mac was known by.
-    fn remove(&mut self) {
-        let hall = lock(&self.hall).take();
-        if let Some(hall) = hall {
-            hall.forget();
+    /// Forgets one phone, and the others stay in. With the last one goes what this Mac was known by.
+    fn remove(&mut self, who: PhoneId) {
+        let (is_one_left, written) = self.book.remove(who);
+        if !is_one_left {
+            self.remove_all();
+            return;
         }
-        self.close();
-        self.kept = Kept::default();
-        self.seal = None;
-        self.no_code();
-        if let Err(error) = self.ground.forget() {
-            warn!(%error, next = "it is of no use any more", "something of the phone is left");
+        if let Some(hall) = lock(&self.hall).as_ref() {
+            hall.turn_out(who);
+        }
+        if let Err(error) = written {
+            warn!(%error, phone = who, next = "it is let in no more until Draken ends, and may be after that", "a phone could not be deleted");
             self.tells.tell(AirNews::Trouble(error.to_string()));
         }
-        info!("the phone is removed");
+        info!(phone = who, "a phone is removed");
         self.tell_kept();
     }
 
-    /// The hall has written a phone down, or the one it knows has used the code: it is listened for from now on.
-    fn is_paired(&mut self) {
-        let hall = lock(&self.hall).clone();
-        if let Some(paired) = hall.and_then(|hall| hall.paired()) {
-            self.kept = Kept {
-                paired: Some(paired),
-                is_on: true,
-            };
-            self.code = None;
-            self.owes_code = false;
+    /// Forgets every phone, and what this Mac was known by.
+    fn remove_all(&mut self) {
+        let forgotten = self.book.forget();
+        let hall = lock(&self.hall).take();
+        if let Some(hall) = hall {
+            hall.show_code(None);
+            hall.shut();
         }
+        self.close();
+        self.seal = None;
+        self.no_code();
+        if let Err(error) = forgotten {
+            warn!(%error, next = "it is of no use any more", "something of the phones is left");
+            self.tells.tell(AirNews::Trouble(error.to_string()));
+        }
+        info!("no phone is paired any more");
+        self.tell_kept();
     }
 
-    /// The hall may have paired another phone and found no room to say so.
-    fn know_the_phone(&mut self) {
+    /// A phone has used the code.
+    fn is_used(&mut self) {
+        // One that was ordered meanwhile and is not with the hall yet stays.
         let hall = lock(&self.hall).clone();
-        let paired = hall.and_then(|hall| hall.paired());
-        if paired.is_some() && paired != self.kept.paired {
-            self.is_paired();
+        if !self.owes_code && hall.is_some_and(|hall| !hall.has_code()) {
+            self.code = None;
         }
     }
 
@@ -324,7 +334,7 @@ impl Tower {
             ground: Arc::clone(&self.ground),
             limits: self.limits.clone(),
             seal,
-            paired: self.kept.paired.clone(),
+            book: Arc::clone(&self.book),
             speaks: identity.speaks()?,
             tells: self.tells.clone(),
             calls: self.calls.clone(),

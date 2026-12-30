@@ -97,7 +97,7 @@ impl Desk {
             any_displayed: self.any_displayed(),
             virtuals,
             history: &self.sheets.history,
-            phone: self.phone.paired,
+            phones: &self.phone.phones,
             lists: Lists::Beside,
         }
     }

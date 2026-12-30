@@ -294,9 +294,12 @@ fn letters_of(list: &[Line]) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use super::*;
     use crate::commands::Command;
     use crate::lines::{Place, Terminals, Whose};
+    use crate::phone::face::{Listed, Phones};
     use crate::shape::OneOf;
     use crate::theme::Palette;
 
@@ -310,6 +313,15 @@ mod tests {
     ];
     /// A window of 600 x 400 points, and one of the usual size, in pixels.
     const WINDOWS: [[f32; 2]; 2] = [[1_200.0, 800.0], [2_000.0, 1_800.0]];
+    /// One phone, which is connected. set-once: a constant holds no list.
+    static PHONES: LazyLock<Phones> = LazyLock::new(|| Phones {
+        is_on: true,
+        all: vec![Listed {
+            id: 1,
+            name: "Galaxy S24".to_owned(),
+            is_in: true,
+        }],
+    });
     const SIDES: [Side; 5] = [
         Side::Split,
         Side::Palette,
@@ -343,7 +355,7 @@ mod tests {
             any_displayed: true,
             virtuals: Vec::new(),
             history: &[],
-            phone: Some(true),
+            phones: &PHONES,
             lists: Lists::Beside,
         }
     }

@@ -1,4 +1,4 @@
-//! Who is let in: the one place where a phone that nobody knows yet becomes the phone of the operator.
+//! Who is let in: the one place where a phone that nobody knows yet becomes one of the phones of the operator.
 
 use std::time::Instant;
 
@@ -9,13 +9,45 @@ use crate::phone::words::{FromPhone, Told};
 /// The most letters the name of a phone has. constant: more has no room on its card.
 const NAME: usize = 40;
 
-/// The phone of the operator.
+/// The number of a phone, which it keeps while it is paired.
+pub type PhoneId = u32;
+
+/// A phone or a tablet of the operator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paired {
+    /// Its number.
+    pub id: PhoneId,
+    /// What it calls itself; no two have the same.
+    pub name: String,
+    /// How it is known.
+    pub key: PhoneKey,
+}
+
+/// A phone that has the code and is not written down yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewPhone {
     /// What it calls itself.
     pub name: String,
     /// How it is known.
     pub key: PhoneKey,
+}
+
+impl NewPhone {
+    /// The phone as it is written down beside these: with a number after all of theirs, and a name that none has.
+    #[must_use]
+    pub fn beside(self, others: &[Paired]) -> Paired {
+        let highest = others.iter().map(|other| other.id).max().unwrap_or(0);
+        let is_free = |name: &String| others.iter().all(|other| other.name != *name);
+        // Each of them takes one name at most, so one of these is free.
+        let numbered = (2..others.len() + 2).map(|number| format!("{} {number}", self.name));
+        let mut names = std::iter::once(self.name.clone()).chain(numbered);
+        let free = names.find(is_free);
+        Paired {
+            id: highest.saturating_add(1),
+            name: free.unwrap_or(self.name),
+            key: self.key,
+        }
+    }
 }
 
 /// Why somebody is not let in. It is said in the log, and never to them.
@@ -34,12 +66,12 @@ pub enum Why {
 /// What somebody who is heard may do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
-    /// They are the phone that is paired.
+    /// They are a phone that is paired.
     In(Paired),
-    /// They are that phone too, and have scanned the code that is shown: it is used now.
+    /// They are one too, and have scanned the code that is shown: it is used now.
     Scanned(Paired),
-    /// They have the code: they are the phone as soon as they are written down.
-    Pairs(Paired),
+    /// They have the code: they are one as soon as they are written down.
+    Pairs(NewPhone),
 }
 
 /// What the gate knows.
@@ -47,38 +79,34 @@ pub enum Entry {
 pub struct Gate {
     seal: Seal,
     code: Option<Code>,
-    paired: Option<Paired>,
 }
 
 impl Gate {
-    /// The gate of a Mac with this certificate, and the phone that is paired with it.
+    /// The gate of a Mac with this certificate.
     #[must_use]
-    pub const fn new(seal: Seal, paired: Option<Paired>) -> Self {
-        Self {
-            seal,
-            code: None,
-            paired,
-        }
+    pub const fn new(seal: Seal) -> Self {
+        Self { seal, code: None }
     }
 
-    /// Shows a code, or none any more. One that is shown while a phone is paired lets another one take its place.
+    /// Shows a code, or none any more.
     pub fn show(&mut self, code: Option<Code>) {
         self.code = code;
     }
 
-    /// The phone that is paired.
+    /// Whether a code is there to be used.
     #[must_use]
-    pub const fn paired(&self) -> Option<&Paired> {
-        self.paired.as_ref()
+    pub const fn has_code(&self) -> bool {
+        self.code.is_some()
     }
 
-    /// Hears somebody who has proved nothing yet, on a connection with these random bytes.
+    /// Hears somebody who has proved nothing yet, on a connection with these random bytes, while these are paired.
     ///
     /// # Errors
     /// When they are not let in.
     pub fn hear(
         &mut self,
         said: &FromPhone,
+        phones: &[Paired],
         random: &[u8; 32],
         now: Instant,
     ) -> Result<Entry, Why> {
@@ -90,11 +118,14 @@ impl Gate {
                 sign,
             } => self.pair((code, key, name), (random, sign), now),
             FromPhone::Login { sign, code } => {
-                let paired = self.paired.clone().ok_or(Why::Nobody)?;
-                let bytes = signed(Purpose::Login, random, &self.seal);
-                if !paired.key.has_signed(&bytes, sign) {
-                    return Err(Why::Key);
+                if phones.is_empty() {
+                    return Err(Why::Nobody);
                 }
+                let bytes = signed(Purpose::Login, random, &self.seal);
+                // It does not say which one it is: the key that fits tells.
+                let mut all = phones.iter();
+                let paired = all.find(|phone| phone.key.has_signed(&bytes, sign));
+                let paired = paired.cloned().ok_or(Why::Key)?;
                 let shown = self.code.as_ref().zip(code.as_ref());
                 if shown.is_some_and(|(shown, code)| shown.takes(&code.0, now)) {
                     self.code = None;
@@ -128,17 +159,7 @@ impl Gate {
             "" => "A phone".to_owned(),
             name => name.to_owned(),
         };
-        Ok(Entry::Pairs(Paired { name, key }))
-    }
-
-    /// From now on this is the phone. It was written down. Answers the one whose place it took.
-    pub fn is_paired(&mut self, paired: Paired) -> Option<Paired> {
-        self.paired.replace(paired)
-    }
-
-    /// Nobody is the phone any more.
-    pub fn forget(&mut self) {
-        (self.code, self.paired) = (None, None);
+        Ok(Entry::Pairs(NewPhone { name, key }))
     }
 }
 
@@ -146,7 +167,7 @@ impl Gate {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Entry, Gate, Paired, Why};
+    use super::{Entry, Gate, NewPhone, Paired, Why};
     use crate::phone::code::Code;
     use crate::phone::letters64;
     use crate::phone::proof::tests::Signer;
@@ -175,15 +196,19 @@ mod tests {
         FromPhone::Login { sign, code: None }
     }
 
-    fn paired(phone: &Signer) -> Paired {
-        Paired {
+    fn new_phone(phone: &Signer) -> NewPhone {
+        NewPhone {
             name: "My phone".to_owned(),
             key: PhoneKey::read(&phone.key()).unwrap(),
         }
     }
 
+    fn paired(phone: &Signer) -> Paired {
+        new_phone(phone).beside(&[])
+    }
+
     fn with_code(now: Instant) -> Gate {
-        let mut gate = Gate::new(SEAL, None);
+        let mut gate = Gate::new(SEAL);
         gate.show(Some(Code::new(CODE, now, secs(120))));
         gate
     }
@@ -193,20 +218,22 @@ mod tests {
         let (phone, now) = (Signer::made(), Instant::now());
         let mut gate = with_code(now);
         let said = pair(&phone, CODE, phone.sign(Purpose::Pair, &RANDOM, &SEAL));
-        let entry = gate.hear(&said, &RANDOM, now);
-        assert_eq!(entry, Ok(Entry::Pairs(paired(&phone))));
-        // Until it is written down it is not the phone.
-        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Nobody));
-        assert_eq!(gate.is_paired(paired(&phone)), None);
+        let entry = gate.hear(&said, &[], &RANDOM, now);
+        assert_eq!(entry, Ok(Entry::Pairs(new_phone(&phone))));
+        // Until it is written down it is none.
         assert_eq!(
-            gate.hear(&login(&phone), &RANDOM, now),
+            gate.hear(&login(&phone), &[], &RANDOM, now),
+            Err(Why::Nobody)
+        );
+        let phones = [paired(&phone)];
+        assert_eq!(
+            gate.hear(&login(&phone), &phones, &RANDOM, now),
             Ok(Entry::In(paired(&phone)))
         );
-        assert_eq!(gate.hear(&login(&phone), &[8; 32], now), Err(Why::Key));
-        assert_eq!(
-            gate.hear(&login(&Signer::made()), &RANDOM, now),
-            Err(Why::Key)
-        );
+        let other = login(&Signer::made());
+        for (said, random) in [(login(&phone), [8; 32]), (other, RANDOM)] {
+            assert_eq!(gate.hear(&said, &phones, &random, now), Err(Why::Key));
+        }
     }
 
     #[test]
@@ -214,21 +241,28 @@ mod tests {
         let (phone, now) = (Signer::made(), Instant::now());
         let said = pair(&phone, CODE, phone.sign(Purpose::Pair, &RANDOM, &SEAL));
         let mut gate = with_code(now);
-        assert_eq!(gate.hear(&said, &RANDOM, now + secs(120)), Err(Why::Code));
-        assert!(gate.hear(&said, &RANDOM, now + secs(119)).is_ok());
         assert_eq!(
-            gate.hear(&said, &RANDOM, now),
+            gate.hear(&said, &[], &RANDOM, now + secs(120)),
+            Err(Why::Code)
+        );
+        assert!(gate.hear(&said, &[], &RANDOM, now + secs(119)).is_ok());
+        assert_eq!(
+            gate.hear(&said, &[], &RANDOM, now),
             Err(Why::Code),
             "it was used"
         );
         let mut gate = with_code(now);
         gate.show(None);
-        assert_eq!(gate.hear(&said, &RANDOM, now), Err(Why::Code), "it is gone");
+        assert_eq!(
+            gate.hear(&said, &[], &RANDOM, now),
+            Err(Why::Code),
+            "it is gone"
+        );
         let mut gate = with_code(now);
         let wrong = pair(&phone, [4; 16], phone.sign(Purpose::Pair, &RANDOM, &SEAL));
-        assert_eq!(gate.hear(&wrong, &RANDOM, now), Err(Why::Code));
+        assert_eq!(gate.hear(&wrong, &[], &RANDOM, now), Err(Why::Code));
         assert!(
-            gate.hear(&said, &RANDOM, now).is_ok(),
+            gate.hear(&said, &[], &RANDOM, now).is_ok(),
             "a wrong one uses nothing up"
         );
     }
@@ -244,29 +278,38 @@ mod tests {
             String::new(),
         ] {
             let said = pair(&phone, CODE, sign);
-            assert_eq!(with_code(now).hear(&said, &RANDOM, now), Err(Why::Key));
+            assert_eq!(with_code(now).hear(&said, &[], &RANDOM, now), Err(Why::Key));
         }
     }
 
     #[test]
-    fn a_phone_with_a_new_code_takes_the_place_of_the_one_before() {
+    fn each_of_many_phones_is_known_by_its_own_key() {
         let (phone, other, now) = (Signer::made(), Signer::made(), Instant::now());
-        let mut gate = Gate::new(SEAL, Some(paired(&phone)));
+        let mut phones = vec![paired(&phone)];
+        let mut gate = Gate::new(SEAL);
         let said = pair(&other, CODE, other.sign(Purpose::Pair, &RANDOM, &SEAL));
-        assert_eq!(gate.hear(&said, &RANDOM, now), Err(Why::Code), "no code");
+        let entry = gate.hear(&said, &phones, &RANDOM, now);
+        assert_eq!(entry, Err(Why::Code), "no code");
         gate.show(Some(Code::new(CODE, now, secs(120))));
-        let wrong = pair(&other, [4; 16], other.sign(Purpose::Pair, &RANDOM, &SEAL));
-        assert_eq!(gate.hear(&wrong, &RANDOM, now), Err(Why::Code));
-        let entry = gate.hear(&said, &RANDOM, now);
-        assert_eq!(entry, Ok(Entry::Pairs(paired(&other))));
-        // Until the new one is written down the first one stays, and then its key is good no more.
-        assert_eq!(
-            gate.hear(&login(&phone), &RANDOM, now),
-            Ok(Entry::In(paired(&phone)))
-        );
-        assert_eq!(gate.is_paired(paired(&other)), Some(paired(&phone)));
-        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Key));
-        assert_eq!(gate.paired(), Some(&paired(&other)));
+        let Ok(Entry::Pairs(new)) = gate.hear(&said, &phones, &RANDOM, now) else {
+            panic!("the code is good");
+        };
+        phones.push(new.beside(&phones));
+        for (at, signer) in [&phone, &other].into_iter().enumerate() {
+            let entry = gate.hear(&login(signer), &phones, &RANDOM, now);
+            assert_eq!(entry, Ok(Entry::In(phones[at].clone())));
+        }
+        let names: Vec<(u32, &str)> = phones
+            .iter()
+            .map(|one| (one.id, one.name.as_str()))
+            .collect();
+        assert_eq!(names, [(1, "My phone"), (2, "My phone 2")]);
+        // One that is removed gets nothing, and its number goes to no other while a later one is there.
+        phones.remove(0);
+        let entry = gate.hear(&login(&phone), &phones, &RANDOM, now);
+        assert_eq!(entry, Err(Why::Key));
+        let third = new_phone(&Signer::made()).beside(&phones);
+        assert_eq!((third.id, third.name.as_str()), (3, "My phone"));
     }
 
     #[test]
@@ -276,32 +319,34 @@ mod tests {
             sign: phone.sign(Purpose::Login, &RANDOM, &SEAL),
             code: Some(Told(letters64::written(&code))),
         };
-        let mut gate = Gate::new(SEAL, Some(paired(&phone)));
+        let mut gate = Gate::new(SEAL);
+        let phones = [paired(&phone)];
         gate.show(Some(Code::new(CODE, now, secs(120))));
         // One of before, or none: it is the phone all the same, and the code stays.
         for said in [with([4; 16]), login(&phone)] {
-            let entry = gate.hear(&said, &RANDOM, now);
+            let entry = gate.hear(&said, &phones, &RANDOM, now);
             assert_eq!(entry, Ok(Entry::In(paired(&phone))));
         }
-        let entry = gate.hear(&with(CODE), &RANDOM, now);
+        let entry = gate.hear(&with(CODE), &phones, &RANDOM, now);
         assert_eq!(entry, Ok(Entry::Scanned(paired(&phone))));
-        let entry = gate.hear(&with(CODE), &RANDOM, now);
+        let entry = gate.hear(&with(CODE), &phones, &RANDOM, now);
         assert_eq!(entry, Ok(Entry::In(paired(&phone))), "it was used");
         // The right code does not make up for a wrong key.
-        let mut gate = Gate::new(SEAL, Some(paired(&Signer::made())));
+        let mut gate = Gate::new(SEAL);
+        let phones = [paired(&Signer::made())];
         gate.show(Some(Code::new(CODE, now, secs(120))));
-        assert_eq!(gate.hear(&with(CODE), &RANDOM, now), Err(Why::Key));
+        assert_eq!(gate.hear(&with(CODE), &phones, &RANDOM, now), Err(Why::Key));
     }
 
     #[test]
-    fn a_phone_that_was_removed_gets_nothing() {
+    fn who_proves_nothing_gets_nothing() {
         let (phone, now) = (Signer::made(), Instant::now());
-        let mut gate = Gate::new(SEAL, Some(paired(&phone)));
-        gate.forget();
-        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Nobody));
-        assert_eq!(
-            gate.hear(&FromPhone::Alive, &RANDOM, now),
-            Err(Why::NoProof)
-        );
+        let mut gate = Gate::new(SEAL);
+        for phones in [vec![], vec![paired(&phone)]] {
+            assert_eq!(
+                gate.hear(&FromPhone::Alive, &phones, &RANDOM, now),
+                Err(Why::NoProof)
+            );
+        }
     }
 }

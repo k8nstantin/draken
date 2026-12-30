@@ -2,6 +2,7 @@
 
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
+use crate::outside::AirOrder;
 
 /// Something the operator orders with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,12 +82,8 @@ pub enum Command {
     CloseAll,
     /// The drum spins to the card of the phone, which shows a new code. It has no key.
     ControlRemotely,
-    /// Listen for the phone that is paired. It has no key.
-    WirelessOn,
-    /// Listen for no phone. It has no key.
-    WirelessOff,
-    /// Forget the phone. It has no key.
-    RemovePhone,
+    /// What the list beside Control remotely orders: on, off, or a phone to forget. It has no key.
+    Wireless(AirOrder),
     /// A new window.
     NewWindow,
     /// The next window of Draken to the front.

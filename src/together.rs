@@ -8,6 +8,7 @@ use tracing::info;
 use crate::desk::{Cargo, Comes, Desk, Did, FILLING, ForOne, SaveFirst};
 use crate::phone::card::Card;
 use crate::phone::does::Said;
+use crate::phone::gate::PhoneId;
 use crate::phone::hand::Want;
 use crate::phone::words::Drum;
 use crate::stack::Number;
@@ -165,7 +166,7 @@ impl Windows {
         }
     }
 
-    /// Hears the phone, tells every window how it stands, and shows it what is new on its drum.
+    /// Hears the phones, tells every window how they stand, and shows them what is new.
     pub(crate) fn mind_phone(&mut self, now: Instant) {
         let first = self.order.iter().find(|one| one.desk.has_settings());
         let Some(config) = first.map(|one| one.desk.config()) else {
@@ -176,19 +177,18 @@ impl Windows {
         self.wireless.hear(config, now);
         let stands = self.wireless.stands(now);
         self.do_for_phone(now);
-        let open = self.wireless.hand.opened(times.hold, now);
-        if open.is_some_and(|open| self.holder(open.id).is_none()) {
-            // It was closed. Its number may stand for another one soon, which nobody has opened.
-            self.wireless.hand.leaves();
-        }
+        let order = &self.order;
+        let is_there = |id| order.iter().any(|one| one.desk.holds(id));
+        let held = self.wireless.devices.held((times.hold, now), is_there);
         for one in &mut self.order {
             one.desk.phone_stands(&stands);
-            one.desk.hold(open);
+            one.desk.hold(&held);
         }
-        if self.wireless.wants_screen(times.screen, now) {
+        for phone in self.wireless.devices.want_screens(times.screen, now) {
+            let open = self.wireless.devices.opened(phone, times.hold, now);
             let holder = open.and_then(|open| self.holder(open.id).zip(Some(open.id)));
             let screen = holder.and_then(|(desk, id)| desk.phone_screen(id, now));
-            self.wireless.show_screen(screen, now);
+            self.wireless.show_screen(phone, screen);
         }
         if self.wireless.wants_drum(times.drum, now) {
             let drum = self.phone_drum(now);
@@ -202,48 +202,48 @@ impl Windows {
         all.find(|desk| desk.holds(id))
     }
 
-    /// Does what the phone wants of the terminals and what is due by now.
+    /// Does what the phones want of the terminals and what is due by now.
     fn do_for_phone(&mut self, now: Instant) {
-        for want in self.wireless.hand.take_wants() {
+        for (phone, want) in self.wireless.devices.take_wants() {
             match want {
                 Want::Scroll(id, rows) => {
                     if let Some(desk) = self.holder(id) {
                         desk.phone_scrolls(id, rows, now);
                     }
                 }
-                Want::New(size) => self.new_for_phone(size, now),
+                Want::New(size) => self.new_for_phone(phone, size, now),
             }
         }
         // bounded-by: what waits, since what follows a turn is due later
-        while let Some(turn) = self.wireless.hand.turns.take(now) {
+        while let Some(turn) = self.wireless.devices.turns.take(now) {
             let did = self
                 .holder(turn.id)
                 .map_or_else(|| Did::nothing(&turn), |desk| desk.phone_turn(&turn, now));
             if let Some((input, due)) = did.next {
-                self.wireless.hand.turns.follow(&turn, input, due);
+                self.wireless.devices.turns.follow(&turn, input, due);
             }
             if let Some(said) = did.said {
-                self.wireless.say(said);
+                self.wireless.say(turn.who, said);
             }
         }
     }
 
-    /// Makes a terminal that is on the drum and in no window, and is open on the phone.
-    fn new_for_phone(&mut self, size: [usize; 2], now: Instant) {
+    /// Makes a terminal that is on the drum and in no window, and is open on this phone.
+    fn new_for_phone(&mut self, phone: PhoneId, size: [usize; 2], now: Instant) {
         let Some(one) = self.order.first_mut() else {
             return;
         };
         let said = match one.desk.open_hidden(now) {
             Ok(id) => {
-                self.wireless.hand.opens(id, size);
+                self.wireless.devices.opens(phone, id, size);
                 Said::New(id)
             }
             Err(why) => Said::NotNew(why),
         };
-        self.wireless.say(said);
+        self.wireless.say(phone, said);
     }
 
-    /// What the drum of the phone shows: every terminal of every window, and the phrase of the front.
+    /// What the drum of the phones shows: every terminal of every window, and the phrase of the front.
     fn phone_drum(&mut self, now: Instant) -> Drum {
         let began = self.began;
         let all = self.order.iter_mut();

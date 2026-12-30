@@ -483,9 +483,7 @@ fn is_for_all(command: Command) -> bool {
         Command::CloseAll
             | Command::MakeVirtualAll
             | Command::ControlRemotely
-            | Command::WirelessOn
-            | Command::WirelessOff
-            | Command::RemovePhone
+            | Command::Wireless(_)
     )
 }
 

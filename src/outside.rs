@@ -11,6 +11,7 @@ use crate::config::Prompt;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
 use crate::phone::does::{Does, Said};
+use crate::phone::gate::PhoneId;
 use crate::phone::rows::Shown;
 use crate::phone::words::{Drum, Told};
 use crate::screen::Screen;
@@ -230,6 +231,8 @@ pub struct AirLimits {
     pub send: Duration,
     /// How many strangers are heard at once.
     pub doors: usize,
+    /// How many phones are paired at most.
+    pub most: usize,
     /// The largest message from the phone.
     pub message_max_bytes: usize,
     /// How often the address is looked at.
@@ -243,18 +246,20 @@ pub struct AirLimits {
 /// What the talk with a phone is to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AirOrder {
-    /// What was kept: listen when a phone is paired and wireless is on, and else end.
+    /// What was kept: listen when phones are paired and wireless is on, and else end.
     AsKept,
     /// Show a code; the one before is thrown away.
     Code,
     /// Throw the code away.
     NoCode,
-    /// Listen for the phone that is paired, and remember that.
+    /// Listen for the phones that are paired, and remember that.
     On,
     /// Listen no more, and remember that.
     Off,
-    /// Forget the phone.
-    Remove,
+    /// Forget this phone.
+    Remove(PhoneId),
+    /// Forget every phone.
+    RemoveAll,
 }
 
 /// What happened in the talk with a phone.
@@ -262,18 +267,20 @@ pub enum AirOrder {
 pub enum AirNews {
     /// What is kept.
     Kept {
-        /// The name of the phone.
-        paired: Option<String>,
-        /// Whether it is listened for.
+        /// The phones, each with its name.
+        phones: Vec<(PhoneId, String)>,
+        /// Whether they are listened for.
         is_on: bool,
     },
-    /// A phone was paired, or the one that is has scanned the code: that is used now.
+    /// A phone was paired, or one that is has scanned the code: that is used now.
     Paired {
-        /// The name of the phone.
+        /// Its number.
+        id: PhoneId,
+        /// Its name.
         name: String,
-        /// The name of the one whose place it took.
-        before: Option<String>,
     },
+    /// There is no code, since as many are paired as may be.
+    Full(usize),
     /// There is a code to show, with these letters.
     Code(Told),
     /// The time of the code is over.
@@ -284,12 +291,12 @@ pub enum AirNews {
     Fails(String),
     /// Something could not be written or deleted, and why.
     Trouble(String),
-    /// The phone is in.
-    In,
-    /// The phone has left.
-    Out,
-    /// The phone wants something of a terminal.
-    Does(Does),
+    /// A phone is in.
+    In(PhoneId),
+    /// A phone has left.
+    Out(PhoneId),
+    /// A phone wants something of a terminal.
+    Does(PhoneId, Does),
 }
 
 /// The talk with a phone, on threads of its own. Nothing here waits.
@@ -298,12 +305,12 @@ pub trait Air: Send {
     fn order(&mut self, order: AirOrder);
     /// The next thing that happened.
     fn next(&mut self) -> Option<AirNews>;
-    /// What the drum of the phone shows from now on; what was not sent yet is not sent any more.
+    /// What the drum of every phone shows from now on; what was not sent yet is not sent any more.
     fn show(&mut self, drum: Drum);
-    /// The screen of the terminal that is open on the phone from now on, or that none is.
-    fn show_screen(&mut self, screen: Option<Shown>);
-    /// Tells the phone what came of something it wanted.
-    fn say(&mut self, said: Said);
+    /// The screen of the terminal that is open on a phone from now on, or that none is.
+    fn show_screen(&mut self, who: PhoneId, screen: Option<Shown>);
+    /// Tells a phone what came of something it wanted.
+    fn say(&mut self, who: PhoneId, said: Said);
     /// Ends it.
     fn stop(&mut self);
     /// Whether all of it has ended, be it by a stop or because there is nothing to listen for.

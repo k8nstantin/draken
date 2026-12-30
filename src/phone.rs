@@ -5,6 +5,7 @@
 pub mod ask;
 pub mod card;
 pub mod code;
+pub mod devices;
 pub mod does;
 pub mod face;
 pub mod gate;

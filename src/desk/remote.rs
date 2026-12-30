@@ -1,6 +1,7 @@
 //! What the phone does in the terminals of a desk: its keys, its lines and its answers, the size it holds one at, and
 //! the screen it is shown.
 
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::Desk;
@@ -11,7 +12,6 @@ use crate::paste::paste;
 use crate::phone::ask::{Ask, read};
 use crate::phone::card::rows;
 use crate::phone::does::{PhoneKey, Said, With};
-use crate::phone::hand::Opened;
 use crate::phone::rows::Shown;
 use crate::phone::turns::{Begins, GoesOn, Input, Reply, Turn};
 use crate::stack::Number;
@@ -55,11 +55,11 @@ impl Desk {
         self.terminals.contains_key(&id)
     }
 
-    /// Lets the terminal that is open on the phone have the size of the phone, and every other one that of its place.
-    pub fn hold(&mut self, open: Option<Opened>) {
+    /// Lets each terminal that is open on a phone have the size it is held at, and every other one that of its place.
+    pub fn hold(&mut self, open: &BTreeMap<Number, [usize; 2]>) {
         let mut has_changed = false;
         for (id, one) in &mut self.terminals {
-            let held = open.filter(|open| open.id == *id).map(|open| open.size);
+            let held = open.get(id).copied();
             has_changed |= one.held != held;
             one.held = held;
         }
