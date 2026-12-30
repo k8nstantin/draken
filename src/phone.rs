@@ -11,6 +11,7 @@ pub mod face;
 pub mod gate;
 pub mod hand;
 pub mod letters64;
+pub mod order;
 pub mod plain;
 pub mod proof;
 pub mod rows;

@@ -9,11 +9,12 @@ use std::time::{Duration, SystemTime};
 use draken::error::Error;
 use draken::history::{Day, Prune, Pruned};
 use draken::outside::{
-    Air, AirLimits, AirNews, AirOrder, Keeps, Outside, SaveOrder, Scroll, Select, Shell,
-    ShellEvent, ShellOrder, Size, ToldColours, Wake, WholeText,
+    Air, AirLimits, AirNews, Keeps, Outside, SaveOrder, Scroll, Select, Shell, ShellEvent,
+    ShellOrder, Size, ToldColours, Wake, WholeText,
 };
 use draken::phone::does::Said;
 use draken::phone::gate::PhoneId;
+use draken::phone::order::AirOrder;
 use draken::phone::rows::Shown;
 use draken::phone::words::Drum;
 use draken::screen::Screen;

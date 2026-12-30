@@ -12,6 +12,7 @@ use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
 use crate::phone::does::{Does, Said};
 use crate::phone::gate::PhoneId;
+use crate::phone::order::AirOrder;
 use crate::phone::rows::Shown;
 use crate::phone::told::Told;
 use crate::phone::words::Drum;
@@ -242,25 +243,6 @@ pub struct AirLimits {
     pub look_max: Duration,
     /// The longest wait of an address after refusals.
     pub refuse_max: Duration,
-}
-
-/// What the talk with a phone is to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AirOrder {
-    /// What was kept: listen when phones are paired and wireless is on, and else end.
-    AsKept,
-    /// Show a code; the one before is thrown away.
-    Code,
-    /// Throw the code away.
-    NoCode,
-    /// Listen for the phones that are paired, and remember that.
-    On,
-    /// Listen no more, and remember that.
-    Off,
-    /// Forget this phone.
-    Remove(PhoneId),
-    /// Forget every phone.
-    RemoveAll,
 }
 
 /// What happened in the talk with a phone.

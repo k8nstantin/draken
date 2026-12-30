@@ -21,9 +21,10 @@ use std::thread;
 use crate::air::ground::Ground;
 use crate::air::hall::Hall;
 use crate::air::tower::Tower;
-use crate::outside::{Air, AirLimits, AirNews, AirOrder, Wake};
+use crate::outside::{Air, AirLimits, AirNews, Wake};
 use crate::phone::does::Said;
 use crate::phone::gate::PhoneId;
+use crate::phone::order::AirOrder;
 use crate::phone::rows::Shown;
 use crate::phone::words::{Drum, ToPhone};
 

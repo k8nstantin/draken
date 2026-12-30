@@ -19,8 +19,9 @@ use crate::front::day_of;
 use crate::history::{Day, Prune, Pruned, Rule, is_day};
 use crate::mood::MARK_VARIABLE;
 use crate::outside::{
-    Air, AirLimits, AirOrder, Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake,
+    Air, AirLimits, Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake,
 };
+use crate::phone::order::AirOrder;
 use crate::prompt::ZSH_PART;
 use crate::saved;
 use crate::saving;

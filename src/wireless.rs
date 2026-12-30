@@ -7,11 +7,12 @@ use std::time::{Duration, Instant};
 use tracing::info;
 
 use crate::config::Config;
-use crate::outside::{Air, AirLimits, AirNews, AirOrder, Outside, Wake};
+use crate::outside::{Air, AirLimits, AirNews, Outside, Wake};
 use crate::phone::devices::{Devices, Pace};
 use crate::phone::does::Said;
 use crate::phone::face::{Face, Listed, Phones, Qr, Stands};
 use crate::phone::gate::PhoneId;
+use crate::phone::order::AirOrder;
 use crate::phone::rows::Shown;
 use crate::phone::told::Told;
 use crate::phone::words::Drum;

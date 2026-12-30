@@ -2,7 +2,7 @@
 
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
-use crate::outside::AirOrder;
+use crate::phone::order::AirOrder;
 
 /// Something the operator orders with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

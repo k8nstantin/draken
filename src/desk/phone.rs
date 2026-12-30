@@ -5,10 +5,10 @@ use std::time::{Duration, Instant};
 
 use super::{Desk, Order};
 use crate::cluster::Place;
-use crate::outside::AirOrder;
 use crate::phone::ask::read;
 use crate::phone::card::{Card, Part, State, name, says, says_of, speaks};
 use crate::phone::face::{Face, Stands};
+use crate::phone::order::AirOrder;
 use crate::phone::plain::{above_box, rows};
 use crate::stack::Number;
 use crate::terminal::Life;
