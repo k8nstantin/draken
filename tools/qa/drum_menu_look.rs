@@ -1,4 +1,4 @@
-//! Issue 34 in real windows: the one menu with its 15 lines, its grey and its side lists, on a terminal and on the drum; the
+//! Issue 34 in real windows: the one menu with its 16 lines, its grey and its side lists, on a terminal and on the drum; the
 //! outlines of the drum; Make virtual; the one size and the darkness of the drum, which are remembered; a palette and a
 //! colour by the menu; the saved text by its days. The part of specs/qa.xml that was appended with issue 34 on
 //! 2026-12-28. script.rs runs it.
@@ -30,8 +30,8 @@ const FOR_ONE: [&str; 8] = [
     "Color",
     "Close this terminal",
 ];
-/// How many texts the menu has before a side list: 15 names and 9 keys.
-const TEXTS: usize = 24;
+/// How many texts the menu has before a side list: 16 names and 9 keys. The last name came with issue 41.
+const TEXTS: usize = 25;
 /// The two ends of the size of the drum, in steps.
 const ENDS: [i32; 2] = [-11, 7];
 /// More points of the wheel than one picture of a drum takes.
@@ -70,6 +70,7 @@ fn lines_with(closes: &str) -> Vec<String> {
         "Make virtual all",
         "Close all",
         "See history",
+        "Control remotely",
     ];
     all.map(str::to_owned).to_vec()
 }
@@ -81,7 +82,7 @@ fn texts(app: &App, w: usize) -> Vec<String> {
 }
 
 /// Every text of the sheet that is open in a window, from the first piece to the last.
-fn all_texts(app: &App, w: usize) -> Vec<String> {
+pub(super) fn all_texts(app: &App, w: usize) -> Vec<String> {
     let sheets = app.windows.desk(w).unwrap().sheets();
     let Some(sheet) = sheets.last() else {
         return Vec::new();
@@ -203,7 +204,7 @@ fn spot_over(app: &App, w: usize, wanted: &Act) -> Option<Point> {
 
 impl Qa {
     /// A right click in the middle of a terminal. Answers whether the menu is open.
-    fn opens_menu(&mut self, w: usize, t: u8) -> bool {
+    pub(super) fn opens_menu(&mut self, w: usize, t: u8) -> bool {
         let middle = self.center(w, t);
         self.go(w, middle);
         self.button(w, Kind::RightMouseDown, NONE);
@@ -214,7 +215,7 @@ impl Qa {
     }
 
     /// Esc, until no sheet is open in the window: a side list may close before its menu.
-    fn closes_menu(&self, w: usize) -> bool {
+    pub(super) fn closes_menu(&self, w: usize) -> bool {
         for _ in 0..3 {
             if self.ask(move |app, _| sheets(app, w)) == 0 {
                 break;
@@ -226,7 +227,7 @@ impl Qa {
     }
 
     /// Clicks a line of the open menu of a terminal. Answers whether it was there.
-    fn clicks_line(&mut self, w: usize, wanted: Act) -> bool {
+    pub(super) fn clicks_line(&mut self, w: usize, wanted: Act) -> bool {
         let spot = self.ask(move |app, _| spot_of(app, w, &|act| *act == wanted));
         let Some(spot) = spot else { return false };
         self.click(w, spot, NONE);
@@ -357,12 +358,12 @@ pub fn window_of_its_own(qa: &mut Qa) -> Option<(usize, u8)> {
     Some((w, main))
 }
 
-/// The 14 lines with their keys, what is grey, and the four side lists.
+/// The 16 lines with their keys, what is grey, and the four side lists.
 fn menu_on_a_terminal(qa: &mut Qa, w: usize, t: u8) {
     let opens = qa.opens_menu(w, t);
     let lines = qa.ask(move |app, _| texts(app, w));
     qa.check(
-        format!("window {w}: a right click on a terminal opens the one menu: 15 lines with their keys, Make virtual before Click through and Make virtual all before Close all, and nothing else"),
+        format!("window {w}: a right click on a terminal opens the one menu: 16 lines with their keys, Make virtual before Click through and Make virtual all before Close all, and nothing else"),
         opens && lines == lines_with("Close this terminal"),
         &lines,
     );
