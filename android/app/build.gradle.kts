@@ -31,6 +31,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The log of Android is not there in the tests, and says nothing.
+    testOptions.unitTests.isReturnDefaultValues = true
+
     lint {
         warningsAsErrors = true
         abortOnError = true
