@@ -35,12 +35,19 @@ pub struct Several {
     pub over: BTreeMap<WindowNumber, Arc<Mutex<Shown>>>,
     /// Whether the last window has closed.
     pub ended: bool,
+    /// How many pixels a point has on the screen.
+    pub scale: f32,
     woken: Receiver<()>,
 }
 
 impl Several {
     /// Draken with its first window open.
     pub fn new(settings: &str) -> Self {
+        Self::on_screen(settings, 1.0)
+    }
+
+    /// The same on a screen with so many pixels for a point.
+    pub fn on_screen(settings: &str, scale: f32) -> Self {
         let world = Arc::new(World::default());
         world.edit(&with_edge(settings));
         let (wake, woken) = sync_channel(1);
@@ -62,6 +69,7 @@ impl Several {
             places: BTreeMap::new(),
             over: BTreeMap::new(),
             ended: false,
+            scale,
             woken,
         };
         let fonts = Blocks(vec!["Menlo".to_owned()]);
@@ -82,6 +90,7 @@ impl Several {
                 let shown = Arc::new(Mutex::new(Shown::default()));
                 self.shown.insert(number, Arc::clone(&shown));
                 let now = self.now;
+                let scale = self.scale;
                 let desk = self.desk(number);
                 desk.stands_on(SCREEN);
                 desk.know_screens(vec![SCREEN, OTHER_SCREEN]);
@@ -92,7 +101,12 @@ impl Several {
                 self.places.insert(number, [left, top, size[0], size[1]]);
                 self.windows.moved(number, [left, top]);
                 let desk = self.desk(number);
-                desk.take_canvas(Box::new(Paper(shown)), size, 1.0, now);
+                desk.take_canvas(
+                    Box::new(Paper(shown)),
+                    size.map(|side| side * scale),
+                    scale,
+                    now,
+                );
                 self.keys_go_to(number);
             } else if let Order::Frame(frame) = order {
                 // The Mac gives the window what is asked for.

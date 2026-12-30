@@ -250,6 +250,8 @@ impl Desk {
         if self.canvas.is_none() {
             // The window is still to open, on the same screen.
             self.layout.scale = scale;
+            // Its fonts came first, and made the letters of its menu for another scale.
+            self.set_letters();
             self.standing.takes_shape();
         }
         kept.scale_by(self.layout.scale / scale);
