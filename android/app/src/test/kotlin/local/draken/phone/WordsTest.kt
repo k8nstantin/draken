@@ -68,8 +68,8 @@ class WordsTest {
     fun `the words of the Mac are read, and others end the connection`() {
         val hello = Heard.next(framed("""{"hello":{"version":1,"random":"$seal"}}""")) as Heard.Hello
         assertEquals(1 to 32, hello.version to hello.random.size)
-        val into = Heard.next(framed("""{"in":{"ticket":"t","away_secs":300,"alive_secs":15}}""")) as Heard.In
-        assertEquals(Triple("t", 300_000L, 15_000L), Triple(into.ticket, into.awayMillis, into.aliveMillis))
+        val into = Heard.next(framed("""{"in":{"alive_secs":15}}""")) as Heard.In
+        assertEquals(15_000L, into.aliveMillis)
         assertEquals(Heard.No, Heard.next(framed("\"no\"")))
         assertEquals(Heard.Alive, Heard.next(framed("\"alive\"")))
         assertTrue(Heard.next(framed("""{"drum":{"now_ms":5}}""")) is Heard.Drum)
@@ -82,7 +82,9 @@ class WordsTest {
 
     @Test
     fun `a message has its length before it`() {
-        val bytes = Says.login("abc")
+        val withCode = Says.login("abc", "xyz").drop(4).toByteArray().toString(Charsets.UTF_8)
+        assertTrue(withCode, withCode.contains("\"code\":\"xyz\""))
+        val bytes = Says.login("abc", null)
         val json = """{"login":{"sign":"abc"}}"""
         assertEquals(json.length, ByteBuffer.wrap(bytes).getInt())
         assertEquals(json, bytes.copyOfRange(4, bytes.size).toString(Charsets.UTF_8))

@@ -91,7 +91,7 @@ class Link(
         val socket = context.socketFactory.createSocket(plain, host, mac.port, true) as SSLSocket
         socket.enabledProtocols = arrayOf(TLS)
         socket.startHandshake()
-        socket.soTimeout = FINGER_MILLIS
+        socket.soTimeout = PROOF_MILLIS
         tls = socket
         return socket
     }
@@ -129,8 +129,8 @@ class Link(
         const val TLS = "TLSv1.3"
         const val CONNECT_MILLIS = 5_000
 
-        /** Longer than the Mac waits for the finger. */
-        const val FINGER_MILLIS = 90_000
+        /** Longer than the making of a key takes, and the answer to it. */
+        const val PROOF_MILLIS = 30_000
         const val SILENCES = 3
     }
 }

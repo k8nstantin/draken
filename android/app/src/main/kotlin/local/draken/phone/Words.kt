@@ -19,8 +19,8 @@ enum class Purpose(private val begins: String) {
 sealed interface Heard {
     class Hello(val version: Int, val random: ByteArray) : Heard
 
-    /** The phone is in. The ticket lets it back in once, for so long. */
-    class In(val ticket: String, val awayMillis: Long, val aliveMillis: Long) : Heard
+    /** The phone is in, and says so often that it is there. */
+    class In(val aliveMillis: Long) : Heard
 
     data object No : Heard
 
@@ -59,7 +59,7 @@ sealed interface Heard {
                 return Hello(it.getInt("version"), random)
             }
             whole.optJSONObject("in")?.let {
-                return In(it.getString("ticket"), it.getLong("away_secs") * SECOND, it.getLong("alive_secs") * SECOND)
+                return In(it.getLong("alive_secs") * SECOND)
             }
             whole.optJSONObject("drum")?.let { return Drum(it.toString()) }
             throw JSONException("not known")
@@ -74,9 +74,9 @@ object Says {
     fun pair(code: String, key: String, name: String, sign: String): ByteArray =
         about("pair", "code" to code, "key" to key, "name" to name, "sign" to sign)
 
-    fun login(sign: String): ByteArray = about("login", "sign" to sign)
-
-    fun back(ticket: String): ByteArray = about("back", "ticket" to ticket)
+    /** With the code, when one was scanned: it is used then. */
+    fun login(sign: String, code: String?): ByteArray =
+        about("login", *listOfNotNull("sign" to sign, code?.let { "code" to it }).toTypedArray())
 
     private fun about(what: String, vararg with: Pair<String, String>): ByteArray {
         val inside = JSONObject()

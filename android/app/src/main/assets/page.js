@@ -253,12 +253,12 @@ $('calls').onclick = () => { const a = asking()[0]; if (a && seen === 'in') { so
 const BEFORE = {
   ask: ['', '', 'Connect', 'Not now'],
   seek: ['Looking for your Mac', ''],
-  scan: ['Scan the code on your Mac', 'There: right click, Go wireless'],
+  scan: ['Scan the code on your Mac', 'There: right click, Control remotely'],
   finger: ['Your finger, please', ''],
   locked: ['Your finger, please', '', 'Give my finger'],
   lost: ['Your Mac is not found on this Wi-Fi', 'Draken has to run, with wireless on', 'Try again', 'Scan again'],
   used: ['This code is not good any more', 'Click the card on your Mac for a new one', '', 'Scan again'],
-  strange: ['Your Mac does not know this phone', 'There: right click, Go wireless, Remove this phone. Then Go wireless again.', '', 'Scan again'],
+  strange: ['Your Mac does not know this phone', 'There: right click, Control remotely. Then scan the code.', '', 'Scan again'],
   old: ['Install the app again', 'It is of another age than Draken on your Mac'],
   no_finger: ['Set up a fingerprint in the settings of your phone first', '', 'Try again'],
   no_camera: ['Allow the camera in the settings of your phone', '', '', 'Scan again']

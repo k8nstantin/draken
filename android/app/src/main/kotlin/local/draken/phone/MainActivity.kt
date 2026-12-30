@@ -9,12 +9,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.webkit.WebView
 import android.widget.FrameLayout
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 /** The app: its page, the camera behind it, and what the course wants done. Everything here is on the main thread. */
@@ -24,8 +25,12 @@ class MainActivity : Activity() {
     private lateinit var bridge: Bridge
     private lateinit var scan: Scan
     private lateinit var keys: Keys
+    private lateinit var finger: Finger
     private lateinit var course: Course
     private val later = Handler(Looper.getMainLooper())
+
+    /** Making a key and signing with it may take a while. */
+    private val signs = Executors.newSingleThreadExecutor { Thread(it, "draken signs") }
     private var link: Link? = null
     private var isShown = false
     private var isReady = false
@@ -45,7 +50,10 @@ class MainActivity : Activity() {
         setContentView(room)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         keys = Keys(this)
-        course = Course(kept(), Build.MODEL.take(NAME), Waits(Random::nextDouble))
+        finger = Finger(this)
+        // Android gives a state back when it has ended the app by itself, and none after the app was closed.
+        val isOpen = state?.getBoolean(OPEN) == true
+        course = Course(kept(), Build.MODEL.take(NAME), Waits(Random::nextDouble), isOpen)
         scan = Scan(this, picture) { letters -> Scanned.read(letters)?.let { carryOut(course.scanned(it)) } }
         bridge = Bridge(web, ::said, ::recreate)
         bridge.open()
@@ -67,6 +75,11 @@ class MainActivity : Activity() {
         if (isReady) carryOut(acts)
     }
 
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putBoolean(OPEN, course.isOpen)
+    }
+
     override fun onStart() {
         super.onStart()
         isShown = true
@@ -75,19 +88,20 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         isShown = false
-        if (isReady) carryOut(course.hidden(SystemClock.elapsedRealtime()))
+        if (isReady) carryOut(course.hidden())
         scan.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
         web.destroy()
+        signs.shutdown()
         super.onDestroy()
     }
 
     /** Both the page and the app are there. */
     private fun begin() {
-        if (isShown && isReady) carryOut(course.shown(SystemClock.elapsedRealtime(), keys.hasFinger()))
+        if (isShown && isReady) carryOut(course.shown(finger.isThere()))
     }
 
     private fun said(word: String) {
@@ -114,20 +128,39 @@ class MainActivity : Activity() {
                 later.postDelayed({ connect(act) }, act.afterMillis)
             }
             is Act.Hang -> hang()
-            is Act.Sign -> keys.sign(
-                act,
-                { sign, key -> carryOut(course.signed(sign, key)) },
-                { why -> carryOut(course.notSigned(why)) },
-            )
+            is Act.AskFinger -> finger.ask { isGiven -> carryOut(course.finger(isGiven)) }
+            is Act.Sign -> sign(act)
             is Act.Send -> link?.send(act.bytes)
             is Act.SayAlive -> link?.sayAlive(act.everyMillis)
-            is Act.Keep -> keep(act.mac)
+            is Act.Keep -> {
+                keep(act.mac)
+                if (act.isNewKey) signs.execute(keys::takeNew)
+            }
+            is Act.DropNewKey -> signs.execute(keys::dropNew)
+        }
+    }
+
+    /** Signs for the connection that is there now. When that is gone meanwhile, so is the use of the signature. */
+    private fun sign(act: Act.Sign) {
+        val by = link
+        signs.execute {
+            val signed = keys.sign(act.how, act.bytes)
+            runOnUiThread {
+                if (by != null && link === by) {
+                    carryOut(
+                        when (signed) {
+                            is Keys.Signed.By -> course.signed(signed.sign, signed.key)
+                            is Keys.Signed.Not -> course.notSigned(signed.why)
+                        },
+                    )
+                }
+            }
         }
     }
 
     private fun hang() {
         later.removeCallbacksAndMessages(null)
-        keys.cancel()
+        finger.cancel()
         link?.close()
         link = null
     }
@@ -167,6 +200,12 @@ class MainActivity : Activity() {
         val looks = stage == Stage.SCAN && checkSelfPermission(CAMERA) == PERMISSION_GRANTED
         picture.visibility = if (looks) View.VISIBLE else View.GONE
         if (looks) scan.start() else scan.stop()
+        // With the drum or a terminal in sight the phone does not go dark by itself.
+        if (stage == Stage.IN || stage == Stage.AWAY) {
+            window.addFlags(FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(FLAG_KEEP_SCREEN_ON)
+        }
         bridge.show(stage, course.asked, course.replaces)
     }
 
@@ -196,6 +235,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val FILE = "mac"
+        const val OPEN = "open"
         const val SEAL = 32
         const val NAME = 40
         const val ASKS_CAMERA = 1

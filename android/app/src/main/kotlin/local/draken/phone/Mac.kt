@@ -5,6 +5,9 @@ class Mac(val address: String, val port: Int, val name: String, val seal: ByteAr
     /** Where it is looked for, one after the other: the router may have given it another address. */
     val hosts: List<String> get() = listOf(address, name)
 
+    /** Whether both are one Mac, wherever it is: it is known by its certificate. */
+    fun isSameAs(other: Mac) = seal.contentEquals(other.seal)
+
     /** Whether its address is one of a private network, as every home has it. */
     val isPrivate: Boolean
         get() {

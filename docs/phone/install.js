@@ -8,12 +8,16 @@ const LETTERS = /^1:[0-9.]{7,15}:[0-9]{1,5}:[A-Za-z0-9-]{1,63}\.local:[A-Za-z0-9
 
 function stand() {
   const letters = location.hash.slice(1), isGood = LETTERS.test(letters);
-  $('connect').hidden = $('more').hidden = !isGood;
-  $('install').classList.toggle('first', !isGood);
-  $('says').textContent = isGood ? 'The drum of your Mac, on your phone' : 'On your Mac: right click, Go wireless. Then scan the code there.';
+  // The phone has no app for it: its browser came back here from Connect.
+  const isMissing = isGood && new URLSearchParams(location.search).has('get');
+  $('connect').hidden = !isGood;
+  $('install').hidden = $('steps').hidden = isGood && !isMissing;
+  $('install').classList.toggle('first', !isGood || isMissing);
+  $('connect').classList.toggle('first', isGood && !isMissing);
+  $('says').textContent = isMissing ? 'Draken is not on this phone yet' : isGood ? 'The drum of your Mac, on your phone' : 'On your Mac: right click, Control remotely. Then scan the code there.';
   if (!isGood) return;
-  // Only the app of this name is opened by it. Without the app the phone comes back to this page.
-  const back = encodeURIComponent(location.href);
+  // Only the app of this name is opened by it. Without the app the phone comes back to this page, with ?get.
+  const back = encodeURIComponent(`${location.origin}${location.pathname}?get#${letters}`);
   $('connect').href = `intent:${letters}#Intent;scheme=draken;package=local.draken.phone;S.browser_fallback_url=${back};end`;
 }
 addEventListener('hashchange', stand);
