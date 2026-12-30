@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="43" name="43_menu_letters_of_a_new_window" branch="43_menu_letters_of_a_new_window">
+  <title>Fix: the menu has tiny letters in a window that opened for a virtual terminal</title>
+
+  <source>GitHub issue 43 of k8nstantin/draken, ordered by the operator on 2026-12-29 ("yes do fix it"). Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A window that opens for a terminal that already runs draws its menu, its bar, its messages and its settings with letters for the scale of its screen, from its first picture on: the same as in a window opened with Cmd-N.</item>
+  </wanted>
+
+  <left-out>
+    <item>Any change of the look of the menu, or of the size of its letters in points.</item>
+    <item>The branch of issue 41, which has the same lines: it gets this fix from main.</item>
+    <item>The installing, which ends everything that runs in Draken and is asked for on its own.</item>
+  </left-out>
+
+  <files>
+    <file>src/desk/moving.rs</file>
+    <file>tests/whole/support/several.rs</file>
+    <file>tests/whole/called_taken.rs</file>
+    <file>reviews/43_menu_letters_of_a_new_window.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/desk/moving.rs, receive_at: a window that is still to open takes the scale of the cargo. Right after that it makes its letters again with set_letters, as Desk::resized does when the scale changes. The cause: take_fonts ran before the cargo and made them for a scale of 1, and resized later finds the scale equal and leaves them.</step>
+    <step id="2">tests/whole/support/several.rs: Several::on_screen opens Draken on a screen with a given number of pixels for a point. Several::new stays at 1.</step>
+    <step id="3">tests/whole/called_taken.rs: the test of check 1.</step>
+  </how>
+
+  <volume>The letters of one window are made once more when it opens for a terminal that already runs. It has drawn nothing at that moment, so no drawn letter is lost.</volume>
+
+  <checked>
+    <check id="1" of="1">At 1 and at 2 pixels for a point: a terminal is made virtual, its window goes, it is taken from the drum and comes in a window of its own. The letters of the menu there have the size of those in a window opened with Cmd-N. Without step 1 the check fails at 2.</check>
+    <check id="2" of="1">By the operator in the installed app: a virtual terminal is brought back, and the menu looks as ever.</check>
+  </checked>
+
+  <walked>
+    <case>The window opens with a scale of 1: the letters are made again with the same size, nothing is seen of it.</case>
+    <case>The window then stands on a screen with another scale than the cargo came with: resized sees the difference and makes the letters again, as today.</case>
+    <case>The window has no fonts yet: set_letters does nothing, and take_fonts makes the letters after, at the scale that is then known.</case>
+    <case>The terminal comes to a window that is open already: that part of receive_at is not entered, and the letters there are right.</case>
+    <case>A terminal with splits comes: its letters come with it in the cargo and are put in after, so their sizes stay.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">Nothing new is used: both functions belong to the desk.</answer>
+    <answer rule="policy-is-a-parameter">None is added.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">None is read that was not read before.</answer>
+    <answer rule="performance-settings-are-parameters">None is added.</answer>
+    <answer rule="a-test-for-every-behaviour">Check 1; check 2 is done by hand by the operator.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator ordered the fix; this file is committed before the code.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">None is open.</answer>
+  </answers>
+</spec>
