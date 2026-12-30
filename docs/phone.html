@@ -2,17 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Draken on a phone</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500&family=JetBrains+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<!-- The mock of issue 41, and the measure for the look of the app. specs/41_draken_on_a_phone.xml has its numbers.
+     Open it with ?show=R14 to see requirement R14; turn the phone, or make the window wide and low, for landscape.
+     Its terminals and agents are made up, and so is what the microphone hears. -->
 <style>
+@font-face{font-family:Outfit;src:url(../android/app/src/main/assets/fonts/Outfit.ttf);font-weight:100 900}
+@font-face{font-family:"JetBrains Mono";src:url(../android/app/src/main/assets/fonts/JetBrainsMono.ttf);font-weight:100 800}
 :root{--ground:#0e1013;--card:#181b20;--raised:#23272e;--rule:#2e333b;--ink:#eceef1;--soft:#9aa2ad;--yellow:#f2c14e;--green:#4fc58d;--red:#f0695e;--grey:#7b8490;--celeste:#4fd8ff;--ui:"Outfit",system-ui,-apple-system,Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,"Roboto Mono",monospace}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{color-scheme:dark;background:var(--ground);color:var(--ink);font:400 16px/1.45 var(--ui);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 main{position:relative;height:100%;max-width:480px;margin:auto;overflow:hidden}
@@ -24,7 +27,7 @@ section{position:absolute;inset:0;display:flex;flex-direction:column;background:
 
 #calls,#others{align-self:center;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:99px;font-size:15px;color:var(--soft)}
 #calls.calls,#others{background:var(--raised);color:var(--ink)}
-#calls.calls::before,#others::before{content:"";width:9px;height:9px;border-radius:9px;background:var(--yellow)}
+#calls.calls::before,#others::before{content:"";flex:none;width:9px;height:9px;border-radius:9px;background:var(--yellow)}
 #drum{isolation:isolate}
 #foot{position:absolute;z-index:300;inset:auto 0 0;height:64px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 20px 8px;font-size:15px;color:var(--soft)}
 #foot button{min-height:46px;padding:0 6px}
@@ -107,6 +110,122 @@ form{position:relative;margin-top:6px}
 @media(max-height:660px){.card .ask{font-size:20px}.draken .phrase{font-size:15px}}
 @media(min-height:860px){.draken .report{display:block}}
 @media(prefers-reduced-motion:reduce){#terminal,#terminal.away{transition:none}.sent{animation:none}}
+/* Made for a thumb: nothing to touch is less than 52 high, and what is touched answers with light and a small push. */
+.press,#calls.calls,#undo,#again,#new,#back,#others,#map button,#answers button{position:relative;overflow:hidden;transition:transform .16s cubic-bezier(.2,.8,.3,1.2),background .16s}
+.press:active,#calls.calls:active,#undo:active,#new:active,#back:active,#others:active,#map button:active,#answers button:active{transform:scale(.965)}
+.wave{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;background:var(--celeste);opacity:.34;pointer-events:none;animation:wave .5s ease-out forwards}
+@keyframes wave{to{transform:scale(16);opacity:0}}
+.card::before{content:"";position:absolute;left:-10%;right:-10%;top:0;height:46%;pointer-events:none;opacity:var(--sheen,0);transform:translateY(var(--light,0));background:linear-gradient(transparent,rgba(160,232,255,.13),transparent)}
+.card.touched{border-color:#b5efff}
+#drum{transition:transform .3s cubic-bezier(.25,.8,.3,1)}
+#drum[inert]{transform:scale(.93)}
+#foot{height:76px;padding:0 16px 14px}#stage{inset:0 0 76px}
+#foot button{min-height:56px;font-size:17px}
+#foot #calls{padding:0 24px;font-size:17px}
+.picks{gap:9px}.pick{min-height:52px;font-size:17px;border-radius:15px}
+.card{gap:10px;padding:14px 18px 16px}.card .last:has(+.picks>:nth-child(3)){display:none}.card .picks{margin-top:auto}.draken canvas{flex-basis:50px;min-height:44px}.draken h1{font-size:27px;margin:2px 0 0}.draken .phrase{margin:auto 0;font-size:15px;line-height:1.3}.tallies{margin:2px 0 10px}.tally{padding:4px 0 5px}
+#new{min-height:54px;border-radius:16px}
+.card.draken{padding:12px 20px 16px}.tallies{margin:4px 0 12px}.tally{padding:7px 0 8px}
+
+#top{padding:10px 14px 8px;gap:12px}
+#back{min-height:56px;padding:0 20px 0 17px;border-radius:18px;font-size:17px}
+#back:active{background:var(--raised);color:var(--ink)}
+#others{margin:0;min-height:56px;min-width:64px;justify-content:center;font-size:19px;font-weight:500;padding:0 18px;gap:8px}
+#map{gap:10px;padding:2px 14px 10px}
+#map>*{min-height:54px;padding:0 20px;border-radius:18px;font-size:17px;gap:9px}
+#map>.on{border-color:var(--celeste)}
+#map::after{content:"";flex:0 0 1px}
+.page{font-size:var(--letters,14px)}
+#dock{position:relative;padding:10px 14px 14px}
+#answers{gap:10px}
+#answers button{min-height:58px;border-radius:18px;font-size:18px}
+#answers button:active{background:inherit;color:inherit}#answers button.on:active{background:var(--yellow);color:#1f1700}
+#answers .back{justify-self:center;padding:0 34px;background:var(--ink);color:#15171b;font-weight:500;border:0}
+#words{display:flex;gap:9px;margin:0 -14px 10px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+#words::-webkit-scrollbar{display:none}
+#words button{flex:none;min-height:52px;padding:0 20px;border-radius:26px;background:var(--card);border:1px solid var(--rule);font-size:16px;color:var(--ink)}
+form{display:flex;align-items:flex-end;gap:10px;margin:0}
+.round{flex:none;width:60px;height:60px;border-radius:30px;display:grid;place-items:center;background:var(--raised)}
+.round svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#send{position:relative;right:auto;top:auto;width:60px;height:60px;padding:0;border-radius:30px;background:var(--celeste);color:#06222b}
+#toggle.on{background:var(--ink);color:#15171b}
+#say{flex:1;width:auto;height:60px;max-height:min(150px,32vh);padding:17px 22px;border-radius:30px;font-size:18px;line-height:26px;resize:none;scrollbar-width:none;border-color:var(--rule);transition:border-color .2s}
+#say:focus{outline:0;border-color:var(--celeste)}
+#hears{flex:1;height:60px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:30px;border:1px solid var(--celeste)}
+#hears i{width:4px;height:12px;border-radius:4px;background:var(--celeste);animation:hears .7s ease-in-out infinite alternate}
+@keyframes hears{to{height:34px}}
+
+/* The keys: a disc as on a remote control. The side of it counts, not the arrow. */
+#keys{display:grid;grid-template:1fr 1fr/1fr minmax(0,196px) 1fr;gap:10px;margin-bottom:12px;height:196px;animation:rises .26s cubic-bezier(.2,.8,.3,1)}
+@keyframes rises{from{opacity:0;transform:translateY(40px)}}
+#keys button{border-radius:20px;background:var(--raised);color:var(--ink);font-size:17px;min-height:0}
+#keys button:active{background:#343a45;color:var(--ink)}
+#disc{grid-area:1/2/3/3;position:relative;aspect-ratio:1;height:196px;justify-self:center;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2d333d,#1c2026);border:2px solid var(--celeste);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#disc::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .18s;transform:rotate(var(--to,0deg));background:radial-gradient(circle at 50% 0,rgba(79,216,255,.55),transparent 58%)}
+#disc.lit::before{opacity:1;transition:none}
+#disc svg{position:absolute;width:28px;height:28px;margin:-14px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#disc b{position:absolute;inset:0;margin:auto;width:80px;height:80px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#15171b;font-size:17px;font-weight:500;pointer-events:none;transition:transform .16s}
+#disc.enter b{transform:scale(.93);background:var(--celeste)}
+#keys .halt{color:var(--red);line-height:1.15}
+#keys .halt small{display:block;font-size:13px;color:var(--soft)}
+#keys .halt::after{content:"";position:absolute;inset:0;background:var(--red);opacity:.34;transform:scaleY(0);transform-origin:bottom}
+#keys .halt.holds::after{transform:none;transition:transform .6s linear}
+
+#newest{position:absolute;z-index:3;right:14px;bottom:calc(100% + 14px);background:var(--ink);color:#15171b}
+.flies{position:fixed;z-index:9;font:700 14px/1.55 var(--mono);white-space:nowrap;pointer-events:none}
+#terminal.typing :is(#others,#map,#words,#answers){display:none}
+#terminal.keys :is(#words,#answers){display:none}
+ /* landscape */
+#home,#write{display:none}
+.wide{max-width:none;--wheel:152px}
+.wide #drum{right:auto;width:var(--wheel);z-index:2}
+.wide #drum[inert]{transform:none}
+.wide #stage{inset:0 0 68px}
+.wide .card{left:8px;right:8px;padding:12px 14px;gap:4px;justify-content:center;border-radius:16px}
+.wide .card :is(.ask,.last,.picks,.tabs),.wide .card>:is(.ask,.last,.picks,.tabs),.wide #turning .draken>:is(.own,.phrase,.report,.tallies,button){display:none}
+.wide .card header div{flex-direction:column;align-items:flex-start;gap:4px}
+.wide .card header b{font-size:18px;max-width:100%}.wide .card .state{font-size:14px;line-height:1.2;align-items:baseline}
+.wide .card.front{background:linear-gradient(#2b323c,#1d2229)}
+.wide #turning .draken{padding:8px}.wide #turning .draken canvas{flex:0 0 54px;min-height:0}.wide #turning .draken h1{font-size:19px;margin:2px 0 0}
+.wide .card.outline{font-size:15px;text-align:center}
+.wide #foot{height:68px;padding:0 8px 10px}.wide #foot #calls{width:100%;padding:0 8px;justify-content:center;font-size:16px;line-height:1.15}
+.wide #foot :is(#again,#undo){display:none}
+.wide :is(#terminal,#home){left:var(--wheel);z-index:1}
+.wide #terminal{clip-path:none;transition:opacity .16s}
+.wide #terminal.away{transition:none}
+.wide #home{display:flex;align-items:center;justify-content:center;gap:26px;flex-direction:row;padding:0 34px 0 26px}
+.wide #home canvas{flex:0 1 210px;width:210px}
+.wide #home>div{flex:1;max-width:340px;display:flex;flex-direction:column;text-align:center}
+#home h1{margin:0;font-size:36px;line-height:1.1;font-weight:500}#home p{margin:0}#home .own{color:var(--soft);font-size:15px}#home .phrase{margin:12px 0;font-size:17px;line-height:1.35;text-wrap:balance}
+#home .made{min-height:56px;border-radius:18px;background:var(--ink);color:#15171b;font-size:18px;font-weight:500}
+.wide #terminal :is(#others,#back,#words){display:none!important}
+.wide #top{position:absolute;left:0;top:0;height:62px;padding:0 0 0 16px;max-width:190px}
+.wide #terminal:not(.lone) #top #name b{display:none}.wide #terminal:not(.lone) #top{display:none}
+.wide #map{position:absolute;left:0;right:84px;top:0;height:62px;padding:5px 10px;align-items:center}
+.wide #map>*{min-height:52px}
+.wide #pages{position:absolute;inset:62px 84px 0 0;border-right:1px solid var(--rule)}
+.wide .page{padding:12px 16px}
+.wide #dock{position:static;padding:0;border:0}
+.wide #terminal.asks .page,.wide #terminal.lined .page{padding-bottom:86px}
+.wide #answers{position:absolute;left:10px;right:94px;bottom:10px;grid-auto-flow:column;grid-auto-columns:1fr;padding:0!important}
+.wide #answers button{padding:4px 12px;font-size:16px;line-height:1.15;background:var(--ground)}
+.wide #answers button.on{background:var(--yellow)}.wide #answers .back{justify-self:stretch;background:var(--ink)}
+.wide form{display:contents}
+.wide form .round{position:absolute;right:12px}
+.wide #toggle{bottom:12px}.wide #mic{bottom:84px}.wide #write{display:grid;bottom:156px}.wide #write[hidden]{display:none}
+.wide #send{position:absolute;right:12px;top:auto;bottom:12px}
+.wide :is(.lined,.typing,.hears) #answers{display:none}
+.wide .typing #write{display:none}.wide .typing .page{padding-bottom:86px}
+.state span{margin-left:-8px}.wide .state span{display:none}.wide #foot #calls span{display:none}
+.wide #say{position:absolute;left:10px;right:94px;bottom:12px;width:auto;opacity:0;pointer-events:none}
+.wide .typing #say,.wide .lined #say{opacity:1;pointer-events:auto}
+.wide #hears{position:absolute;left:10px;right:94px;bottom:12px;background:var(--ground)}
+.wide #newest{right:98px;bottom:12px}.wide .asks #newest,.wide .lined #newest{bottom:86px}
+.wide #keys{position:absolute;right:88px;bottom:8px;z-index:4;width:212px;height:auto;margin:0;padding:8px;gap:8px;grid-template:196px 52px 52px/1fr 1fr;border-radius:28px;background:rgba(24,27,32,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--rule)}
+.wide #disc{grid-area:1/1/2/3}
+.wide:has(#terminal.typing){--wheel:0px}.wide:has(#terminal.typing) #drum{display:none}
+.wide .typing #pages{top:0}.wide .typing #top{display:none}
+@media(prefers-reduced-motion:reduce){.wave{display:none}#keys,#hears i{animation:none}#drum{transition:none}}
 </style>
 </head>
 <body>
@@ -115,13 +234,15 @@ form{position:relative;margin-top:6px}
     <div id="stage" tabindex="0" role="listbox" aria-label="The drum of terminals. Arrow keys turn it, Enter opens the one in front."><div id="turning"></div></div>
     <div id="foot"><button id="calls"></button><button id="again">Start again</button><button id="undo" hidden></button></div>
   </section>
+  <section id="home"></section>
   <section id="terminal" class="away" aria-label="Terminal">
-    <button id="others" hidden></button>
-    <div id="top"><button id="back">Drum</button><div id="name"><b></b><small></small></div></div>
+    <div id="top"><button id="back">Drum</button><div id="name"><b></b><small></small></div><button id="others" hidden></button></div>
     <div class="tabs" id="map"></div>
     <div id="pages"></div>
-    <div id="dock"><div id="answers"></div><div id="keys"></div>
-    <form id="form"><input id="say" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type or speak"><button id="send">Enter</button></form></div>
+    <div id="dock"><button id="newest" class="round press" hidden aria-label="To the newest line"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg></button>
+    <div id="answers"></div><div id="words"></div>
+    <div id="keys" hidden><button type="button" class="press" data-key="Esc">Esc</button><div id="disc" role="group" aria-label="Arrows, with Enter in the middle"><b>Enter</b></div><button type="button" class="press" data-key="Space">Space</button><button type="button" class="press" data-key="Tab">Tab</button><button type="button" class="press halt" aria-label="Hold to stop, Ctrl C"><span>Stop<small>hold</small></span></button></div>
+    <form id="form"><button type="button" id="toggle" class="round press" aria-label="Keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.1v.01M12 18.9v.01M5.1 12h.01M18.9 12h.01" stroke-width="2.6"/></svg></button><textarea id="say" rows="1" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type or speak"></textarea><div id="hears" hidden aria-label="Listening"></div><button type="button" id="write" class="round press" aria-label="Type"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12.5" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.5h8"/></svg></button><button type="button" id="mic" class="round press" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button id="send" class="round press" aria-label="Enter" hidden><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></form></div>
   </section>
 </main>
 <script>
@@ -253,7 +374,7 @@ function sort(keep) {
 function turnTo(index) {
   const n = ring.length, away = mod(index - pos + n / 2, n) - n / 2;
   goal = Math.round(pos + away); turns++; words();
-  if (still) { pos = goal; goal = null; }
+  if (still) { pos = goal; goal = null; rests(); }
   draw();
 }
 
@@ -273,7 +394,7 @@ function fill(c) {
   if (!card) { card = el('div', 'card'); card.dataset.id = c.id; card.setAttribute('role', 'option'); cards.set(c.id, card); $('turning').append(card); }
   const p = best(c), asks = p.state === 'asks', head = el('header'), title = el('div'), state = el('span', 'state ' + TINT[p.state]);
   card.dataset.tint = TINT[p.state];
-  state.append(dot(p), (asks && p.name !== c.name ? p.name + ' needs you' : SAYS[p.state]) + (asks ? ', ' + ago(p) : ''));
+  state.append(dot(p), (asks && p.name !== c.name ? p.name + ' needs you' : SAYS[p.state]) ); if (asks) state.lastChild.after(el('span', '', ', ' + ago(p)));
   title.append(el('b', '', c.name), state); head.append(title);
   // The large words: what it asks, or the last thing that was said.
   const said = p.lines.findLastIndex(l => '*>$'.includes(l[0]) && l.length > 2);
@@ -293,7 +414,7 @@ function fill(c) {
 function callLine() {
   const n = asking().length, b = $('calls');
   b.classList.toggle('calls', n > 0);
-  b.textContent = n > 1 ? n + ' are looking for you' : n ? asking()[0].name + ' is looking for you' : 'Nobody is looking for you';
+  b.textContent = isWide ? (n > 1 ? n + ' need you' : n ? '1 needs you' : 'All quiet') : n > 1 ? n + ' are looking for you' : n ? asking()[0].name + ' is looking for you' : 'Nobody is looking for you';
 }
 
 // ---- the Draken screen ----
@@ -308,6 +429,10 @@ function own() {
   octopus.width = 220; octopus.height = 180; octopus.id = 'octopus';
   const made = el('button', '', 'New terminal'); made.id = 'new';
   d.append(octopus, el('h1', '', 'Draken'), el('p', 'own', 'AI 大师 · 孙子 Sun Tzu'), el('p', 'phrase'), el('p', 'report'), el('div', 'tallies'), made, el('div', 'shade'));
+  const home = $('home'), large = octopus.cloneNode(), side = el('div'), begins = el('button', 'made press', 'New terminal');
+  large.id = 'large'; begins.type = 'button'; begins.onclick = newTerminal;
+  side.append(el('h1', '', 'Draken'), el('p', 'own', 'AI 大师 · 孙子 Sun Tzu'), el('p', 'phrase'), el('div', 'tallies'), begins); home.append(large, side);
+  side.onclick = e => { const t = e.target.closest('.tally'); if (!t) return; const i = ring.findIndex(c => c > 0 && byId(c).parts.some(p => TINT[p.state] === t.dataset.tint)); if (i > 0) turnTo(i); };
   d.dataset.id = DRAKEN; cards.set(DRAKEN, d); $('turning').append(d);
   for (let id = -1; id >= -PLACES; id--) {
     const o = el('div', 'card outline'); o.dataset.id = id;
@@ -319,10 +444,11 @@ function words() {
   const d = cards.get(DRAKEN), today = new Date(), day = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000);
   const many = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
   const splits = clusters.reduce((n, c) => n + c.parts.length - 1, 0), virtual = clusters.reduce((n, c) => n + c.parts.filter(p => !p.at).length, 0);
-  d.querySelector('.phrase').textContent = '“' + PHRASES[(day + turns) % PHRASES.length] + '”';
+  const phrase = '“' + PHRASES[(day + turns) % PHRASES.length] + '”';
+  for (const place of [d, $('home')]) place.querySelector('.phrase').textContent = phrase;
   d.querySelector('.report').textContent = many(clusters.length, 'terminal') + ' · ' + many(splits, 'split') + ' \u00b7 ' + virtual + ' virtual';
   const all = clusters.flatMap(c => c.parts).map(p => TINT[p.state]);
-  d.querySelector('.tallies').replaceChildren(...[['yellow', 'need you'], ['green', 'working'], ['red', 'stopped']].map(([tint, says]) => {
+  for (const place of [d, $('home')]) place.querySelector('.tallies').replaceChildren(...[['yellow', 'need you'], ['green', 'working'], ['red', 'stopped']].map(([tint, says]) => {
     const n = all.filter(t => t === tint).length, t = el('div', 'tally ' + tint), b = el('b');
     t.dataset.tint = tint; b.append(el('i', 'dot'), n); t.append(b, n === 1 && tint === 'yellow' ? 'needs you' : says); return t; }));
 }
@@ -351,14 +477,14 @@ function paint(canvas, colour, mood) {
     g.fillStyle = '#ff5146'; box(x, y, 2, 2); g.globalAlpha = 1;
   });
 }
-function octopus() { paint($('octopus'), '#4fd8ff', flight ? 'works' : 'done'); }
+function octopus() { for (const one of ['octopus', 'large']) paint($(one), '#4fd8ff', flight ? 'works' : 'done'); }
 
 setInterval(() => { if (open === null && !document.hidden && !still && front() === DRAKEN) octopus(); }, 60);
 
 function newTerminal() {
   const id = Math.max(0, ...clusters.map(c => c.id)) + 1;
   clusters.push({id, name: 'terminal ' + id, parts: [part('terminal ' + id, 'quiet', 0, [0, 0], ['  A new terminal in your home folder.', '  Type the name of your agent to begin it.'], {shell: true})]});
-  all(); enter(id);
+  sort(isWide ? id : front()); all(); enter(id);
 }
 
 // It begins far away and small, in a corner or in the middle, and spins until the Draken screen is in front.
@@ -376,7 +502,7 @@ function flown(now) {
   $('turning').style.transform = `translate(${flight.from[0] * left}px,${flight.from[1] * left}px) scale(${1 - (1 - SMALL) * left})`;
   if (left) draw(); else land();
 }
-function land() { flight = null; pos = 0; $('turning').style.transform = ''; }
+function land() { flight = null; pos = 0; $('turning').style.transform = ''; rests(); }
 
 function place() {
   const n = ring.length, r = high / 2 / Math.tan(ANGLE / 2 * Math.PI / 180) * 1.03;
@@ -390,11 +516,12 @@ function place() {
     card.classList.toggle('front', far < .5);
     card.setAttribute('aria-selected', far < .5);
     card.lastChild.style.opacity = Math.min(.7, .2 * far);
+    card.style.setProperty('--sheen', Math.min(1, far * 2)); card.style.setProperty('--light', (27 - away * 60) + '%');
   });
   const at = mod(Math.round(pos), n);
   if (at !== ticked) {
     ticked = at;
-    if (!flight && open === null && (held || goal !== null)) buzz(best(byId(ring[at]) || clusters[0]).state === 'asks' && ring[at] > 0 ? 14 : 6);
+    if (!flight && (open === null || isWide) && (held || goal !== null)) buzz(best(byId(ring[at]) || clusters[0]).state === 'asks' && ring[at] > 0 ? 14 : 6);
   }
 }
 
@@ -406,14 +533,14 @@ function turn(now) {
   const passed = Math.min(40, now - before || 16); before = now;
   if (flight) flown(now);
   if (goal !== null && !held) {
-    for (let i = 0; i < 4; i++) { const dt = passed / 4000; swing += ((goal - pos) * 190 - swing * 27) * dt; pos += swing * dt; }
-    if (Math.abs(goal - pos) < .002 && Math.abs(swing) < .02) { pos = mod(goal, ring.length); goal = null; swing = 0; } else draw();
+    for (let i = 0; i < 4; i++) { const dt = passed / 4000, long = Math.abs(goal - pos) > 1.2; swing += ((goal - pos) * (long ? 60 : 190) - swing * (long ? 14 : 27)) * dt; pos += swing * dt; }
+    if (Math.abs(goal - pos) < .002 && Math.abs(swing) < .02) { pos = mod(goal, ring.length); goal = null; swing = 0; rests(); } else draw();
   }
   place();
 }
 
 function measure() {
-  high = Math.max(LEAST, Math.round($('stage').clientHeight * SHARE)); $('terminal').style.setProperty('--cut', ($('stage').clientHeight - high) / 2 + 'px'); step = high * .75;
+  high = isWide ? Math.round($('stage').clientHeight * .4) : Math.max(LEAST, Math.round($('stage').clientHeight * SHARE)); $('terminal').style.setProperty('--cut', ($('stage').clientHeight - high) / 2 + 'px'); step = high * .75;
   place();
 }
 
@@ -421,30 +548,53 @@ function all() { clusters.forEach(fill); callLine(); words(); place(); }
 
 // A new one that asks comes to the front only while no thumb is on the drum.
 function comeForward() {
-  if (!waitsToSort || flight || held || goal !== null || open !== null || Date.now() - touched < 1300) return;
+  if (!waitsToSort || flight || held || goal !== null || (open !== null && !isWide) || Date.now() - touched < 1300) return;
   const here = front(), wasAsking = here > 0 && best(byId(here)).state === 'asks';
   sort(here); all();
-  if (!wasAsking) turnTo(1);
+  if (!wasAsking && !isWide) turnTo(1);
 }
 
+let bright = null;
+function lit(card) { bright?.classList.remove('touched'); bright = card; card?.classList.add('touched'); }
+const main = document.querySelector('main');
+let isWide = false;
+// Turned over: what was seen stays seen.
+function orient() {
+  const to = document.activeElement === $('say') ? isWide : innerWidth > innerHeight && innerHeight < 600;
+  if (to === isWide) return;
+  isWide = to; main.classList.toggle('wide', to); letter = 0;
+  $('terminal').style.setProperty('--letters', letters * (to ? .9 : 1) + 'px');
+  if (flight) land();
+  goal = null; swing = 0;
+  if (open !== null) { sort(open); $('drum').inert = !to; }
+  measure(); all();
+  if (to && open === null) rests();
+}
+// In landscape the terminal beside the wheel is the one in front.
+function rests() {
+  if (!isWide || flight || held || goal !== null) return;
+  const id = front();
+  if (id > 0) { if (id !== open) enter(id); } else if (open !== null) leave();
+}
 const stage = $('stage');
 stage.addEventListener('pointerdown', e => {
   if (held || e.button) return;
   stage.setPointerCapture(e.pointerId);
   const flew = !!flight; if (flew) { land(); draw(); }
-  held = {id: e.pointerId, y: e.clientY, x: e.clientX, from: pos, moved: false, turning: flew || goal !== null, trail: [[e.timeStamp, e.clientY]]};
+  held = {id: e.pointerId, y: e.clientY, x: e.clientX, from: pos, moved: false, turning: flew || (goal !== null && Math.abs(goal - pos) > .08), trail: [[e.timeStamp, e.clientY]]};
   goal = null; touched = Date.now();
+  if (!held.turning) { const card = e.target.closest?.('.card') || document.elementFromPoint(e.clientX, e.clientY)?.closest('.card'); lit(card); }
 });
 stage.addEventListener('pointermove', e => {
   if (!held || e.pointerId !== held.id) return;
   const by = e.clientY - held.y;
-  if (Math.abs(by) > 8) held.moved = true;
+  if (Math.abs(by) > 14) { held.moved = true; lit(null); }
   held.trail.push([e.timeStamp, e.clientY]); if (held.trail.length > 6) held.trail.shift();
-  if (held.moved) { pos = held.from - by / step; draw(); }
+  if (held.moved) { pos = held.from - (by - Math.sign(by) * 14) / step; draw(); }
 });
 const letGo = e => {
   if (!held || e.pointerId !== held.id) return;
-  const was = held; held = null; touched = Date.now();
+  const was = held; held = null; touched = Date.now(); lit(null);
   if (!was.moved && !was.turning && e.type === 'pointerup') {
     const at = document.elementFromPoint(e.clientX, e.clientY), card = at?.closest('.card');
     if (card) take(+card.dataset.id, at.id === 'new', at);
@@ -452,17 +602,18 @@ const letGo = e => {
   }
   const [t, y] = was.trail[0], late = e.timeStamp - was.trail.at(-1)[0] > 80;
   speed = late ? 0 : (e.clientY - y) / Math.max(1, e.timeStamp - t);
-  let to = Math.round(pos - Math.max(-3, Math.min(3, speed * 190 / step)));
+  let to = Math.round(pos - Math.max(-6, Math.min(6, speed * 230 / step)));
   // A short push always turns by one, a quick one and a slow one.
   const pushed = pos - was.from;
   if (to === Math.round(was.from) && (Math.abs(speed) > .25 || Math.abs(pushed) > .15)) to += Math.sign(pushed);
   if (to !== Math.round(was.from)) { turns++; words(); }
   swing = late ? 0 : -Math.max(-3, Math.min(3, speed)) * 1000 / step;
-  goal = to; if (still) { pos = goal; goal = null; }
+  goal = to; if (still) { pos = goal; goal = null; rests(); }
   draw();
 };
 // The Draken screen itself is no terminal: only its button makes one. An outline is an empty place for one.
 function take(id, onButton, at) {
+  if (isWide) { if (id !== front()) turnTo(ring.indexOf(id)); else if (id < 0) newTerminal(); return; }
   const pick = at?.closest('.pick'), tally = at?.closest('.tally');
   if (pick && id === front()) return answerHere(id, +pick.dataset.n);
   if (tally && id === front()) { const own = ring.findIndex(c => c > 0 && TINT[best(byId(c)).state] === tally.dataset.tint), i = own > 0 ? own : ring.findIndex(c => c > 0 && byId(c).parts.some(p => TINT[p.state] === tally.dataset.tint)); if (i > 0) turnTo(i); return; }
@@ -519,21 +670,20 @@ const now = () => byId(open)?.parts[shown];
 
 function enter(id) {
   const c = byId(id);
-  open = id; settleUndo();
+  open = id; settleUndo(); undo = null; keys(false);
   $('pages').replaceChildren(...c.parts.map(p => { const d = el('div', 'page'); d.append(...p.lines.map(lineOf)); return d; }));
-  $('terminal').classList.remove('away'); $('drum').inert = true; $('terminal').inert = false;
+  $('terminal').classList.remove('away'); $('drum').inert = !isWide; $('terminal').inert = false;
   show(best(c).state === 'asks' ? c.parts.indexOf(best(c)) : 0, false);
   for (const d of $('pages').children) d.scrollTop = d.scrollHeight;
-  if (location.hash !== '#terminal') location.hash = 'terminal';
+  if (!isWide && location.hash !== '#terminal') location.hash = 'terminal';
 }
 
 function leave() {
   if (open === null) return;
   const id = open, stillAsks = best(byId(id)).state === 'asks';
-  open = null; $('say').value = ''; $('say').blur();
+  heardAll(); open = null; if (undo) { clearTimeout(undo.ends); undo = null; } field.value = ''; grow(); field.blur(); keys(false);
   $('terminal').classList.add('away'); $('terminal').inert = true; $('drum').inert = false;
-  sort(id);
-  if (!stillAsks && asking().length) pos = 1;
+  if (isWide) { if (front() === id) pos = 0; } else { sort(id); if (!stillAsks && asking().length) pos = 1; }
   all(); touched = Date.now();
   if (location.hash === '#terminal') history.back();
 }
@@ -550,25 +700,27 @@ function around() {
   if (!p) return;
   const page = $('pages').children[shown];
   $('name').children[0].textContent = p.name === c.name ? c.name : p.name;
-  $('map').hidden = c.parts.length < 2;
+  $('map').hidden = c.parts.length < 2; $('terminal').classList.toggle('lone', c.parts.length < 2); $('terminal').classList.toggle('asks', p.state === 'asks' || undo?.p === p);
   $('map').replaceChildren(...(c.parts.length > 1 ? map(c, shown, 'button') : []));
   $('map').children[shown]?.scrollIntoView({block: 'nearest', inline: 'center'});
   c.parts.forEach((o, i) => $('pages').children[i].classList.toggle('busy', o.state === 'works'));
   const rest = asking().filter(o => o.id !== open), line = $('others');
   line.hidden = !rest.length;
-  line.textContent = rest.length > 1 ? rest.length + ' others are looking for you' : rest.length ? rest[0].name + ' is looking for you' : '';
+  line.textContent = rest.length || ''; line.setAttribute('aria-label', rest.length > 1 ? rest.length + ' others are looking for you' : 'One other is looking for you');
   const asks = p.state === 'asks';
   $('answers').replaceChildren(...(asks ? p.ask.o : []).map(([label], n) => {
     const b = el('button', n === p.ask.pick ? 'on' : '', label); b.onclick = () => answer(n); return b; }));
+  if (undo?.p === p) { const b = el('button', 'back', 'Undo'); b.onclick = takeBack; $('answers').replaceChildren(b); }
+  offer(); far();
   if (asks && !page.querySelector('.asked')) { const q = lineOf('* ' + p.ask.q); q.classList.add('asked'); page.append(q); }
   if (asks) page.scrollTop = page.scrollHeight;
-  const wide = Math.floor((page.clientWidth - 32) / letterWide()), rows = Math.floor(page.clientHeight / 21);
-  const state = $('name').children[1]; state.className = 'state ' + TINT[p.state]; state.replaceChildren(dot(p), SAYS[p.state] + ', ' + wide + ' x ' + rows);
+  const wide = Math.floor((page.clientWidth - 32) / letterWide());
+  const state = $('name').children[1]; state.className = 'state ' + TINT[p.state]; state.replaceChildren(dot(p), SAYS[p.state] + ', ' + wide + ' wide');
 }
 
 let letter = 0;
 function letterWide() {
-  if (!letter) { const s = el('span', '', '0'.repeat(50)); s.style.cssText = 'position:absolute;visibility:hidden;font:14px var(--mono)'; document.body.append(s); letter = s.offsetWidth / 50; s.remove(); }
+  if (!letter) { const s = el('span', '', '0'.repeat(50)); s.style.cssText = 'position:absolute;visibility:hidden;font:' + letters * (isWide ? .9 : 1) + 'px var(--mono)'; document.body.append(s); letter = s.offsetWidth / 50; s.remove(); }
   return letter;
 }
 
@@ -590,11 +742,19 @@ function reply(c, p, n) {
   become(p, 'works');
   write(c, p, '> ' + label);
 }
+let undo = null;
 function answer(n) {
-  reply(byId(open), now(), n);
+  const c = byId(open), p = now(), kept = {ask: p.ask, since: p.since, lines: p.lines.length};
+  reply(c, p, n); p.waits = Date.now() + 4000;
+  undo = {p, kept, ends: setTimeout(() => { undo = null; if (open !== null) around(); }, 4000)};
   buzz(16); around(); bottom();
 }
-const bottom = () => { const page = $('pages').children[shown]; page.scrollTop = page.scrollHeight; };
+function takeBack() {
+  const {p, kept, ends} = undo, page = $('pages').children[shown]; clearTimeout(ends); undo = null;
+  p.lines.length = kept.lines; p.next = []; p.ask = kept.ask; p.state = 'asks'; p.since = kept.since; p.waits = 0;
+  page.replaceChildren(...p.lines.map(lineOf)); buzz(12); around(); bottom();
+}
+const bottom = () => { const page = $('pages').children[shown]; if (page) page.scrollTop = page.scrollHeight; };
 
 function say(text) {
   const c = byId(open), p = now();
@@ -607,35 +767,128 @@ function say(text) {
   become(p, 'works'); around(); bottom();
 }
 
-$('form').onsubmit = e => {
-  e.preventDefault();
-  const text = $('say').value.trim(), p = now();
-  $('say').value = '';
-  if (text) say(text); else if (p.state === 'asks') answer(p.ask.pick);
-};
 
-const KEYS = {
-  'Esc': stop, 'Tab': () => pick(1), 'Ctrl C': stop,
-  '\u2190': () => caret(-1), '\u2191': () => pick(-1), '\u2193': () => pick(1), '\u2192': () => caret(1)
+const field = $('say');
+function grow() {
+  const has = field.value.length > 0;
+  $('send').hidden = !has; $('mic').hidden = has; $('toggle').hidden = has; $('write').hidden = has; $('terminal').classList.toggle('lined', has);
+  field.style.height = '60px'; if (has) field.style.height = Math.min(150, field.scrollHeight + 2) + 'px';
+}
+field.oninput = grow;
+field.onfocus = () => { keys(false); $('terminal').classList.add('typing'); grow(); setTimeout(bottom, 350); };
+field.onblur = () => $('terminal').classList.remove('typing');
+// The return key of the keyboard sends, also from those that give no name of the key.
+field.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak') { e.preventDefault(); enterLine(); } });
+$('form').onsubmit = e => { e.preventDefault(); enterLine(); };
+function enterLine() {
+  const text = field.value.trim(), p = now(), from = field.getBoundingClientRect();
+  field.value = ''; grow(); buzz(10);
+  if (text) { say(text); flies(text, from); } else if (p.state === 'asks') answer(p.ask.pick);
+}
+// What was typed is seen to go up into the terminal.
+function flies(text, from) {
+  const all = $('pages').children[shown].querySelectorAll('.l.me'), line = all[all.length - 1];
+  if (still || !line) return;
+  const to = line.getBoundingClientRect(), one = el('div', 'flies', text);
+  one.style.left = from.left + 22 + 'px'; one.style.top = from.top + 18 + 'px'; document.body.append(one);
+  line.style.opacity = 0;
+  one.animate([{}, {transform: `translate(${to.left - from.left - 6}px,${to.top - from.top - 18}px)`}], {duration: 300, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards'}).onfinish = () => { one.remove(); line.style.opacity = ''; };
+}
+$('send').onpointerdown = $('toggle').onpointerdown = $('mic').onpointerdown = e => e.preventDefault(); // the keyboard stays
+
+// Words that are used again and again: a tap puts them into the line, Enter sends them.
+function offer() {
+  const p = now(), said = p.lines.filter(l => l[0] === (p.shell ? '$' : '>') && l.length > 2).map(l => l.slice(2));
+  const list = p.shell ? [...new Set([...said.reverse(), 'git status', 'ls'])] : ['Go on', 'Yes', 'No', 'Show me what changed', 'Run the tests'];
+  $('words').replaceChildren(...list.slice(0, 6).map(word => { const b = el('button', 'press', word); b.type = 'button'; b.onclick = () => { field.value = word; grow(); }; return b; }));
+  $('words').hidden = p.state === 'asks' || !!undo;
+}
+
+// Speaking. In this sample the words are made up; in the app the phone writes down what it hears.
+let hearing = 0;
+$('hears').append(...[0, .2, .45, .1, .35, .55, .25].map(late => { const i = el('i'); i.style.animationDelay = -late + 's'; return i; }));
+$('mic').onclick = () => {
+  if (hearing) return heardAll();
+  keys(false); field.hidden = true; $('hears').hidden = false; $('terminal').classList.add('hears'); $('mic').style.background = 'var(--celeste)'; $('mic').style.color = '#06222b';
+  hearing = setTimeout(heardAll, 2200);
 };
-const NAMES = {'\u2190': 'Left', '\u2191': 'Up', '\u2193': 'Down', '\u2192': 'Right'};
+function heardAll() {
+  if (!hearing) return;
+  clearTimeout(hearing); hearing = 0; field.hidden = false; $('hears').hidden = true; $('terminal').classList.remove('hears'); $('mic').style.background = $('mic').style.color = '';
+  if (open === null) return;
+  field.value = now().shell ? 'git status' : 'Run the tests again and tell me what fails'; grow(); buzz(10);
+}
+
+// ---- the keys ----
+
+function keys(are) {
+  $('keys').hidden = !are; $('toggle').classList.toggle('on', are); $('terminal').classList.toggle('keys', are);
+  if (are) field.blur();
+  if (open !== null) bottom();
+}
+$('toggle').onclick = () => keys($('keys').hidden);
+const SIDES = [['up', 0, 'M5 15l7-7 7 7', 50, 15], ['right', 90, 'M9 5l7 7-7 7', 85, 50], ['down', 180, 'M5 9l7 7 7-7', 50, 85], ['left', 270, 'M15 5l-7 7 7 7', 15, 50]];
+const DOES = {up: () => pick(-1), down: () => pick(1), left: () => caret(-1), right: () => caret(1)};
+const disc = $('disc');
+for (const [, , line, x, y] of SIDES) {
+  const v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), l = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  v.setAttribute('viewBox', '0 0 24 24'); l.setAttribute('d', line); v.append(l); v.style.left = x + '%'; v.style.top = y + '%'; disc.append(v);
+}
+let again = 0;
+disc.onpointerdown = e => {
+  e.preventDefault(); disc.setPointerCapture(e.pointerId);
+  const r = disc.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  buzz(8);
+  if (Math.hypot(x, y) < 42) { disc.classList.add('enter'); disc.dataset.last = 'enter'; return enterLine(); }
+  const [side, turned] = SIDES[Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0)];
+  disc.style.setProperty('--to', turned + 'deg'); disc.classList.add('lit'); disc.dataset.last = side; DOES[side]();
+  // Held, it goes on.
+  again = setTimeout(function more() { DOES[side](); buzz(5); again = setTimeout(more, 130); }, 420);
+};
+disc.onpointerup = disc.onpointercancel = () => { clearTimeout(again); disc.classList.remove('lit', 'enter'); };
+for (const b of $('keys').querySelectorAll('[data-key]')) b.onclick = () => { buzz(8); if (b.dataset.key === 'Esc') stop(); else if (b.dataset.key === 'Tab') pick(1); };
+// Stop needs a moment, so that a thumb beside its key ends nothing.
+const halt = $('keys').querySelector('.halt');
+let holds = 0;
+halt.onpointerdown = e => { e.preventDefault(); halt.setPointerCapture(e.pointerId); halt.classList.add('holds'); holds = setTimeout(() => { halt.classList.remove('holds'); buzz([20, 40, 20]); stop(); }, 600); };
+halt.onpointerup = halt.onpointercancel = () => { clearTimeout(holds); halt.classList.remove('holds'); };
+halt.oncontextmenu = e => e.preventDefault();
+
+// Two fingers make the letters larger.
+let letters = 14, pinch = null;
+const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+$('pages').addEventListener('touchstart', e => { if (e.touches.length === 2) { swipe = null; pinch = {from: apart(e), letters}; } }, {passive: true});
+$('pages').addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault(); const to = Math.max(12, Math.min(24, Math.round(pinch.letters * apart(e) / pinch.from)));
+  if (to !== letters) { letters = to; letter = 0; $('terminal').style.setProperty('--letters', to * (isWide ? .9 : 1) + 'px'); buzz(4); around(); }
+}, {passive: false});
+$('pages').addEventListener('touchend', () => { pinch = null; }, {passive: true});
+
+$('newest').onclick = () => { const page = $('pages').children[shown]; page.scrollTo({top: page.scrollHeight, behavior: still ? 'instant' : 'smooth'}); };
+$('pages').addEventListener('scroll', far, true);
+function far() { const page = $('pages').children[shown]; if (page) $('newest').hidden = page.scrollHeight - page.scrollTop - page.clientHeight < 120; }
+
+// A light where the finger is.
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('.press,#calls.calls,#undo,#new,#back,#others,#map button,#answers button');
+  if (!b || still) return;
+  const r = b.getBoundingClientRect(), w = el('span', 'wave'); w.style.left = e.clientX - r.left + 'px'; w.style.top = e.clientY - r.top + 'px';
+  b.append(w); setTimeout(() => w.remove(), 520);
+}, true);
+
 function stop() {
   const c = byId(open), p = now();
   if (p.state !== 'works' && p.state !== 'asks') return;
   if (p.state === 'asks') { write(c, p, '* ' + p.ask.q); $('pages').children[shown].querySelector('.asked')?.remove(); p.ask = null; }
-  p.next = []; write(c, p, '! stopped by you'); become(p, 'stopped'); around(); bottom();
+  if (undo) { clearTimeout(undo.ends); undo = null; } p.waits = 0; p.next = []; write(c, p, '! stopped by you'); become(p, 'stopped'); around(); bottom();
 }
 function pick(by) {
   const p = now();
   if (p.state === 'asks') { p.ask.pick = mod(p.ask.pick + by, p.ask.o.length); around(); }
-  else $('say').value = by < 0 ? sentBefore : '';
+  else { field.value = by < 0 ? sentBefore : ''; }
 }
 function caret(by) { const s = $('say'), at = Math.max(0, s.selectionStart + by); s.setSelectionRange(at, at); }
-$('keys').append(...Object.entries(KEYS).map(([k, does]) => {
-  const b = el('button', '', k); b.type = 'button'; if (NAMES[k]) b.setAttribute('aria-label', NAMES[k]);
-  b.onpointerdown = e => e.preventDefault(); // the keyboard of the phone stays open
-  b.onclick = does; return b; }));
-
 $('back').onclick = leave;
 $('others').onclick = () => { const next = asking().find(o => o.id !== open); if (next) enter(next.id); };
 $('pages').addEventListener('scroll', () => {
@@ -664,7 +917,7 @@ function work() {
     write(c, p, p.next.shift()); changed = true;
     if (!p.next.length) { become(p, p.end); if (p.end === 'asks') waitsToSort = true; }
   }
-  if (changed && open === null) all();
+  if (changed && (open === null || isWide)) all();
   if (changed && open !== null) around();
 }
 setInterval(work, 2200);
@@ -677,9 +930,21 @@ function begin(d) {
   if (location.hash === '#terminal') history.replaceState(null, '', location.pathname + location.search);
 }
 $('terminal').inert = true;
-const sizes = new ResizeObserver(() => { if (open === null) measure(); else { show(shown, false); bottom(); } });
+$('write').onclick = () => field.focus();
+const sizes = new ResizeObserver(() => { orient(); if (open === null || isWide) measure(); if (open !== null) { show(shown, false); bottom(); } });
 sizes.observe(document.querySelector('main'));
 begin();
+
+// ?show=R14 opens the part of this mock that shows requirement R14 of issue 41.
+const at = id => { sort(id); all(); rests(); }, to = (id, i = 0) => { if (isWide) at(id); else enter(id); show(i, false); };
+const line = text => { field.value = text; grow(); };
+const SHOWS = {
+  R8: () => at(6), R9: () => at(1), R10: () => {}, R11: () => at(5), R13: () => to(2, 0), R14: () => { to(5); line('make the text larger too'); }, R15: () => { to(8); say('git status'); },
+  R17: () => at(-1), R18: () => at(1), R19: () => { at(1); answerHere(1, 0); }, R25: () => to(2, 1), R26: () => to(7), R27: () => { to(2, 1); keys(true); },
+  R28: () => { to(5); $('mic').click(); clearTimeout(hearing); }, R29: () => to(5), R30: () => { to(5); letters = 20; letter = 0; $('terminal').style.setProperty('--letters', '20px'); around(); }
+};
+const wanted = new URLSearchParams(location.search).get('show');
+if (wanted && wanted !== 'R10') { orient(); land(); SHOWS[wanted]?.(); }
 }
 </script>
 </body>
