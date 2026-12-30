@@ -1,6 +1,7 @@
 //! What the talk with a phone needs of the Mac, carried out: two of its own programs, three small files that only the
 //! operator can read, and its random numbers.
 
+use std::any::Any;
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::Ipv4Addr;
@@ -10,6 +11,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use objc2_foundation::{NSActivityOptions, NSProcessInfo, ns_string};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
@@ -255,6 +257,13 @@ impl Ground for MacGround {
             doing: "asking the Mac for random numbers",
             cause: "it has none".into(),
         })
+    }
+
+    fn stays_quick(&self) -> Box<dyn Any> {
+        let options = NSActivityOptions::UserInitiatedAllowingIdleSystemSleep;
+        let reason = ns_string!("a phone is listened for");
+        // The Mac ends it when its object is dropped.
+        Box::new(NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, reason))
     }
 }
 

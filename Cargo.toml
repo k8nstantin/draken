@@ -17,7 +17,7 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 notify-rust = { version = "4", default-features = false }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSCursor", "NSEvent", "NSImage", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSArray", "NSData", "NSGeometry", "NSString", "NSTimeZone"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSArray", "NSData", "NSGeometry", "NSProcessInfo", "NSString", "NSTimeZone"] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "CALayer", "CAMetalLayer"] }
 pollster = "0.4"
 qrcode = { version = "0.14", default-features = false }

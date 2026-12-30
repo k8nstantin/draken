@@ -1,5 +1,6 @@
 //! What the talk with a phone needs of the Mac, one call each: a test counts them, fails them and holds them.
 
+use std::any::Any;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
@@ -58,4 +59,7 @@ pub trait Ground: Send + Sync {
     /// # Errors
     /// When the Mac has none.
     fn random(&self, into: &mut [u8]) -> Result<(), Error>;
+    /// Keeps the Mac from slowing Draken down while it is out of sight, until the answer is dropped. The Mac itself
+    /// sleeps as before.
+    fn stays_quick(&self) -> Box<dyn Any>;
 }

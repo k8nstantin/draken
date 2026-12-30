@@ -1,5 +1,6 @@
 //! The talk with a phone as it is, over 127.0.0.1, on a made-up ground and with a made-up phone that speaks TLS.
 
+use std::any::Any;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -66,6 +67,8 @@ struct Made {
     cannot_write: AtomicBool,
     looks: AtomicUsize,
     count: AtomicUsize,
+    /// How many keep it quick now.
+    quick: Arc<()>,
 }
 
 impl Made {
@@ -76,7 +79,12 @@ impl Made {
             cannot_write: AtomicBool::new(false),
             looks: AtomicUsize::new(0),
             count: AtomicUsize::new(1),
+            quick: Arc::new(()),
         })
+    }
+
+    fn is_quick(&self) -> bool {
+        Arc::strong_count(&self.quick) > 1
     }
 
     fn may_write(&self) -> Result<(), Error> {
@@ -129,6 +137,10 @@ impl Ground for Made {
         let count = self.count.fetch_add(1, Ordering::SeqCst);
         into.fill(u8::try_from(count % 250).unwrap());
         Ok(())
+    }
+
+    fn stays_quick(&self) -> Box<dyn Any> {
+        Box::new(Arc::clone(&self.quick))
     }
 }
 
@@ -671,6 +683,26 @@ fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
     is_in(&phone.login(&signer, &scanned.seal));
 }
 
+#[test]
+fn the_mac_does_not_slow_it_down_as_long_as_it_listens() {
+    let (mut mac, _, _, phone) = paired(limits());
+    assert!(mac.ground.is_quick());
+    mac.talk.order(AirOrder::Off);
+    mac.ends();
+    drop(phone);
+    assert!(!mac.ground.is_quick(), "off");
+    let ground = Arc::clone(&mac.ground);
+    let mac = Mac::start(&ground, limits(), AirOrder::AsKept);
+    mac.ends();
+    assert!(!ground.is_quick(), "it stays off");
+    let mut mac = Mac::start(&ground, limits(), AirOrder::On);
+    mac.hears_of(&AirNews::Listens);
+    assert!(ground.is_quick(), "on again");
+    mac.talk.order(AirOrder::RemoveAll);
+    mac.ends();
+    assert!(!ground.is_quick(), "nobody is paired");
+}
+
 fn free_port() -> u16 {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     listener.local_addr().unwrap().port()
@@ -805,6 +837,7 @@ fn a_code_that_nobody_uses_ends_all_of_it() {
     mac.talk.order(AirOrder::NoCode);
     mac.ends();
     assert!(TcpStream::connect_timeout(&scanned.at, millis(500)).is_err());
+    assert!(!mac.ground.is_quick());
 }
 
 #[test]

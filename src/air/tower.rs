@@ -94,6 +94,7 @@ impl Tower {
     pub(crate) fn run(mut self, first: AirOrder) {
         self.tell_kept();
         self.carry_out(first);
+        let _quick = self.has_reason().then(|| self.ground.stays_quick());
         // bounded-by: a stop, or the end of all reasons to listen; each turn waits for a call or a time
         while !self.stops.load(Ordering::Acquire) && self.has_reason() {
             self.listen();
