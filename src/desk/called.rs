@@ -141,12 +141,18 @@ impl Desk {
 
     /// A button went down on the called drum, at a point in pixels. The left one: an arrow turns it, the words between
     /// the arrows do nothing, a picture is held for a click or a drag. The right one opens the menu on a picture, and
-    /// does nothing on an arrow and on the words. Beside all of them the drum closes.
+    /// does nothing on an arrow and on the words. Beside all of them the drum closes, but not while its card shows a
+    /// code: the operator is about to scan it. A press on a drum that spins ends that where it leads to.
     pub(super) fn press_on_called(&mut self, at: [f32; 2], button: Button, now: Instant) {
         let (stage, both) = (self.stage(), self.arrows(now));
+        let keeps = self.keeps_drum();
         let Some(open) = &mut self.over.drum else {
             return;
         };
+        if open.drum.end_spin(now) {
+            self.over.changed = true;
+            return;
+        }
         let spin = both.and_then(|both| hit(&both, at));
         let on = open.drum.at(at, &stage, now);
         match (spin, on) {
@@ -165,6 +171,7 @@ impl Desk {
                     drags: false,
                 });
             }
+            (None, None) if keeps => {}
             (None, None) => self.close_drum(now),
         }
     }

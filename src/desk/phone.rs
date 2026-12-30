@@ -1,7 +1,7 @@
-//! The phone on a desk: Go wireless and the card of the phone on the called drum, and what the phone is shown of the
+//! The phone on a desk: Control remotely and the card of the phone on the called drum, and what the phone is shown of the
 //! terminals here.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::{Desk, Order};
 use crate::cluster::Place;
@@ -10,7 +10,10 @@ use crate::phone::card::{Card, Part, State, above_box, name, rows, says, speaks}
 use crate::phone::face::{Face, Stands};
 use crate::stack::Number;
 use crate::terminal::Life;
-use crate::turn::Drum;
+use crate::turn::{Drum, Shows};
+
+/// So long the card says that the phone has come, and then the drum closes. constant: the spec of issue 41.
+const SAYS: Duration = Duration::from_secs(2); // constant: see above
 
 impl Desk {
     /// How the phone stands, as the windows know it.
@@ -18,6 +21,9 @@ impl Desk {
         if self.phone != *stands {
             self.phone = stands.clone();
             self.over.changed = true;
+            if let Some(open) = &mut self.over.drum {
+                open.closes = stands.came.filter(|_| open.asked).map(|came| came + SAYS);
+            }
         }
     }
 
@@ -26,43 +32,75 @@ impl Desk {
         &self.phone.face
     }
 
-    /// "Go wireless", and "Show the phone": the called drum turns to the card of the phone. One that is open stays, and
-    /// else it opens, as its key opens it. Without a phone the card gets a code.
-    pub(super) fn go_wireless(&mut self, now: Instant) {
+    /// "Control remotely", and "New code": the called drum spins to the card of the phone, which gets a new code. One
+    /// that is open stays, and else it opens, as its key opens it.
+    pub(super) fn control_remotely(&mut self, now: Instant) {
         self.close_menu();
-        let wants_code = self.phone.paired.is_none()
-            && !matches!(self.phone.face, Face::Code(_) | Face::Hint(_));
-        if wants_code {
-            // The card is on the ring before the drum opens, so that it does not change while it flies.
-            self.phone.face = Face::Coming;
-        }
         if !self.drum().is_some_and(Drum::is_called) {
             self.close_drum(now);
+        }
+        // The card is on the ring before the drum opens, so that it does not change while it flies.
+        let before = std::mem::replace(&mut self.phone.face, Face::Coming);
+        if self.over.drum.is_none() {
             self.call_drum_by_key(now);
         }
+        let is_calm = (self.ways.is_calm)();
+        let ring = self.ring_with_front();
         let Some(open) = &mut self.over.drum else {
-            self.phone.face = Face::None;
+            self.phone.face = before;
             return;
         };
-        open.to_phone = true;
-        self.over.changed = true;
-        if wants_code {
-            self.orders.push(Order::Wireless(AirOrder::Code));
+        (open.asked, open.closes, open.to_phone) = (true, None, !is_calm);
+        if is_calm && open.drum.go_on_with(&ring, now) {
+            open.drum.stand_on(Shows::Phone);
         }
+        self.over.changed = true;
+        self.orders.push(Order::Wireless(AirOrder::Code));
+    }
+
+    /// Whether the drum stays where it is whatever is clicked beside it: its card in the middle has a code, or it is
+    /// on its way there.
+    pub(super) fn keeps_drum(&self) -> bool {
+        let open = self.over.drum.as_ref().filter(|open| open.asked);
+        let is_there = |shows| shows == Some(Shows::Phone);
+        self.phone.has_code()
+            && open.is_some_and(|open| open.to_phone || is_there(open.drum.chosen()))
     }
 
     /// The card of the phone was taken: where the time of its code is over it gets a new one.
     pub(super) fn take_phone(&mut self) {
         if self.phone.face == Face::Over {
+            if let Some(open) = &mut self.over.drum {
+                open.asked = true;
+            }
             self.orders.push(Order::Wireless(AirOrder::Code));
         }
     }
 
-    /// The drum has closed: a code goes with it.
+    /// The drum has closed that had asked for a code: that goes with it.
     pub(super) fn leave_phone(&mut self) {
-        if self.phone.paired.is_none() && self.phone.has_card() {
+        if self.phone.paired.is_none() {
             self.phone.face = Face::None;
-            self.orders.push(Order::Wireless(AirOrder::NoCode));
+        }
+        self.orders.push(Order::Wireless(AirOrder::NoCode));
+    }
+
+    /// What is due for the card in a turn: the drum spins to it once it has flown in, and closes a while after the
+    /// phone has come, when nobody has turned it away from the card.
+    pub(super) fn mind_card(&mut self, now: Instant) {
+        let Some(open) = &mut self.over.drum else {
+            return;
+        };
+        if open.to_phone && !open.drum.flies(now) {
+            open.to_phone = false;
+            open.drum.spin_to(Shows::Phone, now);
+            self.over.changed = true;
+        }
+        if open.closes.is_some_and(|closes| closes <= now) {
+            open.closes = None;
+            if open.drum.chosen() == Some(Shows::Phone) {
+                self.close_drum(now);
+            }
         }
     }
 

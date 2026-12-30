@@ -37,11 +37,11 @@ const ALLOW: &str = "If your Mac asks, allow Draken to accept connections";
 /// The first line of the card, and the second one.
 fn words(face: &Face) -> [&str; 2] {
     match face {
-        Face::None | Face::Code(_) | Face::Hint(_) => ["", ""],
-        Face::Coming => ["Go wireless", "One moment"],
+        Face::None | Face::Code { .. } | Face::Hint(_) => ["", ""],
+        Face::Coming => ["Control remotely", "One moment"],
         Face::Over => ["The code has run out", "Click for a new one"],
         Face::Paired { name, says } => [name, says],
-        Face::Trouble(why) => ["Not wireless", why],
+        Face::Trouble(why) => ["No code yet", why],
     }
 }
 
@@ -51,7 +51,11 @@ impl Composer<'_> {
         let [left, top, wide, high] = place;
         let config = self.scene.config;
         match face {
-            Face::Code(qr) => return self.code(qr, SCAN, place),
+            Face::Code { qr, instead_of } => {
+                let instead = instead_of.as_ref();
+                let says = instead.map(|name| format!("A new phone takes the place of {name}"));
+                return self.code(qr, says.as_deref().unwrap_or(SCAN), place);
+            }
             Face::Hint(qr) => return self.code(qr, ALLOW, place),
             Face::None | Face::Coming | Face::Over | Face::Paired { .. } | Face::Trouble(_) => {}
         }

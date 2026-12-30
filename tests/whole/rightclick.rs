@@ -281,12 +281,12 @@ fn the_last_line_says_what_closes_and_each_line_has_its_key() {
         vec!["Palette"],
         vec!["Color"],
         vec!["New tab", "⌘T"],
-        vec!["Go wireless"],
         vec!["Settings", "⌘,"],
         vec!["Close this split", "⌘W"],
         vec!["Make virtual all"],
         vec!["Close all"],
         vec!["See history"],
+        vec!["Control remotely"],
     ];
     assert_eq!(texts(&sheet), wanted.concat());
     // The lines of Split stand in its side list, with their keys.

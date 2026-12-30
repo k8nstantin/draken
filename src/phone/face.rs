@@ -1,6 +1,7 @@
 //! What the card of the phone shows on the drum of the Mac.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use qrcode::{Color, EcLevel, QrCode};
 
@@ -54,7 +55,12 @@ pub enum Face {
     /// A code was asked for and is on its way.
     Coming,
     /// A code to scan.
-    Code(Arc<Qr>),
+    Code {
+        /// Its squares.
+        qr: Arc<Qr>,
+        /// The name of the phone that is paired, whose place another one takes.
+        instead_of: Option<String>,
+    },
     /// The same code after a while: no phone has come, and something may be in the way.
     Hint(Arc<Qr>),
     /// The time of the code is over: a click brings a new one.
@@ -77,6 +83,8 @@ pub struct Stands {
     pub face: Face,
     /// Whether wireless is on, when a phone is paired.
     pub paired: Option<bool>,
+    /// Since when the phone is in that has used the code, until the drum closes.
+    pub came: Option<Instant>,
 }
 
 impl Stands {
@@ -84,6 +92,15 @@ impl Stands {
     #[must_use]
     pub fn has_card(&self) -> bool {
         self.face != Face::None
+    }
+
+    /// Whether a code is shown or about to be: then the drum stays open whatever is clicked.
+    #[must_use]
+    pub const fn has_code(&self) -> bool {
+        match self.face {
+            Face::Coming | Face::Code { .. } | Face::Hint(_) => true,
+            Face::None | Face::Over | Face::Paired { .. } | Face::Trouble(_) => false,
+        }
     }
 }
 

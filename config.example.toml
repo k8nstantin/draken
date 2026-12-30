@@ -164,8 +164,6 @@ phone_page = "https://k8nstantin.github.io/draken/phone/"
 phone_code_secs = 600
 # How long somebody who is not known may take for the finger.
 phone_finger_secs = 60
-# How long the phone may be away and come back without the finger.
-phone_away_secs = 300
 # How soon the cards of the phone may change again.
 phone_drum_ms = 500
 # How often the phone says that it is there.

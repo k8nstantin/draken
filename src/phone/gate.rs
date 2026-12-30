@@ -1,9 +1,9 @@
 //! Who is let in: the one place where a phone that nobody knows yet becomes the phone of the operator.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::phone::code::Code;
-use crate::phone::proof::{PhoneKey, Purpose, Seal, Secret, signed};
+use crate::phone::proof::{PhoneKey, Purpose, Seal, signed};
 use crate::phone::words::{FromPhone, Told};
 
 /// The most letters the name of a phone has. constant: more has no room on its card.
@@ -23,14 +23,10 @@ pub struct Paired {
 pub enum Why {
     /// The code is wrong, was used, or its time is over.
     Code,
-    /// A phone is paired already.
-    Taken,
     /// The key or the signature is wrong.
     Key,
     /// No phone is paired.
     Nobody,
-    /// The ticket is wrong, was used, or its time is over.
-    Ticket,
     /// What they said proves nothing.
     NoProof,
 }
@@ -39,16 +35,11 @@ pub enum Why {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     /// They are the phone that is paired.
-    In,
+    In(Paired),
+    /// They are that phone too, and have scanned the code that is shown: it is used now.
+    Scanned(Paired),
     /// They have the code: they are the phone as soon as they are written down.
     Pairs(Paired),
-}
-
-#[derive(Debug)]
-struct Ticket {
-    secret: Secret<32>,
-    /// Until when it is good; none while the phone that has it is still here.
-    until: Option<Instant>,
 }
 
 /// What the gate knows.
@@ -57,7 +48,6 @@ pub struct Gate {
     seal: Seal,
     code: Option<Code>,
     paired: Option<Paired>,
-    ticket: Option<Ticket>,
 }
 
 impl Gate {
@@ -68,13 +58,18 @@ impl Gate {
             seal,
             code: None,
             paired,
-            ticket: None,
         }
     }
 
-    /// Shows a code, or none any more. While a phone is paired there is none.
+    /// Shows a code, or none any more. One that is shown while a phone is paired lets another one take its place.
     pub fn show(&mut self, code: Option<Code>) {
-        self.code = code.filter(|_| self.paired.is_none());
+        self.code = code;
+    }
+
+    /// The phone that is paired.
+    #[must_use]
+    pub const fn paired(&self) -> Option<&Paired> {
+        self.paired.as_ref()
     }
 
     /// Hears somebody who has proved nothing yet, on a connection with these random bytes.
@@ -94,13 +89,19 @@ impl Gate {
                 name,
                 sign,
             } => self.pair((code, key, name), (random, sign), now),
-            FromPhone::Login { sign } => {
-                let paired = self.paired.as_ref().ok_or(Why::Nobody)?;
+            FromPhone::Login { sign, code } => {
+                let paired = self.paired.clone().ok_or(Why::Nobody)?;
                 let bytes = signed(Purpose::Login, random, &self.seal);
-                let is_it = paired.key.has_signed(&bytes, sign);
-                is_it.then_some(Entry::In).ok_or(Why::Key)
+                if !paired.key.has_signed(&bytes, sign) {
+                    return Err(Why::Key);
+                }
+                let shown = self.code.as_ref().zip(code.as_ref());
+                if shown.is_some_and(|(shown, code)| shown.takes(&code.0, now)) {
+                    self.code = None;
+                    return Ok(Entry::Scanned(paired));
+                }
+                Ok(Entry::In(paired))
             }
-            FromPhone::Back { ticket } => self.back(ticket, now),
             FromPhone::Alive => Err(Why::NoProof),
         }
     }
@@ -111,9 +112,6 @@ impl Gate {
         (random, sign): (&[u8; 32], &str),
         now: Instant,
     ) -> Result<Entry, Why> {
-        if self.paired.is_some() {
-            return Err(Why::Taken);
-        }
         let shown = self.code.as_ref();
         if !shown.is_some_and(|shown| shown.takes(&code.0, now)) {
             return Err(Why::Code);
@@ -133,43 +131,14 @@ impl Gate {
         Ok(Entry::Pairs(Paired { name, key }))
     }
 
-    fn back(&mut self, told: &Told, now: Instant) -> Result<Entry, Why> {
-        let is_it = self.ticket.as_ref().is_some_and(|ticket| {
-            ticket.until.is_none_or(|until| now < until) && ticket.secret.is(&told.0)
-        });
-        if !is_it {
-            return Err(Why::Ticket);
-        }
-        self.ticket = None;
-        Ok(Entry::In)
-    }
-
-    /// From now on this is the phone. It was written down.
-    pub fn is_paired(&mut self, paired: Paired) {
-        self.paired = Some(paired);
-    }
-
-    /// The phone is in: this lets it back in later. Answers it as letters.
-    pub fn let_in(&mut self, random: [u8; 32]) -> String {
-        let secret = Secret::new(random);
-        let told = secret.told();
-        self.ticket = Some(Ticket {
-            secret,
-            until: None,
-        });
-        told
-    }
-
-    /// The phone has left: it may come back without the finger for so long.
-    pub fn left(&mut self, now: Instant, away: Duration) {
-        if let Some(ticket) = &mut self.ticket {
-            ticket.until = Some(now + away);
-        }
+    /// From now on this is the phone. It was written down. Answers the one whose place it took.
+    pub fn is_paired(&mut self, paired: Paired) -> Option<Paired> {
+        self.paired.replace(paired)
     }
 
     /// Nobody is the phone any more.
     pub fn forget(&mut self) {
-        (self.code, self.paired, self.ticket) = (None, None, None);
+        (self.code, self.paired) = (None, None);
     }
 }
 
@@ -203,7 +172,7 @@ mod tests {
 
     fn login(phone: &Signer) -> FromPhone {
         let sign = phone.sign(Purpose::Login, &RANDOM, &SEAL);
-        FromPhone::Login { sign }
+        FromPhone::Login { sign, code: None }
     }
 
     fn paired(phone: &Signer) -> Paired {
@@ -228,8 +197,11 @@ mod tests {
         assert_eq!(entry, Ok(Entry::Pairs(paired(&phone))));
         // Until it is written down it is not the phone.
         assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Nobody));
-        gate.is_paired(paired(&phone));
-        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Ok(Entry::In));
+        assert_eq!(gate.is_paired(paired(&phone)), None);
+        assert_eq!(
+            gate.hear(&login(&phone), &RANDOM, now),
+            Ok(Entry::In(paired(&phone)))
+        );
         assert_eq!(gate.hear(&login(&phone), &[8; 32], now), Err(Why::Key));
         assert_eq!(
             gate.hear(&login(&Signer::made()), &RANDOM, now),
@@ -277,50 +249,56 @@ mod tests {
     }
 
     #[test]
-    fn while_a_phone_is_paired_no_other_one_can_be() {
+    fn a_phone_with_a_new_code_takes_the_place_of_the_one_before() {
         let (phone, other, now) = (Signer::made(), Signer::made(), Instant::now());
         let mut gate = Gate::new(SEAL, Some(paired(&phone)));
-        gate.show(Some(Code::new(CODE, now, secs(120))));
         let said = pair(&other, CODE, other.sign(Purpose::Pair, &RANDOM, &SEAL));
-        assert_eq!(gate.hear(&said, &RANDOM, now), Err(Why::Taken));
-        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Ok(Entry::In));
+        assert_eq!(gate.hear(&said, &RANDOM, now), Err(Why::Code), "no code");
+        gate.show(Some(Code::new(CODE, now, secs(120))));
+        let wrong = pair(&other, [4; 16], other.sign(Purpose::Pair, &RANDOM, &SEAL));
+        assert_eq!(gate.hear(&wrong, &RANDOM, now), Err(Why::Code));
+        let entry = gate.hear(&said, &RANDOM, now);
+        assert_eq!(entry, Ok(Entry::Pairs(paired(&other))));
+        // Until the new one is written down the first one stays, and then its key is good no more.
+        assert_eq!(
+            gate.hear(&login(&phone), &RANDOM, now),
+            Ok(Entry::In(paired(&phone)))
+        );
+        assert_eq!(gate.is_paired(paired(&other)), Some(paired(&phone)));
+        assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Key));
+        assert_eq!(gate.paired(), Some(&paired(&other)));
     }
 
     #[test]
-    fn a_ticket_is_good_once_and_for_as_long_as_the_phone_may_be_away() {
+    fn the_paired_phone_uses_the_code_up_that_it_has_scanned() {
         let (phone, now) = (Signer::made(), Instant::now());
-        let mut gate = Gate::new(SEAL, Some(paired(&phone)));
-        let back = |ticket: &str| FromPhone::Back {
-            ticket: Told(ticket.to_owned()),
+        let with = |code: [u8; 16]| FromPhone::Login {
+            sign: phone.sign(Purpose::Login, &RANDOM, &SEAL),
+            code: Some(Told(letters64::written(&code))),
         };
-        assert_eq!(gate.hear(&back(""), &RANDOM, now), Err(Why::Ticket));
-        let ticket = back(&gate.let_in([1; 32]));
-        gate.left(now, secs(300));
-        assert_eq!(
-            gate.hear(&ticket, &RANDOM, now + secs(300)),
-            Err(Why::Ticket)
-        );
-        assert_eq!(gate.hear(&ticket, &RANDOM, now + secs(299)), Ok(Entry::In));
-        assert_eq!(
-            gate.hear(&ticket, &RANDOM, now + secs(299)),
-            Err(Why::Ticket)
-        );
-        // The phone comes again before this Mac has seen that it is gone.
-        let ticket = back(&gate.let_in([2; 32]));
-        assert_eq!(gate.hear(&ticket, &RANDOM, now + secs(900)), Ok(Entry::In));
+        let mut gate = Gate::new(SEAL, Some(paired(&phone)));
+        gate.show(Some(Code::new(CODE, now, secs(120))));
+        // One of before, or none: it is the phone all the same, and the code stays.
+        for said in [with([4; 16]), login(&phone)] {
+            let entry = gate.hear(&said, &RANDOM, now);
+            assert_eq!(entry, Ok(Entry::In(paired(&phone))));
+        }
+        let entry = gate.hear(&with(CODE), &RANDOM, now);
+        assert_eq!(entry, Ok(Entry::Scanned(paired(&phone))));
+        let entry = gate.hear(&with(CODE), &RANDOM, now);
+        assert_eq!(entry, Ok(Entry::In(paired(&phone))), "it was used");
+        // The right code does not make up for a wrong key.
+        let mut gate = Gate::new(SEAL, Some(paired(&Signer::made())));
+        gate.show(Some(Code::new(CODE, now, secs(120))));
+        assert_eq!(gate.hear(&with(CODE), &RANDOM, now), Err(Why::Key));
     }
 
     #[test]
     fn a_phone_that_was_removed_gets_nothing() {
         let (phone, now) = (Signer::made(), Instant::now());
         let mut gate = Gate::new(SEAL, Some(paired(&phone)));
-        let ticket = Told(gate.let_in([1; 32]));
         gate.forget();
         assert_eq!(gate.hear(&login(&phone), &RANDOM, now), Err(Why::Nobody));
-        assert_eq!(
-            gate.hear(&FromPhone::Back { ticket }, &RANDOM, now),
-            Err(Why::Ticket)
-        );
         assert_eq!(
             gate.hear(&FromPhone::Alive, &RANDOM, now),
             Err(Why::NoProof)

@@ -7,7 +7,7 @@ use super::{Desk, Order};
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
 use crate::lines::{
-    Cursor, Known, Nav, Outcome, Place, Terminals, Whose, listed, menu_rows, rows, step,
+    Cursor, Known, Nav, Outcome, Place, Terminals, Whose, listed, menu_rows, rows, side_of, step,
 };
 use crate::menu::{lights_up, stand};
 use crate::menu_place::{Lists, TurnedList};
@@ -268,13 +268,16 @@ impl Desk {
             return;
         };
         open.mouse = at;
+        let open = *open;
         let beside = open.stand.lists == Lists::Beside;
         let old = self.sheets.cursor.clone();
         let on_list = top.holds_beside(at) || (!beside && old.side.is_some());
+        let leads_to = |act| side_of(act, &self.known(open));
+        let side = top.at(at).filter(|_| beside && !on_list).and_then(leads_to);
         match top.at(at) {
+            Some(_) if let Some(of) = side => self.open_side(of),
             Some(act) if on_list && lights_up(act) => self.sheets.cursor.lit = Some(act.clone()),
             Some(_) if on_list => {}
-            Some(Act::Side(of)) if beside => self.open_side(*of),
             Some(act) => {
                 let lit = lights_up(act).then(|| act.clone());
                 self.sheets.cursor = old.on_menu(lit);

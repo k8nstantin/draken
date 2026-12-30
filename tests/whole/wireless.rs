@@ -1,24 +1,26 @@
-//! Go wireless: the line of the menu, the card of the phone on the called drum, and what the phone is shown.
+//! Control remotely: the line of the menu, the card of the phone on the called drum, and what the phone is shown.
 
 use std::time::Duration;
 
 use draken::commands::Command;
 use draken::frame::Paint;
 use draken::keys::{Key, Mods};
+use draken::mouse::Button;
 use draken::outside::{AirNews, AirOrder};
+use draken::pace::Seen;
 use draken::phone::card::State;
 use draken::phone::face::Face;
 use draken::phone::words::Told;
-use draken::sheet::{Act, Side};
+use draken::sheet::Act;
 use draken::theme::Colour;
-use draken::turn::Shows;
+use draken::turn::{Shows, Stage, Zoom};
 
 use super::called::{MIDDLE, SHIFTED};
 use super::support::several::Several;
 use super::support::world::Aired;
 
 const SECOND: Duration = Duration::from_secs(1); // constant: some frames
-const GO: Act = Act::Command(Command::GoWireless);
+const GO: Act = Act::Command(Command::ControlRemotely);
 /// What the paint of a quad has more when it does not shine: a light would blur the squares.
 const NO_SHINE: u32 = 256;
 /// Letters as the talk gives them.
@@ -44,7 +46,7 @@ fn airs(several: &Several) -> usize {
     several.world.state.lock().unwrap().airs.len()
 }
 
-/// Go wireless from the menu of a terminal, and the time of the flight and of the turn.
+/// Control remotely from the menu of a terminal, and the time of the flight and of the spin.
 fn gone() -> Several {
     let mut several = Several::new("");
     several.settle();
@@ -73,8 +75,22 @@ fn draken_asks_once_what_was_kept_and_then_nothing_runs() {
     assert_eq!((limits.port, limits.interface.as_str()), (47_365, "en0"));
 }
 
+/// How far the card of the phone is from the middle of the drum, in pictures.
+fn away(several: &mut Several) -> Option<f32> {
+    let (front, now) = (several.front(), several.now);
+    let desk = several.desk(front);
+    let stage = Stage {
+        screen: [1_920.0, 1_080.0],
+        zoom: Zoom::default(),
+        middle: [960.0, 540.0],
+    };
+    let cards = desk.drum()?.cards(&stage, now);
+    let card = cards.iter().find(|card| card.shows == Shows::Phone)?;
+    Some(card.away)
+}
+
 #[test]
-fn go_wireless_opens_the_drum_and_turns_it_to_the_card_of_the_phone() {
+fn control_remotely_opens_the_drum_and_spins_it_to_the_card_of_the_phone() {
     let mut several = Several::new("");
     several.settle();
     several.right_click([100.0, 30.0]);
@@ -85,8 +101,11 @@ fn go_wireless_opens_the_drum_and_turns_it_to_the_card_of_the_phone() {
         Some(Shows::Front),
         "it flies in with its front"
     );
-    several.pass(3 * SECOND);
+    several.pass(SECOND);
     assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    assert_ne!(away(&mut several), Some(0.0), "it is on its way");
+    several.pass(SECOND * 5 / 4);
+    assert_eq!(away(&mut several), Some(0.0));
     assert_eq!(airs(&several), 2, "the first one had ended");
     assert_eq!(with(&several, |air| air.orders.clone()), [AirOrder::Code]);
     several.press(Key::Up, "", Mods::NONE);
@@ -98,7 +117,7 @@ fn go_wireless_opens_the_drum_and_turns_it_to_the_card_of_the_phone() {
 }
 
 #[test]
-fn from_an_open_drum_it_turns_there_by_the_shorter_way() {
+fn from_a_called_drum_it_spins_at_once() {
     let mut several = Several::new("");
     several.settle();
     several.press(Key::Char('D'), "D", SHIFTED);
@@ -107,9 +126,96 @@ fn from_an_open_drum_it_turns_there_by_the_shorter_way() {
     several.choose_over(&GO);
     several.pass(SECOND);
     assert_eq!(chosen(&mut several), Some(Shows::Phone));
-    // The first terminal is behind the card now, and a second Go wireless changes nothing but the code.
+    assert_ne!(away(&mut several), Some(0.0), "all the way round");
+    several.pass(SECOND / 2);
+    assert_eq!(away(&mut several), Some(0.0));
+    // The first terminal is behind the card now.
     several.press(Key::Down, "", Mods::NONE);
     assert_eq!(chosen(&mut several), Some(Shows::Terminal(1)));
+}
+
+#[test]
+fn a_drum_without_its_front_closes_and_the_called_one_opens() {
+    let mut several = Several::new("");
+    several.settle();
+    several.cmd('t');
+    several.settle();
+    several.press(Key::Char('j'), "j", Mods::CMD);
+    several.pass(SECOND);
+    several.over_right(MIDDLE);
+    several.choose_over(&GO);
+    several.pass(3 * SECOND);
+    assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    let front = several.front();
+    assert!(several.desk(front).drum().unwrap().is_called());
+}
+
+#[test]
+fn a_key_the_wheel_and_a_press_end_the_spin_at_the_card() {
+    type Touch = fn(&mut Several);
+    let touches: [(&str, Touch); 3] = [
+        ("a key", |several| {
+            several.press(Key::Down, "", Mods::NONE);
+        }),
+        ("the wheel", |several| {
+            for _ in 0..4 {
+                several.wheel(-60.0);
+                several.pass(Duration::from_millis(150));
+            }
+        }),
+        ("a press", |several| several.over_press([5.0, 5.0])),
+    ];
+    for (what, touch) in touches {
+        let mut several = Several::new("");
+        several.settle();
+        several.right_click([100.0, 30.0]);
+        several.choose(&GO);
+        several.pass(SECOND * 3 / 2);
+        assert_ne!(away(&mut several), Some(0.0), "{what}: it is on its way");
+        touch(&mut several);
+        assert_eq!(chosen(&mut several), Some(Shows::Phone), "{what}");
+        assert_eq!(away(&mut several), Some(0.0), "{what}");
+    }
+}
+
+#[test]
+fn with_the_animations_of_the_mac_off_the_card_is_there_at_once() {
+    let mut several = Several::new("");
+    several.settle();
+    several.world.state.lock().unwrap().is_calm = true;
+    several.right_click([100.0, 30.0]);
+    several.choose(&GO);
+    several.turn();
+    assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    assert_eq!(away(&mut several), Some(0.0));
+}
+
+#[test]
+fn a_drum_with_a_code_stays_whatever_is_clicked_and_closes_by_a_key() {
+    let mut several = gone();
+    tells(&mut several, [AirNews::Code(Told(LETTERS.to_owned()))]);
+    let front = several.front();
+    several.over_press([5.0, 5.0]);
+    let now = several.now;
+    several
+        .desk(front)
+        .mouse_pressed(Button::Left, Mods::NONE, now);
+    several.windows.seen(front, Seen::Behind, now);
+    several.pass(SECOND);
+    several.windows.seen(front, Seen::InFront, several.now);
+    assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    let orders = with(&several, |air| air.orders.clone());
+    assert_eq!(orders, [AirOrder::Code], "and so does the code");
+    several.press(Key::Escape, "", Mods::NONE);
+    several.pass(SECOND);
+    assert_eq!(chosen(&mut several), None);
+    let last = with(&several, |air| air.orders.last().copied());
+    assert_eq!(last, Some(AirOrder::NoCode));
+    // Without a code a press beside the pictures closes the drum, as ever.
+    several.press(Key::Char('D'), "D", SHIFTED);
+    several.pass(2 * SECOND);
+    several.over_press([5.0, 5.0]);
+    assert_eq!(chosen(&mut several), None);
 }
 
 #[test]
@@ -158,7 +264,7 @@ fn after_a_while_the_card_says_what_may_be_in_the_way() {
         [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
     several.pass(17 * SECOND);
-    assert!(matches!(several.desk(front).phone(), Face::Code(_)));
+    assert!(matches!(several.desk(front).phone(), Face::Code { .. }));
     // Nothing else happens, and it is turned at the time of the hint all the same.
     several.pass(5 * SECOND);
     assert!(matches!(several.desk(front).phone(), Face::Hint(_)));
@@ -209,62 +315,123 @@ fn an_order_that_comes_as_the_talk_ends_is_not_lost() {
     assert_eq!(with(&several, |air| air.orders.clone()), [AirOrder::Code]);
 }
 
-#[test]
-fn the_menu_of_a_paired_phone_shows_it_turns_it_off_and_removes_it() {
-    let mut several = gone();
-    tells(&mut several, [paired(true), AirNews::In]);
+fn says(several: &mut Several) -> String {
     let front = several.front();
-    several.press(Key::Escape, "", Mods::NONE);
-    several.pass(SECOND);
-    let last = with(&several, |air| air.orders.last().copied());
-    assert_eq!(
-        last,
-        Some(AirOrder::Code),
-        "with a phone the drum may close"
+    let Face::Paired { name, says } = several.desk(front).phone() else {
+        panic!("no phone");
+    };
+    format!("{name}: {says}")
+}
+
+fn new_one(name: &str, before: Option<&str>) -> AirNews {
+    AirNews::Paired {
+        name: name.to_owned(),
+        before: before.map(str::to_owned),
+    }
+}
+
+#[test]
+fn two_seconds_after_the_phone_has_come_the_drum_closes() {
+    let mut several = gone();
+    tells(
+        &mut several,
+        [AirNews::Listens, AirNews::Code(Told(LETTERS.to_owned()))],
     );
+    let news = [new_one("My phone", None), AirNews::In];
+    several.world.air().lock().unwrap().news.extend(news);
+    several.pass(Duration::from_millis(1_900));
+    assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    assert_eq!(says(&mut several), "My phone: Connected");
+    several.pass(Duration::from_millis(200));
+    assert_eq!(chosen(&mut several), None);
+    // The card stays on the drum, and that one does not close by itself.
+    several.press(Key::Char('D'), "D", SHIFTED);
+    several.pass(2 * SECOND);
+    several.press(Key::Down, "", Mods::NONE);
+    several.pass(5 * SECOND);
+    assert_eq!(chosen(&mut several), Some(Shows::Phone));
+    // One that has been turned away from the card is left alone.
+    let mut several = gone();
+    several.press(Key::Down, "", Mods::NONE);
+    tells(&mut several, [new_one("My phone", None), AirNews::In]);
+    several.pass(5 * SECOND);
+    assert_eq!(chosen(&mut several), Some(Shows::Terminal(1)));
+}
+
+#[test]
+fn with_a_phone_paired_there_is_a_new_code_and_another_phone_takes_its_place() {
+    let mut several = gone();
+    tells(&mut several, [new_one("Old phone", None), AirNews::In]);
+    several.pass(2 * SECOND);
+    several.right_click([100.0, 30.0]);
+    several.choose(&GO);
+    several.pass(3 * SECOND);
+    let last = with(&several, |air| air.orders.last().copied());
+    assert_eq!(last, Some(AirOrder::Code), "a new one each time");
+    tells(&mut several, [AirNews::Code(Told(LETTERS.to_owned()))]);
+    let front = several.front();
+    let Face::Code { instead_of, .. } = several.desk(front).phone() else {
+        panic!("no code");
+    };
+    assert_eq!(instead_of.as_deref(), Some("Old phone"));
+    // The old one leaves and comes back meanwhile: the code stays.
+    tells(&mut several, [AirNews::Out, AirNews::In]);
+    assert!(matches!(several.desk(front).phone(), Face::Code { .. }));
+    let news = [new_one("New phone", Some("Old phone")), AirNews::In];
+    tells(&mut several, news);
+    let told = says(&mut several);
+    assert_eq!(told, "New phone: took the place of Old phone");
+    several.pass(2 * SECOND);
+    assert_eq!(chosen(&mut several), None);
+    assert_eq!(says(&mut several), "New phone: Connected");
+}
+
+#[test]
+fn a_paired_phone_is_told_on_its_card_and_is_turned_off_and_removed_from_the_menu() {
+    let mut several = gone();
+    tells(&mut several, [new_one("My phone", None), AirNews::In]);
+    several.pass(2 * SECOND);
+    let front = several.front();
+    assert_eq!(says(&mut several), "My phone: Connected");
+    tells(&mut several, [AirNews::Out]);
+    assert_eq!(says(&mut several), "My phone: Not here now");
+    tells(&mut several, [AirNews::Fails("No Wi-Fi".to_owned())]);
+    assert_eq!(says(&mut several), "My phone: No Wi-Fi");
+    tells(&mut several, [AirNews::Listens]);
     for (line, order) in [
         (Command::WirelessOff, AirOrder::Off),
         (Command::RemovePhone, AirOrder::Remove),
     ] {
         several.right_click([100.0, 30.0]);
-        several.choose(&Act::Side(Side::Phone));
         several.choose(&Act::Command(line));
         several.pass(SECOND);
         let last = with(&several, |air| air.orders.last().copied());
         assert_eq!(last, Some(order));
     }
-    several.right_click([100.0, 30.0]);
-    several.choose(&Act::Side(Side::Phone));
-    several.choose(&GO);
-    several.pass(3 * SECOND);
+    tells(&mut several, [paired(false)]);
+    assert_eq!(says(&mut several), "My phone: Wireless is off");
+    several.press(Key::Char('D'), "D", SHIFTED);
+    several.pass(2 * SECOND);
+    several.press(Key::Down, "", Mods::NONE);
     assert_eq!(chosen(&mut several), Some(Shows::Phone));
-    let last = with(&several, |air| air.orders.last().copied());
-    assert_eq!(
-        last,
-        Some(AirOrder::Remove),
-        "it makes no code while there is a phone"
-    );
-    let says = |several: &mut Several| {
-        let Face::Paired { says, .. } = several.desk(front).phone() else {
-            panic!("no phone");
-        };
-        says.clone()
+    let gone = AirNews::Kept {
+        paired: None,
+        is_on: false,
     };
-    assert_eq!(says(&mut several), "Connected");
-    tells(&mut several, [AirNews::Out]);
-    assert_eq!(says(&mut several), "Not here now");
-    tells(&mut several, [AirNews::Fails("No Wi-Fi".to_owned())]);
-    assert_eq!(says(&mut several), "No Wi-Fi");
-    tells(&mut several, [AirNews::Listens, paired(false)]);
-    assert_eq!(says(&mut several), "Wireless is off");
-    tells(
-        &mut several,
-        [AirNews::Kept {
-            paired: None,
-            is_on: false,
-        }],
-    );
+    tells(&mut several, [gone]);
+    assert_eq!(*several.desk(front).phone(), Face::None);
     assert_ne!(chosen(&mut several), Some(Shows::Phone), "the card is gone");
+}
+
+#[test]
+fn turning_it_off_throws_a_code_away_that_is_shown() {
+    let mut several = gone();
+    let code = AirNews::Code(Told(LETTERS.to_owned()));
+    tells(&mut several, [paired(true), code]);
+    several.over_right(MIDDLE);
+    several.choose_over(&Act::Command(Command::WirelessOff));
+    tells(&mut several, [paired(false)]);
+    assert_eq!(says(&mut several), "My phone: Wireless is off");
 }
 
 #[test]

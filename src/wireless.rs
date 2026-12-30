@@ -22,6 +22,15 @@ enum Code {
     Over,
 }
 
+/// A phone that has used the code.
+#[derive(Debug, Default)]
+struct Newest {
+    /// The name of the one whose place it took.
+    before: Option<String>,
+    /// Since when it is in.
+    came: Option<Instant>,
+}
+
 /// The talk with the phone, as the windows see it.
 pub(crate) struct Wireless {
     outside: Arc<dyn Outside>,
@@ -34,6 +43,8 @@ pub(crate) struct Wireless {
     /// The name of the phone that is paired, and whether wireless is on.
     paired: Option<(String, bool)>,
     is_in: bool,
+    /// The phone that has used the code, until the drum with it closes.
+    newest: Option<Newest>,
     code: Code,
     /// Why it does not listen.
     fails: Option<String>,
@@ -55,7 +66,6 @@ fn limits(config: &Config) -> AirLimits {
         page: config.phone_page.clone(),
         code: config.phone_code_secs,
         finger: config.phone_finger_secs,
-        away: config.phone_away_secs,
         alive: config.phone_alive_secs,
         quiet: config.phone_quiet_secs,
         send: config.phone_send_secs,
@@ -77,6 +87,7 @@ impl Wireless {
             owed: None,
             paired: None,
             is_in: false,
+            newest: None,
             code: Code::None,
             fails: None,
             trouble: None,
@@ -101,11 +112,14 @@ impl Wireless {
     /// Carries out what the operator wants.
     pub(crate) fn order(&mut self, order: AirOrder, config: &Config) {
         match order {
-            AirOrder::Code => (self.code, self.fails, self.trouble) = (Code::Asked, None, None),
-            AirOrder::NoCode => (self.code, self.trouble) = (Code::None, None),
-            AirOrder::AsKept | AirOrder::On | AirOrder::Off | AirOrder::Remove => {
-                self.trouble = None;
+            AirOrder::Code => {
+                (self.code, self.newest) = (Code::Asked, None);
+                (self.fails, self.trouble) = (None, None);
             }
+            AirOrder::NoCode | AirOrder::Off | AirOrder::Remove => {
+                (self.code, self.newest, self.trouble) = (Code::None, None, None);
+            }
+            AirOrder::AsKept | AirOrder::On => self.trouble = None,
         }
         match &mut self.air {
             Some(air) => {
@@ -134,10 +148,12 @@ impl Wireless {
     fn take(&mut self, news: AirNews, now: Instant) {
         match news {
             AirNews::Kept { paired, is_on } => {
-                if paired.is_some() {
-                    self.code = Code::None;
-                }
                 self.paired = paired.map(|name| (name, is_on));
+                self.owed = None;
+            }
+            AirNews::Paired { name, before } => {
+                (self.paired, self.code) = (Some((name, true)), Code::None);
+                self.newest = Some(Newest { before, came: None });
                 self.owed = None;
             }
             AirNews::Code(Told(letters)) => {
@@ -153,39 +169,54 @@ impl Wireless {
             AirNews::Listens => self.fails = None,
             AirNews::Fails(why) => (self.fails, self.owed) = (Some(why), None),
             AirNews::Trouble(why) => self.trouble = Some(why),
-            AirNews::In => (self.is_in, self.shown) = (true, None),
+            AirNews::In => {
+                (self.is_in, self.shown) = (true, None);
+                if let Some(newest) = &mut self.newest {
+                    newest.came.get_or_insert(now);
+                }
+            }
             AirNews::Out => self.is_in = false,
         }
     }
 
-    /// How the phone stands, for the drums.
+    /// How the phone stands, for the drums. A code that is shown goes before the phone that is paired.
     pub(crate) fn stands(&self, now: Instant) -> Stands {
         let why = self.trouble.as_ref().or(self.fails.as_ref()).cloned();
-        let Some((name, is_on)) = &self.paired else {
-            let face = match (&self.code, why) {
-                (Code::None, None) => Face::None,
-                (Code::None | Code::Asked, Some(why)) => Face::Trouble(why),
-                (Code::Asked, None) => Face::Coming,
-                (Code::Shown(qr, since), _) if now >= *since + HINTS => Face::Hint(Arc::clone(qr)),
-                (Code::Shown(qr, _), _) => Face::Code(Arc::clone(qr)),
-                (Code::Over, _) => Face::Over,
-            };
-            return Stands { face, paired: None };
-        };
-        let stands = if !is_on {
-            "Wireless is off"
-        } else if self.is_in {
-            "Connected"
-        } else {
-            "Not here now"
-        };
-        let face = Face::Paired {
-            name: name.clone(),
-            says: why.unwrap_or_else(|| stands.to_owned()),
+        let name = || self.paired.as_ref().map(|(name, _)| name.clone());
+        let face = match (&self.code, why) {
+            (Code::Asked, None) => Face::Coming,
+            (Code::Asked, Some(why)) => Face::Trouble(why),
+            (Code::Shown(qr, since), _) if now >= *since + HINTS => Face::Hint(Arc::clone(qr)),
+            (Code::Shown(qr, _), _) => Face::Code {
+                qr: Arc::clone(qr),
+                instead_of: name(),
+            },
+            (Code::Over, _) => Face::Over,
+            (Code::None, why) => self.without_code(why),
         };
         Stands {
             face,
-            paired: Some(*is_on),
+            paired: self.paired.as_ref().map(|(_, is_on)| *is_on),
+            came: self.newest.as_ref().and_then(|newest| newest.came),
+        }
+    }
+
+    /// What the card shows without a code: the phone that is paired, or why there is none.
+    fn without_code(&self, why: Option<String>) -> Face {
+        let Some((name, is_on)) = &self.paired else {
+            return why.map_or(Face::None, Face::Trouble);
+        };
+        let before = self.newest.as_ref();
+        let before = before.and_then(|newest| newest.before.as_ref());
+        let stands = match (is_on, self.is_in, before) {
+            (false, _, _) => "Wireless is off".to_owned(),
+            (true, false, _) => "Not here now".to_owned(),
+            (true, true, Some(before)) => format!("took the place of {before}"),
+            (true, true, None) => "Connected".to_owned(),
+        };
+        Face::Paired {
+            name: name.clone(),
+            says: why.unwrap_or(stands),
         }
     }
 

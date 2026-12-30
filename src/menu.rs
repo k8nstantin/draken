@@ -528,12 +528,12 @@ mod tests {
         );
         let rows = rows(&sheet);
         assert_eq!(rows.len(), 16);
-        // Each line is 30 points high, and after the 4th, 7th, 9th, 11th and 15th the next one begins 12 lower.
+        // Each line is 30 points high, and after the 4th, 7th, 9th, 10th and 14th the next one begins 12 lower.
         let tops: Vec<f32> = rows.iter().map(|row| row[1] - 200.0).collect();
         let gaps: Vec<f32> = tops.windows(2).map(|two| two[1] - two[0]).collect();
         let wanted = [
-            60.0, 60.0, 60.0, 84.0, 60.0, 60.0, 84.0, 60.0, 84.0, 60.0, 84.0, 60.0, 60.0, 60.0,
-            84.0,
+            60.0, 60.0, 60.0, 84.0, 60.0, 60.0, 84.0, 60.0, 84.0, 84.0, 60.0, 60.0, 60.0, 84.0,
+            60.0,
         ];
         assert_eq!((tops[0], gaps), (10.0, wanted.to_vec()));
         let thin = sheet
@@ -558,7 +558,7 @@ mod tests {
             })
             .map(Option::unwrap)
             .collect();
-        assert_eq!(at, [1, 7, 8, 10, 15]);
+        assert_eq!(at, [1, 7, 8, 14, 15]);
         assert!(heads.iter().all(|(toward, head)| {
             *toward == Toward::Right && head[0] + head[2] == 100.0 + 400.0 - 32.0
         }));
@@ -727,7 +727,7 @@ mod tests {
                 (Side::Split, "Split", 5),
                 (Side::Palette, "Palette", 9),
                 (Side::Colour, "Color", 6),
-                (Side::Phone, "Go wireless", 3),
+                (Side::Phone, "Control remotely", 3),
                 (Side::History, "See history", 4),
             ] {
                 let sheet = menu([200.0, 300.0], ground, &with, &open(of));
@@ -1017,10 +1017,12 @@ mod tests {
                             ..open(of)
                         },
                     );
-                    let line = sheet
-                        .pieces
-                        .iter()
-                        .any(|one| one.act == Some(Act::Side(of)));
+                    // The line of the phone brings a code by a click, and has its list beside that.
+                    let act = match of {
+                        Side::Phone => Act::Command(Command::ControlRemotely),
+                        Side::Split | Side::Palette | Side::Colour | Side::History => Act::Side(of),
+                    };
+                    let line = sheet.pieces.iter().any(|one| one.act == Some(act.clone()));
                     assert_eq!(sheet.also.is_some(), line, "{high} {turned} {of:?}");
                     assert_inside(&sheet, [1_200.0, high * 2.0]);
                 }

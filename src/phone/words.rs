@@ -30,15 +30,12 @@ pub enum FromPhone {
         /// Its signature.
         sign: String,
     },
-    /// It wants to be let in, after the finger.
+    /// It is paired, and wants to be let in.
     Login {
         /// Its signature.
         sign: String,
-    },
-    /// It was here a moment ago, and wants to be let in without the finger.
-    Back {
-        /// What it was given for that.
-        ticket: Told,
+        /// The code it has scanned, when it comes by one: that one is used then.
+        code: Option<Told>,
     },
     /// It is still there.
     Alive,
@@ -67,10 +64,6 @@ pub enum ToPhone {
     },
     /// The phone is in.
     In {
-        /// What lets it back in without the finger for a while, as letters.
-        ticket: String,
-        /// For how long.
-        away_secs: u64,
         /// How often the phone says that it is there.
         alive_secs: u64,
     },
@@ -213,7 +206,8 @@ mod tests {
             heard.extend(next(&mut came, 100).unwrap());
         }
         let sign = "abc".to_owned();
-        assert_eq!(heard, [FromPhone::Alive, FromPhone::Login { sign }]);
+        let code = None;
+        assert_eq!(heard, [FromPhone::Alive, FromPhone::Login { sign, code }]);
         assert!(came.is_empty());
     }
 
@@ -232,7 +226,8 @@ mod tests {
             "7",
             r#""login""#,
             r#"{"open_file":{"path":"x"}}"#,
-            r#"{"back":{}}"#,
+            r#"{"login":{}}"#,
+            r#"{"back":{"ticket":"x"}}"#,
         ] {
             assert_eq!(next(&mut framed(json), 100), Err(Broken::Unknown), "{json}");
         }
@@ -240,10 +235,13 @@ mod tests {
 
     #[test]
     fn a_secret_in_a_message_is_not_printed() {
-        let ticket = Told("letters".to_owned());
+        let said = FromPhone::Login {
+            sign: "abc".to_owned(),
+            code: Some(Told("letters".to_owned())),
+        };
         assert_eq!(
-            format!("{:?}", FromPhone::Back { ticket }),
-            "Back { ticket: hidden }"
+            format!("{said:?}"),
+            r#"Login { sign: "abc", code: Some(hidden) }"#
         );
     }
 
@@ -251,17 +249,8 @@ mod tests {
     fn a_message_to_the_phone_is_its_length_and_its_json() {
         let bytes = written(&ToPhone::No).unwrap();
         assert_eq!(bytes, framed(r#""no""#));
-        let ticket = "t".to_owned();
-        let bytes = written(&ToPhone::In {
-            ticket,
-            away_secs: 300,
-            alive_secs: 15,
-        })
-        .unwrap();
-        assert_eq!(
-            bytes,
-            framed(r#"{"in":{"ticket":"t","away_secs":300,"alive_secs":15}}"#)
-        );
+        let bytes = written(&ToPhone::In { alive_secs: 15 }).unwrap();
+        assert_eq!(bytes, framed(r#"{"in":{"alive_secs":15}}"#));
     }
 
     #[test]

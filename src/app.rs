@@ -1,10 +1,12 @@
 //! The windows of the Mac: tells Draken what happens in each, and carries out its orders.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
+use objc2_app_kit::NSWorkspace;
 use tracing::{info, warn};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
@@ -100,6 +102,9 @@ pub fn run(
         wake,
         chance,
         new_session,
+        is_calm: Rc::new(|| {
+            NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+        }),
     };
     let mut app = App {
         windows: Windows::new(ways, Instant::now()),

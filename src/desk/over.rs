@@ -76,7 +76,7 @@ impl Over {
     /// Puts a drum here. One that is open goes first, and its turns are kept.
     pub(super) fn open(&mut self, open: Open) {
         self.shut();
-        self.drum = Some(open);
+        (self.drum, self.spent) = (Some(open), None);
     }
 
     /// Takes the drum away and keeps how often it turned. Answers whether one was open.

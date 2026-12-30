@@ -227,7 +227,9 @@ impl Desk {
         self.stop_resting(now);
         if self.over.drum.is_some() {
             // Beside the pictures, as they stand in a window of their own.
-            self.close_drum(now);
+            if !self.keeps_drum() {
+                self.close_drum(now);
+            }
             return;
         }
         self.pointer.turned = button == Button::Left && mods.has(Mods::CTRL);

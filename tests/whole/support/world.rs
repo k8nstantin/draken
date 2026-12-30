@@ -155,6 +155,8 @@ pub struct State {
     pub opened: Vec<(String, Option<String>)>,
     /// Every talk with a phone that was started.
     pub airs: Vec<Waves>,
+    /// Whether the animations of the Mac are switched off.
+    pub is_calm: bool,
     /// What a talk tells when it starts, of a phone that was paired before.
     pub kept: VecDeque<AirNews>,
 }

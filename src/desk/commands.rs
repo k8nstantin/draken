@@ -70,7 +70,7 @@ impl Desk {
             | Command::FullScreen => self.orders.extend(order_of(command)),
             Command::MakeVirtualAll => self.hide_all(),
             Command::CloseAll => self.close_all_by_line(now),
-            Command::GoWireless => self.go_wireless(now),
+            Command::ControlRemotely => self.control_remotely(now),
             Command::WirelessOn => self.orders.push(Order::Wireless(AirOrder::On)),
             Command::WirelessOff => self.orders.push(Order::Wireless(AirOrder::Off)),
             Command::RemovePhone => self.orders.push(Order::Wireless(AirOrder::Remove)),

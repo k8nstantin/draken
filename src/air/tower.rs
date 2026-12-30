@@ -102,7 +102,10 @@ impl Tower {
                 Ok(Call::Order(order)) => self.carry_out(order),
                 Ok(Call::Paired) => self.is_paired(),
                 Ok(Call::Stop) => {}
-                Err(RecvTimeoutError::Timeout) => self.time_is_over(),
+                Err(RecvTimeoutError::Timeout) => {
+                    self.know_the_phone();
+                    self.time_is_over();
+                }
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
@@ -152,6 +155,7 @@ impl Tower {
 
     fn carry_out(&mut self, order: AirOrder) {
         info!(?order, "wireless is ordered");
+        self.know_the_phone();
         match order {
             AirOrder::AsKept => {}
             AirOrder::Code => self.new_code(),
@@ -169,9 +173,6 @@ impl Tower {
     }
 
     fn new_code(&mut self) {
-        if self.kept.paired.is_some() {
-            return;
-        }
         let mut random = [0; 16];
         if let Err(error) = self.ground.random(&mut random) {
             warn!(%error, next = "no code is shown", "no random numbers");
@@ -220,16 +221,26 @@ impl Tower {
         self.tell_kept();
     }
 
-    /// The hall has written a phone down.
+    /// The hall has written a phone down, or the one it knows has used the code: it is listened for from now on.
     fn is_paired(&mut self) {
-        match self.ground.kept() {
-            Ok(kept) => self.kept = kept,
-            Err(error) => {
-                warn!(%error, next = "it goes on until Draken ends", "what was kept of the phone is not read");
-            }
+        let hall = lock(&self.hall).clone();
+        if let Some(paired) = hall.and_then(|hall| hall.paired()) {
+            self.kept = Kept {
+                paired: Some(paired),
+                is_on: true,
+            };
+            self.code = None;
+            self.owes_code = false;
         }
-        self.code = None;
-        self.owes_code = false;
+    }
+
+    /// The hall may have paired another phone and found no room to say so.
+    fn know_the_phone(&mut self) {
+        let hall = lock(&self.hall).clone();
+        let paired = hall.and_then(|hall| hall.paired());
+        if paired.is_some() && paired != self.kept.paired {
+            self.is_paired();
+        }
     }
 
     /// Listens where the Mac is, when it does not yet or its address is another one, and tells the letters of a code.

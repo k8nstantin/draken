@@ -49,8 +49,6 @@ pub enum Turned {
     NoProof,
     /// The phone could not be written down.
     NotKept,
-    /// This Mac has no random numbers.
-    NoRandom,
 }
 
 /// Why a door ended.

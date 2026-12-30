@@ -19,7 +19,7 @@ use draken::error::Error;
 use draken::outside::{Air, AirLimits, AirNews, AirOrder};
 use draken::phone::card::{Card, Part, State};
 use draken::phone::letters64;
-use draken::phone::proof::{Purpose, Seal, signed};
+use draken::phone::proof::{PhoneKey, Purpose, Seal, signed};
 use draken::phone::words::{self, Drum};
 
 /// Longer than anything here takes, also on a busy Mac.
@@ -147,7 +147,6 @@ fn limits() -> AirLimits {
         page: "https://example.com/phone/".to_owned(),
         code: PATIENCE,
         finger: PATIENCE,
-        away: PATIENCE,
         alive: PATIENCE,
         quiet: PATIENCE,
         send: PATIENCE,
@@ -199,6 +198,7 @@ impl Mac {
         let letters = self.hears(|news| match news {
             AirNews::Code(letters) => Some(letters.0),
             AirNews::Kept { .. }
+            | AirNews::Paired { .. }
             | AirNews::CodeOver
             | AirNews::Listens
             | AirNews::Fails(_)
@@ -324,11 +324,16 @@ impl Phone {
     }
 }
 
-fn ticket(answer: &Value) -> String {
-    answer["in"]["ticket"]
-        .as_str()
-        .expect("it is in")
-        .to_owned()
+fn is_in(answer: &Value) {
+    assert_eq!(*answer, json!({"in": {"alive_secs": PATIENCE.as_secs()}}));
+}
+
+/// The news of a phone that was paired, or that has used the code.
+fn news(before: Option<&str>) -> AirNews {
+    AirNews::Paired {
+        name: "A phone".to_owned(),
+        before: before.map(str::to_owned),
+    }
 }
 
 fn drum(said: &str) -> Drum {
@@ -352,13 +357,13 @@ fn drum(said: &str) -> Drum {
 }
 
 /// A Mac that is paired with a phone, which is in.
-fn paired(limits: AirLimits) -> (Mac, Signer, Scanned, Phone, String) {
+fn paired(limits: AirLimits) -> (Mac, Signer, Scanned, Phone) {
     let mut mac = Mac::start(&Made::new(), limits, AirOrder::Code);
     let (scanned, signer) = (mac.code(), Signer::new());
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    let ticket = ticket(&phone.pair(&signer, &scanned));
+    is_in(&phone.pair(&signer, &scanned));
     mac.hears_of(&AirNews::In);
-    (mac, signer, scanned, phone, ticket)
+    (mac, signer, scanned, phone)
 }
 
 #[test]
@@ -372,11 +377,8 @@ fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     let scanned = mac.code();
     mac.talk.show(drum("one"));
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    ticket(&phone.pair(&Signer::new(), &scanned));
-    mac.hears_of(&AirNews::Kept {
-        paired: Some("A phone".to_owned()),
-        is_on: true,
-    });
+    is_in(&phone.pair(&Signer::new(), &scanned));
+    mac.hears_of(&news(None));
     mac.hears_of(&AirNews::In);
     let first = phone.hear().unwrap();
     assert_eq!(first["drum"]["all"], json!([1]));
@@ -394,31 +396,91 @@ fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
 }
 
 #[test]
-fn a_phone_comes_back_with_its_ticket_once_and_with_its_key_always() {
-    let (mut mac, signer, scanned, phone, first) = paired(limits());
+fn a_phone_comes_back_with_its_key_as_often_as_it_likes() {
+    let (mut mac, signer, scanned, phone) = paired(limits());
     drop(phone);
     mac.hears_of(&AirNews::Out);
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    phone.say(&json!({"back": {"ticket": first}}));
-    let second = ticket(&phone.hear().unwrap());
-    assert_ne!(first, second);
+    is_in(&phone.login(&signer, &scanned.seal));
     mac.hears_of(&AirNews::In);
+    // What was signed for the connection before is of no use on another one.
+    let old = signer.sign(Purpose::Login, &phone.random, &scanned.seal);
     let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    other.say(&json!({"back": {"ticket": first}}));
+    other.say(&json!({"login": {"sign": old}}));
     assert_eq!(other.hear().unwrap(), json!("no"));
     assert!(other.is_ended());
     rests(millis(5));
     // The phone comes in a second time: the connection before it ends.
     let mut again = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    ticket(&again.login(&signer, &scanned.seal));
+    is_in(&again.login(&signer, &scanned.seal));
     while !phone.is_ended() {}
     again.say(&json!("alive"));
     while again.hear().unwrap() != json!("alive") {}
 }
 
 #[test]
+fn a_new_phone_takes_the_place_of_the_one_that_is_in() {
+    let (mut mac, signer, _, mut phone) = paired(limits());
+    mac.talk.order(AirOrder::Code);
+    let scanned = mac.code();
+    // With a code that is none the first one stays.
+    let wrong = Scanned {
+        code: "x".to_owned(),
+        ..scanned.clone()
+    };
+    let other = Signer::new();
+    let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert_eq!(stranger.pair(&other, &wrong), json!("no"));
+    phone.say(&json!("alive"));
+    while phone.hear().unwrap() != json!("alive") {}
+    rests(millis(5));
+    let mut second = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    is_in(&second.pair(&other, &scanned));
+    mac.hears_of(&news(Some("A phone")));
+    while !phone.is_ended() {}
+    let mut old = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert_eq!(old.login(&signer, &scanned.seal), json!("no"));
+    second.say(&json!("alive"));
+    while second.hear().unwrap() != json!("alive") {}
+    let kept = mac.ground.kept().unwrap().paired.unwrap();
+    assert_eq!(kept.key, PhoneKey::read(&other.key()).unwrap());
+    // What is written down later is the new one.
+    mac.talk.order(AirOrder::Off);
+    mac.hears_of(&AirNews::Kept {
+        paired: Some("A phone".to_owned()),
+        is_on: false,
+    });
+    assert_eq!(mac.ground.kept().unwrap().paired, Some(kept));
+}
+
+#[test]
+fn the_paired_phone_that_scans_a_code_uses_it_and_wireless_is_on() {
+    let (mut mac, signer, _, phone) = paired(limits());
+    drop(phone);
+    mac.talk.order(AirOrder::Off);
+    mac.ends();
+    let ground = Arc::clone(&mac.ground);
+    let mut mac = Mac::start(&ground, limits(), AirOrder::Code);
+    let scanned = mac.code();
+    let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    let sign = signer.sign(Purpose::Login, &phone.random, &scanned.seal);
+    phone.say(&json!({"login": {"sign": sign, "code": scanned.code}}));
+    is_in(&phone.hear().unwrap());
+    mac.hears_of(&news(None));
+    assert!(ground.kept().unwrap().is_on);
+    // Nobody can use it any more, and it is listened on when the drum with the code closes.
+    let mut other = Phone::connect(scanned.at, &scanned.mac).unwrap();
+    assert_eq!(other.pair(&Signer::new(), &scanned), json!("no"));
+    mac.talk.order(AirOrder::NoCode);
+    rests(millis(20));
+    phone.say(&json!("alive"));
+    while phone.hear().unwrap() != json!("alive") {}
+    assert!(!mac.talk.stopped());
+}
+
+#[test]
 fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
-    let (mut mac, signer, scanned, phone, first) = paired(limits());
+    let (mut mac, signer, scanned, phone) = paired(limits());
     mac.talk.stop();
     mac.ends();
     drop(phone);
@@ -450,11 +512,7 @@ fn after_a_restart_it_listens_for_the_phone_when_wireless_was_on() {
     mac.hears_of(&AirNews::Listens);
     let at = (Ipv4Addr::LOCALHOST, port).into();
     let mut phone = Phone::connect(at, &scanned.mac).unwrap();
-    phone.say(&json!({"back": {"ticket": first}}));
-    assert_eq!(phone.hear().unwrap(), json!("no"), "a ticket is of one run");
-    rests(millis(5));
-    let mut phone = Phone::connect(at, &scanned.mac).unwrap();
-    ticket(&phone.login(&signer, &scanned.seal));
+    is_in(&phone.login(&signer, &scanned.seal));
 }
 
 fn free_port() -> u16 {
@@ -492,6 +550,7 @@ fn a_stranger_is_refused_whatever_they_say() {
         json!("alive"),
         json!({"back": {"ticket": "x"}}),
         json!({"login": {"sign": "x"}}),
+        json!({"login": {"sign": "x", "code": scanned.code}}),
         json!({"pair": {"code": "x", "key": "x", "name": "x", "sign": "x"}}),
         json!({"type": {"id": 1, "text": "ls"}}),
         json!([1, 2]),
@@ -509,7 +568,7 @@ fn a_stranger_is_refused_whatever_they_say() {
 
 #[test]
 fn a_message_over_the_limit_ends_the_connection_before_it_is_there() {
-    let (mut mac, _signer, scanned, mut phone, _) = paired(limits());
+    let (mut mac, _signer, scanned, mut phone) = paired(limits());
     let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
     stranger.line.write_all(&4_097_u32.to_be_bytes()).unwrap();
     assert!(stranger.is_ended());
@@ -569,7 +628,7 @@ fn who_is_silent_is_not_waited_for() {
     let mut stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
     assert!(stranger.is_ended());
     let mut phone = Phone::connect(scanned.at, &scanned.mac).unwrap();
-    ticket(&phone.pair(&Signer::new(), &scanned));
+    is_in(&phone.pair(&Signer::new(), &scanned));
     mac.hears_of(&AirNews::In);
     mac.hears_of(&AirNews::Out);
 }
@@ -594,7 +653,7 @@ fn a_code_that_nobody_uses_ends_all_of_it() {
 
 #[test]
 fn removing_ends_the_connection_and_the_old_key_is_refused() {
-    let (mut mac, signer, scanned, mut phone, first) = paired(limits());
+    let (mut mac, signer, scanned, mut phone) = paired(limits());
     mac.talk.order(AirOrder::Remove);
     while !phone.is_ended() {}
     mac.hears_of(&AirNews::Kept {
@@ -613,8 +672,10 @@ fn removing_ends_the_connection_and_the_old_key_is_refused() {
     assert_eq!(phone.login(&signer, &now.seal), json!("no"));
     rests(millis(5));
     let mut phone = Phone::connect(now.at, &now.mac).unwrap();
-    phone.say(&json!({"back": {"ticket": first}}));
-    assert_eq!(phone.hear().unwrap(), json!("no"));
+    let code = &scanned.code;
+    let sign = signer.sign(Purpose::Login, &phone.random, &now.seal);
+    phone.say(&json!({"login": {"sign": sign, "code": code}}));
+    assert_eq!(phone.hear().unwrap(), json!("no"), "the old code neither");
 }
 
 #[test]
@@ -653,6 +714,7 @@ fn a_port_that_is_taken_is_told() {
     let why = mac.hears(|news| match news {
         AirNews::Fails(why) => Some(why),
         AirNews::Kept { .. }
+        | AirNews::Paired { .. }
         | AirNews::Code(_)
         | AirNews::CodeOver
         | AirNews::Listens
@@ -668,7 +730,7 @@ fn a_port_that_is_taken_is_told() {
 
 #[test]
 fn a_stop_ends_every_thread_whatever_it_does() {
-    let (mut mac, _signer, scanned, _phone, _) = paired(limits());
+    let (mut mac, _signer, scanned, _phone) = paired(limits());
     // One in the handshake, and one that has not proved anything.
     let _line = TcpStream::connect(scanned.at).unwrap();
     let _stranger = Phone::connect(scanned.at, &scanned.mac).unwrap();
@@ -691,7 +753,7 @@ fn a_phone_that_reads_nothing_holds_up_nobody() {
         send: millis(300),
         ..limits()
     };
-    let (mut mac, _signer, _scanned, _phone, _) = paired(quick);
+    let (mut mac, _signer, _scanned, _phone) = paired(quick);
     let much = "x".repeat(1_000_000);
     let mut longest = Duration::ZERO;
     for count in 0..60 {

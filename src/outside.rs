@@ -220,8 +220,6 @@ pub struct AirLimits {
     pub code: Duration,
     /// How long a stranger may take for the finger.
     pub finger: Duration,
-    /// How long the phone may be away without the finger.
-    pub away: Duration,
     /// How often the phone says that it is there.
     pub alive: Duration,
     /// After what silence the phone is gone.
@@ -266,6 +264,13 @@ pub enum AirNews {
         paired: Option<String>,
         /// Whether it is listened for.
         is_on: bool,
+    },
+    /// A phone was paired, or the one that is has scanned the code: that is used now.
+    Paired {
+        /// The name of the phone.
+        name: String,
+        /// The name of the one whose place it took.
+        before: Option<String>,
     },
     /// There is a code to show, with these letters.
     Code(Told),

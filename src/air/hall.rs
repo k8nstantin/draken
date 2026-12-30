@@ -14,7 +14,6 @@ use tracing::{debug, info, warn};
 use crate::air::door::{Door, End, Turned};
 use crate::air::ground::{Ground, Kept};
 use crate::air::{Call, Teller, lock};
-use crate::error::Error;
 use crate::outside::{AirLimits, AirNews};
 use crate::phone::code::Code;
 use crate::phone::gate::{Entry, Gate, Paired};
@@ -104,6 +103,11 @@ impl Hall {
     /// Shows a code, or none any more.
     pub(crate) fn show_code(&self, code: Option<Code>) {
         lock(&self.gate).show(code);
+    }
+
+    /// The phone that is paired.
+    pub(crate) fn paired(&self) -> Option<Paired> {
+        lock(&self.gate).paired().cloned()
     }
 
     /// How many threads there are.
@@ -259,31 +263,26 @@ impl Hall {
     fn prove(&self, door: &Arc<Door>, said: &FromPhone, random: &[u8; 32]) -> Result<(), End> {
         let now = Instant::now();
         let entry = lock(&self.gate).hear(said, random, now);
-        let paired = match entry {
-            Ok(Entry::In) => Ok(()),
-            Ok(Entry::Pairs(paired)) => self.pair(paired),
+        let who = match entry {
+            Ok(Entry::In(paired)) => Ok(paired),
+            Ok(Entry::Scanned(paired) | Entry::Pairs(paired)) => self.pair(paired),
             Err(why) => {
                 let wait = lock(&self.refusals).note(door.from(), self.limits.refuse_max, now);
                 info!(from = %door.from(), ?why, wait_secs = wait.as_secs(), "somebody is refused");
                 Err(End::Turned(Turned::NoProof))
             }
         };
-        let ticket = paired.and_then(|()| self.ticket());
-        match ticket {
-            Ok(ticket) => {
-                lock(&self.refusals).forget(door.from());
-                self.comes_in(door, ticket);
-                Ok(())
-            }
-            Err(end) => {
-                door.say_last(ToPhone::No);
-                Err(end)
-            }
+        let came = who.and_then(|who| self.comes_in(door, &who));
+        match came {
+            Ok(()) => lock(&self.refusals).forget(door.from()),
+            Err(_) => door.say_last(ToPhone::No),
         }
+        came
     }
 
-    /// Writes a phone down, and then it is the phone.
-    fn pair(&self, paired: Paired) -> Result<(), End> {
+    /// Writes a phone down that has the code, and then it is the phone: one that is new, or the one that is paired and
+    /// has scanned the code. Wireless is on from then on.
+    fn pair(&self, paired: Paired) -> Result<Paired, End> {
         let kept = Kept {
             paired: Some(paired.clone()),
             is_on: true,
@@ -293,49 +292,46 @@ impl Hall {
             self.tells.tell(AirNews::Trouble(error.to_string()));
             return Err(End::Turned(Turned::NotKept));
         }
-        info!("a phone is paired");
-        let name = paired.name.clone();
-        lock(&self.gate).is_paired(paired);
-        self.tells.tell(AirNews::Kept {
-            paired: Some(name),
-            is_on: true,
+        let before = lock(&self.gate).is_paired(paired.clone());
+        let before = before.filter(|before| before.key != paired.key);
+        info!(takes_a_place = before.is_some(), "a phone is paired");
+        self.tells.tell(AirNews::Paired {
+            name: paired.name.clone(),
+            before: before.map(|before| before.name),
         });
         // One that has no room for it asks the gate all the same before it stops to listen.
-        // safe-because: the tower looks at what is kept with each call
+        // safe-because: the tower looks at who is paired with each call
         self.calls.try_send(Call::Paired).unwrap_or_default();
-        Ok(())
+        Ok(paired)
     }
 
-    fn ticket(&self) -> Result<String, End> {
-        let mut random = [0; 32];
-        let filled = self.ground.random(&mut random);
-        filled.map_err(|error: Error| {
-            warn!(%error, next = "the door is shut", "no random numbers");
-            End::Turned(Turned::NoRandom)
-        })?;
-        Ok(lock(&self.gate).let_in(random))
-    }
-
-    fn comes_in(&self, door: &Arc<Door>, ticket: String) {
-        let before = lock(&self.inside).replace(Arc::clone(door));
+    /// Lets a phone in that has proved itself. Another one may have taken its place since, or it was removed: then it
+    /// is refused.
+    fn comes_in(&self, door: &Arc<Door>, who: &Paired) -> Result<(), End> {
+        let mut inside = lock(&self.inside);
+        if lock(&self.gate).paired() != Some(who) {
+            info!(from = %door.from(), "a phone is refused that is the phone no more");
+            return Err(End::Turned(Turned::NoProof));
+        }
+        let before = inside.replace(Arc::clone(door));
+        drop(inside);
         if let Some(before) = before {
             before.shut();
         }
         info!(from = %door.from(), "the phone is in");
         door.say(ToPhone::In {
-            ticket,
-            away_secs: self.limits.away.as_secs(),
             alive_secs: self.limits.alive.as_secs(),
         });
         door.shows_drum();
         self.tells.tell(AirNews::In);
+        Ok(())
     }
 
     /// Does what the phone says once it is in.
     fn take(&self, door: &Door, said: &FromPhone) {
         match said {
             FromPhone::Alive => door.say(ToPhone::Alive),
-            FromPhone::Pair { .. } | FromPhone::Login { .. } | FromPhone::Back { .. } => {
+            FromPhone::Pair { .. } | FromPhone::Login { .. } => {
                 debug!("the phone proves once more what it has proved");
             }
         }
@@ -353,7 +349,6 @@ impl Hall {
         if inside.as_ref().is_some_and(|one| Arc::ptr_eq(one, door)) {
             *inside = None;
             drop(inside);
-            lock(&self.gate).left(now, self.limits.away);
             self.tells.tell(AirNews::Out);
         }
     }

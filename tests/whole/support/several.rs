@@ -1,6 +1,7 @@
 //! Several windows in a world the test controls, on a clock the test turns.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -51,6 +52,7 @@ impl Several {
         let world = Arc::new(World::default());
         world.edit(&with_edge(settings));
         let (wake, woken) = sync_channel(1);
+        let mac = Arc::clone(&world);
         let ways = Ways {
             outside: Arc::clone(&world) as Arc<dyn Outside>,
             wake: Arc::new(move || {
@@ -58,6 +60,7 @@ impl Several {
             }),
             chance: chance(),
             new_session: sessions(),
+            is_calm: Rc::new(move || mac.state.lock().unwrap().is_calm),
         };
         let now = Instant::now();
         let mut several = Self {
@@ -261,6 +264,14 @@ impl Several {
     pub fn over_right(&mut self, at: [f32; 2]) {
         let (front, now) = (self.front(), self.now);
         self.desk(front).over_pressed(at, Button::Right, now);
+        self.settle();
+    }
+
+    /// The left button goes down at a point of the window over the screen, and comes up again.
+    pub fn over_press(&mut self, at: [f32; 2]) {
+        let (front, now) = (self.front(), self.now);
+        self.desk(front).over_pressed(at, Button::Left, now);
+        self.desk(front).over_released(Button::Left, now);
         self.settle();
     }
 

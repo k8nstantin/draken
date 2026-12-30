@@ -279,8 +279,6 @@ parameters! {
     phone_code_secs: Duration = secs(600), Secs(30, 1_800), Yes, Phone;
     /// How long somebody who is not known may take for the finger.
     phone_finger_secs: Duration = secs(60), Secs(10, 300), Yes, Phone;
-    /// How long the phone may be away and come back without the finger.
-    phone_away_secs: Duration = secs(300), Secs(0, 3_600), Yes, Phone;
     /// How soon the cards of the phone may change again.
     phone_drum_ms: Duration = ms(500), Millis(100, 10_000), Yes, Phone;
     /// How often the phone says that it is there.

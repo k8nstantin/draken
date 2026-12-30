@@ -198,6 +198,8 @@ pub struct Drum {
     since: Instant,
     /// How long that turn takes.
     takes: Duration,
+    /// Whether that turn is a spin all the way round, which ends as slowly as a flight.
+    is_spin: bool,
     /// Its flight, when the operator called for it.
     flight: Option<Flight>,
     /// What the wheel has turned towards the next one, in points.
@@ -226,6 +228,7 @@ impl Drum {
             from: places(at),
             since: now,
             takes: TURNS,
+            is_spin: false,
             flight: None,
             turned: 0.0,
             times: 0,
@@ -292,18 +295,36 @@ impl Drum {
         self.at = self.at.saturating_add(by);
         self.is_up = by > 0;
         self.since = now;
-        self.takes = TURNS;
+        (self.takes, self.is_spin) = (TURNS, false);
         self.turned = 0.0;
         self.times = self.times.wrapping_add(u32::from(by != 0));
     }
 
-    /// Turns to one of the ring, the shorter way around. Without it there the drum stays.
-    pub fn turn_to(&mut self, shows: Shows, now: Instant) {
+    /// Spins once all the way round, by every picture of the ring, and on to this one. Without it there the drum stays.
+    pub fn spin_to(&mut self, shows: Shows, now: Instant) {
+        let place = self.ring.iter().position(|one| *one == shows);
         let count = i32::try_from(self.ring.len()).unwrap_or(i32::MAX).max(1); // safe-because: 257 at most
+        if let Some(place) = place.and_then(|place| i32::try_from(place).ok()) {
+            self.step((place - self.at).rem_euclid(count) + count, now);
+            (self.takes, self.is_spin) = (FLIES, true);
+        }
+    }
+
+    /// Ends a spin where it leads to. Answers whether there was one.
+    pub fn end_spin(&mut self, now: Instant) -> bool {
+        let spins = self.is_spin && self.moves(now);
+        if spins {
+            (self.from, self.is_spin) = (places(self.at), false);
+        }
+        spins
+    }
+
+    /// Stands there at once, with no flight and no turn. Without it there the drum stays as it is.
+    pub fn stand_on(&mut self, shows: Shows) {
         let place = self.ring.iter().position(|one| *one == shows);
         if let Some(place) = place.and_then(|place| i32::try_from(place).ok()) {
-            let down = (place - self.at).rem_euclid(count);
-            self.step(if down * 2 > count { down - count } else { down }, now);
+            (self.at, self.from) = (place, places(place));
+            (self.flight, self.is_spin) = (None, false);
         }
     }
 
@@ -358,7 +379,13 @@ impl Drum {
     /// Where it is now, in pictures.
     fn stands(&self, now: Instant) -> f32 {
         let part = share(now.saturating_duration_since(self.since), self.takes);
-        self.from + (places(self.at) - self.from) * part * (2.0 - part)
+        let left = 1.0 - part;
+        let come = if self.is_spin {
+            1.0 - left * left * left
+        } else {
+            part * (2.0 - part)
+        };
+        self.from + (places(self.at) - self.from) * come
     }
 
     /// Goes on with what is still there, with the next one in the middle when that one is gone. Answers whether there is

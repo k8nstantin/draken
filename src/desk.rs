@@ -74,6 +74,9 @@ pub type Chance = Rc<dyn Fn() -> u64>;
 /// Where the uuid of a new session comes from, never the same twice; a test gives its own.
 pub type NewSession = Rc<dyn Fn() -> Uuid>;
 
+/// Whether the animations of the Mac are switched off; a test gives its own.
+pub type Calm = Rc<dyn Fn() -> bool>;
+
 /// What a desk reaches everything else through.
 #[derive(Clone)]
 pub struct Ways {
@@ -85,6 +88,8 @@ pub struct Ways {
     pub chance: Chance,
     /// The uuid of each new session.
     pub new_session: NewSession,
+    /// Whether the animations of the Mac are switched off.
+    pub is_calm: Calm,
 }
 
 /// A program that was hung up on, and until when it is waited for.

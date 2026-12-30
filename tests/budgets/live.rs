@@ -134,6 +134,7 @@ impl Live {
             wake,
             chance,
             new_session: Rc::new(new_session),
+            is_calm: Rc::new(|| false),
         };
         let mut desk = Desk::new(ways, Instant::now());
         // The window is ordered when the settings are known. Until then the shell would be the operator's own.

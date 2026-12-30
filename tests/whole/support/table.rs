@@ -132,8 +132,21 @@ pub fn side_of(act: &Act) -> Option<Side> {
         Some(Side::Palette)
     } else if matches!(act, Act::Folder(_)) {
         Some(Side::History)
+    } else if matches!(
+        act,
+        Act::Command(Command::WirelessOn | Command::WirelessOff | Command::RemovePhone)
+    ) {
+        Some(Side::Phone)
     } else {
         None
+    }
+}
+
+/// The line of the menu that has a side list.
+fn line_of(side: Side) -> Act {
+    match side {
+        Side::Phone => Act::Command(Command::ControlRemotely),
+        Side::Split | Side::Palette | Side::Colour | Side::History => Act::Side(side),
     }
 }
 
@@ -144,7 +157,7 @@ pub fn way_to(sheet: &Sheet, act: &Act) -> Option<[f32; 2]> {
         .iter()
         .any(|piece| piece.act.as_ref() == Some(act));
     let side = side_of(act).filter(|_| !has)?;
-    Some(place_of(sheet, &Act::Side(side)))
+    Some(place_of(sheet, &line_of(side)))
 }
 
 /// Where a click does this: in the middle of its piece, or left of what else stands there.
@@ -212,6 +225,7 @@ impl Table {
             }),
             chance: chance(),
             new_session: sessions(),
+            is_calm: Rc::new(|| false),
         };
         let desk = Desk::new(ways, now);
         Self {

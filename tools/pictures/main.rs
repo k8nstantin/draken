@@ -115,19 +115,25 @@ fn main() {
     }
 }
 
-fn cards_of_the_phone() -> [(&'static str, Face); 4] {
+fn cards_of_the_phone() -> [(&'static str, Face); 5] {
     let letters = format!(
         "https://k8nstantin.github.io/draken/phone/#1:192.168.100.200:47365:a-mac-with-a-name.local:{:A<43}:{:B<22}",
         "", ""
     );
     let code = Qr::of(&letters).expect("a code");
+    let qr = Arc::new(code);
+    let shown = |instead_of| Face::Code {
+        qr: Arc::clone(&qr),
+        instead_of,
+    };
     let paired = Face::Paired {
         name: "Pixel 9".to_owned(),
         says: "Connected".to_owned(),
     };
     [
-        ("drum-hint", Face::Hint(Arc::new(code.clone()))),
-        ("drum-code", Face::Code(Arc::new(code))),
+        ("drum-hint", Face::Hint(Arc::clone(&qr))),
+        ("drum-code", shown(None)),
+        ("drum-instead", shown(Some("Pixel 9".to_owned()))),
         ("drum-over", Face::Over),
         ("drum-paired", paired),
     ]
@@ -208,7 +214,7 @@ impl Called {
     /// The drum turns to the card of the phone, which shows this.
     fn wireless(&mut self, face: Face) {
         let table = &mut self.window.table;
-        table.desk.phone_stands(&Stands { face, paired: None });
+        table.desk.phone_stands(&Stands { face, ..Stands::default() });
         table.pass(Duration::from_millis(300));
         while table.desk.drum().and_then(|drum| drum.chosen()) != Some(Shows::Phone) {
             table.press(Key::Down, "", Mods::NONE);
