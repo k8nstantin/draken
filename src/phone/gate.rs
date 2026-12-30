@@ -4,7 +4,8 @@ use std::time::Instant;
 
 use crate::phone::code::Code;
 use crate::phone::proof::{PhoneKey, Purpose, Seal, signed};
-use crate::phone::words::{FromPhone, Told};
+use crate::phone::told::Told;
+use crate::phone::words::FromPhone;
 
 /// The most letters the name of a phone has. constant: more has no room on its card.
 const NAME: usize = 40;
@@ -172,7 +173,8 @@ mod tests {
     use crate::phone::letters64;
     use crate::phone::proof::tests::Signer;
     use crate::phone::proof::{PhoneKey, Purpose, Seal};
-    use crate::phone::words::{FromPhone, Told};
+    use crate::phone::told::Told;
+    use crate::phone::words::FromPhone;
 
     const SEAL: Seal = [9; 32];
     const RANDOM: [u8; 32] = [7; 32];

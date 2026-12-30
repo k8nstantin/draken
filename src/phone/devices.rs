@@ -217,8 +217,8 @@ mod tests {
     use super::Devices;
     use crate::phone::does::{Does, PhoneKey, Said};
     use crate::phone::hand::Want;
+    use crate::phone::told::Told;
     use crate::phone::turns::Input;
-    use crate::phone::words::Told;
 
     const HOLD: Duration = Duration::from_secs(30); // constant: as in the settings
     const PACE: Duration = Duration::from_millis(100); // constant: as in the settings

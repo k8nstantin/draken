@@ -10,7 +10,7 @@ use draken::phone::ask::Question;
 use draken::phone::card::{State, What};
 use draken::phone::does::{Does, PhoneKey, Said, With};
 use draken::phone::rows::Shown;
-use draken::phone::words::Told;
+use draken::phone::told::Told;
 
 use super::support::several::Several;
 

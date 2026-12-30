@@ -13,7 +13,8 @@ use crate::phone::does::Said;
 use crate::phone::face::{Face, Listed, Phones, Qr, Stands};
 use crate::phone::gate::PhoneId;
 use crate::phone::rows::Shown;
-use crate::phone::words::{Drum, Told};
+use crate::phone::told::Told;
+use crate::phone::words::Drum;
 
 /// The code that pairs a phone, as the card shows it.
 #[derive(Debug, Default)]

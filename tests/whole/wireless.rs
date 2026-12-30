@@ -10,7 +10,7 @@ use draken::outside::{AirNews, AirOrder};
 use draken::pace::Seen;
 use draken::phone::card::State;
 use draken::phone::face::Face;
-use draken::phone::words::Told;
+use draken::phone::told::Told;
 use draken::sheet::Act;
 use draken::theme::Colour;
 use draken::turn::{Shows, Stage, Zoom};

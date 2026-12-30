@@ -20,8 +20,8 @@ use crate::outside::{AirLimits, AirNews, AirOrder};
 use crate::phone::code::{Code, Place};
 use crate::phone::gate::PhoneId;
 use crate::phone::proof::Seal;
+use crate::phone::told::Told;
 use crate::phone::waits::{grown, spread};
-use crate::phone::words::Told;
 
 /// The least wait before it is tried again to listen. constant: the least of the code rules.
 const LEAST: Duration = Duration::from_secs(1); // constant: see above

@@ -6,7 +6,7 @@ use std::time::Instant;
 use crate::phone::ask::{Ask, Question};
 use crate::phone::does::{PhoneKey, With};
 use crate::phone::gate::PhoneId;
-use crate::phone::words::Told;
+use crate::phone::told::Told;
 use crate::stack::Number;
 
 /// So much waits for one phone at most, for all terminals together. constant: far more than a thumb gives in the time of one answer.
@@ -180,7 +180,7 @@ mod tests {
     use super::{Begins, GoesOn, Input, Reply, Turns};
     use crate::phone::ask::{Ask, Question};
     use crate::phone::does::{PhoneKey, With};
-    use crate::phone::words::Told;
+    use crate::phone::told::Told;
 
     fn question(text: &str) -> Question {
         Question {

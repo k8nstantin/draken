@@ -13,7 +13,8 @@ use crate::history::{Day, Prune, Pruned};
 use crate::phone::does::{Does, Said};
 use crate::phone::gate::PhoneId;
 use crate::phone::rows::Shown;
-use crate::phone::words::{Drum, Told};
+use crate::phone::told::Told;
+use crate::phone::words::Drum;
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
 

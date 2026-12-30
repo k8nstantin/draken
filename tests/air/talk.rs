@@ -24,7 +24,8 @@ use draken::phone::gate::PhoneId;
 use draken::phone::letters64;
 use draken::phone::proof::{PhoneKey, Purpose, Seal, signed};
 use draken::phone::rows::{Run, Shown};
-use draken::phone::words::{self, Drum};
+use draken::phone::told;
+use draken::phone::words::Drum;
 
 /// Longer than anything here takes, also on a busy Mac.
 const PATIENCE: Duration = Duration::from_secs(20); // constant: see above
@@ -931,7 +932,7 @@ fn a_stop_ends_every_thread_whatever_it_does() {
 
 #[test]
 fn the_letters_of_a_code_are_not_printed() {
-    let news = AirNews::Code(words::Told("letters".to_owned()));
+    let news = AirNews::Code(told::Told("letters".to_owned()));
     assert_eq!(format!("{news:?}"), "Code(hidden)");
 }
 

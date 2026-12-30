@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::phone::card::Card;
 use crate::phone::does::{Does, Said};
 use crate::phone::rows::ScreenNews;
+use crate::phone::told::Told;
 
 /// The number of these words. An app with another one is too old or too new. constant: it goes up with every change
 /// that the other side cannot pass over.
@@ -44,16 +45,6 @@ pub enum FromPhone {
     /// It wants something of a terminal.
     #[serde(untagged)]
     Does(Does),
-}
-
-/// A secret that somebody tells. It is never printed.
-#[derive(Clone, PartialEq, Eq, Deserialize)]
-pub struct Told(pub String);
-
-impl std::fmt::Debug for Told {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("hidden")
-    }
 }
 
 /// What this Mac says.
@@ -177,9 +168,10 @@ pub fn next(came: &mut Vec<u8>, most_bytes: usize) -> Result<Option<FromPhone>, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Broken, Drum, FromPhone, ToPhone, Told, next, written};
+    use super::{Broken, Drum, FromPhone, ToPhone, next, written};
     use crate::phone::card::{Card, Part, State, What};
     use crate::phone::does::Does;
+    use crate::phone::told::Told;
 
     fn framed(json: &str) -> Vec<u8> {
         let long = u32::try_from(json.len()).unwrap();

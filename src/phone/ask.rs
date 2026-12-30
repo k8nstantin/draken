@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::phone::card::{cut, is_frame, is_rule};
+use crate::phone::plain::{cut, is_frame, is_rule};
 
 /// The most choices that are read. constant: a choice is answered with one figure.
 const CHOICES: usize = 9;

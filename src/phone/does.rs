@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::keys::{Key, Mods, Press};
 use crate::phone::ask::Question;
-use crate::phone::words::Told;
+use crate::phone::told::Told;
 use crate::stack::Number;
 
 /// What a phone wants. What was typed is never printed.
@@ -147,7 +147,7 @@ mod tests {
     use super::{Does, PhoneKey, Said, With};
     use crate::keys::{KeyModes, bytes};
     use crate::phone::ask::Question;
-    use crate::phone::words::Told;
+    use crate::phone::told::Told;
 
     fn told(text: &str) -> Told {
         Told(text.to_owned())
