@@ -8,14 +8,14 @@ file: macos/Info.plist 4ec525bc44398ef17ac593c5c96fd3451689c6d15a7dfa59cb27b7517
 file: macos/bundle.sh 2a5a7cd22d5052537f0576603fd4637c833117712ece0bdf6ffe5bdc3976c30e
 file: macos/icon.py 5da14f2711d7ced7f0710efde374310d58ec70d112d98961a577f5a76140e854
 file: rust-toolchain.toml 5ab0dff3df2e95ad697f5ab7c81197327abf43e24b416e929ea4a21fd8de839b
-file: src/air.rs 715e60a6af52a39741e211ae71fc5b9672d069c475004e901e8473a9a12532d7
+file: src/air.rs 1e983c14c8062866e6d239c96cc396f406cccfe8da89299475ac7a8b40f55d94
 file: src/air/book.rs 27028e064afb4082453b6815a60316b08a32f797191f157ef9fffff46d3c1bdd
 file: src/air/door.rs e243f78695d7706711316eca1e94d21e8c3dcbb1bc29cb42ba1dd306fa03b2fb
 file: src/air/ground.rs 7b2201533b248ea6dfebec6dd2715d8e2c4f376b6e94769ac8aef97e91b0bfdc
 file: src/air/hall.rs 3ec08c43a2ca8564b34de6158336e6cf1f19cd3c7856fc60b69f3f05f8d146ba
 file: src/air/identity.rs 189bde16dcf9f30709dc57873615a97389cd25ab4dde8501ca7aff0233eff139
 file: src/air/mac_ground.rs 6a737a0e19b7e1332f9f5199b4eefedd1976452177c548d86af11f0fe6904720
-file: src/air/tower.rs 13773501d0adeafc21a3ce56b3760e4cd3ce64973eb76d0d47e83d300b1b61ef
+file: src/air/tower.rs 5cafd9ea2d61baa44f721ddff1032067cc5a1cb323f6b0f8a7e5367dcb2afc78
 file: src/app.rs dfe0d3f06d8a280c2329e850cede4895d2c71b40f4d65fe95f4c618015616a10
 file: src/arrows.rs 82b5dfc768ac4e69deb2b50fe828f03145407e97f73996fc32be752e73ce0c0b
 file: src/at.rs 9c71c78206c9c995136a05d53ac78b15b5fe435cecfed7f1188c54960192cef9
@@ -25,7 +25,7 @@ file: src/boxes.rs a81a67b31a3d1cdc0c18bd8bc20d38f07cedc760b5b2fbd30bfe0040aecbd
 file: src/cells.rs 4f72fcd91d610c1a80f8297c6fb307b29ac106ef802524ab1bf87d8260f2d7f8
 file: src/choices.rs 9a47e823dcf754b7464ed46fdf78b351e3e89a7274b11096a6014aa362fbafb5
 file: src/cluster.rs 84a06b82696fc481a974063522107ac724ed0b2c1d983fb70a806c2c7ea35dee
-file: src/commands.rs 414024f0f1f70ca37efbb325595195f55e83e09bd819fdd672d55e75665f68f3
+file: src/commands.rs fee62528779b93548bb05740a6806ba45927a99d71eb9b93572b02af7c672c02
 file: src/compose.rs 6efa527a37f8a98786852e258f02fa30177ad0615193c213c6953d2dc4a29745
 file: src/compose/above.rs 2215ac6bafc8517959ddcfef6035baa096402d298d780a3879b768f0aff16aed
 file: src/compose/borders.rs 1befdaeb4cb720ed83c8528c9712f78080cd8a7e09d2c96618eeee4812f71c7e
@@ -62,11 +62,11 @@ file: src/desk/history.rs ced8cba059243ca8c21bcd93d539b3b2850c5d9fc9d49acf3f6d5f
 file: src/desk/keyboard.rs cd74f984b925dfe5133ba9f05dfa03555c2d64cebd61f62c8ad332fcfc2bf4db
 file: src/desk/menus.rs e1db09fd59a3400788e1edd7730435c631af2fa0da0d2ae72fa6289fbbfdb79f
 file: src/desk/moving.rs ad969e37ff7fbb00a85c15fa53113d3ade1ee0740f059f81adcd36b48c9d3c85
-file: src/desk/orders.rs 13437ddc73c17657f7302c8feaab4337002ff8320c8a4c58ee023955d0677c9d
+file: src/desk/orders.rs f35ec5be30a285b4603980fbd14756301588184180637e9f3dcb0f89531fee33
 file: src/desk/over.rs 27c808fc65e3a46fab5c369c9118959ed936d3eacfb8b6a0b5f532ad36dd076b
 file: src/desk/painting.rs 01a090daf2b605fc137342dcfe86ced7f5611155a5167191fabecf7161d44084
 file: src/desk/panel.rs 60bc1c097ad7c1e276b83e6e904a3c7db3feff644df953e77a55d1b56609cd52
-file: src/desk/phone.rs 3a51d608747a5fa273f84bebc9b759d0c3e2fa9a8f41bb766fff1b28f2f702dc
+file: src/desk/phone.rs 8085d2d5838b2300bfbf920bbe1ee08ae1bab57b257a9c975e0f77f03935c168
 file: src/desk/pictures.rs 0671b22fa7cef484c8975084ad57b00d2db4e9b40cea3188ece4277dadc0c839
 file: src/desk/pointer.rs 97ec44831164918bf0cc5c5d71991f4d1bdfe2887a174a8d98d44c7bb9fda1ef
 file: src/desk/remembering.rs 1d705256fc117588046296e9dc0804930896587f2e04a9c043705c24b8ca8b32
@@ -108,11 +108,11 @@ file: src/layout.rs 07fb00aa0381ef9fe3f2beac90228c1286c310a40fd92ce16b3f3f4fa597
 file: src/letters.rs c8e58db9f4fdc6fb5b30fc4ce7243a58fbec2287265dccf9c7c2abb108d5c74e
 file: src/lib.rs 0d0f9f6bfb30bcf5e85663c960475d213021e5646ad0ddf7feffe96543bbf24c
 file: src/lights.rs 269c9085de1ad8bc874df3ccb32ad4cf85bf5d4f7e2c5edec86258934d92ed11
-file: src/lines.rs 6be004182983306a5902aa85c3f0605aa27191ab8022a7beac222e1e13495478
+file: src/lines.rs d9b33037c8794ba104ec7306c94bc391890e008839f3c38b5c7919230cce9ddc
 file: src/list.rs 357afbf300a1eca8931493bab1ef8b27aed8858a1732c1a10864c59519a1d60c
 file: src/log.rs 9f09861e898b6c46e471171fa5767a575e5290442878ce8e6f1a4212589deb0e
 file: src/look.rs fea878ad379799acc5b9d867306f9fb85c30ab702d1f7c2edb076d51e0b7a359
-file: src/mac.rs 4fa065ad43b5f4351f462a580b993843a2818fabae5800c691621ffaf0f79f34
+file: src/mac.rs 574b556cac7bf28774b5306089da28234171f72469403814d0a306dde63ebf59
 file: src/main.rs d6515dd5e0b0d983a678f0b058d632afe339a4d64a733276c419b5ace1a02eb0
 file: src/menu.rs 558b9d9cddc6fc13ff39aa13172968f56c92b5b31e800703e72051f95fdbf00b
 file: src/menu_place.rs b1c496e461d1fecc0e81b79c523ee4b748940a3c1290af630b40022807ebee6e
@@ -120,14 +120,14 @@ file: src/monster.rs 2b6080a33128ba9f028fcb24d5f994fa39c7a46fd92f5a10568407181c8
 file: src/mood.rs 3a46ca7b3cf7a7554f0528b7bb63116ba4dc67994859a8aee965f7ab985d81a9
 file: src/mouse.rs 822e99cc88b99800a4db1f77fd8d26ea76baef1a1329d6d49304028e88c2bbb5
 file: src/native.rs d566ffa71cb476cb18ee1a90909de42e9d46d756abf9392aca442da496812303
-file: src/outside.rs e19199d48583cb6417106be3ffcf32755b955feaa2c7a33fb52906f1cf001307
+file: src/outside.rs eb8c5514859481abf5ae4ab3d747c6212ed258fd823fa107d5b7f6515d7e023b
 file: src/pace.rs 94e9bc380c87863f8b81fe617b8c6bd0cb38a45f4eb3b6e65bc082246c5aeb47
 file: src/page.rs cc04296b829da4c969f7ac6a21f61e0aaa2687a0efccc0756126d79651274cd0
 file: src/palettes.rs 1436ddba563b4649110f933ae98ef69392e22095a97d5cde127a6fa5e295e6e6
 file: src/panel.rs cbc03dc02a8774e17371fc4e3db853682b3fc01c33113cd9cb40ea33ac36ffe1
 file: src/past.rs 617883db896a25bccf9880eaa345d29b3c2b97037e351560122ee09a0824d02c
 file: src/paste.rs dc079135ad221c2eed21d36014338ee32660247aad90c9b55d052ef088953f5d
-file: src/phone.rs fa08d10f6b419e8c1315c35ec4887387322fd7a73d9dcfc7649a8f776609ffd4
+file: src/phone.rs 70de4470907a088fbbd1a5886abf274edfc27784392f86217a613974c86f1ea1
 file: src/phone/ask.rs 8abad73d039419278fa5a2af0b291b2d1d4f7a2baf95998fee437730b189941c
 file: src/phone/card.rs 8ca71fc04f4e26ca8ef2a7ce44645b2cdc25ddface6c747e075f8bc50f2d88e4
 file: src/phone/code.rs f0a01d2edba91108d37e391a6cdd05b967dbfa3b54ca4b04b88752f5752b18f0
@@ -137,6 +137,7 @@ file: src/phone/face.rs bbfb101d84ce1749ff840918cb99256b5a2d008110eebfc14b8a9499
 file: src/phone/gate.rs 1bc2015ba0220044b2e0d6ff7c39a05ed279cf1f9838ee04f54999acb7d87ea0
 file: src/phone/hand.rs 19f9fe833381fe8acbb6935d647708b146666ac0282194ae3a099bb21b096a64
 file: src/phone/letters64.rs deabc8e654394826a378c0a9c2850f684689dd6bafb273b674d5db8056f01c1c
+file: src/phone/order.rs 6ae70582a9d33f18c13e93db20120112f4f4b4630d20cb7924d289aaaa09fac1
 file: src/phone/plain.rs b6afe6e2f7aa435701a4e38844752fa9961a8cc00592dde20f9da51dc80577a5
 file: src/phone/proof.rs 5b91ac779122bb783dfa81ba637b440f82287bde0c5513bb483b7199d8685cc2
 file: src/phone/rows.rs 6781db80c37efaeb33bdc68239cd446902d59cfab70981fb3520f4cc00d6fc00
@@ -177,9 +178,9 @@ file: src/turn.rs 4b66fb93d0aa48d8e58d89393da81674ea392c19fedae06ba2b10bb34cfad8
 file: src/units.rs 9afa46bf3d0fcacca9608a2e03cb762fb09de55e07f592d6c8872fef6d2860ab
 file: src/view.rs 2a02210919e392c7dd0f6bba06b4fbd439b5e523455abd233df5667d91c2d32f
 file: src/windows.rs a2ab5268e103e5d27055537ef48556998695f59518bba64081bbfc4d26931c19
-file: src/wireless.rs b69dc08c2548479269e196e1d43ef06d38cbb93208c1f5784bf0db8fb8185f2b
+file: src/wireless.rs cbce006c0ad62f3736140acbbb6a6016f711dfcd10ca848422d5f6a76112910a
 file: tests/air/main.rs bf20ad18eb0a422be5cb84413b572106cf6ccb4951768b452c489b190993204e
-file: tests/air/talk.rs 6dd98b49b9ef95c6c22133345ca5fcdee44db12ed29ec46021c4a032d78327e8
+file: tests/air/talk.rs c91c2a79049cc92744296a5a12249815133e5e6348f5f077505f71533b216529
 file: tests/budgets/live.rs feef37b3c2ff953185a7fc2b87291850d094c04e9f6a493800cfccdf5bd437a5
 file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf47201b4a587435f3
 file: tests/budgets/speed.rs d9b924f6d2dacd74288e81821451f4c7d7866a07444ffa46a8e0ecef493f1df9
@@ -229,13 +230,13 @@ file: tests/whole/support/page.rs 46a532d32c7e2a236ae6e0ab951c6204f05b7dc54240cb
 file: tests/whole/support/several.rs c5c2cb8ec29eea9c987bbaea719021b034e48379faee225f016cdf171191f755
 file: tests/whole/support/table.rs 64dcfb0291ebc8fb2fc6e6914781de1952b5b7a5968e284c927716a1cbefc1ca
 file: tests/whole/support/text.rs a24318761f4df19e863a59c2ecaa1cb30705189232cc4b77bd53d34a35938bba
-file: tests/whole/support/world.rs ca1ff299c10718806ba46273d56b09b4ef7ad067f1a87b0d3024d18b01c7f9e6
+file: tests/whole/support/world.rs 9a7807edc2fd57cc6f6f82a4bd6143747dff39d8465f2091644c7e0e8ad3e131
 file: tests/whole/through.rs 7cce4c1080a1828d78e2908702a3691b66150b4aff5309847213f7ad5ec5cba7
 file: tests/whole/together.rs 130a89005a5bacb18fb5474e841cc3149d8173dd16ba1e0a4a4d7bf751048efe
 file: tests/whole/trouble.rs a4b51cd68676efa438c0eacfdd1e2c8d35c2239c6afb541a393c5767fd81b824
 file: tests/whole/typing.rs 03b0dbac0e44e33e7628fee77a931ae0b823e914be067ed8c59924a02f976e9a
 file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601d2450cb124d22
-file: tests/whole/wireless.rs ee065af91dd62b3fac2b938df759b9591608d34a0ed1feb0d8184200d486245d
+file: tests/whole/wireless.rs 757445e53cb64cb2acec4bbdf82e96ff36a244b1ef4f5feb88a673f1106826b3
 
 - [ok] one-job-per-file: src/desk/ending.rs:1 the first line of every file says its one job; the longest is now src/app.rs with 493 lines without its tests; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md
 - [ok] decisions-are-pure: src/pace.rs:53 every wait and retry is `wait` and `after_failures`, tested as a table; which paint, mood, key bytes, order and dissolve follow is in functions of plain values, and the clock comes in as `now`; issue 28 changed files since, and answers this for its own change in reviews/28_splits_and_virtual.md; issue 34 changed files since, and answers this for its own change in reviews/34_drum_menu_look_history.md
