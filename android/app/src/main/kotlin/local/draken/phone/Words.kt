@@ -24,8 +24,8 @@ sealed interface Heard {
 
     data object No : Heard
 
-    /** What is new on the drum, as it came: the page reads it. */
-    class Drum(val json: String) : Heard
+    /** What is new on the drum or on the open screen, or came of something, as it was sent: the page reads it. */
+    class News(val json: String) : Heard
 
     data object Alive : Heard
 
@@ -33,6 +33,7 @@ sealed interface Heard {
         /** The largest message of the Mac: 255 terminals at 3 KB, and as much again. */
         const val MOST_BYTES = 2_000_000
         private const val RANDOM = 32
+        private val NEWS = listOf("drum", "screen", "said")
         private const val SECOND = 1_000L
 
         /** Waits for one message and reads it. A message with other words ends the connection. */
@@ -61,7 +62,7 @@ sealed interface Heard {
             whole.optJSONObject("in")?.let {
                 return In(it.getLong("alive_secs") * SECOND)
             }
-            whole.optJSONObject("drum")?.let { return Drum(it.toString()) }
+            if (whole.length() == 1 && NEWS.any { whole.optJSONObject(it) != null }) return News(text)
             throw JSONException("not known")
         }
     }
@@ -77,6 +78,9 @@ object Says {
     /** With the code, when one was scanned: it is used then. */
     fun login(sign: String, code: String?): ByteArray =
         about("login", *listOfNotNull("sign" to sign, code?.let { "code" to it }).toTypedArray())
+
+    /** What the page says, which writes the words of the Mac by itself. */
+    fun page(json: String): ByteArray = framed(json)
 
     private fun about(what: String, vararg with: Pair<String, String>): ByteArray {
         val inside = JSONObject()

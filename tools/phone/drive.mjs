@@ -5,10 +5,11 @@
 //
 // It ends with 1 when something is not as it has to be.
 import {spawn} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {CARDS, PHRASE, RUNS, SEARCH, ask, card, changed, drum, screen, split} from './mac.mjs';
 
 const [part, out] = process.argv.slice(2);
 // The page of the app, and for the part install the page that the QR code opens.
@@ -16,6 +17,7 @@ const ASSETS = new URL(part === 'install' ? '../../docs/phone/' : '../../android
 const PAGE = part === 'install' ? 'index.html' : 'page.html';
 const KINDS = {html: 'text/html', css: 'text/css', js: 'text/javascript', ttf: 'font/ttf'};
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const WIDTH = 360, HEIGHT = 780; // the S24
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 const asked = [];
@@ -63,6 +65,16 @@ const tap = async what => {
   const [x, y] = await js(`(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector(${JSON.stringify(what)}).getBoundingClientRect())`);
   await touch('touchStart', x, y); await wait(40); await touch('touchEnd'); await wait(900);
 };
+const middle = what => js(`(r=>r&&[r.x+r.width/2,r.y+r.height/2])(document.querySelector(${JSON.stringify(what)})?.getBoundingClientRect())`);
+// A finger that goes down in the middle of something, or beside it, and is let go after a while.
+const hold = async (what, ms, [x, y] = [0, 0]) => { const [a, b] = await middle(what); await touch('touchStart', a + x, b + y); await wait(ms); await touch('touchEnd'); await wait(60); };
+const told = () => js('told.splice(0)'), waits = () => js('waits');
+const size = async (width, height) => { await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 2, mobile: true}); await wait(350); };
+// Into a terminal by a tap on its card.
+const into = async name => { for (let i = 0; i < 14 && await front() !== name; i++) await up(); await tap('.card.front header'); };
+const keysNow = () => js(`[...document.querySelectorAll('#deck .key')].map(b => b.innerText.replace(/\\n/g, ' / '))`);
+const heard = (words, done = true) => hear({heard: {text: words, done}});
+const type = async words => { await tap('#write'); await send('Input.insertText', {text: words}); await wait(60); };
 const text = what => js(`document.querySelector(${JSON.stringify(what)})?.innerText`);
 const front = () => js(`(e=>e.querySelector('header b')?.innerText??e.querySelector('h1')?.innerText??'empty')(document.querySelector('.card.front'))`);
 const calls = () => text('#calls');
@@ -72,23 +84,21 @@ const is = (what, found, wanted) => {
   console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${good ? '' : `: ${JSON.stringify(found)}, wanted ${JSON.stringify(wanted)}`}`);
 };
 
-// ---- the made-up Mac ----
+const news = (cards, all) => hear(drum(cards, all));
+const isIn = async () => { await hear({stage: 'in', hears: true}); await news(CARDS); await wait(1700); };
 
-const MINUTE = 60000, RUNS = 100 * MINUTE;
-const split = (id, name, state, minutes, more = {}) => ({id, name, state, since_ms: RUNS - minutes * MINUTE, virtual: false, ...more});
-const card = (id, said, last, ...parts) => ({id, name: parts[0].name, parts, said, last});
-const CARDS = [
-  card(1, 'The index gets 25 MB larger. Shall I keep it that way?', ['  edit src/search.rs    +48 -12', '  edit tests/search.rs  +31', '  22 passed, 0 failed'], split(1, 'search', 'asks', 14)),
-  card(2, 'Which price should the customer see the next day?', ['  the basket is stored       good', '  the price is stored too    look'], split(2, 'shop', 'working', 3), split(9, 'review', 'asks', 9), split(10, 'server', 'working', 40)),
-  card(3, 'May I delete docs/old_start.md?', ['  new docs/start.md  +94'], split(3, 'docs', 'asks', 4)),
-  card(4, 'I stopped there. Nothing of March was written.', ['  January    8,214 orders', '  February   7,930 orders'], split(4, 'import', 'failed', 6)),
-  card(5, 'Done. The smallest is 48 high now.', ['  edit app/buttons.kt  +20 -20', '  19 passed, 0 failed'], split(5, 'mobile', 'done', 11), split(11, 'screens', 'done', 11, {virtual: true})),
-  card(6, 'I run them 200 times and write down what fails.', ['  run 20   all good', '  run 40   all good'], split(6, 'tests', 'working', 1)),
-  card(8, '', ['$ cat today.md', '  - answer the agents', '$'], split(8, 'notes', 'quiet', 95)),
-];
-const PHRASE = 'What counts in war is to win, not to go on long.';
-const news = (cards, all = CARDS.map(one => one.id)) => hear({drum: {now_ms: RUNS, phrase: PHRASE, all, cards}});
-const isIn = async () => { await hear({stage: 'in'}); await news(CARDS); await wait(1700); };
+// Nothing to touch is smaller than a thumb, and nothing lies beyond the edge.
+async function thumbs(...sizes) {
+  const check = async name => { const small = await js(`[...document.querySelectorAll('button, .pick, #disc')].filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden' && !b.closest('[hidden], .card:not(.front), #drum[inert]')).map(b => [b, b.getBoundingClientRect()]).filter(([b, r]) => r.width && b.offsetWidth && (Math.min(b.offsetWidth, b.offsetHeight) < 52 || r.left < -1 && !b.closest('#map') || r.right > innerWidth + 1 && !b.closest('#map') || r.bottom > innerHeight + 1)).map(([b, r]) => (b.id || b.textContent) + ' ' + b.offsetWidth + ' x ' + b.offsetHeight)`); is(name, small, []); };
+  for (const [width, height] of sizes) {
+    const name = `${width}x${height}`, isWide = width > height; await size(width, height);
+    await hear({stage: 'seek'}); await isIn(); await check(`${name}: Draken`); await shot(`${name}_draken`);
+    await tap('#calls'); await wait(300); if (!isWide) { await check(`${name}: a card`); await shot(`${name}_card`); await tap('.card.front header'); } await hear(screen(1, [40, 24])); await wait(650);
+    await check(`${name}: a question`); await shot(`${name}_asks`); await tap('#toggle'); await wait(300); await check(`${name}: the keys`); await tap('#toggle');
+    if (!isWide) { await tap('#others'); await hear(screen(9, [40, 21])); await wait(650); await check(`${name}: three splits`); await tap('#back'); await into('mobile'); await wait(650); await check(`${name}: done`); await tap('#back'); }
+    is(`${name}: nothing is wider`, await js('document.documentElement.scrollWidth <= innerWidth'), true);
+  }
+}
 
 const parts = {
   async before() {
@@ -104,13 +114,13 @@ const parts = {
     is('its two buttons', await js('said'), ['ready', 'again', 'scan']);
     await hear({stage: 'scan'});
     is('the camera is seen through the page', await js(`getComputedStyle(document.body).backgroundColor`), 'rgba(0, 0, 0, 0)');
-    const own = ['page.html', 'page.css', 'page.js', 'fonts/Outfit.ttf', 'fonts/JetBrainsMono.ttf', 'favicon.ico'];
+    const own = [...readdirSync(ASSETS), 'fonts/Outfit.ttf', 'fonts/JetBrainsMono.ttf', 'favicon.ico'];
     is('it asked for its own files alone', asked.filter(file => !own.includes(file)), []);
   },
   async start() {
     await hear({stage: 'in'}); await news(CARDS); await wait(80); await shot('1'); await wait(200); await shot('2'); await wait(1600); await shot('3');
     is('it comes to rest on Draken', await front(), 'Draken');
-    is('the line below', await calls(), '3 are looking for you');
+    is('the line below', await calls(), '3 need you');
     is('the counts', (await text('.tallies')).replace(/\s+/g, ' '), '3 need you 3 working 3 stopped');
     is('the phrase of the Mac', await text('.phrase'), `\u201c${PHRASE}\u201d`);
     await down(); is('an empty place is behind it', await front(), 'empty'); await shot('4');
@@ -132,13 +142,13 @@ const parts = {
     is('it stands on a green one', await front(), 'mobile');
     await touch('touchStart', 200, 400); await touch('touchMove', 200, 385);
     await news([card(6, 'Wait for the database?', ['  200 runs'], split(6, 'tests', 'asks', 20))]); await wait(1800);
-    is('under the thumb nothing changes', [await front(), await calls()], ['mobile', '4 are looking for you']);
+    is('under the thumb nothing changes', [await front(), await calls()], ['mobile', '4 need you']);
     await touch('touchEnd'); await wait(2600);
     is('then the new one is in front', await front(), 'tests'); await shot('new');
     await news([], [1, 2, 3, 4, 5, 8]); await wait(300);
-    is('a terminal that closed is gone', [await front(), await calls()], ['Draken', '3 are looking for you']);
-    await hear({stage: 'away'}); is('away', await calls(), 'Your Mac is away'); await shot('away');
-    await hear({stage: 'in'}); await news(CARDS); is('and back', await calls(), '3 are looking for you');
+    is('a terminal that closed is gone', [await front(), await calls()], ['Draken', '3 need you']);
+    await hear({stage: 'away'}); is('away', await calls(), 'Mac away'); await shot('away');
+    await hear({stage: 'in'}); await news(CARDS); is('and back', await calls(), '3 need you');
     await hear({stage: 'finger'});
     is('while the finger is awaited nothing of a terminal is there', await js(`[...document.querySelectorAll('.card')].filter(one => one.dataset.id > 0).length`), 0);
   },
@@ -164,6 +174,155 @@ const parts = {
     is('no request holds the letters', asked.filter(file => !['index.html', 'install.css', 'install.js', 'favicon.ico'].includes(file)), []);
     is('Install leads to the newest release', await js(`document.getElementById('install').href`), 'https://github.com/k8nstantin/draken/releases/latest/download/draken-phone.apk');
   },
+  // Into a terminal and back: what the Mac is told, and what of its screen is seen.
+  async terminal() {
+    await isIn(); await told(); await tap('#calls'); await tap('.card.front header');
+    const [open] = await told();
+    is('the Mac is told which one is open, and its size', open, {open: {id: 1, size: [40, 24]}});
+    await hear(screen(1, open.open.size)); await wait(100); await shot('asks');
+    is('above it stands how it stands', [await text('#name b'), await text('#name small')], ['search', 'Needs you, 14 min']);
+    is('a row is as wide as the page', await js(`(r => Math.round(r.scrollWidth - r.clientWidth))(document.querySelector('.page .r'))`), 0);
+    is('the frame closes: every row ends at the same place', await js(`new Set([...document.querySelectorAll('.page .r')].slice(10, 17).map(r => Math.round([...r.children].reduce((w, s) => w + s.getBoundingClientRect().width, 0) * 4) / 4)).size`), 1);
+    is('nothing below the last row that says something', await js(`[...document.querySelectorAll('.page .r')].filter(r => !r.hidden).length`), 17);
+    is('it stands where it was asked, all of it above the keys', await js(`(p => p.scrollHeight - p.clientHeight)(document.querySelector('.page'))`), 0);
+    await hear({screen: {...screen(1).screen, columns: 40, count: 24, is_whole: false, rows: [[0, [{t: 'another first row'}]]]}});
+    is('a row that changed is another one', await js(`document.querySelector('.page .r').textContent`), 'another first row');
+    is('and the others stay', await js(`document.querySelectorAll('.page .r')[2].textContent`), '\u25cf I read src/search.rs and its 22 tests.');
+    is('the others that need the operator', await text('#others'), '2'); await tap('#others');
+    is('lead to the next one, at the split that asks', [await text('#name b'), (await told()).at(-1).open.id], ['review', 9]);
+    await hear(screen(9, [40, 21])); await shot('splits');
+    await tap('#map button:last-child'); is('a tab leads to its split', [await text('#name b'), (await told()).at(-1).open.id], ['server', 10]);
+    await hear(screen(10, [40, 21]));
+    await drag(300, 420); is('a finger moves it as the wheel does', (await told()).reduce((sum, one) => sum + (one.scroll?.rows ?? 0), 0) >= 6, true);
+    await hear({screen: {...screen(10).screen, back: 40}}); await wait(80); is('far up there is a way to the newest line', await js(`$ = document.getElementById('newest').hidden`), false);
+    await shot('up'); await tap('#newest'); is('that leads there', (await told()).at(-1), {scroll: {id: 10, rows: -40}});
+    await news([], [1, 3, 4, 5, 6, 8]); await wait(300);
+    is('one that closes leads to the drum', [(await told()).at(-1), await js(`document.getElementById('terminal').classList.contains('away')`)], ['leave', true]);
+    await news(); await wait(1500); await into('notes'); await type('only for this one'); await js(`document.activeElement.blur()`);
+    await hear({drum: {now_ms: 1000, phrase: PHRASE, all: [8, 21], cards: [card(8, '', ['$'], split(8, 'other', 'quiet', 0, {what: 'shell'})), card(21, '', ['$'], split(21, 'more', 'quiet', 0, {what: 'shell'}))]}}); await wait(300);
+    is('Draken started anew: the drum is there', await js(`document.getElementById('terminal').classList.contains('away')`), true); await into('other');
+    is('and no words go over to another terminal', await js(`document.getElementById('say').value`), '');
+    await hear({drum: {now_ms: 900, phrase: PHRASE, all: [21], cards: []}}); await wait(300); is('and one that is gone leads to the drum', await js(`document.getElementById('terminal').classList.contains('away')`), true);
+    is('the app hears when the way back leads to the drum', (await js('said')).slice(1), ['inside', 'outside', 'inside', 'outside', 'inside', 'outside']);
+  },
+  async answers() {
+    await isIn(); await told(); await tap('#calls');
+    is('a mark that Android has only as a coloured picture is another one', await js(`document.querySelector('.card.front .l').textContent.slice(0, 10)`), '\u25cf It works');
+    is('a card has its choices', await js(`[...document.querySelectorAll('.card.front .pick')].map(b => b.textContent)`), ['Yes, keep it', 'No, make it smaller']);
+    await tap('.card.front .pick:last-child'); await shot('answered');
+    const answer = {answer: {id: 1, asked: {text: SEARCH, choices: ['Yes, keep it', 'No, make it smaller']}, with: {choice: 2}}};
+    is('it waits with the app', [await waits(), await told()], [[answer], []]);
+    is('the count goes down', await js(`document.querySelector('.tallies .yellow, .tally.yellow').innerText.trim().split(/\\s+/)[0]`), '2');
+    await wait(900); is('and the drum goes on to the next one', await front(), 'shop');
+    await tap('#undo'); is('Undo takes it back', [await waits(), await told(), await front()], [[], [], 'search']);
+    is('and it asks as before', await js(`document.querySelector('.card.front .state').textContent`), 'Needs you, 14 min');
+    await tap('.card.front .pick:first-child'); await wait(3600); is('after four seconds there is no way back', await js(`document.getElementById('undo').hidden`), true);
+    await js('Phone.now()'); await told(); await hear({said: {not_answered: 1}}); await wait(100);
+    is('an answer that was not given is said, and the card asks again', [await text('#dline'), await calls()], ['Not answered: open it', '3 need you']);
+    await tap('#calls'); await tap('.card.front header'); await told(); await tap('#deck .key'); await tap('#deck .undo');
+    is('the same in the open terminal', [await waits(), await keysNow()], [[], ['Yes, keep it', 'No, make it smaller']]);
+    const [x, y] = await middle('#deck .key'); await wait(600);
+    for (let i = 0; i < 2; i++) { await touch('touchStart', x, y); await wait(30); await touch('touchEnd'); await wait(120); }
+    is('two taps are one answer', [(await waits()).length, await keysNow()], [1, ['Undo / Yes, keep it', 'Next / shop needs you']]);
+    await tap('#back'); is('on the way out it goes to the Mac', (await told()).map(one => Object.keys(one)[0]).filter(one => one !== '0'), ['answer']);
+    for (let i = 0; i < 9 && await front() !== 'docs'; i++) await up(); is('more than three choices are answered in the terminal', [await front(), await js(`document.querySelectorAll('.card.front .pick').length`)], ['docs', 0]);
+  },
+  async typing() {
+    await isIn(); await into('notes'); await told();
+    is('the keys at a shell', await keysNow(), ['git status', 'git diff', 'git log', 'Next / search needs you']);
+    await tap('#deck .key'); is('a command for a shell waits for Run', [await js(`document.getElementById('say').value`), await text('#send'), await told()], ['git status', 'Run\nto notes', []]);
+    await shot('command'); await tap('#send'); is('and then goes at once', await told(), [{type: {id: 8, text: 'git status'}}]);
+    await type('make'); await shot('typed'); await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'}); await wait(100);
+    is('the return key sends', [await told(), await js(`document.getElementById('say').value`)], [[{type: {id: 8, text: 'make'}}], '']);
+    await js(`document.activeElement.blur()`); await wait(100); is('the last lines are keys', (await keysNow()).length, 4);
+    await tap('#back'); await into('search'); await told(); await type('keep it under 40 MB');
+    await js(`document.activeElement.blur()`); await wait(100); is('Send says what it does', await text('#send .t'), 'Send\nas your answer'); await tap('#back'); await into('search');
+    is('unsent words are there again', await js(`document.getElementById('say').value`), 'keep it under 40 MB');
+    await tap('#drop'); is('thrown away', await js(`document.getElementById('say').value`), ''); await wait(600); await tap('#drop'); is('and brought back', await js(`document.getElementById('say').value`), 'keep it under 40 MB');
+    await wait(600); await tap('#send'); const [answer] = await waits();
+    is('words in place of a choice', answer.answer.with, {words: 'keep it under 40 MB'}); await shot('sent');
+    await js('Phone.now()'); await hear({said: {not_sent: 1}}); await wait(100);
+    is('what was not sent stands there again', [await js(`document.getElementById('say').value`), await text('#note')], ['keep it under 40 MB', 'Not sent: look at the question']);
+    await hear({stage: 'away'}); await told(); await wait(700); await tap('#send'); await shot('away');
+    is('with the Mac away it waits', [await text('#send .t'), await told(), await js(`document.getElementById('say').value`)], ['It waits\nyour Mac is away', [], 'keep it under 40 MB']);
+    await hear({stage: 'in'}); await news(); is('and back again it is open there', (await told())[0]?.open?.id, 1);
+    await tap('#drop'); await hear({unsent: {type: {id: 1, text: 'only the titles'}}}); await wait(100);
+    is('what could not go stands there again', [await js(`document.getElementById('say').value`), await text('#note')], ['only the titles', 'Not sent: your Mac is away']);
+  },
+  async disc() {
+    await isIn(); await into('notes'); await told(); await tap('#toggle'); await shot('disc');
+    const keys = async () => (await told()).map(one => one.key.key);
+    for (const [name, at] of [['up', [0, -80]], ['down', [0, 80]], ['left', [-80, 0]], ['right', [80, 0]], ['enter', [0, 0]]]) { await hold('#disc', 40, at); is(`the disc: ${name}`, await keys(), [name]); }
+    await hold('#disc', 1000, [0, 80]); const many = await keys(); is('held, it goes on', [many.length > 3, new Set(many).size], [true, 1]); await wait(300); is('and stops when it is let go', await keys(), []);
+    const [x, y] = await middle('#disc'), at = degrees => [x + 80 * Math.cos(degrees * Math.PI / 180), y + 80 * Math.sin(degrees * Math.PI / 180)];
+    await touch('touchStart', ...at(0)); for (let d = 5; d <= 135; d += 5) { await touch('touchMove', ...at(d)); await wait(5); }
+    is('turned by 135 degrees it gives four down', (await keys()).slice(1), ['down', 'down', 'down', 'down']);
+    for (let d = 130; d >= -5; d -= 5) { await touch('touchMove', ...at(d)); await wait(5); } await touch('touchEnd');
+    is('and back four up', await keys(), ['up', 'up', 'up', 'up']);
+    for (const [name, wanted] of [['Esc', 'esc'], ['Space', 'space'], ['Tab', 'tab']]) { await tap(`[data-key=${name}]`); is(name, await keys(), [wanted]); }
+    await hold('[data-key=Tab]', 500); is('Tab held', await keys(), ['shift_tab']);
+    await hold('#keys .halt', 200); is('Stop touched does nothing', await keys(), []);
+    await hold('#keys .halt', 700); is('held, it is Ctrl C', await keys(), ['interrupt']);
+    await tap('#toggle'); await tap('#back'); await into('tests'); await told();
+    is('an agent at work', await keysNow(), ['Stop / hold', 'Next / search needs you']); await shot('works');
+    await hold('#deck .halt', 200); is('is not stopped by a touch', await told(), []);
+    await hold('#deck .halt', 700); is('but when it is held, by Esc', await told(), [{key: {id: 6, key: 'esc'}}]);
+    is('and stands so', [await text('#name small'), (await keysNow())[0]], ['Stopped, just now', 'Go on']);
+  },
+  // The phone writes down what it hears; here the words are made up.
+  async talk() {
+    await isIn(); await js('said.splice(0)'); await into('mobile'); await told(); const says = () => js(`said.splice(0).filter(one => !/side/.test(one))`), line = () => js(`document.getElementById('say').value`);
+    const [x, y] = await middle('#talk'), press = async ms => { await touch('touchStart', x, y); await wait(ms); await touch('touchEnd'); await wait(60); };
+    await press(700); is('held it hears until it is let go', await says(), ['listen', 'hush']);
+    await heard('run the tests again', false); await shot('hears'); await heard('run the tests again and tell me what fails');
+    is('the words stand there, and nothing is sent', [await line(), await waits(), await text('#send .t')], ['Run the tests again and tell me what fails', [], 'Send\nto mobile']); await shot('heard');
+    await wait(650); await tap('#more'); await heard('and commit'); is('one hears more and puts it behind them', [await says(), await line()], [['listen free'], 'Run the tests again and tell me what fails and commit']);
+    await wait(650); await tap('#send'); is('Send sends them', await waits(), [{type: {id: 5, text: 'Run the tests again and tell me what fails and commit'}}]);
+    await js('Phone.now()'); await told(); await tap('#back'); await into('mobile'); await wait(300); await js(`S = 0`);
+    await news([changed(5, 5, {since_ms: 0})]); await wait(700); await says();
+    await press(100); await wait(700); await press(60); is('touched, it hears with free hands until the next touch', await says(), ['listen', 'free', 'hush']);
+    await heard('show me what changed'); await wait(100); await shot('key');
+    is('the words of a key are that key', [await js(`document.querySelector('#deck .said')?.textContent`), await waits()], ['Show me what changed', []]);
+    await wait(600); is('and it is done', await waits(), [{type: {id: 5, text: 'Show me what changed'}}]);
+    await wait(700); await press(500); await heard(''); is('nothing heard', await text('#note'), 'I heard nothing. Hold, speak, let go.'); await shot('nothing');
+    await press(500); await heard('Back to the drum.'); await wait(700); is('back to the drum', await js(`document.getElementById('terminal').classList.contains('away')`), true);
+    await into('notes'); await told(); await press(500); await heard('git log'); await wait(700); is('at a shell a key is not pressed by a word', [await line(), await told()], ['git log', []]);
+    await wait(100); await tap('#drop'); await wait(700); await press(500); await heard('Open build'); await wait(700); is('a name that nobody has is words', await line(), 'Open build');
+    await tap('#drop'); await wait(700); await press(500); await heard('open review'); await wait(700); is('a split by its name', await text('#name b'), 'review');
+    await hear({hears: false}); await wait(100); await shot('mute'); is('a phone that cannot: the keyboard has its place', [await js(`getComputedStyle(document.getElementById('talk')).display`), await js(`document.getElementById('write').offsetHeight`)], ['none', 74]);
+  },
+  async drumtalk() {
+    await isIn(); await tap('#calls'); await js('said.splice(0)'); const [x, y] = await middle('#dtalk'), press = async (ms = 500) => { await touch('touchStart', x, y); await wait(ms); await touch('touchEnd'); await wait(60); };
+    await press(); await heard('no only index', false); await shot('hears'); await heard('no, only index the titles'); await shot('heard');
+    is('words for the agent on the card', [await js('said.splice(0)'), await text('#dline'), await text('#dsend .t')], [['listen', 'hush'], 'No, only index the titles', 'Send\nto search, as answer']);
+    await up(); is('they stay with it when the drum turns', await text('#dsend .t'), 'Send\nto search, as answer');
+    await tap('#dsend'); is('and go there', (await waits())[0].answer.with, {words: 'No, only index the titles'}); await js('Phone.now()');
+    await news([changed(1, 1, {state: 'working', since_ms: RUNS, ask: null})]); await tap('#calls'); await wait(700); is('on to the next', await front(), 'shop'); await press(); await heard('the old'); await wait(700);
+    is('the beginning of one choice answers', (await waits())[0]?.answer.with, {choice: 2}); await wait(4200);
+    await press(); await heard('next'); await wait(1500); is('next', await front(), 'docs');
+    await press(); await heard('new terminal'); await wait(700); is('new terminal', (await told()).at(-1), {new: [40, 24]});
+    await hear({said: {new: 12}}); await news([card(12, '', [], split(12, 'terminal 12', 'quiet', 0, {what: 'shell'}))], [1, 2, 3, 4, 5, 6, 8, 12]); await wait(500);
+    is('it is open when it is there', [await text('#name b'), (await told()).at(-1).open?.id], ['terminal 12', 12]);
+    await tap('#back'); await press(); await heard('open tests'); await wait(1200); is('open tests', await text('#name b'), 'tests');
+  },
+  // Held across: the drum as a wheel, and what is in front of it beside it.
+  async landscape() {
+    await size(780, 360); await isIn(); await shot('draken'); await told();
+    is('the Draken screen stands there large', await js(`document.getElementById('home').offsetWidth`), 628);
+    const spin = async (from, to) => { await touch('touchStart', 76, from); for (let i = 1; i <= 8; i++) { await touch('touchMove', 76, from + (to - from) * i / 8); await wait(16); } await wait(150); await touch('touchEnd'); };
+    await spin(220, 130); is('nothing opens while it turns', await told(), []); await wait(1100);
+    is('the terminal in front opens when it rests', [(await told())[0], await text('#map') === ''], [{open: {id: 1, size: [68, 12]}}, true]);
+    await hear(screen(1, [68, 12], {cursor: [10, 2]})); await wait(100); await shot('asks');
+    await spin(220, 130); await wait(1100); is('and the next one', (await told()).at(-1).open.id, 9); await hear(screen(9, [68, 12])); await shot('splits');
+    await news([card(6, 'Wait?', [], split(6, 'tests', 'asks', 20, ask('Wait?', ['Yes', 'No'])))]); await wait(1800); is('a new one that asks turns nothing', await text('#map .on'), 'review');
+    await tap('#calls'); await wait(900); is('the line leads to the first', await text('#name b'), 'tests');
+    await tap('#toggle'); await shot('disc'); await tap('#toggle');
+    await size(WIDTH, HEIGHT); await wait(500); is('turned over the same one is open', [await text('#name b'), await js(`document.getElementById('terminal').classList.contains('away')`)], ['tests', false]);
+    is('and has the size of upright', (await told()).at(-1).open, {id: 6, size: [40, 24]}); await shot('upright');
+  },
+  async thumb() { await thumbs([360, 780], [780, 360]); },
+  async thumb_large() { await thumbs([393, 852], [852, 393]); },
+  async thumb_low() { await thumbs([360, 640], [640, 360]); },
   async sizes() {
     for (const [width, height] of [[360, 600], [412, 915], [900, 412]]) {
       await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 2, mobile: true}); await wait(200);
@@ -177,9 +336,9 @@ const parts = {
 };
 
 await send('Runtime.enable'); await send('Page.enable'); await send('Log.enable');
-await send('Emulation.setDeviceMetricsOverride', {width: 393, height: 780, deviceScaleFactor: 2, mobile: true});
+await send('Emulation.setDeviceMetricsOverride', {width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, mobile: true});
 await send('Emulation.setTouchEmulationEnabled', {enabled: true});
-await send('Page.addScriptToEvaluateOnNewDocument', {source: 'window.said = []; window.Phone = {say: word => { said.push(word); }};'});
+await send('Page.addScriptToEvaluateOnNewDocument', {source: 'window.said = []; window.told = []; window.waits = []; window.Phone = {say: word => { said.push(word); }, tell: json => { told.push(JSON.parse(json)); }, later: json => { Phone.now(); waits = [JSON.parse(json)]; }, now: () => { told.push(...waits); waits = []; }, back: () => { const had = waits.length > 0; waits = []; return had; }};'});
 await send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/${PAGE}`}); await wait(600);
 await parts[part]();
 is('no fault in the page', faults, []);

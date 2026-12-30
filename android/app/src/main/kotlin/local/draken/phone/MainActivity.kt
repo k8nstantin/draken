@@ -1,6 +1,8 @@
 package local.draken.phone
 
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.RECORD_AUDIO
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -11,9 +13,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.TextureView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.webkit.WebView
+import android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
 import android.widget.FrameLayout
 import java.util.concurrent.Executors
 import kotlin.random.Random
@@ -27,6 +31,8 @@ class MainActivity : Activity() {
     private lateinit var keys: Keys
     private lateinit var finger: Finger
     private lateinit var course: Course
+    private lateinit var ear: Ear
+    private val post = Post(::send)
     private val later = Handler(Looper.getMainLooper())
 
     /** Making a key and signing with it may take a while. */
@@ -34,6 +40,9 @@ class MainActivity : Activity() {
     private var link: Link? = null
     private var isShown = false
     private var isReady = false
+
+    /** In a terminal, and not on the drum. */
+    private var isInside = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -48,14 +57,18 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         setContentView(room)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(PRIORITY_DEFAULT, ::back)
+        }
         keys = Keys(this)
         finger = Finger(this)
         // Android gives a state back when it has ended the app by itself, and none after the app was closed.
         val isOpen = state?.getBoolean(OPEN) == true
         course = Course(kept(), Build.MODEL.take(NAME), Waits(Random::nextDouble), isOpen)
         scan = Scan(this, picture) { letters -> Scanned.read(letters)?.let { carryOut(course.scanned(it)) } }
-        bridge = Bridge(web, ::said, ::recreate)
+        ear = Ear(this) { bridge.hears(it) }
+        bridge = Bridge(web, post, ::said, ::recreate)
         bridge.open()
         // One that was turned or made anew has had its link already.
         if (state == null) opened(intent)
@@ -88,12 +101,16 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         isShown = false
+        ear.forget()
+        post.hurry()
         if (isReady) carryOut(course.hidden())
         scan.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
+        ear.forget()
+        (web.parent as ViewGroup).removeView(web)
         web.destroy()
         signs.shutdown()
         super.onDestroy()
@@ -108,14 +125,50 @@ class MainActivity : Activity() {
         when (word) {
             "ready" -> {
                 isReady = true
+                has()
                 begin()
             }
+            "listen" -> listen(false)
+            "listen free" -> listen(true)
+            "free" -> ear.free()
+            "hush" -> ear.hush()
+            "forget" -> ear.forget()
+            "inside" -> isInside = true
+            "outside" -> isInside = false
             "again" -> carryOut(course.again())
             "scan" -> carryOut(course.scanAgain())
             "connect" -> carryOut(course.connect())
             "leave" -> carryOut(course.leave())
+            else -> word.removePrefix("letters ").toIntOrNull()?.let(::keepLetters)
         }
     }
+
+    /** A message of the page to the Mac. One that cannot go is given back, so that no words are lost. */
+    private fun send(message: String) {
+        val to = link.takeIf { course.stage == Stage.IN }
+        if (to != null) to.send(Says.page(message)) else bridge.unsent(message)
+    }
+
+    private fun has() {
+        val from = getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val mayHear = checkSelfPermission(RECORD_AUDIO) == PERMISSION_GRANTED || !from.getBoolean("deaf", false)
+        bridge.has(ear.isThere() && mayHear, from.getInt("letters", LETTERS))
+    }
+
+    private fun listen(isFree: Boolean) {
+        if (checkSelfPermission(RECORD_AUDIO) == PERMISSION_GRANTED) return ear.begin(isFree)
+        bridge.asks()
+        requestPermissions(arrayOf(RECORD_AUDIO), ASKS_MICROPHONE)
+    }
+
+    /** The gesture back: from a terminal to the drum, and from there the app goes behind. It is not closed by it. */
+    private fun back() {
+        if (isInside) bridge.back() else moveTaskToBack(true)
+    }
+
+    @SuppressLint("GestureBackNavigation") // From Android 13 on the callback of onCreate is called in its place.
+    @Deprecated("Android 13 has another way, which is used there")
+    override fun onBackPressed() = back()
 
     private fun carryOut(acts: List<Act>) {
         for (act in acts) carryOut(act)
@@ -161,7 +214,7 @@ class MainActivity : Activity() {
     private fun hang() {
         later.removeCallbacksAndMessages(null)
         finger.cancel()
-        link?.close()
+        link?.finish()
         link = null
     }
 
@@ -188,7 +241,7 @@ class MainActivity : Activity() {
             is Heard.Hello -> carryOut(course.greeted(heard))
             is Heard.In -> carryOut(course.isIn(heard))
             is Heard.No -> carryOut(course.refused())
-            is Heard.Drum -> if (course.stage == Stage.IN) bridge.drum(heard.json)
+            is Heard.News -> if (course.stage == Stage.IN) bridge.hear(heard.json)
             is Heard.Alive -> Unit
         }
     }
@@ -211,8 +264,19 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(asked: Int, rights: Array<out String>, given: IntArray) {
         super.onRequestPermissionsResult(asked, rights, given)
-        if (asked != ASKS_CAMERA || course.stage != Stage.SCAN) return
-        if (given.firstOrNull() == PERMISSION_GRANTED) show(Stage.SCAN) else carryOut(course.mayNotLook())
+        // Without an answer the question was taken away, and is asked again at the next touch.
+        val isGiven = given.firstOrNull()?.let { it == PERMISSION_GRANTED }
+        if (asked == ASKS_CAMERA && course.stage == Stage.SCAN) {
+            if (isGiven == true) show(Stage.SCAN) else carryOut(course.mayNotLook())
+        }
+        if (asked == ASKS_MICROPHONE && isGiven != null) {
+            getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("deaf", !isGiven).apply()
+            has()
+        }
+    }
+
+    private fun keepLetters(size: Int) {
+        getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("letters", size).apply()
     }
 
     /** Where the Mac is, from the last pairing. Nothing of it is secret. */
@@ -239,5 +303,9 @@ class MainActivity : Activity() {
         const val SEAL = 32
         const val NAME = 40
         const val ASKS_CAMERA = 1
+        const val ASKS_MICROPHONE = 2
+
+        /** The size of the letters in a terminal, until the operator has chosen another. */
+        const val LETTERS = 14
     }
 }

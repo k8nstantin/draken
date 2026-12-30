@@ -15,20 +15,39 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /**
- * The one door between the app and its page. The page says single words, and hears plain values as JSON. It is served
- * from the assets, and whatever else it asks for does not exist: it reaches no address.
+ * The one door between the app and its page. The page says single words to the app and messages to the Mac, and hears
+ * plain values as JSON. It is served from the assets, and whatever else it asks for does not exist: it reaches no
+ * address.
  */
-class Bridge(private val web: WebView, private val said: (String) -> Unit, private val gone: () -> Unit) {
+class Bridge(
+    private val web: WebView,
+    private val post: Post,
+    private val said: (String) -> Unit,
+    private val gone: () -> Unit,
+) {
     private inner class Phone {
         @JavascriptInterface
         fun say(word: String) {
             web.post { said(word) }
         }
+
+        @JavascriptInterface
+        fun tell(message: String) = post.tell(message)
+
+        @JavascriptInterface
+        fun later(message: String) = post.later(message)
+
+        @JavascriptInterface
+        fun now() = post.now()
+
+        @JavascriptInterface
+        fun back(): Boolean = post.back()
     }
 
     private inner class Served(private val context: Context) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, asked: WebResourceRequest): WebResourceResponse {
-            val (kind, file) = FILES[asked.url.path].takeIf { asked.url.host == HOST } ?: return nothing()
+            val file = asked.url.path.orEmpty().removePrefix("/")
+            val kind = KINDS[file.substringAfterLast('.')].takeIf { asked.url.host == HOST } ?: return nothing()
             return try {
                 WebResourceResponse(kind, "utf-8", context.assets.open(file))
             } catch (fault: IOException) {
@@ -70,21 +89,38 @@ class Bridge(private val web: WebView, private val said: (String) -> Unit, priva
         hear(says.toString())
     }
 
-    /** What the Mac said is new on the drum. */
-    fun drum(json: String) = hear("""{"drum":$json}""")
+    /** What the phone has: whether it can hear, and the size of the letters that the operator has chosen. */
+    fun has(canHear: Boolean, letters: Int) =
+        hear(JSONObject().put("hears", canHear).put("letters", letters).toString())
 
-    private fun hear(json: String) = web.evaluateJavascript("hear(${JSONObject.quote(json)})", null)
+    fun hears(what: Hears) {
+        val says = when (what) {
+            is Hears.SoFar -> JSONObject().put("heard", heard(what.text, false))
+            is Hears.Done -> JSONObject().put("heard", heard(what.text, true))
+            is Hears.Not -> JSONObject().put("deaf", "broken")
+            is Hears.More, is Hears.Nothing -> return
+        }
+        hear(says.toString())
+    }
+
+    private fun heard(text: String, isDone: Boolean) = JSONObject().put("text", text).put("done", isDone)
+
+    /** The question for the right to the microphone came in between: it hears at the next touch. */
+    fun asks() = hear("""{"deaf":"asks"}""")
+
+    /** The gesture back, inside a terminal. */
+    fun back() = hear("""{"back":true}""")
+
+    /** This did not go to the Mac, since it is away. */
+    fun unsent(message: String) = hear("""{"unsent":$message}""")
+
+    /** What the Mac said, as it came. */
+    fun hear(json: String) = web.evaluateJavascript("hear(${JSONObject.quote(json)})", null)
 
     private companion object {
         const val TAG = "draken"
         const val HOST = "draken.invalid"
         const val WHOLE = 100
-        val FILES = mapOf(
-            "/page.html" to ("text/html" to "page.html"),
-            "/page.css" to ("text/css" to "page.css"),
-            "/page.js" to ("text/javascript" to "page.js"),
-            "/fonts/Outfit.ttf" to ("font/ttf" to "fonts/Outfit.ttf"),
-            "/fonts/JetBrainsMono.ttf" to ("font/ttf" to "fonts/JetBrainsMono.ttf"),
-        )
+        val KINDS = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "ttf" to "font/ttf")
     }
 }

@@ -72,8 +72,10 @@ class WordsTest {
         assertEquals(15_000L, into.aliveMillis)
         assertEquals(Heard.No, Heard.next(framed("\"no\"")))
         assertEquals(Heard.Alive, Heard.next(framed("\"alive\"")))
-        assertTrue(Heard.next(framed("""{"drum":{"now_ms":5}}""")) is Heard.Drum)
-        for (other in listOf("\"what\"", "{}", "[", """{"hello":{"version":1,"random":"AA"}}""", """{"in":{}}""")) {
+        for (news in listOf("""{"drum":{"now_ms":5}}""", """{"screen":{"id":3}}""", """{"said":{"new":7}}""")) {
+            assertEquals(news, (Heard.next(framed(news)) as Heard.News).json)
+        }
+        for (other in listOf("\"what\"", "{}", "[", """{"hello":{"version":1,"random":"AA"}}""", """{"in":{}}""", """{"drum":{},"stage":1}""")) {
             assertThrows(other, IOException::class.java) { Heard.next(framed(other)) }
         }
         val long = DataInputStream(ByteArrayInputStream(byteArrayOf(127, 0, 0, 0)))

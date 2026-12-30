@@ -61,6 +61,12 @@ class Link(
         writer.scheduleWithFixedDelay({ write(Says.ALIVE) }, everyMillis, everyMillis, TimeUnit.MILLISECONDS)
     }
 
+    /** The end from this side: what was sent before still goes, and nothing after it. */
+    fun finish() = later {
+        writer.execute { quietly { plain.shutdownOutput() } }
+        writer.schedule(::close, FINISH_MILLIS, TimeUnit.MILLISECONDS)
+    }
+
     fun close() {
         writer.shutdownNow()
         // Closing the plain one ends a read, a write and a handshake at once, and never waits.
@@ -132,5 +138,8 @@ class Link(
         /** Longer than the making of a key takes, and the answer to it. */
         const val PROOF_MILLIS = 30_000
         const val SILENCES = 3
+
+        /** The Mac ends the connection sooner. */
+        const val FINISH_MILLIS = 1_000L
     }
 }
