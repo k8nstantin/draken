@@ -241,28 +241,29 @@ file: tools/phone/run.sh e396f109c6d53928baa70acf5ad62b131a2b6fb2587fa2b13ba2af2
 file: tools/pictures/draw.py b1e3acf563dbb549e7e2f4c5bdb73200041d98a2cff448e7de863b95cad7fc22
 file: tools/pictures/main.rs 3b1d689a4f051bccb92ffe28bf3bc0f0d1888bce2492773c11ce14326e9553e4
 file: tools/qa/called.rs c9c4046638c4d34f089acf732d9e6cde5e3d37d7d939b227f121c80630319889
-file: tools/qa/clusters.rs ef50e4535afdd803b584107138be5052a1b80183905ec006fb9668795cb2499b
-file: tools/qa/drum_menu_look.rs a98d3786abaa28afe76499fcd2d868af9f731a7d6964693b9b0e0e083e8544f8
+file: tools/qa/clusters.rs 58a7cab8c97b456a1b4c700c8680193b8d574d8b3f6531440041f6770783d595
+file: tools/qa/drum_menu_look.rs e627bc8c34c878e6369171bc1c81c2a6419bdeea9ba6bccd867c5694a159f12e
 file: tools/qa/features.rs 0bdda31e23788f23e6a32b75c7086340e0de634cf9d3c7c0b416ae30a47ddba0
 file: tools/qa/judged.rs 87c1ac1a024e935af36d088a37d2e4228bedcabc60b9f6a26330b01761785bab
-file: tools/qa/looks.rs 28a95eb50d6223aee401176eb0b77e891c09633b845257a69dff932f5dba0b22
+file: tools/qa/looks.rs 9ac865f8646d84d651dba7ca8676baf81198ef19201614612c4d883228b3b928
 file: tools/qa/one_list.rs 5221714a26c73b0779e97ce90ea6e2deb8cebc611281e53d9dc1514b1676ebb7
-file: tools/qa/run.py 722c0694280df99690a558c41131a25d1746e9f0ee0e4786395d0c9db983f1d6
-file: tools/qa/script.rs d05821f611b48a2e960960eae91cca46cb5036ed38f53bdd5ecc1a2fd0ba5bcc
+file: tools/qa/phones.rs 42eaa25b6bf74403be2c0f0123c2df2b703b538e8901c56e3f66e2c1064a044d
+file: tools/qa/run.py 37c469c4f424234d57b367dd5a7208e470f474e36bf9a773eb8b1f4dac2989fe
+file: tools/qa/script.rs d44b9289606d994e89d0b07d4831613afce3067fbc55b2f262f1a029763a810f
 
 - [ok] one-job-per-file: src/phone/gate.rs:1 gate says who comes in, book keeps the phones, devices holds what each wants, turns their order, plain the rows as text, told the text that is not printed; the page of the app is in modules of one job each
 - [ok] decisions-are-pure: src/phone/waits.rs:16 waits, refusals, codes, tickets and who comes in are functions of plain values with the time and the chance handed in; in the app Course and Waits are the same without a network or a clock
 - [ok] every-effect-behind-a-seam: src/air/ground.rs:21 files, programs, random numbers and now also keeping the Mac quick are behind Ground, the whole talk behind Air, and the tests put their own in both places; the sockets are real ones of 127.0.0.1 with a free port
 - [ok] dependencies-point-one-way: src/phone/order.rs:1 this review found two pairs that used each other, ask with card and does with words, and later a circle of commands, history, lines, outside and sheet by AirOrder, which its first answer had missed; what they share has files of its own now, plain, told and order, and a script over all 92 top modules finds no circle; air uses phone, wireless uses both, and phone knows no socket, window or disk
 - [ok] names-say-what-it-is: src/air/door.rs:47 the new names were read where they are used: Book, Devices, Pace, Turns, Newest, stays_quick; phones are told apart by PhoneId
-- [not here] no-recursion-on-data: no function of the change calls itself; the messages are flat and serde_json has its own limit of depth
+- [not here] no-recursion-on-data: no function of the change calls itself; the messages are flat and serde_json has its own limit of depth, also in the phones of tools/qa/phones.rs
 - [ok] types-say-what-it-is: src/outside.rs:264 a phone is a PhoneId, orders and news are enums; turn(is_on) and all_cells take one bool each, which the limit of one allows, and two values of one type beside each other are given as a pair with names
 - [ok] no-second-copy: src/phone/waits.rs:16 the growing wait is written once and used for listening, accepting and refusals; the app has its own in Kotlin, as it is another program
 - [ok] written-once: src/config.rs:271 the thirteen settings of the phone stand there alone, config.example.toml repeats them and a test compares it; the 232 px of the wheel stand in page.css and in screen.js, which says so, since a page cannot read them before it is arranged
 - [ok] units-in-the-name: src/phone/card.rs:56 whole numbers end in _ms, _secs or _bytes and the rest are Durations; in the app they end in Millis or MILLIS
 - [ok] every-loop-has-a-bound: src/air/tower.rs:99 read one by one: a stop or no reason to listen, the patience of a door, the limit of a program, phone_send_secs at the end, or what has come; the lists are bounded by phone_most, phone_doors and 64 turns for each phone
 - [ok] every-wait-has-a-limit: src/air/hall.rs:176 there is no await; accept waits for a guest and is ended by a knock, a read ends by the patience, a write by phone_send_secs, a program of the Mac by the same
-- [not here] nothing-blocks-the-runtime: there is no async function; all that waits is on threads of its own, and the thread of the windows only takes what has come
+- [not here] nothing-blocks-the-runtime: there is no async function; all that waits is on threads of its own, and the thread of the windows only takes what has come; the phones of the QA wait on the thread of the script, each read for 10 seconds at most
 - [ok] no-lock-across-a-wait: src/air/door.rs:214 the lock of TLS is held while bytes go in and out of it and never while the socket is waited for; the coming and going of phones has a lock of its own that the windows never take
 - [ok] faster-is-measured: src/air/mac_ground.rs:262 with Draken hidden the phone was in again after 13.1, 10.5 and then 0.6 to 0.9 s; since macOS is told that it works, ten times of ten in 0.60 to 0.70 s, measured by the same script; 26 s after wireless goes off macOS slows it again
 - [ok] errors-are-typed: src/air/door.rs:61 how a connection ends is the enum End; the texts in Fails and Trouble are only shown on the card and compared by nobody
