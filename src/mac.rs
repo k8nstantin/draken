@@ -5,18 +5,23 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use objc2_foundation::NSTimeZone;
 use uuid::Uuid;
 
+use crate::air::Talk;
+use crate::air::mac_ground::MacGround;
 use crate::config::{EXAMPLE, FALLBACK_SHELL, IDENTIFIER, NAME, OPEN, Places};
 use crate::error::Error;
 use crate::front::day_of;
 use crate::history::{Day, Prune, Pruned, Rule, is_day};
 use crate::mood::MARK_VARIABLE;
-use crate::outside::{Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake};
+use crate::outside::{
+    Air, AirLimits, Outside, SaveOrder, Shell, ShellOrder, StartShell, Surroundings, Wake,
+};
+use crate::phone::order::AirOrder;
 use crate::prompt::ZSH_PART;
 use crate::saved;
 use crate::saving;
@@ -193,6 +198,11 @@ fn write(path: &Path, text: &str) -> Result<(), Error> {
 }
 
 impl Outside for Mac {
+    fn start_air(&self, limits: AirLimits, first: AirOrder, wake: Wake) -> Box<dyn Air> {
+        let ground = Arc::new(MacGround::new(self.places.phone.clone()));
+        Box::new(Talk::start(ground, limits, first, wake))
+    }
+
     fn day(&self) -> u64 {
         let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
         // The time zone the Mac is set to, summer time counted; it is asked each time, for it may change.

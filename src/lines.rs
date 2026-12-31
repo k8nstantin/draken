@@ -7,13 +7,15 @@ use crate::commands::Command;
 use crate::control::{OFF, ON};
 use crate::menu_place::{Lists, Rows, Stand};
 use crate::palettes::{colour_name, palette_name};
+use crate::phone::face::{Listed, Phones};
+use crate::phone::order::AirOrder;
 use crate::shape::OneOf;
 use crate::sheet::{Act, Side, shortened};
 use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
 /// How many lines the menu has. constant: the list of the clickable sample 5.
-pub const COUNT: usize = 15;
+pub const COUNT: usize = 16;
 /// After so many lines of the menu a thin line ends a group. constant: the six groups of the clickable sample 5.
 pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
 
@@ -21,6 +23,9 @@ pub const SEAMS: [usize; 5] = [4, 7, 9, 10, 14];
 pub const BETWEEN: usize = 3;
 /// So many letters of the path of the folder stay before its key goes. constant: the last two names of most paths.
 const PATH: usize = 12;
+
+/// The line of the phone.
+const CONTROL_REMOTELY: &str = "Control remotely";
 
 /// Where the menu was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,6 +188,8 @@ pub struct Known<'a> {
     pub virtuals: Vec<(Number, String)>,
     /// The lines of the saved text: the folder first, then its days.
     pub history: &'a [Line],
+    /// The phones that are paired.
+    pub phones: &'a Phones,
     /// Where the side lists of the menu stand.
     pub lists: Lists,
 }
@@ -196,7 +203,7 @@ const fn closes(whose: Whose) -> &'static str {
     }
 }
 
-/// The fifteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
+/// The sixteen lines of the menu, in their six groups. It is the same list at every place; what cannot work there is
 /// grey.
 #[must_use]
 pub fn lines(known: &Known<'_>) -> Vec<Line> {
@@ -241,7 +248,36 @@ pub fn lines(known: &Known<'_>) -> Vec<Line> {
         command("Make virtual all", Command::MakeVirtualAll).only_where(known.any_displayed),
         command("Close all", Command::CloseAll).only_where(closes_all),
         Line::with_side("See history", Side::History),
+        remotely(known),
     ]
+}
+
+/// The line of the phone. It brings a code by a click, and with a phone paired it has a list too. Where a list takes
+/// the place of the menu a click can only open that, and its first line brings the code.
+fn remotely(known: &Known<'_>) -> Line {
+    let line = Line::does(CONTROL_REMOTELY, Act::Command(Command::ControlRemotely));
+    match (known.phones.all.is_empty(), known.lists) {
+        (true, _) => line,
+        (false, Lists::Beside) => Line {
+            side: Some(Side::Phone),
+            ..line
+        },
+        (false, Lists::InPlace) => Line::with_side(CONTROL_REMOTELY, Side::Phone),
+    }
+}
+
+/// The side list of the line of the menu that does this.
+#[must_use]
+pub fn side_of(act: &Act, known: &Known<'_>) -> Option<Side> {
+    let mut all = lines(known).into_iter();
+    all.find(|line| line.act.as_ref() == Some(act))?.side
+}
+
+/// What the line of the menu does that has this side list.
+fn line_of(side: Side, known: &Known<'_>) -> Act {
+    let mut all = lines(known).into_iter();
+    let line = all.find(|line| line.side == Some(side));
+    line.and_then(|line| line.act).unwrap_or(Act::Side(side))
 }
 
 /// A path in so many letters at most: the front of a longer one goes, and says so.
@@ -301,8 +337,33 @@ pub fn side(side: Side, known: &Known<'_>) -> Vec<Line> {
             };
             known.colours.iter().map(line).collect()
         }
+        Side::Phone => of_phones(known.phones),
         Side::History => known.history.to_vec(),
     }
+}
+
+/// The list beside the line of the phones: a new code, on or off, and each of them to be removed.
+fn of_phones(phones: &Phones) -> Vec<Line> {
+    let line = |says: &str, command: Command| Line::does(says, Act::Command(command));
+    let turns = if phones.is_on {
+        line("Turn off", Command::Wireless(AirOrder::Off))
+    } else {
+        line("Turn on", Command::Wireless(AirOrder::On))
+    };
+    let all = &phones.all;
+    let removes = |phone: &Listed| {
+        let line = line(
+            &format!("Remove {}", phone.name),
+            Command::Wireless(AirOrder::Remove(phone.id)),
+        );
+        line.keyed(if phone.is_in { "connected" } else { "" })
+    };
+    let every = (all.len() > 1).then(|| line("Remove all", Command::Wireless(AirOrder::RemoveAll)));
+    [line("New code", Command::ControlRemotely), turns]
+        .into_iter()
+        .chain(all.iter().map(removes))
+        .chain(every)
+        .collect()
 }
 
 /// The line of the menu that a side list belongs to.
@@ -311,6 +372,7 @@ const fn name_of(side: Side) -> &'static str {
         Side::Split => "Split",
         Side::Palette => "Palette",
         Side::Colour => "Color",
+        Side::Phone => CONTROL_REMOTELY,
         Side::History => "See history",
     }
 }
@@ -323,13 +385,15 @@ pub fn listed(of: Side, known: &Known<'_>) -> Vec<Line> {
 }
 
 /// How a side list with so many lines is divided. While it is turned the line that leads back stays in its place, the
-/// folder of the saved text and the four directions of Split; under these and under Virtual is a thin line.
+/// folder of the saved text and the four directions of Split; under these and under Virtual is a thin line, and one
+/// before the phones that can be removed.
 #[must_use]
 pub fn rows(of: Side, known: &Known<'_>, count: usize) -> Rows {
     let back = usize::from(known.lists == Lists::InPlace);
     let (fixed, seams): (usize, &[usize]) = match of {
         Side::History => (1, &[1]),
         Side::Split => (4, &[4, 5]),
+        Side::Phone => (0, &[2]),
         Side::Palette | Side::Colour => (0, &[]),
     };
     let leads_back = (back > 0).then_some(back);
@@ -444,10 +508,16 @@ fn opened(cursor: &Cursor, of: Side, known: &Known<'_>) -> Cursor {
 /// What a key does in the open menu, which stands there.
 #[must_use]
 pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, stand: &Stand) -> Outcome {
-    let on_side = match &cursor.lit {
-        Some(Act::Side(side)) => Some(*side),
-        Some(_) | None => None,
+    let on_side = match (&cursor.lit, cursor.side) {
+        (Some(Act::Side(side)), _) => Some(*side),
+        // In a list no line has one of its own.
+        (Some(act), None) => side_of(act, known),
+        (Some(_), Some(_)) | (None, _) => None,
     };
+    let own = on_side.map(|side| line_of(side, known));
+    if let (Nav::Return, Some(act)) = (nav, own.filter(|act| !matches!(act, Act::Side(_)))) {
+        return Outcome::Does(act);
+    }
     let leads_back = nav == Nav::Return && cursor.lit == Some(Act::Back);
     match (nav, cursor.side, on_side) {
         (Nav::Up | Nav::Down, open, _) => {
@@ -476,10 +546,10 @@ pub fn step(cursor: &Cursor, nav: Nav, known: &Known<'_>, stand: &Stand) -> Outc
         }
         (Nav::Right | Nav::Return, _, Some(side)) => Outcome::Stays(opened(cursor, side, known)),
         (Nav::Left | Nav::Escape, Some(open), _) => {
-            Outcome::Stays(cursor.on_menu(Some(Act::Side(open))))
+            Outcome::Stays(cursor.on_menu(Some(line_of(open, known))))
         }
         (Nav::Return, Some(open), None) if leads_back => {
-            Outcome::Stays(cursor.on_menu(Some(Act::Side(open))))
+            Outcome::Stays(cursor.on_menu(Some(line_of(open, known))))
         }
         (Nav::Return, _, None) => cursor.lit.clone().map_or(Outcome::Passes, Outcome::Does),
         (Nav::Escape, None, _) => Outcome::Closes,
@@ -502,6 +572,22 @@ mod tests {
     ];
 
     /// What is known on a split while text is selected and terminals are displayed.
+    static NONE: Phones = Phones {
+        is_on: false,
+        all: Vec::new(),
+    };
+
+    /// These phones, the first of them connected, with wireless on or off.
+    fn phones(is_on: bool, names: &[&str]) -> Phones {
+        let listed = |(id, name): (u32, &&str)| Listed {
+            id,
+            name: (*name).to_owned(),
+            is_in: is_on && id == 1,
+        };
+        let all = (1..).zip(names).map(listed).collect();
+        Phones { is_on, all }
+    }
+
     fn known() -> Known<'static> {
         Known {
             place: Place::Terminal,
@@ -516,6 +602,7 @@ mod tests {
             any_displayed: true,
             virtuals: Vec::new(),
             history: &[],
+            phones: &NONE,
             lists: Lists::Beside,
         }
     }
@@ -551,7 +638,7 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_has_fifteen_lines_in_six_groups_with_their_keys() {
+    fn the_menu_has_sixteen_lines_in_six_groups_with_their_keys() {
         let list = lines(&known());
         let wanted = [
             ("New window", "⌘N"),
@@ -569,6 +656,7 @@ mod tests {
             ("Make virtual all", ""),
             ("Close all", ""),
             ("See history", ""),
+            ("Control remotely", ""),
         ];
         let found: Vec<(&str, &str)> = list
             .iter()
@@ -862,7 +950,7 @@ mod tests {
         };
         let mut cursor = Cursor::default();
         let mut lit = Vec::new();
-        for _ in 0..15 {
+        for _ in 0..16 {
             let Outcome::Stays(next) = step(&cursor, Nav::Down, &without, &low()) else {
                 panic!("the menu stays open");
             };
@@ -884,6 +972,7 @@ mod tests {
             Act::Command(Command::MakeVirtualAll),
             Act::Command(Command::CloseAll),
             Act::Side(Side::History),
+            Act::Command(Command::ControlRemotely),
             Act::Command(Command::NewWindow),
         ];
         assert_eq!(lit, wanted, "around, past Copy");
@@ -892,8 +981,117 @@ mod tests {
         };
         assert_eq!(
             up.lit,
-            Some(Act::Side(Side::History)),
+            Some(Act::Command(Command::ControlRemotely)),
             "from nothing, the last"
+        );
+    }
+
+    #[test]
+    fn control_remotely_brings_a_code_and_has_a_side_list_once_a_phone_is_paired() {
+        let brings = Act::Command(Command::ControlRemotely);
+        let line = &lines(&known())[15];
+        assert_eq!((line.act.clone(), line.side), (Some(brings.clone()), None));
+        for (is_on, turns) in [(true, "Turn off"), (false, "Turn on")] {
+            let phones = phones(is_on, &["Galaxy S24"]);
+            let with = Known {
+                phones: &phones,
+                ..known()
+            };
+            let line = &lines(&with)[15];
+            assert_eq!(line.says, "Control remotely");
+            assert_eq!(
+                (line.act.clone(), line.side),
+                (Some(brings.clone()), Some(Side::Phone))
+            );
+            assert_eq!(side_of(&brings, &with), Some(Side::Phone));
+            let list = side(Side::Phone, &with);
+            assert_eq!(says(&list), ["New code", turns, "Remove Galaxy S24"]);
+            assert_eq!(list[0].act, Some(brings.clone()));
+            // Where the list takes the place of the menu, a click can only open it.
+            let narrow = Known {
+                lists: Lists::InPlace,
+                ..with
+            };
+            assert_eq!(lines(&narrow)[15].act, Some(Act::Side(Side::Phone)));
+            let listed = listed(Side::Phone, &narrow);
+            assert_eq!(says(&listed)[..2], ["Control remotely", "New code"]);
+        }
+    }
+
+    #[test]
+    fn each_of_many_phones_is_removed_by_its_name_and_all_at_once() {
+        let phones = phones(true, &["Galaxy S24", "Tab S9"]);
+        let with = Known {
+            phones: &phones,
+            ..known()
+        };
+        let list = side(Side::Phone, &with);
+        let names = [
+            "New code",
+            "Turn off",
+            "Remove Galaxy S24",
+            "Remove Tab S9",
+            "Remove all",
+        ];
+        assert_eq!(says(&list), names);
+        let keys: Vec<&str> = list.iter().map(|line| line.key.as_str()).collect();
+        assert_eq!(keys, ["", "", "connected", "", ""]);
+        let acts: Vec<Option<Act>> = list[2..].iter().map(|line| line.act.clone()).collect();
+        let command = |command| Some(Act::Command(command));
+        assert_eq!(
+            acts,
+            [
+                command(Command::Wireless(AirOrder::Remove(1))),
+                command(Command::Wireless(AirOrder::Remove(2))),
+                command(Command::Wireless(AirOrder::RemoveAll))
+            ]
+        );
+        assert_eq!(rows(Side::Phone, &with, list.len()).seams, [2]);
+    }
+
+    #[test]
+    fn on_control_remotely_return_brings_a_code_and_the_arrow_opens_its_list() {
+        let brings = Act::Command(Command::ControlRemotely);
+        let phones = phones(true, &["Galaxy S24"]);
+        let with = Known {
+            phones: &phones,
+            ..known()
+        };
+        let on_line = Cursor {
+            lit: Some(brings.clone()),
+            ..Cursor::default()
+        };
+        // Lit by an arrow, and by the mouse, which has opened the list.
+        let by_mouse = Cursor {
+            lit: Some(Act::Side(Side::Phone)),
+            side: Some(Side::Phone),
+            ..Cursor::default()
+        };
+        for lit in [&on_line, &by_mouse] {
+            assert_eq!(
+                step(lit, Nav::Return, &with, &low()),
+                Outcome::Does(brings.clone())
+            );
+        }
+        let Outcome::Stays(open) = step(&on_line, Nav::Right, &with, &low()) else {
+            panic!("the side list opens");
+        };
+        assert_eq!((open.side, &open.lit), (Some(Side::Phone), &on_line.lit));
+        let Outcome::Stays(off) = step(&open, Nav::Down, &with, &low()) else {
+            panic!("the menu stays open");
+        };
+        assert_eq!(
+            off.lit,
+            Some(Act::Command(Command::Wireless(AirOrder::Off)))
+        );
+        assert_eq!(
+            step(&off, Nav::Left, &with, &low()),
+            Outcome::Stays(on_line.clone())
+        );
+        // Without a phone there is no list to open.
+        assert_eq!(
+            step(&on_line, Nav::Right, &known(), &low()),
+            Outcome::Passes
         );
     }
 

@@ -59,6 +59,20 @@ Draken runs the agents you already have: anything that works in a terminal. It d
 - **Move from anywhere.** Hold the mouse still on a window for half a second. The pointer turns into a hand and the window moves.
 - **You always know where you are typing.** A glowing border runs around the split you are in. Scroll in any other one without leaving it.
 
+### On your phones and tablets
+
+![The app for Android: the drum with an agent that asks and its two answers, the open terminal with the same answers as keys, the disc with the arrows, and the same terminal on a tablet in landscape](docs/pictures/phone/app.png)
+
+*A phone and a tablet in the same terminal at once. Both can answer; the question gets one answer.*
+
+- **Control remotely.** The last line of the menu spins the drum to a new QR code. Scan it with the camera of your phone or tablet: the first time it gives you the app, and then it connects it. Every device gets a code of its own, and up to sixteen are in at once. The menu lists them by name, says which are connected and removes one or all.
+- **The same drum.** What needs you comes first, with its question and its answers as buttons. After an answer you have four seconds to take it back, and the drum goes on to the next one.
+- **Speak or touch.** Hold the large key and talk: your words stand there before they are sent, and "yes" or "next" does what it says. The keys above it change with the moment: the choices of a question, Stop while it works, the last commands in a shell. The disc has the arrows, Enter, Esc and Tab, and the keyboard is there too.
+- **It is the terminal of your Mac.** What you type on the phone stands in it, runs in it and is in its saved text. Two devices in one terminal see it at the size of the smaller one, and their lines never mix.
+- **Your finger once.** The app asks for it when you open it, and not again until you close it.
+- **Kept safe.** Draken listens only in your own network and only while a device is paired and wireless is on. All of it is encrypted, a device takes no other Mac than the one whose code it scanned, and its key never leaves it. Nothing goes through a server.
+- **What it cannot do.** It works at home, in the Wi-Fi of your Mac, and not from elsewhere. It needs Android 11 and a strong finger or face; a tablet without one cannot be paired. When the Mac sleeps it is not there, and the app says so. Speaking needs a phone that can write down speech by itself; Draken sends your voice nowhere.
+
 ### See-through glass
 
 - **Watch one agent while you work with another.** Make the window as clear as you like and follow what happens behind it.

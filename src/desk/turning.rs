@@ -26,6 +26,12 @@ pub(super) struct Open {
     pub(super) empty: usize,
     /// The mouse, while its button is down on a picture of the called drum.
     pub(super) pressed: Option<Pressed>,
+    /// Whether it spins to the card of the phone once it has flown in.
+    pub(super) to_phone: bool,
+    /// Whether it has asked for a code: that goes when this drum closes.
+    pub(super) asked: bool,
+    /// When it closes by itself: a while after the phone has come.
+    pub(super) closes: Option<Instant>,
 }
 
 impl Open {
@@ -37,6 +43,9 @@ impl Open {
             let_go: false,
             empty: 0,
             pressed: None,
+            to_phone: false,
+            asked: false,
+            closes: None,
         }
     }
 }
@@ -63,7 +72,10 @@ impl Desk {
     /// All that the called drum goes through, as it is now: the front, every terminal of the list after it, and
     /// outlines for the places that are left.
     pub(super) fn ring_with_front(&self) -> Vec<Shows> {
-        called_ring(&self.all_in_order())
+        called_ring(
+            &self.all_in_order(),
+            self.phone.has_card().then_some(Shows::Phone),
+        )
     }
 
     /// Opens the drum at a place of the cluster in front, and turns it by so many: with all terminals at the main place,
@@ -170,17 +182,21 @@ impl Desk {
         let points = pixels / self.layout.scale;
         if let Some(open) = &mut self.over.drum {
             self.last_input = now;
+            self.over.changed = true;
+            // The rest of the push that ended a spin does not turn the drum away from where that led to.
+            let is_spent = self.over.spent.is_some_and(|since| is_one_push(since, now));
+            if open.drum.end_spin(now) || is_spent {
+                self.over.spent = Some(now);
+                return true;
+            }
             if mods.has(Mods::CMD) {
                 open.drum.hold(Hold::Held);
             }
             open.drum.turn(points, now);
-            self.over.changed = true;
             return true;
         }
         let spent = self.over.spent.take();
-        self.over.spent = spent
-            .filter(|since| now.saturating_duration_since(*since) < REST)
-            .map(|_| now);
+        self.over.spent = spent.filter(|since| is_one_push(*since, now)).map(|_| now);
         self.over.spent.is_some()
     }
 
@@ -201,6 +217,11 @@ impl Desk {
             return false;
         };
         self.last_input = now;
+        let command = command(press);
+        if open.drum.end_spin(now) && command.is_none() {
+            self.over.changed = true;
+            return true;
+        }
         if press.mods.has(Mods::CMD) {
             open.drum.hold(Hold::Held);
         }
@@ -213,7 +234,7 @@ impl Desk {
             self.take_chosen(now);
         } else if press.key == Key::Escape {
             self.close_drum(now);
-        } else if let Some(command) = command(press) {
+        } else if let Some(command) = command {
             self.command_on_drum(command, now);
         }
         self.over.changed = true;
@@ -230,7 +251,7 @@ impl Desk {
             self.open_after_away(now);
         } else if command == Command::Settings {
             self.flip_panel();
-        } else if matches!(command, Command::CloseAll | Command::MakeVirtualAll) {
+        } else if is_for_all(command) {
             self.command(command, now);
         } else if command == Command::MakeVirtual {
             self.virtual_in_middle(now);
@@ -245,7 +266,7 @@ impl Desk {
     fn virtual_in_middle(&mut self, now: Instant) {
         match self.drum().and_then(|drum| drum.chosen()) {
             Some(Shows::Terminal(number)) => self.virtual_on_picture(number, now),
-            Some(Shows::Front | Shows::Empty(_)) | None => {}
+            Some(Shows::Front | Shows::Phone | Shows::Empty(_)) | None => {}
         }
     }
 
@@ -391,10 +412,14 @@ impl Desk {
 
     /// Closes the drum, and changes nothing more.
     pub(super) fn close_drum(&mut self, now: Instant) {
+        let asked = self.over.drum.as_ref().is_some_and(|open| open.asked);
         if self.over.shut() {
             self.over.spent = Some(now);
             self.pacing.changed = true;
             self.close_menu_of_drum(None);
+            if asked {
+                self.leave_phone();
+            }
         }
     }
 
@@ -419,6 +444,7 @@ impl Desk {
         {
             self.close_drum(now);
         }
+        self.mind_card(now);
         self.close_menu_of_drum(self.over.drum.is_some().then_some(&ring));
     }
 
@@ -443,6 +469,22 @@ impl Desk {
             self.orders.push(Order::Over(wanted));
         }
     }
+}
+
+/// Whether the wheel has not rested since: what it does then still belongs to the same push.
+fn is_one_push(since: Instant, now: Instant) -> bool {
+    now.saturating_duration_since(since) < REST
+}
+
+/// Whether a command is for all of Draken, and does the same wherever it is ordered.
+fn is_for_all(command: Command) -> bool {
+    matches!(
+        command,
+        Command::CloseAll
+            | Command::MakeVirtualAll
+            | Command::ControlRemotely
+            | Command::Wireless(_)
+    )
 }
 
 /// What the drum of a place goes through: at the main one all terminals.

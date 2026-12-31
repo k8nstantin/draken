@@ -21,9 +21,11 @@ mod orders;
 mod over;
 mod painting;
 mod panel;
+mod phone;
 mod pictures;
 mod pointer;
 mod remembering;
+mod remote;
 mod rooms;
 mod sheets;
 mod shells;
@@ -49,6 +51,7 @@ use crate::look::{LETTERS, Print, Theme};
 use crate::mood::Mood;
 use crate::outside::{Outside, Shell, Wake};
 use crate::pace::{Motion, Seen};
+use crate::phone::face::Stands;
 use crate::rain::Clock;
 use crate::settings::Settings;
 use crate::stack::{Number, Stack};
@@ -62,6 +65,7 @@ pub use moving::{Cargo, Comes, FILLING, Others, Stood};
 pub use orders::{ForOne, Order, SaveFirst};
 use over::Over;
 use pointer::Pointer;
+pub use remote::Did;
 use sheets::Sheets;
 use standing::{Kept, Standing};
 pub use through::Showing;
@@ -71,6 +75,9 @@ pub type Chance = Rc<dyn Fn() -> u64>;
 
 /// Where the uuid of a new session comes from, never the same twice; a test gives its own.
 pub type NewSession = Rc<dyn Fn() -> Uuid>;
+
+/// Whether the animations of the Mac are switched off; a test gives its own.
+pub type Calm = Rc<dyn Fn() -> bool>;
 
 /// What a desk reaches everything else through.
 #[derive(Clone)]
@@ -83,6 +90,8 @@ pub struct Ways {
     pub chance: Chance,
     /// The uuid of each new session.
     pub new_session: NewSession,
+    /// Whether the animations of the Mac are switched off.
+    pub is_calm: Calm,
 }
 
 /// A program that was hung up on, and until when it is waited for.
@@ -181,6 +190,8 @@ pub struct Desk {
     over: Over,
     /// Where the cursor was when the window last asked.
     cursor: Option<[f32; 4]>,
+    /// How the phone stands, as the windows told it last.
+    phone: Stands,
 }
 
 impl Desk {
@@ -262,6 +273,7 @@ impl Desk {
             pointer: Pointer::default(),
             over: Over::new(config.letter_store_max, config.drum_opacity),
             cursor: None,
+            phone: Stands::default(),
             config,
         }
     }
@@ -276,6 +288,12 @@ impl Desk {
     #[must_use]
     pub const fn is_seen(&self) -> Seen {
         self.seen
+    }
+
+    /// Whether its window was ordered, so that the settings are known.
+    #[must_use]
+    pub const fn has_settings(&self) -> bool {
+        self.opened
     }
 
     /// The parameters in force.

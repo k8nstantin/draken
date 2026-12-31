@@ -3,13 +3,19 @@
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use uuid::Uuid;
 
 use crate::config::Prompt;
 use crate::error::Error;
 use crate::history::{Day, Prune, Pruned};
+use crate::phone::does::{Does, Said};
+use crate::phone::gate::PhoneId;
+use crate::phone::order::AirOrder;
+use crate::phone::rows::Shown;
+use crate::phone::told::Told;
+use crate::phone::words::Drum;
 use crate::screen::Screen;
 use crate::theme::{Colour, Palette};
 
@@ -204,6 +210,96 @@ pub trait Shell: Send {
     fn stopped(&self) -> bool;
 }
 
+/// How the talk with a phone is held.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AirLimits {
+    /// The port that is listened at.
+    pub port: u16,
+    /// The interface whose address that is.
+    pub interface: String,
+    /// An address in place of that one; empty is none.
+    pub address: String,
+    /// The page that the QR code opens.
+    pub page: String,
+    /// How long a code is good.
+    pub code: Duration,
+    /// How long a stranger may take for the finger.
+    pub finger: Duration,
+    /// How often the phone says that it is there.
+    pub alive: Duration,
+    /// After what silence the phone is gone.
+    pub quiet: Duration,
+    /// How long a handshake, a write or a child process may take.
+    pub send: Duration,
+    /// How many strangers are heard at once.
+    pub doors: usize,
+    /// How many phones are paired at most.
+    pub most: usize,
+    /// The largest message from the phone.
+    pub message_max_bytes: usize,
+    /// How often the address is looked at.
+    pub look: Duration,
+    /// Where the wait after a failure stops growing.
+    pub look_max: Duration,
+    /// The longest wait of an address after refusals.
+    pub refuse_max: Duration,
+}
+
+/// What happened in the talk with a phone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AirNews {
+    /// What is kept.
+    Kept {
+        /// The phones, each with its name.
+        phones: Vec<(PhoneId, String)>,
+        /// Whether they are listened for.
+        is_on: bool,
+    },
+    /// A phone was paired, or one that is has scanned the code: that is used now.
+    Paired {
+        /// Its number.
+        id: PhoneId,
+        /// Its name.
+        name: String,
+    },
+    /// There is no code, since as many are paired as may be.
+    Full(usize),
+    /// There is a code to show, with these letters.
+    Code(Told),
+    /// The time of the code is over.
+    CodeOver,
+    /// It listens.
+    Listens,
+    /// It cannot, and why. It tries again by itself.
+    Fails(String),
+    /// Something could not be written or deleted, and why.
+    Trouble(String),
+    /// A phone is in.
+    In(PhoneId),
+    /// A phone has left.
+    Out(PhoneId),
+    /// A phone wants something of a terminal.
+    Does(PhoneId, Does),
+}
+
+/// The talk with a phone, on threads of its own. Nothing here waits.
+pub trait Air: Send {
+    /// Gives it an order.
+    fn order(&mut self, order: AirOrder);
+    /// The next thing that happened.
+    fn next(&mut self) -> Option<AirNews>;
+    /// What the drum of every phone shows from now on; what was not sent yet is not sent any more.
+    fn show(&mut self, drum: Drum);
+    /// The screen of the terminal that is open on a phone from now on, or that none is.
+    fn show_screen(&mut self, who: PhoneId, screen: Option<Shown>);
+    /// Tells a phone what came of something it wanted.
+    fn say(&mut self, who: PhoneId, said: Said);
+    /// Ends it.
+    fn stop(&mut self);
+    /// Whether all of it has ended, be it by a stop or because there is nothing to listen for.
+    fn stopped(&self) -> bool;
+}
+
 /// Starts a shell. The engine provides it, and the Mac side calls it once everything else is ready.
 pub type StartShell = fn(&ShellOrder, &Surroundings, Wake) -> Result<Box<dyn Shell>, Error>;
 
@@ -282,6 +378,9 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When the program cannot be started.
     fn start_shell(&self, order: &ShellOrder, wake: Wake) -> Result<Box<dyn Shell>, Error>;
+    /// Starts the talk with a phone, with this as its first order. It does not wait: what fails is told as news, and
+    /// each news wakes.
+    fn start_air(&self, limits: AirLimits, first: AirOrder, wake: Wake) -> Box<dyn Air>;
     /// The text on the clipboard; `None` when it holds none.
     ///
     /// # Errors

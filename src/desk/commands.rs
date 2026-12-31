@@ -69,6 +69,8 @@ impl Desk {
             | Command::FullScreen => self.orders.extend(order_of(command)),
             Command::MakeVirtualAll => self.hide_all(),
             Command::CloseAll => self.close_all_by_line(now),
+            Command::ControlRemotely => self.control_remotely(now),
+            Command::Wireless(order) => self.orders.push(Order::Wireless(order)),
             Command::Settings => self.flip_panel(),
             Command::OpenSettings => {
                 self.give(Job::OpenSettings, now);

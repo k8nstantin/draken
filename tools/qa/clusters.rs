@@ -123,6 +123,9 @@ pub fn alone(qa: &mut Qa, which: &str) {
     if which == "behind" {
         return super::drop_behind(qa);
     }
+    if which == "phones" {
+        return super::phones::all(qa);
+    }
     if which == "drum_menu" {
         return super::drum_menu_look::all(qa);
     }

@@ -55,6 +55,8 @@ pub enum Through {
 pub enum Shows {
     /// Draken itself: the front of the drum that the operator calls for.
     Front,
+    /// The phone: a code for one, or the one that is paired.
+    Phone,
     /// A terminal, with its splits or alone.
     Terminal(Number),
     /// An outline: an empty place of the called drum, the so-manieth of them. Taking it makes a terminal.
@@ -66,20 +68,22 @@ impl Shows {
     #[must_use]
     pub const fn number(self) -> Option<Number> {
         match self {
-            Self::Front | Self::Empty(_) => None,
+            Self::Front | Self::Phone | Self::Empty(_) => None,
             Self::Terminal(number) => Some(number),
         }
     }
 }
 
-/// All that the called drum goes through: the front, every terminal of the list, and an outline for each place that is
-/// left of those behind the front; one at least, so that a new terminal is always on the drum.
+/// All that the called drum goes through: the front, its card of the phone when it has one, every terminal of the list,
+/// and an outline for each place that is left of those behind the front; one at least, so that a new terminal is always
+/// on the drum.
 #[must_use]
-pub fn called_ring(terminals: &[Number]) -> Vec<Shows> {
+pub fn called_ring(terminals: &[Number], phone: Option<Shows>) -> Vec<Shows> {
     let empty = PLACES.saturating_sub(terminals.len()).max(1);
     let terminals = terminals.iter().copied().map(Shows::Terminal);
     let front = std::iter::once(Shows::Front);
     front
+        .chain(phone)
         .chain(terminals)
         .chain((0..empty).map(Shows::Empty))
         .collect()
@@ -194,6 +198,8 @@ pub struct Drum {
     since: Instant,
     /// How long that turn takes.
     takes: Duration,
+    /// Whether that turn is a spin all the way round, which ends as slowly as a flight.
+    is_spin: bool,
     /// Its flight, when the operator called for it.
     flight: Option<Flight>,
     /// What the wheel has turned towards the next one, in points.
@@ -222,6 +228,7 @@ impl Drum {
             from: places(at),
             since: now,
             takes: TURNS,
+            is_spin: false,
             flight: None,
             turned: 0.0,
             times: 0,
@@ -288,9 +295,37 @@ impl Drum {
         self.at = self.at.saturating_add(by);
         self.is_up = by > 0;
         self.since = now;
-        self.takes = TURNS;
+        (self.takes, self.is_spin) = (TURNS, false);
         self.turned = 0.0;
         self.times = self.times.wrapping_add(u32::from(by != 0));
+    }
+
+    /// Spins once all the way round, by every picture of the ring, and on to this one. Without it there the drum stays.
+    pub fn spin_to(&mut self, shows: Shows, now: Instant) {
+        let place = self.ring.iter().position(|one| *one == shows);
+        let count = i32::try_from(self.ring.len()).unwrap_or(i32::MAX).max(1); // safe-because: 257 at most
+        if let Some(place) = place.and_then(|place| i32::try_from(place).ok()) {
+            self.step((place - self.at).rem_euclid(count) + count, now);
+            (self.takes, self.is_spin) = (FLIES, true);
+        }
+    }
+
+    /// Ends a spin where it leads to. Answers whether there was one.
+    pub fn end_spin(&mut self, now: Instant) -> bool {
+        let spins = self.is_spin && self.moves(now);
+        if spins {
+            (self.from, self.is_spin) = (places(self.at), false);
+        }
+        spins
+    }
+
+    /// Stands there at once, with no flight and no turn. Without it there the drum stays as it is.
+    pub fn stand_on(&mut self, shows: Shows) {
+        let place = self.ring.iter().position(|one| *one == shows);
+        if let Some(place) = place.and_then(|place| i32::try_from(place).ok()) {
+            (self.at, self.from) = (place, places(place));
+            (self.flight, self.is_spin) = (None, false);
+        }
     }
 
     /// How often it turned since it opened.
@@ -344,7 +379,13 @@ impl Drum {
     /// Where it is now, in pictures.
     fn stands(&self, now: Instant) -> f32 {
         let part = share(now.saturating_duration_since(self.since), self.takes);
-        self.from + (places(self.at) - self.from) * part * (2.0 - part)
+        let left = 1.0 - part;
+        let come = if self.is_spin {
+            1.0 - left * left * left
+        } else {
+            part * (2.0 - part)
+        };
+        self.from + (places(self.at) - self.from) * come
     }
 
     /// Goes on with what is still there, with the next one in the middle when that one is gone. Answers whether there is
@@ -560,19 +601,19 @@ mod tests {
             let mut wanted = vec![Shows::Front];
             wanted.extend(of(&terminals));
             wanted.extend((0..empty).map(Shows::Empty));
-            assert_eq!(called_ring(&terminals), wanted, "{count} terminals");
+            assert_eq!(called_ring(&terminals, None), wanted, "{count} terminals");
         }
     }
 
     #[test]
     fn an_outline_gives_way_to_a_terminal_that_comes_and_the_drum_goes_on() {
         let now = Instant::now();
-        let ring = called_ring(&[1]);
+        let ring = called_ring(&[1], None);
         let mut drum =
             Drum::open((Through::Terminals, ring), Shows::Empty(4), Hold::Open, now).unwrap();
         assert_eq!(drum.chosen(), Some(Shows::Empty(4)));
         // A second terminal takes the place of the last outline: the next one that is still there comes to the middle.
-        assert!(drum.go_on_with(&called_ring(&[1, 2]), now));
+        assert!(drum.go_on_with(&called_ring(&[1, 2], None), now));
         assert_eq!(drum.chosen(), Some(Shows::Front));
         assert_eq!(drum.count(), 7);
         assert_eq!(Shows::Empty(0).number(), None);
@@ -648,7 +689,7 @@ mod tests {
         drum.leave();
         assert!(drum.takes_at().is_some());
         let now = Instant::now();
-        let ring = called_ring(&[1]);
+        let ring = called_ring(&[1], None);
         let mut called =
             Drum::open((Through::Terminals, ring), Shows::Front, Hold::Open, now).unwrap();
         called.leave();

@@ -250,6 +250,8 @@ impl Desk {
         if self.canvas.is_none() {
             // The window is still to open, on the same screen.
             self.layout.scale = scale;
+            // Its fonts came first, and made the letters of its menu for another scale.
+            self.set_letters();
             self.standing.takes_shape();
         }
         kept.scale_by(self.layout.scale / scale);
@@ -425,7 +427,7 @@ impl Desk {
     pub(super) fn new_window_on_drum(&mut self, now: Instant) {
         match self.drum().and_then(|drum| drum.chosen()) {
             Some(Shows::Terminal(root)) => self.show_beside(root, now),
-            Some(Shows::Front | Shows::Empty(_)) => self.new_window_for_none(now),
+            Some(Shows::Front | Shows::Phone | Shows::Empty(_)) => self.new_window_for_none(now),
             None => {}
         }
     }

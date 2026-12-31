@@ -7,6 +7,7 @@ mod front;
 mod map;
 mod monsters;
 mod outline;
+mod phone;
 mod sheets;
 mod signs;
 mod spin;

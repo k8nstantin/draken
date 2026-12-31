@@ -49,9 +49,12 @@ mod judged;
 mod features;
 #[path = "one_list.rs"]
 mod one_list;
+#[path = "phones.rs"]
+mod phones;
 
 pub use called::Watched;
 pub use clusters::{has_keys, in_front};
+pub use phones::code_is_shown;
 
 /// Something done on the thread of the windows.
 pub type Work = Box<dyn FnOnce(&mut App, &ActiveEventLoop) + Send>;
@@ -187,6 +190,7 @@ fn all_parts(qa: &mut Qa) {
     called::all(qa);
     drum_menu_look::all(qa);
     judged::all(qa);
+    phones::all(qa);
     if std::env::var_os("QA_FULL_SCREEN").is_some() {
         full_screen(qa);
         drop_keyboard(qa);

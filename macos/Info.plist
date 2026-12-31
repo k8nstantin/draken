@@ -44,7 +44,7 @@
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>A program running in Draken wants to use files in your Downloads folder.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>A program running in Draken wants to reach devices on your network.</string>
+	<string>Draken listens for your phones and tablets when you control it remotely, and a program running in it may want to reach devices on your network.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>A program running in Draken wants to know where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>

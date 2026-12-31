@@ -24,10 +24,12 @@ use draken::frame::{Canvas, Frame};
 use draken::keys::{Key, Mods};
 use draken::letters::MacFonts;
 use draken::mouse::Button;
+use draken::phone::face::{Face, Qr, Stands};
 use draken::prompt::{CELLS, MARK};
 use draken::screen::{Cell, Cursor, CursorForm, Screen, Style};
 use draken::store::{Fonts, Upload};
 use draken::theme::Ink;
+use draken::turn::Shows;
 use support::chip::{Chip, Picture};
 use support::table::Table;
 use support::world::World;
@@ -47,7 +49,9 @@ const LOGS: &str = include_str!("logs.txt");
 const CODE: &str = include_str!("code.txt");
 
 fn main() {
-    let into = env::args().nth(1).expect("the folder for the pictures, or film");
+    let into = env::args()
+        .nth(1)
+        .expect("the folder for the pictures, or film");
     if into == "film" {
         return film::story::draw();
     }
@@ -104,6 +108,34 @@ fn main() {
     called.window.table.pass(Duration::from_secs(2));
     called.window.table.press(Key::Return, "\r", Mods::NONE);
     save(called.picture(), "drum-said");
+    // The card of the phone: with a code to scan, and once a phone is paired.
+    for (name, face) in cards_of_the_phone() {
+        called.wireless(face);
+        save(called.picture(), name);
+    }
+}
+
+fn cards_of_the_phone() -> [(&'static str, Face); 5] {
+    let letters = format!(
+        "https://k8nstantin.github.io/draken/phone/#1:192.168.100.200:47365:a-mac-with-a-name.local:{:A<43}:{:B<22}",
+        "", ""
+    );
+    let code = Qr::of(&letters).expect("a code");
+    let qr = Arc::new(code);
+    let paired = |first: &str, says: &str| Face::Paired {
+        first: first.to_owned(),
+        says: says.to_owned(),
+    };
+    [
+        ("drum-hint", Face::Hint(Arc::clone(&qr))),
+        ("drum-code", Face::Code(Arc::clone(&qr))),
+        ("drum-over", Face::Over),
+        ("drum-paired", paired("Pixel 9", "Connected")),
+        (
+            "drum-several",
+            paired("2 of 3 connected", "Galaxy S24, Tab S9"),
+        ),
+    ]
 }
 
 const SHIFTED: Mods = Mods::CMD.with(Mods::SHIFT);
@@ -139,14 +171,20 @@ impl Called {
             (Key::Down, BOTH),
             (Key::Down, SHIFTED),
         ];
-        let angle = [(Key::Right, SHIFTED), (Key::Left, BOTH), (Key::Down, SHIFTED)];
+        let angle = [
+            (Key::Right, SHIFTED),
+            (Key::Left, BOTH),
+            (Key::Down, SHIFTED),
+        ];
         window.steps(&plus);
         window.table.cmd('t');
         window.table.settle();
         window.steps(&angle);
         window.table.cmd('t');
         window.table.settle();
-        let texts = [BUILDER, REVIEWER, TESTS, AGENT, CODE, LOGS, CODE, TESTS, AGENT];
+        let texts = [
+            BUILDER, REVIEWER, TESTS, AGENT, CODE, LOGS, CODE, TESTS, AGENT,
+        ];
         for (index, text) in texts.iter().enumerate() {
             window.show(index, text);
         }
@@ -172,6 +210,17 @@ impl Called {
         table.desk.over_framed(pixels, table.now);
     }
 
+    /// The drum turns to the card of the phone, which shows this.
+    fn wireless(&mut self, face: Face) {
+        let table = &mut self.window.table;
+        table.desk.phone_stands(&Stands { face, ..Stands::default() });
+        table.pass(Duration::from_millis(300));
+        while table.desk.drum().and_then(|drum| drum.chosen()) != Some(Shows::Phone) {
+            table.press(Key::Down, "", Mods::NONE);
+            table.pass(Duration::from_secs(1));
+        }
+    }
+
     /// The right button on the picture in the middle of the drum: the menu opens over it.
     fn menu(&mut self) {
         let table = &mut self.window.table;
@@ -189,7 +238,10 @@ impl Called {
         let over = self.over.0.borrow().read();
         let mut ground = Ground::new([over.width, over.height]);
         let [left, top, ..] = self.window.table.frame;
-        ground.lay(&window, [left, top].map(|side| (side * SCALE as f32) as usize));
+        ground.lay(
+            &window,
+            [left, top].map(|side| (side * SCALE as f32) as usize),
+        );
         ground.cover(&over);
         ground
     }

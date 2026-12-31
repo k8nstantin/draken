@@ -3,3 +3,17 @@ Copyright 2026 Constantin Alexander
 
 This product is licensed under the Apache License, Version 2.0.
 See the file LICENSE.
+
+Go wireless, the talk with a phone, uses these libraries:
+  ring        Apache License 2.0 and ISC License
+  rustls      Apache License 2.0, ISC License or MIT License
+  rcgen       MIT License or Apache License 2.0
+  qrcode      MIT License or Apache License 2.0
+  serde       MIT License or Apache License 2.0
+  serde_json  MIT License or Apache License 2.0
+
+The app for the phone, in android/, has in it:
+  Outfit, Copyright 2021 The Outfit Project Authors, SIL Open Font License 1.1
+  JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors, SIL Open Font License 1.1
+  ZXing core, Apache License 2.0
+The words of the font licence lie beside the fonts, in android/app/src/main/assets/fonts.

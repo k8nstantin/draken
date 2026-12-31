@@ -8,6 +8,7 @@
   tools/qa/run.py --features      only the part with every feature that is set by key, menu or panel; it is no whole QA
   tools/qa/run.py --called        only the parts with the one list and the drum of Draken; it is no whole QA
   tools/qa/run.py --drum-menu     only the part of issue 34: the one menu, the outlines, Make virtual, the size of the drum
+  tools/qa/run.py --phones        only Control remotely: codes, two phones at once, their list, off and on
   tools/qa/run.py --looks         only draws the pictures and judges them, and opens no window; a whole run does it too
   tools/qa/run.py --judged        only what the operator rejected on 2026-12-28, in real windows
   tools/qa/run.py --build         only builds the copy, and opens no window
@@ -38,7 +39,7 @@ PLACE = ROOT / "target" / "qa"
 COPY, WINIT, ARBOARD, BUILD, REPORT, FAILED = (
     PLACE / name for name in ("copy", "winit", "arboard", "build", "last.log", "failed"))
 SCRIPTS = ("script.rs", "clusters.rs", "features.rs", "called.rs", "one_list.rs", "drum_menu_look.rs",
-           "judged.rs")
+           "judged.rs", "phones.rs")
 
 # The pictures that are judged and looked at, the program that draws them, and its parts, which run side by side.
 LOOKS = PLACE / "looks"
@@ -50,8 +51,8 @@ LONGEST_SECS = 2400
 LOOK_SECS = 0.5
 LEAVE_SECS = 5
 FLOOD_LINES = 400_000
-# Smaller letters, so that 12 splits have room in one window.
-SETTINGS = "font_size = 12.0\n"
+# Smaller letters, so that 12 splits have room in one window. A phone is listened for on this computer alone.
+SETTINGS = 'font_size = 12.0\nphone_address = "127.0.0.1"\n'
 # What a terminal prints when it is opened. The script writes the same.
 OWN_TAG = re.compile(r"^q42(w\d+t\d+)e$")
 SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -72,8 +73,8 @@ CLIPBOARD = "draken_qa"
 CHANGES = [
     (COPY / "Cargo.toml", '"NSEvent", "NSImage", "NSResponder"',
      '"NSEvent", "NSGraphicsContext", "NSImage", "NSResponder", "NSRunningApplication"'),
-    (COPY / "Cargo.toml", '"NSData", "NSGeometry", "NSString"',
-     '"NSData", "NSDate", "NSGeometry", "NSProcessInfo", "NSString"'),
+    (COPY / "Cargo.toml", '"NSData", "NSGeometry", "NSProcessInfo", "NSString", "NSTimeZone"',
+     '"NSData", "NSDate", "NSGeometry", "NSProcessInfo", "NSString", "NSTimeZone"'),
     (COPY / "Cargo.toml", 'unsafe_code = "deny"', 'unsafe_code = "allow"'),
     # The script reaches the windows through the events of the app.
     (COPY / "src/app.rs", "/// What other threads tell the window's thread.\n",
@@ -155,6 +156,9 @@ CHANGES = [
      "    pub fn cluster_of(&self, root: Number) -> Option<&crate::cluster::Cluster> {\n"
      "        self.clusters.get(&root).map(|kept| &kept.cluster)\n    }\n\n"
      "    /// Since Draken started.\n"),
+    # The script reads the code as the camera of a phone does.
+    (COPY / "src/wireless.rs", "            AirNews::Code(Told(letters)) => {\n",
+     "            AirNews::Code(Told(letters)) => {\n                crate::app::script::code_is_shown(&letters);\n"),
     # Only the mouse of the script is heard, and its button counts as held outside of the window too.
     (WINIT / "src/platform_impl/macos/view.rs", "    fn mouse_motion(&self, event: &NSEvent) {\n",
      f"    fn mouse_motion(&self, event: &NSEvent) {{\n        {BEARS}\n"),
@@ -526,6 +530,9 @@ def read_files(home, report):
     report.check("the log has one line for each saved text", saved != len(texts) and f"{saved} lines, {len(texts)} files")
     report.check("the log has no warning and no error", [line for line in log if re.search(r"\b(WARN|ERROR)\b", line)])
     report.check("the log holds nothing that was typed", [line for line in log if re.search(r"q42|q\$|echo|seq ", line)])
+    secrets = [one for key in ("codes", "phones") for one in wants.get(key, "").split(",") if one]
+    report.check("the log holds no code and no name of a phone",
+                 [line for line in log if any(one in line for one in secrets)] or (not secrets and "none was told"))
     report.check("the log holds no path of a dropped file", [line for line in log if "/dropped/" in line])
 
 
@@ -545,6 +552,8 @@ def main():
                       help="only the drop on a window that lies behind another")
     only.add_argument("--judged", action="store_const", const="judged", dest="only",
                       help="only what the operator rejected on 2026-12-28: a virtual split, the sheets, the side lists")
+    only.add_argument("--phones", action="store_const", const="phones", dest="only",
+                      help="only Control remotely, with two phones that the script plays")
     only.add_argument("--looks", action="store_true", help="only draw the pictures and judge them, and open no window")
     only.add_argument("--build", action="store_true", help="only build the copy, and open no window")
     options = options.parse_args()

@@ -267,6 +267,46 @@ parameters! {
     effects_fps: u32 = 30, Whole(1, 240), Yes, Motion;
     /// The most frames in a second while another app is in front.
     unfocused_fps: u32 = 10, Whole(1, 240), Yes, Motion;
+    /// The port at which Draken listens for the phone; Turn off and Turn on in the menu take a new one.
+    phone_port: u32 = 47_365, Whole(1_024, 65_535), Yes, Phone;
+    /// The interface of this Mac whose address that is.
+    phone_interface: String = "en0".to_owned(), Text(1, 15), Yes, Phone;
+    /// An address in place of that one; empty is none.
+    phone_address: String = String::new(), Text(0, 45), Yes, Phone;
+    /// The page that the QR code opens: it installs the app and connects it.
+    phone_page: String = "https://k8nstantin.github.io/draken/phone/".to_owned(), Text(1, 200), Yes, Phone;
+    /// How long a QR code is good: the app may have to be installed in that time.
+    phone_code_secs: Duration = secs(600), Secs(30, 1_800), Yes, Phone;
+    /// How long somebody who is not known may take for the finger.
+    phone_finger_secs: Duration = secs(60), Secs(10, 300), Yes, Phone;
+    /// How soon the cards of the phone may change again.
+    phone_drum_ms: Duration = ms(500), Millis(100, 10_000), Yes, Phone;
+    /// How soon the screen of the terminal that is open on the phone may change again.
+    phone_screen_ms: Duration = ms(100), Millis(30, 5_000), Yes, Phone;
+    /// How long a phone that was lost holds the size of the terminal it had open.
+    phone_hold_secs: Duration = secs(30), Secs(0, 600), Yes, Phone;
+    /// The pause between a line from the phone and its Return.
+    phone_return_ms: Duration = ms(60), Millis(0, 1_000), Yes, Phone;
+    /// When it is looked at what came of an answer from the phone.
+    phone_check_ms: Duration = ms(700), Millis(200, 5_000), Yes, Phone;
+    /// How often the phone says that it is there.
+    phone_alive_secs: Duration = secs(15), Secs(5, 60), Yes, Phone;
+    /// After what silence the phone is gone.
+    phone_quiet_secs: Duration = secs(45), Secs(15, 300), Yes, Phone;
+    /// How long a handshake, a write to the phone or a question to the Mac may take.
+    phone_send_secs: Duration = secs(10), Secs(1, 60), Yes, Phone;
+    /// How many that are not known are heard at once.
+    phone_doors: usize = 4, Whole(1, 16), Yes, Phone;
+    /// How many phones and tablets are paired at most.
+    phone_most: usize = 16, Whole(1, 64), Yes, Phone;
+    /// The largest message from the phone.
+    phone_message_max_bytes: usize = 65_536, Whole(4_096, 1_048_576), Yes, Phone;
+    /// How often the address of this Mac is looked at.
+    phone_look_secs: Duration = secs(30), Secs(5, 3_600), Yes, Phone;
+    /// The longest wait after it could not listen.
+    phone_look_max_secs: Duration = secs(300), Secs(30, 3_600), Yes, Phone;
+    /// The longest wait of an address that was refused.
+    phone_refuse_max_secs: Duration = secs(60), Secs(1, 3_600), Yes, Phone;
     /// The wait after the first frame that failed.
     frame_retry_secs: Duration = secs(1), Secs(1, 60), Yes, Limits;
     /// The longest wait after frames that failed.
@@ -341,6 +381,8 @@ pub struct Places {
     pub log: PathBuf,
     /// The folder on whose disk the old lines lie, in files without a name.
     pub old_lines: PathBuf,
+    /// The folder of what is remembered of the phone, Draken's own.
+    pub phone: PathBuf,
 }
 
 impl Places {
@@ -351,6 +393,7 @@ impl Places {
             settings: home.join(".config/draken/config.toml"),
             look: home.join(".config/draken/look.toml"),
             zsh: home.join("Library/Application Support/draken/zsh"),
+            phone: home.join("Library/Application Support/draken/phone"),
             log: home.join("Library/Logs/draken/draken.log"),
             old_lines: home.join("Library/Caches/draken"),
             home,
@@ -387,6 +430,12 @@ pub const TERMINAL_FONTS: &str =
 
 /// The Mac's way to tell the date.
 pub const DATE: &str = "/bin/date";
+
+/// The program of the Mac that tells the address of an interface.
+pub const ADDRESS_OF: &str = "/usr/sbin/ipconfig";
+
+/// The program of the Mac that tells its name on the network.
+pub const NAME_OF: &str = "/usr/sbin/scutil";
 
 /// The Mac's way to tell how much of a disk is free.
 pub const FREE: &str = "/bin/df";

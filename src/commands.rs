@@ -2,6 +2,7 @@
 
 use crate::cluster::Toward;
 use crate::keys::{Key, Mods, Press};
+use crate::phone::order::AirOrder;
 
 /// Something the operator orders with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +80,10 @@ pub enum Command {
     MakeVirtualAll,
     /// Close every terminal of every window, and leave Draken open with its drum. It has no key.
     CloseAll,
+    /// The drum spins to the card of the phone, which shows a new code. It has no key.
+    ControlRemotely,
+    /// What the list beside Control remotely orders: on, off, or a phone to forget. It has no key.
+    Wireless(AirOrder),
     /// A new window.
     NewWindow,
     /// The next window of Draken to the front.

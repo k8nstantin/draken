@@ -294,9 +294,12 @@ fn letters_of(list: &[Line]) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use super::*;
     use crate::commands::Command;
     use crate::lines::{Place, Terminals, Whose};
+    use crate::phone::face::{Listed, Phones};
     use crate::shape::OneOf;
     use crate::theme::Palette;
 
@@ -310,7 +313,22 @@ mod tests {
     ];
     /// A window of 600 x 400 points, and one of the usual size, in pixels.
     const WINDOWS: [[f32; 2]; 2] = [[1_200.0, 800.0], [2_000.0, 1_800.0]];
-    const SIDES: [Side; 4] = [Side::Split, Side::Palette, Side::Colour, Side::History];
+    /// One phone, which is connected. set-once: a constant holds no list.
+    static PHONES: LazyLock<Phones> = LazyLock::new(|| Phones {
+        is_on: true,
+        all: vec![Listed {
+            id: 1,
+            name: "Galaxy S24".to_owned(),
+            is_in: true,
+        }],
+    });
+    const SIDES: [Side; 5] = [
+        Side::Split,
+        Side::Palette,
+        Side::Colour,
+        Side::Phone,
+        Side::History,
+    ];
 
     fn ground([width, height]: [f32; 2]) -> Ground {
         Ground {
@@ -337,6 +355,7 @@ mod tests {
             any_displayed: true,
             virtuals: Vec::new(),
             history: &[],
+            phones: &PHONES,
             lists: Lists::Beside,
         }
     }
@@ -439,16 +458,16 @@ mod tests {
         let ground = ground([2_000.0, 1_800.0]);
         let place = |at| menu(at, ground, &known(), &Cursor::default()).place;
         let [.., wide, high] = place([100.0, 200.0]);
-        // 520 points of lines; the widest has 16 letters, and with 5 more and the sides that are 200 points.
-        assert_eq!([wide, high], [400.0, 1_040.0]);
+        // 550 points of lines; the widest has 16 letters, and with 5 more and the sides that are 200 points.
+        assert_eq!([wide, high], [400.0, 1_100.0]);
         // A list has 36 letters and its sides at most: 320 points. So the menu begins 520 before the edge at the latest.
         for (at, left_top) in [
             ([100.0, 200.0], [100.0, 200.0]),
             ([960.0, 200.0], [960.0, 200.0]),
             ([1_000.0, 200.0], [960.0, 200.0]),
             ([1_900.0, 200.0], [960.0, 200.0]),
-            ([100.0, 1_700.0], [100.0, 660.0]),
-            ([1_900.0, 1_700.0], [960.0, 660.0]),
+            ([100.0, 1_700.0], [100.0, 600.0]),
+            ([1_900.0, 1_700.0], [960.0, 600.0]),
             ([100.0, 10.0], [100.0, 56.0]),
         ] {
             assert_eq!(place(at)[..2], left_top, "{at:?}");
@@ -505,14 +524,14 @@ mod tests {
                 | Shows::Dot(_) => None,
             })
             .collect();
-        assert_eq!(heads, [Colour::WHITE, FAINT, FAINT, FAINT]);
+        assert_eq!(heads, [Colour::WHITE, FAINT, FAINT, FAINT, FAINT]);
         // The question before something closes keeps the colour of the terminal.
         let asked = crate::question::question("Save the text?", pink, None);
         assert_eq!(asked.pieces[0].shows, Shows::Plate(Plate::of(pink.ink)));
     }
 
     #[test]
-    fn it_has_fifteen_lines_with_a_thin_line_after_five_of_them_and_four_arrow_heads() {
+    fn it_has_sixteen_lines_with_a_thin_line_after_five_of_them_and_five_arrow_heads() {
         let sheet = menu(
             [100.0, 200.0],
             ground([2_000.0, 1_800.0]),
@@ -520,12 +539,13 @@ mod tests {
             &Cursor::default(),
         );
         let rows = rows(&sheet);
-        assert_eq!(rows.len(), 15);
-        // Each line is 30 points high, and after the 4th, 7th, 9th, 10th and 13th the next one begins 12 lower.
+        assert_eq!(rows.len(), 16);
+        // Each line is 30 points high, and after the 4th, 7th, 9th, 10th and 14th the next one begins 12 lower.
         let tops: Vec<f32> = rows.iter().map(|row| row[1] - 200.0).collect();
         let gaps: Vec<f32> = tops.windows(2).map(|two| two[1] - two[0]).collect();
         let wanted = [
             60.0, 60.0, 60.0, 84.0, 60.0, 60.0, 84.0, 60.0, 84.0, 84.0, 60.0, 60.0, 60.0, 84.0,
+            60.0,
         ];
         assert_eq!((tops[0], gaps), (10.0, wanted.to_vec()));
         let thin = sheet
@@ -540,7 +560,7 @@ mod tests {
             10.0 + 240.0 + 11.0,
             "in the middle of its room"
         );
-        // An arrow head stands at the right end of the four lines that have a side list, and no colour on top.
+        // An arrow head stands at the right end of the five lines that have a side list, and no colour on top.
         let heads = heads(&sheet);
         let at: Vec<usize> = heads
             .iter()
@@ -550,7 +570,7 @@ mod tests {
             })
             .map(Option::unwrap)
             .collect();
-        assert_eq!(at, [1, 7, 8, 14]);
+        assert_eq!(at, [1, 7, 8, 14, 15]);
         assert!(heads.iter().all(|(toward, head)| {
             *toward == Toward::Right && head[0] + head[2] == 100.0 + 400.0 - 32.0
         }));
@@ -627,9 +647,9 @@ mod tests {
         // Its longest line has 7 letters and a key of 3, with 3 between them, and the sides: 13 x 16 + 64. It is as
         // high as its five lines, the thin line before Virtual and its two edges: 300 + 24 + 20.
         assert_eq!(also, [500.0, line[1] - 10.0, 272.0, 344.0]);
-        assert_eq!(rows(&sheet).len(), 15 + 5);
+        assert_eq!(rows(&sheet).len(), 16 + 5);
         assert_eq!(
-            rows(&sheet)[15][1],
+            rows(&sheet)[16][1],
             line[1],
             "its first line beside the one that opens it"
         );
@@ -645,7 +665,7 @@ mod tests {
             "Virtual",
             "⌘B",
         ];
-        assert_eq!(texts(&sheet)[24..], wanted);
+        assert_eq!(texts(&sheet)[25..], wanted);
         // The line that has it open is filled as a lit one.
         let filled: Vec<&Piece> = sheet
             .pieces
@@ -713,12 +733,13 @@ mod tests {
                 ..known()
             };
             let closed = menu([200.0, 300.0], ground, &with, &Cursor::default());
-            assert_eq!(rows(&closed).len(), 15, "every line can be reached");
-            assert_eq!(reached(&closed).len(), 15);
+            assert_eq!(rows(&closed).len(), 16, "every line can be reached");
+            assert_eq!(reached(&closed).len(), 16);
             for (of, name, count) in [
                 (Side::Split, "Split", 5),
                 (Side::Palette, "Palette", 9),
                 (Side::Colour, "Color", 6),
+                (Side::Phone, "Control remotely", 3),
                 (Side::History, "See history", 4),
             ] {
                 let sheet = menu([200.0, 300.0], ground, &with, &open(of));
@@ -814,7 +835,7 @@ mod tests {
                 .all(|(_, dot)| dot[0] == left + 32.0 + 32.0 && dot[2] == 16.0)
         );
         let names = ["Cyan", "Green", "Amber", "Pink", "Lime", "White"];
-        assert_eq!(texts(&sheet)[24..], names);
+        assert_eq!(texts(&sheet)[25..], names);
         let name = sheet
             .pieces
             .iter()
@@ -837,9 +858,9 @@ mod tests {
         };
         let usual = ground([2_000.0, 1_800.0]);
         let sheet = menu([100.0, 200.0], usual, &with, &open(Side::Colour));
-        assert_eq!(texts(&sheet)[24..], ["#123456"]);
+        assert_eq!(texts(&sheet)[25..], ["#123456"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0, "one line and its edges");
-        // Thirty colours in a window of 400 points: the lines are closer together there, so that seventeen of the
+        // Thirty colours in a window of 400 points: the lines are closer together there, so that eighteen of the
         // list have room, as where the menu is as high as the window.
         let thirty: Vec<Colour> = (0..30).map(|at| Colour::hex(0x10_00_00 + at)).collect();
         let with = Known {
@@ -855,11 +876,11 @@ mod tests {
             let sheet = menu([100.0, 0.0], low, &with, &cursor);
             assert_inside(&sheet, [2_000.0, 800.0]);
             assert_eq!(sheet.also.unwrap()[3], 800.0, "as high as the window");
-            let shown: Vec<String> = texts(&sheet)[24..]
+            let shown: Vec<String> = texts(&sheet)[25..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
-            let more: Vec<Toward> = heads(&sheet)[4..]
+            let more: Vec<Toward> = heads(&sheet)[5..]
                 .iter()
                 .map(|(toward, _)| *toward)
                 .collect();
@@ -867,13 +888,13 @@ mod tests {
         };
         let code = |at: u32| Colour::hex(0x10_00_00 + at).code();
         let (first, more) = names(0);
-        assert_eq!(first, (0..17).map(code).collect::<Vec<_>>());
+        assert_eq!(first, (0..18).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Down], "more are below");
         let (middle, more) = names(7);
-        assert_eq!(middle, (7..24).map(code).collect::<Vec<_>>());
+        assert_eq!(middle, (7..25).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Up, Toward::Down]);
-        let (last, more) = names(13);
-        assert_eq!(last, (13..30).map(code).collect::<Vec<_>>());
+        let (last, more) = names(12);
+        assert_eq!(last, (12..30).map(code).collect::<Vec<_>>());
         assert_eq!(more, [Toward::Up], "it stops at its last line");
         assert_eq!(names(99), (last, more));
     }
@@ -895,11 +916,11 @@ mod tests {
             let sheet = menu([100.0, 200.0], screen, &with, &cursor);
             assert_eq!(sheet.also.unwrap()[1..], [0.0, 640.0, 1_700.0]);
             assert!(sheet.pieces.len() < 200, "only what shows is laid out");
-            let days: Vec<String> = texts(&sheet)[24..]
+            let days: Vec<String> = texts(&sheet)[25..]
                 .iter()
                 .map(|text| (*text).to_owned())
                 .collect();
-            let more: Vec<(Toward, f32)> = heads(&sheet)[4..]
+            let more: Vec<(Toward, f32)> = heads(&sheet)[5..]
                 .iter()
                 .map(|(toward, head)| (*toward, head[1]))
                 .collect();
@@ -940,7 +961,7 @@ mod tests {
             ..known()
         };
         let sheet = menu([100.0, 200.0], screen, &with, &open(Side::History));
-        assert_eq!(texts(&sheet)[24..], ["Reading the folder"]);
+        assert_eq!(texts(&sheet)[25..], ["Reading the folder"]);
         assert_eq!(sheet.also.unwrap()[3], 80.0);
     }
 
@@ -948,12 +969,12 @@ mod tests {
     fn in_a_low_window_the_lines_come_closer_and_no_closer_than_sixteen_points() {
         // Its height in points, that of a line, and how many lines show.
         for (high, line, count) in [
-            (600.0, 30.0, 15),
-            (520.0, 30.0, 15),
-            (420.0, 24.118, 15),
-            (300.0, 17.059, 15),
-            (282.0, 16.0, 15),
-            (280.0, 16.0, 14),
+            (600.0, 30.0, 16),
+            (550.0, 30.0, 16),
+            (420.0, 22.778, 16),
+            (300.0, 16.111, 16),
+            (298.0, 16.0, 16),
+            (296.0, 16.0, 15),
             (200.0, 16.0, 10),
             (120.0, 16.0, 5),
             (88.0, 16.0, 4),
@@ -976,10 +997,11 @@ mod tests {
                 .any(|(toward, _)| *toward == Toward::Down);
             assert_eq!(
                 more,
-                count < 15,
+                count < 16,
                 "{high}: an arrow head where more lines are"
             );
-            assert_eq!(sheet.place[3], (high * 2.0).min(1_040.0), "{high}");
+            let tall = (high * 2.0).min(1_100.0);
+            assert!((sheet.place[3] - tall).abs() < 0.01, "{high}");
         }
         assert!(lights_up(&Act::Side(Side::Split)) && !lights_up(&Act::Nothing));
     }
@@ -1007,15 +1029,17 @@ mod tests {
                             ..open(of)
                         },
                     );
-                    let line = sheet
-                        .pieces
-                        .iter()
-                        .any(|one| one.act == Some(Act::Side(of)));
+                    // The line of the phone brings a code by a click, and has its list beside that.
+                    let act = match of {
+                        Side::Phone => Act::Command(Command::ControlRemotely),
+                        Side::Split | Side::Palette | Side::Colour | Side::History => Act::Side(of),
+                    };
+                    let line = sheet.pieces.iter().any(|one| one.act == Some(act.clone()));
                     assert_eq!(sheet.also.is_some(), line, "{high} {turned} {of:?}");
                     assert_inside(&sheet, [1_200.0, high * 2.0]);
                 }
             }
-            assert_eq!(seen.len(), 15, "{high}");
+            assert_eq!(seen.len(), 16, "{high}");
         }
     }
 
@@ -1034,8 +1058,8 @@ mod tests {
             &with,
             &open(Side::Split),
         );
-        assert_eq!(texts(&sheet)[33..], ["⌘B", "split 2  vim", "split 5  top"]);
-        let list = &rows(&sheet)[15..];
+        assert_eq!(texts(&sheet)[34..], ["⌘B", "split 2  vim", "split 5  top"]);
+        let list = &rows(&sheet)[16..];
         let gaps: Vec<f32> = list.windows(2).map(|two| two[1][1] - two[0][1]).collect();
         assert_eq!(gaps, [60.0, 60.0, 60.0, 84.0, 84.0, 60.0]);
     }

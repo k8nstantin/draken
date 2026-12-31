@@ -198,3 +198,33 @@ fn the_news_of_the_size_it_opened_with_spoils_neither_its_place_nor_its_rooms() 
     assert_eq!(lies, main, "the main one lies in its window as before");
     assert_eq!(sizes(&several), large, "no program is told another size");
 }
+
+/// The size of the letters that the menu of a window is drawn with.
+fn letters_of_menu(several: &mut Several, number: usize) -> [f32; 2] {
+    several.keys_go_to(number);
+    several.right_click([200.0, 200.0]);
+    several.pass(super::moving::SECOND);
+    let shown = several.shown[&number].lock().unwrap();
+    shown.last.layers.last().expect("a layer").cell
+}
+
+#[test]
+fn the_menu_of_a_window_that_opened_for_a_hidden_one_has_letters_for_its_screen() {
+    for (scale, wanted) in [(1.0, [8.0, 17.0]), (2.0, [17.0, 35.0])] {
+        let mut several = Several::on_screen("", scale);
+        several.cmd('n');
+        several.settle();
+        let opened_with_cmd_n = letters_of_menu(&mut several, 2);
+        assert_eq!(opened_with_cmd_n, wanted, "at a scale of {scale}");
+        several.press(Key::Escape, "", Mods::NONE);
+        several.windows.moved(1, STOOD);
+        several.keys_go_to(1);
+        several.press(Key::Char('M'), "M", SHIFTED);
+        several.settle();
+        assert_eq!(several.windows.order(), [2]);
+        take(&mut several, 2);
+        assert_eq!(several.windows.order().len(), 2);
+        let opened_for_it = letters_of_menu(&mut several, 1);
+        assert_eq!(opened_for_it, wanted, "at a scale of {scale}");
+    }
+}

@@ -26,22 +26,30 @@ impl Desk {
         if press.mods.has(Mods::CMD) {
             return;
         }
-        let Some(front) = self.front_mut() else {
-            return;
+        if let Some(front) = self.current() {
+            self.key_in(front, press, now);
+        }
+    }
+
+    /// A key for the program of a terminal, from here or from the phone; Return starts a new one where it has ended.
+    /// Answers false when the program takes no more.
+    pub(super) fn key_in(&mut self, number: Number, press: &Press, now: Instant) -> bool {
+        let Some(terminal) = self.terminals.get_mut(&number) else {
+            return true;
         };
-        if matches!(front.life, Life::Ended { .. }) {
-            if let (Key::Return, Some(number)) = (&press.key, self.current()) {
+        if matches!(terminal.life, Life::Ended { .. }) {
+            if press.key == Key::Return {
                 self.start_shell(number, None, now);
                 self.pacing.changed = true;
             }
-            return;
+            return true;
         }
         // What a program asked of the keyboard may be newer than the last frame.
-        front.used = true;
-        front.refresh_modes();
-        let modes = front.screen.modes.keys;
+        terminal.used = true;
+        terminal.refresh_modes();
+        let modes = terminal.screen.modes.keys;
         let bytes = bytes(press, modes, &self.config.shift_return);
-        self.send(bytes, now);
+        self.send_to(number, bytes, now)
     }
 
     /// The operator typed text that no single key stands for: a letter with an accent, or one of an input method.
@@ -70,16 +78,16 @@ impl Desk {
         }
     }
 
-    /// Sends bytes to the program of a terminal.
-    pub(super) fn send_to(&mut self, number: Number, bytes: Vec<u8>, now: Instant) {
+    /// Sends bytes to the program of a terminal. Answers false when it takes no more.
+    pub(super) fn send_to(&mut self, number: Number, bytes: Vec<u8>, now: Instant) -> bool {
         let most = self.config.paste_max_bytes;
-        if bytes.is_empty() {
-            return;
-        }
-        if let Some(terminal) = self.terminals.get_mut(&number) {
-            let sent = terminal.send(bytes, most, now);
-            self.after_sending(sent, now);
-        }
+        let terminal = self.terminals.get_mut(&number);
+        let Some(terminal) = terminal.filter(|_| !bytes.is_empty()) else {
+            return true;
+        };
+        let sent = terminal.send(bytes, most, now);
+        self.after_sending(sent, now);
+        sent != Sent::NotReading
     }
 
     pub(super) fn after_sending(&mut self, sent: Sent, now: Instant) {

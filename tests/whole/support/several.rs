@@ -1,11 +1,13 @@
 //! Several windows in a world the test controls, on a clock the test turns.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use draken::desk::{Desk, Order, Ways};
+use draken::frame::Frame;
 use draken::keys::{Key, Mods, Press};
 use draken::mouse::Button;
 use draken::outside::Outside;
@@ -34,15 +36,23 @@ pub struct Several {
     pub over: BTreeMap<WindowNumber, Arc<Mutex<Shown>>>,
     /// Whether the last window has closed.
     pub ended: bool,
+    /// How many pixels a point has on the screen.
+    pub scale: f32,
     woken: Receiver<()>,
 }
 
 impl Several {
     /// Draken with its first window open.
     pub fn new(settings: &str) -> Self {
+        Self::on_screen(settings, 1.0)
+    }
+
+    /// The same on a screen with so many pixels for a point.
+    pub fn on_screen(settings: &str, scale: f32) -> Self {
         let world = Arc::new(World::default());
         world.edit(&with_edge(settings));
         let (wake, woken) = sync_channel(1);
+        let mac = Arc::clone(&world);
         let ways = Ways {
             outside: Arc::clone(&world) as Arc<dyn Outside>,
             wake: Arc::new(move || {
@@ -50,6 +60,7 @@ impl Several {
             }),
             chance: chance(),
             new_session: sessions(),
+            is_calm: Rc::new(move || mac.state.lock().unwrap().is_calm),
         };
         let now = Instant::now();
         let mut several = Self {
@@ -61,6 +72,7 @@ impl Several {
             places: BTreeMap::new(),
             over: BTreeMap::new(),
             ended: false,
+            scale,
             woken,
         };
         let fonts = Blocks(vec!["Menlo".to_owned()]);
@@ -81,6 +93,7 @@ impl Several {
                 let shown = Arc::new(Mutex::new(Shown::default()));
                 self.shown.insert(number, Arc::clone(&shown));
                 let now = self.now;
+                let scale = self.scale;
                 let desk = self.desk(number);
                 desk.stands_on(SCREEN);
                 desk.know_screens(vec![SCREEN, OTHER_SCREEN]);
@@ -91,7 +104,12 @@ impl Several {
                 self.places.insert(number, [left, top, size[0], size[1]]);
                 self.windows.moved(number, [left, top]);
                 let desk = self.desk(number);
-                desk.take_canvas(Box::new(Paper(shown)), size, 1.0, now);
+                desk.take_canvas(
+                    Box::new(Paper(shown)),
+                    size.map(|side| side * scale),
+                    scale,
+                    now,
+                );
                 self.keys_go_to(number);
             } else if let Order::Frame(frame) = order {
                 // The Mac gives the window what is asked for.
@@ -175,6 +193,11 @@ impl Several {
         self.settle();
     }
 
+    /// What the last frame of the window over the screen of a window shows.
+    pub fn over_frame(&self, number: WindowNumber) -> Frame {
+        self.over[&number].lock().unwrap().last.clone()
+    }
+
     /// The window in front.
     pub fn front(&self) -> WindowNumber {
         self.windows.order()[0]
@@ -241,6 +264,14 @@ impl Several {
     pub fn over_right(&mut self, at: [f32; 2]) {
         let (front, now) = (self.front(), self.now);
         self.desk(front).over_pressed(at, Button::Right, now);
+        self.settle();
+    }
+
+    /// The left button goes down at a point of the window over the screen, and comes up again.
+    pub fn over_press(&mut self, at: [f32; 2]) {
+        let (front, now) = (self.front(), self.now);
+        self.desk(front).over_pressed(at, Button::Left, now);
+        self.desk(front).over_released(Button::Left, now);
         self.settle();
     }
 

@@ -41,7 +41,8 @@ impl Desk {
     /// The room of one terminal, if it is in the picture: a split that is seen, or one that stands behind the terminal
     /// in front.
     pub(super) fn room(&self, number: Number) -> Option<Room> {
-        let cell = self.terminals.get(&number)?.print.cell;
+        let one = self.terminals.get(&number)?;
+        let cell = one.print.cell;
         let cluster = self.cluster()?;
         let place = if self.filled {
             (cluster.selected() == Some(number)).then(|| self.layout.inside())?
@@ -55,7 +56,12 @@ impl Desk {
             let [wide, high] = self.place_of(self.root_of(number)?);
             [left, top, wide, high]
         };
-        Some(self.layout.room(place, cell))
+        let mut room = self.layout.room(place, cell);
+        if let Some([columns, rows]) = one.held {
+            // One that is open on the phone has the size of the phone, from the left top of its place.
+            (room.columns, room.rows) = (room.columns.min(columns), room.rows.min(rows));
+        }
+        Some(room)
     }
 
     /// The splits that are in the picture, each with its number.

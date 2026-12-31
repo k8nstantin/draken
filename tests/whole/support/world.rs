@@ -9,9 +9,14 @@ use std::time::{Duration, SystemTime};
 use draken::error::Error;
 use draken::history::{Day, Prune, Pruned};
 use draken::outside::{
-    Keeps, Outside, SaveOrder, Scroll, Select, Shell, ShellEvent, ShellOrder, Size, ToldColours,
-    Wake, WholeText,
+    Air, AirLimits, AirNews, Keeps, Outside, SaveOrder, Scroll, Select, Shell, ShellEvent,
+    ShellOrder, Size, ToldColours, Wake, WholeText,
 };
+use draken::phone::does::Said;
+use draken::phone::gate::PhoneId;
+use draken::phone::order::AirOrder;
+use draken::phone::rows::Shown;
+use draken::phone::words::Drum;
 use draken::screen::Screen;
 use uuid::Uuid;
 
@@ -152,6 +157,12 @@ pub struct State {
     pub pruned: Pruned,
     /// The folders that were opened: that of all days as it was named, and the day.
     pub opened: Vec<(String, Option<String>)>,
+    /// Every talk with a phone that was started.
+    pub airs: Vec<Waves>,
+    /// Whether the animations of the Mac are switched off.
+    pub is_calm: bool,
+    /// What a talk tells when it starts, of a phone that was paired before.
+    pub kept: VecDeque<AirNews>,
 }
 
 /// The world.
@@ -194,6 +205,11 @@ impl World {
         state.edits += 1;
     }
 
+    /// The last talk with a phone that was started.
+    pub fn air(&self) -> Waves {
+        Arc::clone(self.state.lock().unwrap().airs.last().unwrap())
+    }
+
     pub fn shell(&self, index: usize) -> Strings {
         Arc::clone(&self.state.lock().unwrap().shells[index])
     }
@@ -220,7 +236,72 @@ impl World {
     }
 }
 
+/// The talk with a phone as a test sees it.
+#[derive(Default)]
+pub struct Aired {
+    pub limits: Option<AirLimits>,
+    pub orders: Vec<AirOrder>,
+    /// What it tells next.
+    pub news: VecDeque<AirNews>,
+    /// What the phone was shown.
+    pub shown: Vec<Drum>,
+    /// The screens they were shown, each with its phone.
+    pub screens: Vec<(PhoneId, Option<Shown>)>,
+    /// What it was told of what it wanted.
+    pub said: Vec<(PhoneId, Said)>,
+    pub has_ended: bool,
+}
+
+pub type Waves = Arc<Mutex<Aired>>;
+
+struct PuppetAir(Waves);
+
+impl Air for PuppetAir {
+    fn order(&mut self, order: AirOrder) {
+        self.0.lock().unwrap().orders.push(order);
+    }
+
+    fn next(&mut self) -> Option<AirNews> {
+        self.0.lock().unwrap().news.pop_front()
+    }
+
+    fn show(&mut self, drum: Drum) {
+        self.0.lock().unwrap().shown.push(drum);
+    }
+
+    fn show_screen(&mut self, who: PhoneId, screen: Option<Shown>) {
+        self.0.lock().unwrap().screens.push((who, screen));
+    }
+
+    fn say(&mut self, who: PhoneId, said: Said) {
+        self.0.lock().unwrap().said.push((who, said));
+    }
+
+    fn stop(&mut self) {
+        self.0.lock().unwrap().has_ended = true;
+    }
+
+    fn stopped(&self) -> bool {
+        self.0.lock().unwrap().has_ended
+    }
+}
+
 impl Outside for World {
+    fn start_air(&self, limits: AirLimits, first: AirOrder, _: Wake) -> Box<dyn Air> {
+        let mut state = self.state.lock().unwrap();
+        let aired = Aired {
+            limits: Some(limits),
+            // With nothing kept there is nothing to listen for, and it ends by itself.
+            has_ended: first == AirOrder::AsKept && state.kept.is_empty(),
+            news: state.kept.clone(),
+            orders: vec![first],
+            ..Aired::default()
+        };
+        let waves = Arc::new(Mutex::new(aired));
+        state.airs.push(Arc::clone(&waves));
+        Box::new(PuppetAir(waves))
+    }
+
     fn day(&self) -> u64 {
         9
     }

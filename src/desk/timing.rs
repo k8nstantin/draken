@@ -20,6 +20,7 @@ impl Desk {
             self.frame_at(now),
             self.over_at(now),
             self.drum().and_then(crate::turn::Drum::takes_at),
+            self.over.drum.as_ref().and_then(|open| open.closes),
             self.notice.as_ref().map(|(_, until)| *until),
             self.lanes.late_at(),
             self.due.check,

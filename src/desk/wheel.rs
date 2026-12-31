@@ -6,7 +6,8 @@ use super::Desk;
 use super::pointer::Target;
 use crate::keys::Mods;
 use crate::mouse::{Act, Asked, Button};
-use crate::outside::Scroll;
+use crate::outside::{Scroll, Spot};
+use crate::stack::Number;
 
 /// How long the wheel must rest before it can dissolve again.
 pub(super) const REST: Duration = Duration::from_millis(200); // constant: longer than the gap between two events of one push
@@ -42,6 +43,26 @@ impl Desk {
         let Some(number) = self.pointed() else {
             return;
         };
+        let spot = match self.target() {
+            Target::Cell(_, spot) => Some(spot),
+            Target::Light(_)
+            | Target::Head(_)
+            | Target::Caller(_)
+            | Target::Count(_)
+            | Target::Bar(_)
+            | Target::Nothing => None,
+        };
+        self.scroll_in(number, lines, (spot, mods), now);
+    }
+
+    /// Scrolls a terminal, as the wheel does at this spot of it.
+    pub(super) fn scroll_in(
+        &mut self,
+        number: Number,
+        lines: i32,
+        (spot, mods): (Option<Spot>, Mods),
+        now: Instant,
+    ) {
         let Some(terminal) = self.terminals.get_mut(&number) else {
             return;
         };
@@ -50,7 +71,7 @@ impl Desk {
             .unwrap_or(1)
             .min(terminal.size().rows);
         if modes.mouse != Asked::Nothing && !mods.has(Mods::SHIFT) {
-            let Target::Cell(_, spot) = self.target() else {
+            let Some(spot) = spot else {
                 return;
             };
             let button = if lines > 0 {

@@ -45,6 +45,31 @@ pub struct Colours {
     pub background: Colour,
 }
 
+impl Colours {
+    /// The colours of a cell: its letter, and its background when it is not the terminal's own.
+    #[must_use]
+    pub fn inks(&self, cell: &Cell) -> (Colour, Option<Colour>) {
+        let Self {
+            palette,
+            letters,
+            background,
+        } = *self;
+        let mut ink = palette.colour(cell.ink, letters, background);
+        let mut paper =
+            (cell.paper != Ink::Paper).then(|| palette.colour(cell.paper, letters, background));
+        if cell.style.has(Style::INVERSE) {
+            (ink, paper) = (paper.unwrap_or(background), Some(ink));
+        }
+        if cell.style.has(Style::DIM) {
+            ink = ink.toward(paper.unwrap_or(background), 0.4);
+        }
+        if cell.style.has(Style::SELECTED) {
+            paper = Some(letters.toward(background, 0.68));
+        }
+        (ink, paper)
+    }
+}
+
 /// The letters that have not settled, at a moment.
 #[derive(Debug, Clone, Copy)]
 pub struct Flicker<'a> {
@@ -139,34 +164,12 @@ impl Painter<'_> {
         Quad::plain(place, Colour::BLACK, 255, Paint::Shade)
     }
 
-    /// The colours of a cell: its letter, and its background when it is not the terminal's own.
-    fn inks(&self, cell: &Cell) -> (Colour, Option<Colour>) {
-        let Colours {
-            palette,
-            letters,
-            background,
-        } = self.colours;
-        let mut ink = palette.colour(cell.ink, letters, background);
-        let mut paper =
-            (cell.paper != Ink::Paper).then(|| palette.colour(cell.paper, letters, background));
-        if cell.style.has(Style::INVERSE) {
-            (ink, paper) = (paper.unwrap_or(background), Some(ink));
-        }
-        if cell.style.has(Style::DIM) {
-            ink = ink.toward(paper.unwrap_or(background), 0.4);
-        }
-        if cell.style.has(Style::SELECTED) {
-            paper = Some(letters.toward(background, 0.68));
-        }
-        (ink, paper)
-    }
-
     /// The backgrounds of a row: one quad for neighbours of the same colour.
     fn papers(&self, row: usize, line: &[Cell], quads: &mut Vec<Quad>) {
         let [width, height] = self.grid.cell;
         let mut open: Option<(Colour, Quad)> = None;
         for (column, cell) in line.iter().enumerate() {
-            let paper = self.inks(cell).1;
+            let paper = self.colours.inks(cell).1;
             if let (Some((colour, quad)), Some(paper)) = (&mut open, paper)
                 && *colour == paper
             {
@@ -211,7 +214,7 @@ impl Painter<'_> {
             {
                 continue;
             }
-            let (mut ink, paper) = self.inks(cell);
+            let (mut ink, paper) = self.colours.inks(cell);
             if self.has_keys
                 && screen.cursor
                     == Some(Cursor {

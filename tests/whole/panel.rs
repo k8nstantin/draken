@@ -106,7 +106,10 @@ fn try_nonsense(table: &mut Table, name: &'static str) {
     type_in(table, name, "\u{fc}\u{fc}, nothing");
     table.press(Key::Return, "\r", Mods::NONE);
     let refused = texts(table).concat().contains("Not taken");
-    if matches!(name, "shell" | "lang" | "shift_return") {
+    if matches!(
+        name,
+        "shell" | "lang" | "shift_return" | "phone_interface" | "phone_address" | "phone_page"
+    ) {
         assert!(!refused, "{name}");
         table.choose(&Act::Reset(name));
     } else {

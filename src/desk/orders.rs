@@ -3,6 +3,7 @@
 use crate::arrows::Way;
 use crate::commands::Command;
 use crate::grab::Pull;
+use crate::phone::order::AirOrder;
 use crate::stack::Number;
 use crate::theme::{Colour, Palette};
 
@@ -73,6 +74,8 @@ pub enum Order {
     HideAll,
     /// Do a line of the menu for this main terminal, in whichever window it is.
     ForOne(Number, ForOne),
+    /// What the operator wants of wireless.
+    Wireless(AirOrder),
     /// This window is done with.
     Exit,
     /// Come to the front and take the keys.

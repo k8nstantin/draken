@@ -1,6 +1,6 @@
 use draken::history::Day;
 use draken::shape::OneOf;
-use draken::sheet::{Act, Sheet, Shows, Side as List};
+use draken::sheet::{Act, Sheet, Shows as Drawn, Side as List};
 use draken::theme::Palette;
 
 /// The least contrast of the letters to their ground, as it is drawn. constant: large text can be read from 3 on.
@@ -158,7 +158,7 @@ fn low() {
         let menu = sheet(&window);
         let mut rows: Vec<[f32; 2]> = Vec::new();
         for piece in &menu.pieces {
-            if matches!(piece.shows, Shows::Text(..)) && rows.last().is_none_or(|row| row[0] < piece.place[1]) {
+            if matches!(piece.shows, Drawn::Text(..)) && rows.last().is_none_or(|row| row[0] < piece.place[1]) {
                 rows.push([piece.place[1], piece.place[3]]);
             }
         }
@@ -185,7 +185,7 @@ fn small() {
             save(&alone(&window.picture(1.0)), &format!("{}_{wide}_{high}", name.replace(' ', "_")));
             let [left, top, across, down] = open.place;
             let inside = |[x, y, w, h]: [f32; 4]| x >= left && y >= top && x + w <= left + across + 1.0 && y + h <= top + down + 1.0;
-            let words: Vec<_> = open.pieces.iter().filter(|piece| matches!(piece.shows, Shows::Text(..))).collect();
+            let words: Vec<_> = open.pieces.iter().filter(|piece| matches!(piece.shows, Drawn::Text(..))).collect();
             let lies = |one: [f32; 4], other: [f32; 4]| {
                 let over = |at: usize, long: usize| one[at] < other[at] + other[long] && other[at] < one[at] + one[long];
                 // What a letter of a cell really fills is about three quarters of it.

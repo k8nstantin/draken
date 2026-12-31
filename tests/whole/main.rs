@@ -50,6 +50,8 @@ mod panel;
 #[cfg(test)]
 mod picture;
 #[cfg(test)]
+mod remote;
+#[cfg(test)]
 mod rightclick;
 #[cfg(test)]
 mod settings;
@@ -73,3 +75,5 @@ mod trouble;
 mod typing;
 #[cfg(test)]
 mod windows;
+#[cfg(test)]
+mod wireless;

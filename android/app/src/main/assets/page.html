@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'">
+<title>Draken</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <section id="drum" hidden>
+    <div id="stage" tabindex="0" role="listbox" aria-label="The drum of terminals. Arrow keys turn it, Enter opens the one in front."><div id="turning"></div></div>
+    <div id="dline" role="status" hidden></div><div id="foot"><button id="calls"></button><button id="undo" hidden></button><button id="ddrop" class="round press" hidden aria-label="Throw it away"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" id="dtalk" class="press big" aria-label="Hold and speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span class="bars" hidden><i></i><i></i><i></i><i></i><i></i></span><span class="t">Hold to talk</span></button><button type="button" id="dsend" class="press big full" hidden><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><span class="t">Send</span></button></div>
+  </section>
+  <section id="home"></section>
+  <section id="terminal" class="away" aria-label="Terminal">
+    <div id="top"><button id="back">Drum</button><div id="name"><b></b><small></small></div><button id="others" hidden></button></div>
+    <div class="tabs" id="map"></div>
+    <div id="pages"></div>
+    <div id="dock"><button id="newest" class="round press" hidden aria-label="To the newest line"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg></button>
+    <div id="deck" role="group" aria-label="What you can do now"></div>
+    <div id="keys" hidden><button type="button" class="press" data-key="Esc">Esc</button><div id="disc" role="group" aria-label="Arrows, with Enter in the middle"><b>Enter</b></div><button type="button" class="press" data-key="Space">Space</button><button type="button" class="press" data-key="Tab" aria-label="Tab, held: Shift Tab"><span>Tab<small>hold: Shift</small></span></button><button type="button" class="press halt" aria-label="Hold to stop, Ctrl C"><span>Stop<small>hold</small></span></button></div>
+    <p id="note" role="status" hidden></p><form id="form"><textarea id="say" rows="1" enterkeyhint="send" autocomplete="off" autocapitalize="off" aria-label="Type or speak to this terminal" placeholder="Type here"></textarea><button type="button" id="write" class="round press" aria-label="Type"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12.5" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.5h8"/></svg></button><button type="button" id="drop" class="round press" hidden aria-label="Throw it away"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" id="talk" class="press" aria-label="Hold and speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="hears" hidden></span><span class="t">Hold to talk</span></button><button id="send" class="press" aria-label="Send" hidden><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><span class="t">Send</span></button><button type="button" id="more" class="round press" hidden aria-label="Say more"><svg viewBox="0 0 24 24"><rect x="7" y="4" width="5.4" height="10" rx="2.7"/><path d="M3.8 12a5.9 5.9 0 0 0 11.8 0M9.7 18v2.6M19 4.2v6M16 7.2h6"/></svg></button><button type="button" id="toggle" class="round press" aria-label="Keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.1v.01M12 18.9v.01M5.1 12h.01M18.9 12h.01" stroke-width="2.6"/></svg></button></form></div>
+  </section>
+  <section id="before">
+    <div id="window"></div><canvas id="waiting" width="220" height="180"></canvas>
+    <h1></h1><p></p><button id="again" class="first"></button><button id="scan"></button>
+  </section>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

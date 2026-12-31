@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use crate::config::Config;
+use crate::phone::card::{State, What};
 
 /// What is said of a terminal whose agent asks for the operator.
 pub const ASKS: &str = "needs you";
@@ -139,9 +140,13 @@ pub struct Moods {
     said: Said,
     /// A command runs; an agent inside it may say something else in between.
     running: bool,
+    /// An agent has said something since the last prompt.
+    has_agent: bool,
     key: Option<Instant>,
     /// Since when nothing happened.
     quiet: Instant,
+    /// Since when what was said is so.
+    since: Instant,
 }
 
 impl Moods {
@@ -151,14 +156,16 @@ impl Moods {
         Self {
             said: Said::Nothing,
             running: false,
+            has_agent: false,
             key: None,
             quiet: now,
+            since: now,
         }
     }
 
     /// Hears a mark. Answers true when an agent has just begun to ask for the operator.
     pub fn hear(&mut self, mark: Mark, now: Instant) -> bool {
-        let asked = self.said == Said::Asking;
+        let (asked, before) = (self.said == Said::Asking, self.state());
         self.quiet = now;
         self.said = match mark {
             Mark::Run | Mark::Working => Said::Running,
@@ -173,14 +180,18 @@ impl Moods {
         };
         match mark {
             Mark::Run => self.running = true,
-            Mark::End(_) => self.running = false,
-            Mark::NeedsYou | Mark::Working | Mark::Done | Mark::Failed | Mark::Ready => {}
+            Mark::End(_) => (self.running, self.has_agent) = (false, false),
+            Mark::NeedsYou | Mark::Working | Mark::Done | Mark::Failed | Mark::Ready => {
+                self.has_agent = true;
+            }
         }
+        self.changed_from(before, now);
         self.said == Said::Asking && !asked
     }
 
     /// The operator pressed a key in this terminal.
     pub fn key(&mut self, now: Instant) {
+        let before = self.state();
         (self.key, self.quiet) = (Some(now), now);
         self.said = match self.said {
             Said::Bad => Said::Nothing,
@@ -189,6 +200,49 @@ impl Moods {
             Said::Asking => Said::Nothing,
             other @ (Said::Nothing | Said::Running | Said::Good(_)) => other,
         };
+        self.changed_from(before, now);
+    }
+
+    fn changed_from(&mut self, before: State, now: Instant) {
+        if self.state() != before {
+            self.since = now;
+        }
+    }
+
+    /// How the terminal stands for a phone. An agent that finished its turn is done as long as the command it runs in
+    /// goes on; a shell whose command ended well is quiet.
+    #[must_use]
+    pub const fn state(&self) -> State {
+        match self.said {
+            Said::Asking => State::Asks,
+            Said::Bad => State::Failed,
+            Said::Running => State::Working,
+            Said::Good(_) if self.running => State::Done,
+            Said::Good(_) | Said::Nothing => State::Quiet,
+        }
+    }
+
+    /// What stands in the terminal: an agent from its first mark until the shell shows a prompt again.
+    #[must_use]
+    pub const fn what(&self) -> What {
+        match (self.has_agent, self.running) {
+            (true, _) => What::Agent,
+            (false, true) => What::Program,
+            (false, false) => What::Shell,
+        }
+    }
+
+    /// The answer of the operator did not reach who asked: it asks as before.
+    pub fn asks_still(&mut self, now: Instant) {
+        let before = self.state();
+        self.said = Said::Asking;
+        self.changed_from(before, now);
+    }
+
+    /// Since when it stands so.
+    #[must_use]
+    pub const fn since(&self) -> Instant {
+        self.since
     }
 
     /// Whether an agent asks for the operator.
@@ -395,6 +449,22 @@ mod tests {
             (at(&moods, 900_000), moods.changes_at(now, &config)),
             (Mood::Working, None)
         );
+    }
+
+    #[test]
+    fn an_agent_is_there_from_its_first_mark_to_the_next_prompt() {
+        let now = Instant::now();
+        let mut moods = Moods::new(now);
+        let mut after = |mark| {
+            moods.hear(mark, now);
+            moods.what()
+        };
+        assert_eq!(after(Mark::End(0)), What::Shell);
+        assert_eq!(after(Mark::Run), What::Program);
+        for mark in [Mark::Ready, Mark::Working, Mark::NeedsYou, Mark::Done] {
+            assert_eq!(after(mark), What::Agent, "{mark:?}");
+        }
+        assert_eq!(after(Mark::End(1)), What::Shell);
     }
 
     #[test]
