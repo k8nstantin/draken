@@ -241,6 +241,7 @@
     <part id="phones-off">Turn off puts the phone out and nothing listens. Turn on lets it in again with its key alone. With the last one removed nothing listens, the key of the Mac is deleted, and the menu is as before.</part>
     <part id="phones-log">The log has no code and no name of a phone, and nothing that was typed on one.</part>
     <part id="phones-screen">The screen must not be locked during a run: behind a locked screen the Mac shows no window, the copy paints nothing, and the script waits for what never comes. The whole run of 2026-12-30 from 18:49 stopped at window 5 for that, 41 seconds after the screen had been locked.</part>
+    <part id="phones-time">The part alone takes 42 seconds. Before the correction of the first drum it gave 47 passed and 2 failed, both this fault of Draken; with it 49 passed and 0 failed. The whole run of 2026-12-30 from 22:39 to 22:58, with the correction and the display kept on: 2127 passed, 0 failed, 22 ended by a later issue; 1116 s in the windows. Not tried in it: full screen, and a second screen, since only one is connected.</part>
     <part id="phones-not-tried">What stands on the glass of a phone: the app is tried by its own tests, by tools/phone and on simulated devices. A real phone, speech, the camera, the Wi-Fi and the firewall. That the drum spins just once round is held by the whole tests; here it is only seen that other pictures pass. The list is opened with the arrow keys, since a move of the script reaches a window only while a button is down.</part>
   </added>
 </qa>
