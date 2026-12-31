@@ -432,6 +432,18 @@ fn a_phone_is_paired_sees_the_drum_and_what_is_new_on_it() {
     mac.hears_of(&AirNews::Out(1));
 }
 
+#[test]
+fn a_phone_hears_of_no_drum_before_there_is_one() {
+    // As after Turn off and Turn on: the talk is new, and the windows have not shown it a drum yet.
+    let (mut mac, _, _, mut phone) = paired(limits());
+    phone.say(&json!("alive"));
+    assert_eq!(phone.hear().unwrap(), json!("alive"));
+    mac.talk.show(drum("one"));
+    let first = phone.hear().unwrap();
+    assert_eq!(first["drum"]["all"], json!([1]));
+    assert_eq!(first["drum"]["now_ms"], 1);
+}
+
 /// A screen with this one row.
 fn screen(text: &str) -> Shown {
     let run = Run {

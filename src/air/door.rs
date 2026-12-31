@@ -36,8 +36,8 @@ struct Mail {
     is_last: bool,
 }
 
-/// The newest drum, and the newest screen of the terminal that is open on one phone.
-type Now = (Arc<Drum>, Option<Arc<Shown>>);
+/// The newest drum, none before the windows have shown one, and the newest screen of the terminal that is open on one phone.
+type Now = (Option<Arc<Drum>>, Option<Arc<Shown>>);
 
 /// One connection, as both of its threads and the hall hold it.
 pub struct Door {
@@ -282,6 +282,7 @@ impl Door {
         if let Some(news) = news {
             return Some(ToPhone::Screen(news));
         }
+        let drum = drum?;
         let news = drum.news(mail.drum.as_deref())?;
         mail.drum = Some(drum);
         Some(ToPhone::Drum(news))

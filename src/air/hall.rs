@@ -229,7 +229,7 @@ impl Hall {
             let _counted = Counted::new(&hall.threads);
             let newest = |who| {
                 let newest = lock(&hall.newest);
-                (Arc::clone(&newest.drum), newest.screens.get(&who).cloned())
+                (newest.drum.clone(), newest.screens.get(&who).cloned())
             };
             if let Err(error) = door.write(&woken, newest) {
                 debug!(%error, from = %door.from(), next = "the door is shut", "nothing more can be said");

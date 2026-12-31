@@ -46,7 +46,7 @@ pub(crate) enum Call {
 #[derive(Default)]
 pub struct Newest {
     /// The drum.
-    pub drum: Arc<Drum>,
+    pub drum: Option<Arc<Drum>>,
     /// The screens of the terminals that are open, one for each phone that has one open.
     pub screens: HashMap<PhoneId, Arc<Shown>>,
 }
@@ -154,7 +154,7 @@ impl Air for Talk {
     }
 
     fn show(&mut self, drum: Drum) {
-        lock(&self.newest).drum = Arc::new(drum);
+        lock(&self.newest).drum = Some(Arc::new(drum));
         self.with_hall(Hall::has_news);
     }
 
