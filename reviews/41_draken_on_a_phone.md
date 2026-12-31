@@ -72,11 +72,11 @@ file: docs/pictures/see-through.png 1febe1bee90c283b42d6f6d09504dad6c036636cd659
 file: docs/pictures/settings.png d79b4728dce38147f3838eb41e6f87a6defd5cd93a9f259411941001bea1adab
 file: docs/pictures/splits.png 9b8f030b70d5d3693d2f338d7e2f2f199f3759b2058533b2b597b64f4e6b3336
 file: macos/Info.plist 4ec525bc44398ef17ac593c5c96fd3451689c6d15a7dfa59cb27b751778a26f0
-file: src/air.rs 1e983c14c8062866e6d239c96cc396f406cccfe8da89299475ac7a8b40f55d94
+file: src/air.rs ec8c947643e125fb53cb0e6f0af4a7bc403258fe3d9025378c9a4c6943ac44a4
 file: src/air/book.rs 27028e064afb4082453b6815a60316b08a32f797191f157ef9fffff46d3c1bdd
-file: src/air/door.rs e243f78695d7706711316eca1e94d21e8c3dcbb1bc29cb42ba1dd306fa03b2fb
+file: src/air/door.rs 0f3b9299f7a0d5d1b7c130bc8f0748fd83e5f241ecd5ebf3e0c2c10722d5816d
 file: src/air/ground.rs 7b2201533b248ea6dfebec6dd2715d8e2c4f376b6e94769ac8aef97e91b0bfdc
-file: src/air/hall.rs 3ec08c43a2ca8564b34de6158336e6cf1f19cd3c7856fc60b69f3f05f8d146ba
+file: src/air/hall.rs 43bb4a7376a1f345904f5c4347d73bf7f3d1a671b456b15f27fa6ae63e6d8d59
 file: src/air/identity.rs 189bde16dcf9f30709dc57873615a97389cd25ab4dde8501ca7aff0233eff139
 file: src/air/mac_ground.rs 6a737a0e19b7e1332f9f5199b4eefedd1976452177c548d86af11f0fe6904720
 file: src/air/tower.rs 5cafd9ea2d61baa44f721ddff1032067cc5a1cb323f6b0f8a7e5367dcb2afc78
@@ -177,7 +177,7 @@ file: src/turn.rs 4b66fb93d0aa48d8e58d89393da81674ea392c19fedae06ba2b10bb34cfad8
 file: src/windows.rs a2ab5268e103e5d27055537ef48556998695f59518bba64081bbfc4d26931c19
 file: src/wireless.rs cbce006c0ad62f3736140acbbb6a6016f711dfcd10ca848422d5f6a76112910a
 file: tests/air/main.rs bf20ad18eb0a422be5cb84413b572106cf6ccb4951768b452c489b190993204e
-file: tests/air/talk.rs c91c2a79049cc92744296a5a12249815133e5e6348f5f077505f71533b216529
+file: tests/air/talk.rs 30396917890e0f9ef8b6b8dd37f56bbc2faa9b4c1d0267f839277277eefb9a5e
 file: tests/budgets/live.rs feef37b3c2ff953185a7fc2b87291850d094c04e9f6a493800cfccdf5bd437a5
 file: tests/budgets/main.rs 42632b118f00385441a9a9009592927fe4b037ce1346dadf47201b4a587435f3
 file: tests/budgets/speed.rs d9b924f6d2dacd74288e81821451f4c7d7866a07444ffa46a8e0ecef493f1df9
@@ -274,20 +274,20 @@ file: tools/qa/script.rs d44b9289606d994e89d0b07d4831613afce3067fbc55b2f262f1a02
 - [ok] use-what-the-workspace-holds: src/phone/letters64.rs:1 base64url is written by hand in 40 lines, as the libraries that are there do not give it to others; the rest is rustls, ring, rcgen, qrcode and serde
 - [ok] a-new-dependency-is-the-operators: Cargo.toml:26 six libraries, approved on 2026-12-29, with 31 packages in Cargo.lock; since then no package came, and one part more, NSProcessInfo, of a library that was there
 - [ok] dependencies-are-audited: Cargo.lock:2263 cargo audit ran on this Cargo.lock and exited with 0; its one warning, RUSTSEC-2026-0192 on ttf-parser, is older than this change
-- [ok] the-documentation-was-read: tests/air/talk.rs:688 silence, a full socket, a foreign certificate, no TLS and a taken port have tests with the real libraries; that macOS ends the activity when its object goes is in the header of the Mac and was measured by hand, not by a test
+- [ok] the-documentation-was-read: tests/air/talk.rs:701 silence, a full socket, a foreign certificate, no TLS and a taken port have tests with the real libraries; that macOS ends the activity when its object goes is in the header of the Mac and was measured by hand, not by a test
 - [ok] public-names-only: src/air/identity.rs:7 only public functions are used and no code was copied; the one that rustls calls deprecated is named with its reason
 - [ok] borrow-before-clone: src/phone/words.rs:121 only cards and rows that changed are copied, and only while a phone is in that shows them; a screen is shared between the phones that see it
 - [ok] a-log-answers-what-happened: src/air/hall.rs:392 it was used so today: that two simulated devices took turns and the slow way back in were both found from it, by phone, cause and seconds
 - [ok] a-failure-log-says-what-next: src/air/tower.rs:271 all 13 warns of the talk were listed by a script and read: each has the cause and a next
 - [ok] logs-hold-no-content: src/air/hall.rs:364 the fields are addresses, numbers of phones, times, counts and causes; no name of a phone or a terminal and no line of a screen; the app logs the class of a fault alone
 - [breach] a-test-for-every-behaviour: android/app/src/main/kotlin/local/draken/phone/Keys.kt:1 the Mac, the course of the app, its connection and its page have tests; Keys, Finger, Scan, Ear, Bridge and MainActivity need a device and have no automatic one: they were tried by scripts on a simulated phone and tablet, speech and the camera not at all; of 14 budgets two missed in the whole run, the drawing of three terminals with 8.7 of 8 ms and the memory of each further terminal with 76 of 75 MiB; in three rounds against the published version the new one took 7.0 to 7.4 ms and 69 to 79 MiB, and the published one 7.6 to 10.9 ms and 80 to 85 MiB
-- [ok] a-test-can-fail: tests/air/talk.rs:688 the one for the quick Mac fails without the line in tower.rs, the ones for many phones fail with the gate of before, which knew one, and three faults put into Link on purpose were each caught by their own test; it was not shown for each test, and the pull request says so
-- [ok] the-failures-are-tested: tests/air/talk.rs:869 a file that cannot be written or deleted, a damaged one, no Wi-Fi, a taken port, a program that hangs, a phone that is silent or reads nothing, and one removed while it is in
+- [ok] a-test-can-fail: tests/air/talk.rs:437 the one for the first drum was seen to fail before the correction, the one for the quick Mac fails without the line in tower.rs, the ones for many phones fail with the gate of before, which knew one, and three faults put into Link on purpose were each caught by their own test; it was not shown for each test, and the pull request says so
+- [ok] the-failures-are-tested: tests/air/talk.rs:882 a file that cannot be written or deleted, a damaged one, no Wi-Fi, a taken port, a program that hangs, a phone that is silent or reads nothing, and one removed while it is in
 - [ok] tests-touch-nothing-real: tests/air/talk.rs:102 free ports of 127.0.0.1, files under target/tmp, a made-up Mac for the page; the scripts for the simulated devices use a home of their own and are not in the project
 - [ok] tests-clean-up-after-themselves: src/air/mac_ground.rs:301 folders go in a Drop, the talk ends in its own, and the Chrome of the page parts ends with its folder
 - [ok] no-test-is-weakened: src/menu.rs:522 tests that said there is one phone say many by the order of 2026-12-30, two were replaced by tests of the opposite, and each is named in the pull request; no assertion was relaxed to pass
 - [ok] say-what-was-tested-and-what-was-not: tools/phone/run.sh:1 the pull request names it: no real phone or tablet with this version, no speech, no camera, no real agents, no name with .local, the two budgets
-- [ok] done-is-proved: tests/air/talk.rs:688 after the last change of the code fmt, clippy, rules, rules_test and audit exited with 0 and 934 tests passed, lib 401, whole 474, air 24, shells 28, program 7; the app: 39 tests, lint and the build exited with 0, and all parts of its page passed
+- [ok] done-is-proved: tests/air/talk.rs:437 after the last change of the code fmt, clippy, rules, rules_test and audit exited with 0 and 935 tests passed, lib 401, whole 474, air 25, shells 28, program 7; the app: 39 tests, lint and the build exited with 0, and all parts of its page passed
 - [ok] nothing-left-behind-in-the-code: NOTICE:7 the list of the changed files was read; three files of the operator lie beside it and are not committed
 - [ok] nothing-left-behind-on-the-machine: android/gradle/wrapper/gradle-wrapper.properties:3 the hand-over lists the Android packages, the simulated phone, the caches of Gradle and the scratch folder; what was started is stopped by its id
 - [ok] the-diff-is-only-the-task: specs/41_draken_on_a_phone.xml:124 every path is named there; the check of the rules compares it at every edit
