@@ -28,6 +28,8 @@ pub enum Input {
     Key(PhoneKey),
     /// A line, with Return a moment later.
     Line(Told),
+    /// That Return, which a question on the screen keeps back.
+    Return,
     /// An answer to a question.
     Answer(Reply),
     /// The look at what came of an answer.
@@ -193,7 +195,9 @@ mod tests {
         Ask {
             question: question(text),
             at,
+            lines: vec![[1, 1], [2, 2]],
             row: 0,
+            has_own_mark: true,
         }
     }
 

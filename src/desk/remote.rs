@@ -5,16 +5,23 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::Desk;
+use super::phone::asked_on;
 use crate::cells::Colours;
 use crate::keys::{Key, Mods, Press};
 use crate::outside::Spot;
 use crate::paste::paste;
 use crate::phone::ask::{Ask, read};
+use crate::phone::card::What;
 use crate::phone::does::{PhoneKey, Said, With};
 use crate::phone::plain::rows;
 use crate::phone::rows::Shown;
 use crate::phone::turns::{Begins, GoesOn, Input, Reply, Turn};
 use crate::stack::Number;
+use crate::terminal::Terminal;
+
+/// For so many checks of an answer its question is not told again. constant: the figure, the Return and what the agent
+/// makes of them each take one.
+const CHECKS: u32 = 3;
 
 /// A line with more letters goes as a paste to a program that asked for that. constant: the spec of issue 41.
 const LONG: usize = 200;
@@ -34,9 +41,17 @@ impl Did {
     pub fn nothing(turn: &Turn) -> Self {
         let said = match &turn.input {
             Input::Answer(reply) | Input::Look(reply) => Some(not_done(turn.id, reply)),
-            Input::Key(_) | Input::Line(_) => None,
+            Input::Key(_) | Input::Line(_) | Input::Return => None,
         };
         Self { next: None, said }
+    }
+
+    /// The line stays with the phone, since a question stands there.
+    const fn not_sent(id: Number) -> Self {
+        Self {
+            next: None,
+            said: Some(Said::NotSent(id)),
+        }
     }
 }
 
@@ -103,6 +118,8 @@ impl Desk {
                 self.phone_types(id, &PhoneKey::Enter.press(), now)
             }
             Input::Line(text) => self.phone_line(id, &text.0, now),
+            Input::Return if self.phone_asks(id, now) => Did::not_sent(id),
+            Input::Return => self.phone_types(id, &PhoneKey::Enter.press(), now),
             Input::Answer(reply) => self.phone_answers(id, reply, now),
             Input::Look(reply) => self.phone_looks(id, reply, now),
         }
@@ -119,6 +136,9 @@ impl Desk {
     /// Types a line; Return follows as a message of its own, since agents take one that comes in one piece with much
     /// text for a new line.
     fn phone_line(&mut self, id: Number, text: &str, now: Instant) -> Did {
+        if self.phone_asks(id, now) {
+            return Did::not_sent(id);
+        }
         let is_long = text.chars().count() > LONG || text.contains(['\t', '\n']);
         let most = self.config.paste_max_bytes;
         let bytes = self.terminals.get_mut(&id).and_then(|one| {
@@ -133,18 +153,35 @@ impl Desk {
                 said: Some(Said::Busy(id)),
             };
         }
-        let enter = Input::Key(PhoneKey::Enter);
+        // A list of several rows may itself look like a question, in the line of the agent that it was typed into.
+        let enter = if text.contains('\n') {
+            Input::Key(PhoneKey::Enter)
+        } else {
+            Input::Return
+        };
         Did {
             next: Some((enter, now + self.config.phone_return_ms)),
             said: None,
         }
     }
 
+    /// A terminal at its newest line, as it stands at this moment.
+    fn phone_looks_at(&mut self, id: Number, now: Instant) -> Option<&Terminal> {
+        let one = self.terminals.get_mut(&id)?;
+        one.to_newest();
+        one.refresh(now, &self.config);
+        Some(one)
+    }
+
+    /// Whether an agent or a program asks at this moment: no line goes there.
+    fn phone_asks(&mut self, id: Number, now: Instant) -> bool {
+        let one = self.phone_looks_at(id, now);
+        one.is_some_and(|one| asked_on(one).is_some())
+    }
+
     /// The question that stands on the screen of a terminal at this moment.
     fn phone_ask(&mut self, id: Number, now: Instant) -> Option<Ask> {
-        let one = self.terminals.get_mut(&id)?;
-        one.refresh(now, &self.config);
-        read(&rows(&one.screen))
+        read(&rows(&self.phone_looks_at(id, now)?.screen))
     }
 
     fn phone_answers(&mut self, id: Number, reply: &Reply, now: Instant) -> Did {
@@ -155,6 +192,10 @@ impl Desk {
         };
         if !self.key_in(id, &press, now) {
             return self.phone_fails(id, reply, now);
+        }
+        if let Some(one) = self.terminals.get_mut(&id) {
+            let until = now + self.config.phone_check_ms * CHECKS;
+            one.standing.answered(until);
         }
         let look = Input::Look(reply.clone());
         Did {
@@ -176,7 +217,11 @@ impl Desk {
     fn phone_fails(&mut self, id: Number, reply: &Reply, now: Instant) -> Did {
         let still_asks = self.phone_ask(id, now).is_some();
         if let Some(one) = self.terminals.get_mut(&id).filter(|_| still_asks) {
-            one.moods.asks_still(now);
+            one.standing.not_answered();
+            // Who never told by a mark that it asks would never take it back.
+            if one.moods.what() == What::Agent {
+                one.moods.asks_still(now);
+            }
         }
         Did {
             next: None,

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spec issue="45" name="45_answer_an_agent" branch="45_answer_an_agent">
+  <title>Fix: answer the question of an agent from the phone, by key, by touch and by voice</title>
+
+  <source>GitHub issue 45 of k8nstantin/draken, which is part 1 of issue 44, ordered by the operator on 2027-01-02. On that day an agent asked for a permission with four choices, and nothing on the phone could answer it: they had to walk back to the Mac. Where this file and the issue differ, the issue holds.</source>
+
+  <wanted>
+    <item id="1">A question with choices is found as soon as it stands on the screen, whether or not its agent has the hooks of Draken: the card is yellow and among those that need the operator, and its choices are keys (A1).</item>
+    <item id="2">When it is gone from the screen the keys go too (A2).</item>
+    <item id="3">In the open terminal a touch on a row of a choice takes that choice; all its rows count (A3). A touch on any other row does nothing (A4).</item>
+    <item id="4">Words that are exactly one choice take that one, also when others begin with them (A5). So does its number: "three", "number three", "the third one" (A6).</item>
+    <item id="5">Own words that clearly mean one choice take it (A7). Where two could be meant nothing is sent: the phone shows those as keys, with "Which one do you mean?", and a key "All choices" (A8). The words stay in the line below them: a key answers, and Send gives the words as they are. Yes with other words that fit nothing is such a case, as Esc would undo the yes.</item>
+    <item id="6">What begins with no, don't, do not, stop, never or cancel never takes a choice that begins with yes or its like (A9).</item>
+    <item id="7">Words that fit no choice are the operator's own, as today: they stand there until Send, and then Esc goes first and the words after it (A10).</item>
+    <item id="8">The same holds for words that are typed, or spoken in two goes, once Send is touched.</item>
+    <item id="9">While a question stands on a screen no line is typed there. One that comes to stand between a line and its Return keeps that Return back. The phone says so and has the words again (A11).</item>
+    <item id="10">Before an answer is typed Draken looks again whether that question still stands there, as today (A12), and every answer can be taken back as today (A13).</item>
+  </wanted>
+
+  <left-out>
+    <item>An answer without the operator, and questions where several choices are ticked at once.</item>
+    <item>Another look: the keys, the card and the rows are drawn as they are.</item>
+    <item>More than three choices on a card of the drum: they are answered in the open terminal, as today.</item>
+    <item>The monster and the calls on the Mac: they go by the marks of an agent, as today.</item>
+    <item>The time of Undo, the key to talk, pieces and Stop: packages of their own in issue 44.</item>
+    <item>An agent that runs in a shell without the part of Draken for zsh: Draken cannot tell it from a prompt, and it needs the hooks, as today.</item>
+  </left-out>
+
+  <files>
+    <file>src/phone/ask.rs</file>
+    <file>src/phone/standing.rs</file>
+    <file>src/phone.rs</file>
+    <file>src/phone/turns.rs</file>
+    <file>src/phone/devices.rs</file>
+    <file>src/terminal.rs</file>
+    <file>src/desk/phone.rs</file>
+    <file>src/desk/remote.rs</file>
+    <file>tests/whole/remote.rs</file>
+    <file>tests/whole/support/world.rs</file>
+    <file>android/app/src/main/assets/means.js</file>
+    <file>android/app/src/main/assets/deck.js</file>
+    <file>android/app/src/main/assets/talk.js</file>
+    <file>android/app/src/main/assets/drumtalk.js</file>
+    <file>android/app/src/main/assets/screen.js</file>
+    <file>android/app/src/main/assets/terminal.js</file>
+    <file>android/app/src/main/assets/sending.js</file>
+    <file>android/app/src/main/assets/touch.js</file>
+    <file>android/app/src/main/assets/page.css</file>
+    <file>docs/phone/install.js</file>
+    <file>tools/phone/drive.mjs</file>
+    <file>tools/phone/run.sh</file>
+    <file>reviews/45_answer_an_agent.md</file>
+  </files>
+
+  <when>always spec</when>
+
+  <how>
+    <step id="1">src/phone/ask.rs: an Ask also has the first and the last row of each choice, which the phone gets as `lines`, and says whether its mark is one that agents alone draw, ❯ or ›. A list with a row below it that begins with ❯, › or &gt; is no question: there stands the line into which the operator types, and the list is text above it.</step>
+    <step id="2">src/phone/standing.rs, new: the question of a terminal over time, without a clock of its own. It counts from the second look that finds the same choices, so that one that is half drawn is none, and it goes with the second look that misses it, so that a screen drawn anew for the size of the phone makes no flicker. Since when it stands is the time of the first look. After an answer it is quiet until it is gone, until another question stands there, or for three times phone_check_ms.</step>
+    <step id="3">src/desk/phone.rs: every time the cards are put together, which is every phone_drum_ms while a phone is in, each terminal with an agent or a program is looked at, unless its view is scrolled back: then the last look holds. A question whose mark is another sign counts only after the mark needs-you of the agent, as today. A terminal with a question that counts is sent as an agent that asks, whatever its marks said.</step>
+    <step id="4">src/desk/remote.rs: before the question on the screen is read for an answer or a line, a view that is scrolled back goes to the newest line. A line for an agent or a program at which a question stands is not typed, and the phone is told "not sent". Return after a line is an input of its own, which looks the same way. An answer that did not work lets the question count again.</step>
+    <step id="5">android means.js: `choiceOf(words, choices)` answers with one choice, with those that could be meant, or with none. In this order: the exact words; a number; yes or no with nothing of weight behind it; and then the words of weight. A choice is clear when at least three of five of them stand in it, when no other has as many, and when both or neither say "not". Choices of the other side, yes against no, are never taken; where one of them fits best it is shown with the others.</step>
+    <step id="6">android deck.js and page.css: the keys of a question, or only those that could be meant, which are seen above the line too. talk.js and drumtalk.js: what is heard at a question goes through step 5; from the drum two that could be meant open the terminal. talk.js: so do words that Send gives. terminal.js and screen.js: the touch on a row. The row has to show the number of that choice, so that a screen newer than the card takes nothing wrong, and it is deaf as long as the keys are.</step>
+    <step id="7">docs/phone/install.js: the app gets number 3.</step>
+  </how>
+
+  <volume>While a phone is in, each terminal with an agent or a program is read once every phone_drum_ms, half a second: some fifty rows of text, which is done today for the card anyway. Without a phone nothing is read.</volume>
+
+  <checked>
+    <check id="1" of="1">src/phone/ask.rs: the question of 2027-01-02 with its four choices, one of them over two rows, gives the choices and their rows. A list above the line into which the operator types is none.</check>
+    <check id="2" of="1 2">src/phone/standing.rs: once seen is none, twice is one, missed once it still stands, missed twice it is gone; another question starts anew; after an answer it is quiet, and counts again when the time is over.</check>
+    <check id="3" of="1 2">tests/whole/remote.rs: a program without any mark of an agent asks with ❯, its card asks and has the choices; the same list with * is none; a shell at its prompt is none; gone from the screen it is gone from the card; scrolled back it stays.</check>
+    <check id="4" of="9 10">tests/whole/remote.rs: a line at a question is not typed and is told as not sent; a question that comes before the Return keeps it back; at a shell a line goes as before; an answer to a view that is scrolled back is typed.</check>
+    <check id="5" of="4 5 6 7">drive.mjs, part means: what the operator said that day, and for each of items 4 to 7 words that must take a choice and words that must not; no and its like against every list takes no yes.</check>
+    <check id="6" of="3 5 7 8">drive.mjs, part question: a question with four choices, with real touches: a row of a choice, its second row, a row beside it, a row that shows another number; words that could mean two, the keys then, All choices; typed words that are a choice; Undo after each.</check>
+    <check id="7" of="1">The whole of cargo test, of drive.mjs and of the tests and lint of the app.</check>
+    <check id="8" of="1 3 4 6">By the operator on the phone: one question by key, one by a touch on its row, one by voice, and one no.</check>
+  </checked>
+
+  <walked>
+    <case>The phone opens a terminal that asks: its size changes, the agent clears and draws anew. One look misses the question: it still stands. The words of the question may wrap in another way; the choices are the same, so it is the same question, and the answer carries the words of the last look.</case>
+    <case>The choices themselves are cut or wrapped in another way: another question, which counts from the next look on.</case>
+    <case>The operator answers on the Mac: two looks later, at most a second, the card is as the marks say.</case>
+    <case>An answer from the phone: the terminal is quiet about it at once, the figure is typed, after phone_check_ms it is looked at. Done: the question is gone. It did not work: it counts again and the phone is told.</case>
+    <case>Right after an answer the next question comes, with the same choices and other words: it is another one and counts from its second look on.</case>
+    <case>A figure is taken by the agent but the question stays and nothing says so: after three times phone_check_ms it counts again.</case>
+    <case>An agent writes a list with ❯ into its text: below it stands its line to type in, so it is none.</case>
+    <case>A line with several rows is pasted to an agent and begins with 1. and 2.: that may look like a question of the agent. Its Return goes without the look of step 4, as today.</case>
+    <case>The operator says "no 3", which is also how a phone writes down "number 3": it is shown with the choices that say no, and nothing is sent.</case>
+    <case>A number that no choice has: all choices are shown with "Which one do you mean?".</case>
+    <case>The Mac is away while two keys are shown: they do nothing, as all keys.</case>
+    <case>A new app at an old Draken: there are no `lines`, and a touch on a row does nothing. An old app at a new Draken leaves them unread.</case>
+  </walked>
+
+  <answers>
+    <answer rule="dependencies-point-one-way">src/phone/ask.rs and src/phone/standing.rs decide and know nothing of a terminal or a desk; src/desk uses them. means.js knows nothing of the page.</answer>
+    <answer rule="policy-is-a-parameter">None is added. phone_drum_ms and phone_check_ms are there. Two looks, three times, and three of five words are constants with their reason beside them.</answer>
+    <answer rule="a-parameter-is-live-and-cheap">Both are read at each use from the Config that the desk holds, as today.</answer>
+    <answer rule="performance-settings-are-parameters">None is added; phone_drum_ms says how often is looked.</answer>
+    <answer rule="a-test-for-every-behaviour">Checks 1 to 6 are tied to the items in `of`; check 8 is done by the operator.</answer>
+    <answer rule="no-code-before-an-approved-spec">The operator ordered it on 2027-01-02 ("go ahead"); this file is committed before the code.</answer>
+    <answer rule="a-spec-is-walked-as-running-code">The part walked.</answer>
+    <answer rule="a-spec-states-volume">The part volume.</answer>
+    <answer rule="a-spec-leaves-no-choice-open">None is open.</answer>
+  </answers>
+</spec>

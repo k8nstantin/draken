@@ -256,6 +256,7 @@ form{align-items:center;flex-wrap:wrap}
 .hears #say{border-color:var(--celeste)}
 .meant:not(.typing) #say{display:none}
 #terminal:is(.lined,.typing,.hears,.keys):not(.meant) #deck{display:none}
+#terminal.which.lined:not(.typing,.hears,.keys) #deck{display:grid}
 #terminal.meant #deck .key:not(.said){opacity:.35}
 #terminal.meant #deck .key.said{outline:3px solid var(--celeste);outline-offset:1px}
 .typing form{flex-wrap:nowrap}

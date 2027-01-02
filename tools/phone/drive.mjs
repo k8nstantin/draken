@@ -9,6 +9,7 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'nod
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {choiceOf} from '../../android/app/src/main/assets/means.js';
 import {CARDS, PHRASE, RUNS, SEARCH, ask, card, changed, drum, screen, split} from './mac.mjs';
 
 const [part, out] = process.argv.slice(2);
@@ -18,6 +19,7 @@ const PAGE = part === 'install' ? 'index.html' : 'page.html';
 const KINDS = {html: 'text/html', css: 'text/css', js: 'text/javascript', ttf: 'font/ttf'};
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const WIDTH = 360, HEIGHT = 780; // the S24
+const PERMIT = ['Yes', "Yes, and don't ask again for: cargo test", 'Yes, and switch to auto mode', 'No'];
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 const asked = [];
@@ -205,7 +207,7 @@ const parts = {
     is('without a code it installs alone', [await js(`document.getElementById('connect').hidden`), await text('#says')], [true, 'On your Mac: right click, Control remotely. Then scan the code there.']);
     await shot('alone');
     const stands = async letters => { await js(`location.hash = ${JSON.stringify(letters)}`); await wait(200); return js(`document.getElementById('connect').hidden ? '' : document.getElementById('connect').href.split('S.browser')[0]`); };
-    is('with a code it connects', await stands(code), `intent:${code}#Intent;scheme=draken2;package=local.draken.phone;`);
+    is('with a code it connects', await stands(code), `intent:${code}#Intent;scheme=draken3;package=local.draken.phone;`);
     is('and offers Connect alone', [await js(`document.getElementById('install').hidden`), await text('#says')], [true, 'The drum of your Mac, on your phone']);
     is('without the app the phone comes back with ?get', (await js(`document.getElementById('connect').href`)).includes(encodeURIComponent(`?get#${code}`)), true);
     await shot('code');
@@ -268,6 +270,51 @@ const parts = {
     is('two taps are one answer', [(await waits()).length, await keysNow()], [1, ['Undo / Yes, keep it', 'Next / shop needs you']]);
     await tap('#back'); is('on the way out it goes to the Mac', (await told()).map(one => Object.keys(one)[0]).filter(one => one !== '0'), ['answer']);
     for (let i = 0; i < 9 && await front() !== 'docs'; i++) await up(); is('more than three choices are answered in the terminal', [await front(), await js(`document.querySelectorAll('.card.front .pick').length`)], ['docs', 0]);
+  },
+  // What is meant by words at a question: one choice, some that could be meant, or words of the operator's own.
+  async means() {
+    const other = ['The new price', 'The old price', 'The new price, and say so'], two = ['Yes, keep it', 'No, make it smaller'], tool = ['Allow once', 'Allow always', 'Reject (esc)'];
+    const all = (name, choices, table) => is(name, table.map(([words]) => [words, choiceOf(words, choices)]), table);
+    const one = at => ({one: at}), either = (...some) => ({either: some});
+    all('what was said on 2027-01-02', PERMIT, [['yes and proceed in auto mode', one(2)], ['yes', one(0)], ['three', one(2)]]);
+    all('the exact words', PERMIT, [['Yes.', one(0)], ['no', one(3)], ['yes and switch to auto mode', one(2)]]);
+    all('the number', PERMIT, [['number three', one(2)], ['Option 3', one(2)], ['the third one', one(2)], ['4', one(3)], ['number to', one(1)], ['to', either(1)], ['nine', either(0, 1, 2, 3)], ['12', either(0, 1, 2, 3)]]);
+    all('own words that clearly mean one', PERMIT, [['yes go ahead', one(0)], ['okay', one(0)], ['auto mode', one(2)], ['Yes, and change to auto-mode please', one(2)], ["yes don't ask again", one(1)]]);
+    all('two that could be meant', PERMIT, [['yes but ask again', either(0, 1, 2)], ['yes and', either(0, 1, 2)], ['yes run the tests', either(0, 1, 2)]]);
+    all('words of their own', PERMIT, [['', null], ['the', null], ['what does it do', null], ['no use grep instead', null], ['switch to auto mode after you fix the tests', null], ['next', null]]);
+    all('other questions', other, [['the new price', one(0)], ['new price', one(0)], ['the old', one(1)], ['say so', one(2)], ['yes', null], ['no', null], ['both', null]]);
+    all('of two', two, [['yes', one(0)], ['no', one(1)], ['make it smaller', one(1)], ['keep it under 40 MB', null], ['no, only index the titles', null]]);
+    all('with other words for yes and no', tool, [['allow once', one(0)], ['always', one(1)], ['yes', either(0, 1)], ['no', one(2)], ['reject', one(2)]]);
+    const noes = ['no', 'No.', 'nope', "don't", 'do not', 'stop', 'never', 'cancel', "don't ask again", 'never ask again', 'no auto mode', 'do not switch to auto mode', 'no 1', 'no 2', 'no 3', "don't proceed", 'stop, no, yes', 'no, allow always'];
+    const isYes = text => /^(yes|allow)/i.test(text);
+    is('no and its like take no yes', [PERMIT, two, tool, ['Yes', 'Yes, always'], ['Yes', 'Later']].flatMap(choices => noes.filter(words => isYes(choices[choiceOf(words, choices)?.one] ?? ''))), []);
+  },
+  // A question with four choices: its rows are touched, and what could mean two of them leads to their keys.
+  async question() {
+    const TEXT = 'Do you want to proceed?', lines = [[3, 3], [4, 5], [6, 6], [7, 7]], answer = n => [{answer: {id: 1, asked: {text: TEXT, choices: PERMIT}, with: {choice: n}}}];
+    const rows = ['  cargo test --all', '', TEXT, '\u276f 1. Yes', "  2. Yes, and don't ask again for:", '     cargo test', '  3. Yes, and switch to auto mode', '  4. No', '', 'Esc to cancel'];
+    const shows = (some, more = {}) => hear({screen: {id: 1, columns: 40, count: 24, is_whole: true, cursor: null, back: 0, ink: 0x4fd8ff, paper: 0, rows: Array.from({length: 24}, (_, at) => [at, some[at] ? [{t: some[at]}] : []]), ...more}});
+    await isIn(); await news([card(1, TEXT, ['  cargo test --all'], split(1, 'search', 'asks', 14, {ask: {text: TEXT, choices: PERMIT, at: 1, lines}}))]); await wait(300);
+    await into('search'); await shows(rows); await wait(700); await told();
+    const row = async at => { const [x, y] = await js(`(r => [r.x + 60, r.y + r.height / 2])(document.querySelectorAll('.page .r')[${at}].getBoundingClientRect())`); await touch('touchStart', x, y); await wait(40); await touch('touchEnd'); await wait(200); };
+    const back = async () => { await wait(600); await tap('#deck .undo'); await wait(700); }, line = () => js(`document.getElementById('say').value`);
+    await shot('asks'); is('its choices are keys', await keysNow(), PERMIT);
+    for (const at of [0, 2, 9]) await row(at); is('a touch beside the choices does nothing', await waits(), []);
+    for (const [at, n] of [[3, 1], [4, 2], [5, 2], [6, 3], [7, 4]]) { await row(at); is(`a touch on row ${at} takes choice ${n}`, await waits(), answer(n)); if (at === 6) await shot('touched'); await back(); is('and Undo takes it back', [await waits(), await keysNow()], [[], PERMIT]); }
+    await shows(['one row more', ...rows]); await row(6); is('a screen that is newer than the card: the row shows another number', await waits(), []); await shows(rows);
+    await shows(['', '', ...rows], {back: 2}); await wait(100); await row(8); is('scrolled back it is the same row', await waits(), answer(3)); await back(); await shows(rows);
+    const [x, y] = await middle('#talk'), says = async words => { await wait(650); await touch('touchStart', x, y); await wait(500); await touch('touchEnd'); await wait(60); await heard(words); await wait(750); };
+    await says('yes and proceed in auto mode'); is('what was said that day', await waits(), answer(3)); await shot('said'); await back();
+    await says('yes'); is('yes', await waits(), answer(1)); await back();
+    await says("don't ask again"); is('two that could be meant: nothing is sent', [await waits(), await told().then(all => all.filter(one => one.type || one.answer))], [[], []]);
+    is('they are the keys, and the words stand below', [await keysNow(), await line(), await text('#note')], [[PERMIT[1], PERMIT[3], 'All choices'], "Don't ask again", 'Which one do you mean?']); await shot('which');
+    await tap('#deck .key:nth-child(3)'); is('All choices', await keysNow(), PERMIT); await wait(600); await shot('all');
+    await tap('#deck .key:nth-child(2)'); is('a key answers, and the words are gone', [await waits(), await line()], [answer(2), '']); await back();
+    await says("don't ask again"); await tap('#send'); is('Send gives the words as they are', (await waits())[0]?.answer.with, {words: "Don't ask again"}); await back(); await tap('#drop'); await wait(700);
+    await says('number nine'); is('a number that no choice has', [await waits(), await line(), await keysNow(), await text('#note')], [[], '', PERMIT, 'Which one do you mean?']);
+    await type('3'); await js(`document.activeElement.blur()`); await wait(650); await tap('#send'); is('typed it is the same', await waits(), answer(3)); await back();
+    await says('no'); is('no', await waits(), answer(4)); await js('Phone.now()'); await told();
+    await news([changed(1, 1, {state: 'working', ask: null, since_ms: RUNS})]); await wait(4200); await row(3); is('when the question is gone a touch does nothing', [await waits(), (await keysNow())[0]], [[], 'Stop / hold']);
   },
   async typing() {
     await isIn(); await into('notes'); await told();
@@ -345,6 +392,8 @@ const parts = {
     await press(); await heard('new terminal'); await wait(700); is('new terminal', (await told()).at(-1), {new: [40, 24]});
     await hear({said: {new: 12}}); await news([card(12, '', [], split(12, 'terminal 12', 'quiet', 0, {what: 'shell'}))], [1, 2, 3, 4, 5, 6, 8, 12]); await wait(500);
     is('it is open when it is there', [await text('#name b'), (await told()).at(-1).open?.id], ['terminal 12', 12]);
+    await tap('#back'); await hear(drum()); await tap('#calls'); await wait(700); while (await front() !== 'search') await down(); await press(); await heard('yes index the titles'); await wait(1300);
+    is('what could mean two leads to their keys in the terminal', [await text('#name b'), await keysNow(), await js(`document.getElementById('say').value`)], ['search', ['Yes, keep it', 'All choices'], 'yes index the titles']); await tap('#drop');
     await tap('#back'); await press(); await heard('open tests'); await wait(1200); is('open tests', await text('#name b'), 'tests');
   },
   // Held across: the drum as a wheel, and what is in front of it beside it.

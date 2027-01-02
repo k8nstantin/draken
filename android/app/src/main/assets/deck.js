@@ -8,6 +8,17 @@ import {fresh, holdable, isOnKey, onLift} from './touch.js';
 
 const SHELL = ['git status', 'git diff', 'git log', 'ls'];
 let drawn = '', keys = [];
+let which = null; // the choices of a question that could be meant by these words of the operator
+
+// Only the keys of these choices, until one is touched, the question changes or something else is said.
+export function showOnly(ns, text) { const p = now(); which = {id: p.id, of: p.ask.choices.join('\n'), ns, text}; drawDeck(); }
+export function showAll() { which = null; drawDeck(); }
+export const isShownFor = text => which?.text === text;
+
+function ofAsk(p) {
+  const all = p.ask.choices.map((t, n) => ({t, cls: n + 1 === p.ask.at ? 'on' : '', does: () => { if (which) putWords(''); which = null; choose(now(), n); bottom(); }}));
+  return which ? [...which.ns.map(n => all[n]), {t: 'All choices', does: () => { buzz(8); which.ns = all.map((_, n) => n); drawDeck(); }}].slice(0, which.ns.length < all.length ? undefined : -1) : all;
+}
 
 const goes = text => ({t: text, does: () => { line(now(), text, ''); bottom(); }});
 // A command for a shell cannot be taken back: it stands there until Send runs it.
@@ -31,10 +42,11 @@ function ofAgent(p, on) {
 
 function moment() {
   const p = now(), next = others(S.open)[0], stands = state(p);
+  if (which && (stands !== 'asks' || which.id !== p.id || which.of !== p.ask?.choices.join('\n'))) which = null;
   const on = next ? [{t: 'Next', small: next.name + ' needs you', cls: 'next', does: () => { buzz(12); go(next.id); }}] : [];
   if (undo()?.id === p.id) return [{t: 'Undo', small: undo().what, cls: 'undo', from: Date.now() - undo().at, does: takeBack}, ...on];
   if (p.whole && p.what !== 'agent') return [types('Page up', 'page_up'), types('Page down', 'page_down'), types('Close', 'quit', 'q')];
-  if (stands === 'asks' && p.ask) return p.ask.choices.map((t, n) => ({t, cls: n + 1 === p.ask.at ? 'on' : '', does: () => { choose(now(), n); bottom(); }}));
+  if (stands === 'asks' && p.ask) return ofAsk(p);
   if (stands === 'ended') return [types('Start it again', 'enter'), ...on];
   if (stands === 'working' || (stands === 'asks' && p.what !== 'agent')) return [{t: 'Stop', small: 'hold', cls: 'halt', holds: () => stop(now())}, ...on];
   if (stands === 'asks') return [types('Enter', 'enter'), types('Esc', 'esc'), ...on];
@@ -47,7 +59,7 @@ export const keysNow = () => keys;
 export function drawDeck(again = false) {
   if (S.open === null || isOnKey() || !now()) return;
   const next = moment(), is = [S.open, S.shown, ...next.flatMap(k => [k.t, k.small, k.cls])].join('\n');
-  keys = next;
+  keys = next; $('terminal').classList.toggle('which', !!which);
   if (is === drawn && !again) return;
   drawn = is; wordsMean(null);
   const deck = $('deck');

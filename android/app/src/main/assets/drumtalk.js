@@ -1,9 +1,10 @@
 // The drum hears too: a choice of the card in front, a command to Draken, or words for the agent on that card.
-import {$, S, app, asking, best, buzz, byId, isAway, says, state} from './base.js';
+import {$, S, app, asking, best, buzz, byId, isAway, now, says, state} from './base.js';
 import {answerHere, inFront, turnToId} from './drum.js';
-import {keyOf, plainly} from './means.js';
+import {choiceOf, plainly} from './means.js';
 import {undo} from './sending.js';
-import {opens} from './talk.js';
+import {opens, whichOne} from './talk.js';
+import {go} from './terminal.js';
 import {fresh, isYoung} from './touch.js';
 
 const SHORT = 350, LIGHTS = 520, talk = $('dtalk'), send = $('dsend'), hint = 'Say \u201cnext\u201d, \u201copen build\u201d or \u201cnew terminal\u201d';
@@ -34,8 +35,9 @@ export function hushDrum() { if (hears) { app.say('forget'); over(); } to = null
 
 function understood(text) {
   const said = plainly(text), id = inFront(), p = id && best(byId(id));
-  const at = p && state(p) === 'asks' && p.ask ? keyOf(text, p.ask.choices) : null;
-  if (at !== null) return {t: p.ask.choices[at], does: () => answerHere(id, at)};
+  const is = p && state(p) === 'asks' && p.ask ? choiceOf(text, p.ask.choices) : null;
+  if (is?.either) return {t: 'Which one do you mean?', does: () => { go(id, byId(id).parts.indexOf(best(byId(id)))); if (now()?.ask) whichOne(is.either, text); }};
+  if (is) return {t: p.ask.choices[is.one], does: () => answerHere(id, is.one)};
   if (said === 'next') return {t: 'Next', does: () => { const next = asking().find(c => c.id !== id); if (next) turnToId(next.id); }};
   if (said === 'new terminal') return {t: 'New terminal', does: makes};
   return opens(text);

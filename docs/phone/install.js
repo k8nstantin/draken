@@ -3,7 +3,7 @@
 'use strict';
 {
 // The number of the newest app. The build of the app reads it here, and each one that is given out has a higher one.
-const APP = 2;
+const APP = 3;
 const $ = id => document.getElementById(id);
 // 1:ADDRESS:PORT:NAME.local:SHA256:CODE, as src/phone/code.rs writes it.
 const LETTERS = /^1:[0-9.]{7,15}:[0-9]{1,5}:[A-Za-z0-9-]{1,63}\.local:[A-Za-z0-9_-]{43}:[A-Za-z0-9_-]{22}$/;

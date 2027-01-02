@@ -7,7 +7,7 @@ use draken::keys::{Key, Mods};
 use draken::mouse::Asked;
 use draken::outside::{AirNews, Scroll, ShellEvent};
 use draken::phone::ask::Question;
-use draken::phone::card::{State, What};
+use draken::phone::card::{Part, State, What};
 use draken::phone::does::{Does, PhoneKey, Said, With};
 use draken::phone::rows::Shown;
 use draken::phone::told::Told;
@@ -203,11 +203,137 @@ fn a_card_that_asks_has_its_question_and_choices() {
     assert_eq!((part.state, part.what), (State::Asks, What::Agent));
     let ask = part.ask.clone().unwrap();
     assert_eq!((ask.question.choices.len(), ask.at), (2, 1));
-    // The same list is no question once the agent works.
+    // An agent works on beside its question: that stands until it is gone from the screen.
     marks(&mut several, 1, "working");
     several.pass(SECOND);
-    let card = air.lock().unwrap().shown.last().unwrap().cards[0].clone();
-    assert_eq!(card.parts[0].ask, None);
+    assert_eq!(asked(&several), Some(2));
+    several.show(0, &["● I keep it."]);
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), None);
+}
+
+/// The card of the first terminal as the phone was shown it last.
+fn first_part(several: &Several) -> Part {
+    let air = several.world.air();
+    let air = air.lock().unwrap();
+    air.shown.last().unwrap().cards[0].parts[0].clone()
+}
+
+/// How many choices the phone was last shown there, when the card says that it asks.
+fn asked(several: &Several) -> Option<usize> {
+    let part = first_part(several);
+    let ask = part.ask.filter(|_| part.state == State::Asks)?;
+    Some(ask.question.choices.len())
+}
+
+/// The first terminal runs a program that gives no mark of its own, and the program asks.
+fn asks_without_marks(several: &mut Several) {
+    marks(several, 1, "run");
+    asks(several, 1);
+    several.pass(2 * SECOND);
+}
+
+#[test]
+fn an_agent_without_hooks_asks_by_its_screen_alone() {
+    let mut several = with_phone("");
+    asks(&mut several, 1);
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), None, "a shell at its prompt");
+    asks_without_marks(&mut several);
+    let part = first_part(&several);
+    assert_eq!((part.state, part.what), (State::Asks, What::Agent));
+    assert_eq!(part.ask.unwrap().lines, [[3, 3], [4, 4]]);
+    // Above the line to type in it is a text.
+    let mut lines = ASKS.to_vec();
+    lines.extend(["", "❯ "]);
+    several.show(0, &lines);
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), None);
+    let part = first_part(&several);
+    assert_eq!((part.state, part.what), (State::Working, What::Program));
+}
+
+#[test]
+fn a_list_with_a_mark_that_others_draw_is_a_question_only_when_the_agent_told_so() {
+    let mut several = with_phone("");
+    marks(&mut several, 1, "run");
+    several.show(0, &["Which?", "* 1. Yes", "  2. No"]);
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), None);
+    marks(&mut several, 1, "needs-you");
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), Some(2));
+}
+
+#[test]
+fn a_question_stays_while_its_view_is_scrolled_back_and_is_answered_at_the_newest_line() {
+    let mut several = with_phone("");
+    asks_without_marks(&mut several);
+    let scrolled_to =
+        |several: &Several| std::mem::take(&mut several.shell(0).lock().unwrap().scrolled);
+    // Older rows, and nothing of the question.
+    let shell = several.shell(0);
+    let mut older = shell.lock().unwrap().screen.clone();
+    let blank = *older.cells.last().unwrap();
+    older.cells.fill(blank);
+    older.scrolled_back = 7;
+    (shell.lock().unwrap().screen, shell.lock().unwrap().output) = (older, true);
+    several.pass(2 * SECOND);
+    assert_eq!(asked(&several), Some(2));
+    assert_eq!(scrolled_to(&several), []);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(1)),
+    );
+    assert_eq!(scrolled_to(&several), [Scroll::Bottom]);
+}
+
+#[test]
+fn an_answer_ends_the_question_at_once_and_one_that_did_not_work_brings_it_back() {
+    let mut several = with_phone("");
+    asks_without_marks(&mut several);
+    does(
+        &mut several,
+        answers(1, "Keep the change?", With::Choice(2)),
+    );
+    several.pass(Duration::from_millis(600));
+    assert_eq!(asked(&several), None);
+    several.pass(SECOND);
+    assert_eq!(said(&several), [Said::NotAnswered(1)]);
+    assert_eq!(asked(&several), Some(2));
+}
+
+#[test]
+fn no_line_is_typed_at_a_question() {
+    let mut several = with_phone("");
+    asks_without_marks(&mut several);
+    several.sent();
+    does(&mut several, types(1, "go on"));
+    several.pass(SECOND);
+    assert_eq!(several.sent(), [""]);
+    assert_eq!(said(&several), [Said::NotSent(1)]);
+    // Return alone is a key of the operator.
+    does(&mut several, types(1, ""));
+    assert_eq!(several.sent(), ["\r"]);
+}
+
+#[test]
+fn a_question_that_comes_before_the_return_of_a_line_keeps_it_back() {
+    let mut several = with_phone("");
+    marks(&mut several, 1, "working");
+    does(&mut several, types(1, "go on"));
+    assert_eq!(several.sent(), ["go on"]);
+    asks(&mut several, 1);
+    several.pass(SECOND);
+    assert_eq!(several.sent(), [""]);
+    assert_eq!(said(&several), [Said::NotSent(1)]);
+    // A list of several rows is typed into the line of the agent, and looks like one itself.
+    several.show(0, &["● What now?"]);
+    does(&mut several, types(1, "Do\n1. this\n2. that"));
+    several.sent();
+    asks(&mut several, 1);
+    several.pass(SECOND);
+    assert_eq!(several.sent(), ["\r"]);
 }
 
 #[test]

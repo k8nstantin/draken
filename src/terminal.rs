@@ -12,6 +12,7 @@ use crate::lanes::Ticket;
 use crate::look::{Look, Print};
 use crate::mood::{Mood, Moods};
 use crate::outside::{Scroll, Select, Shell, Size};
+use crate::phone::standing::Standing;
 use crate::screen::{Edition, Modes, Screen};
 use crate::scroll::moved_up;
 use crate::units::{measure, share};
@@ -79,6 +80,8 @@ pub struct Terminal {
     pub folder: Option<String>,
     /// Whether an agent in it calls for the operator.
     pub call: Call,
+    /// The question on its screen, looked at while a phone is in.
+    pub standing: Standing,
     /// Since when it does, or did last.
     pub called: Instant,
     /// Whether the operator ever typed or pasted into it.
@@ -124,6 +127,7 @@ impl Terminal {
             title: None,
             folder: None,
             call: Call::None,
+            standing: Standing::default(),
             called: now,
             used: false,
             stale: false,
@@ -246,6 +250,16 @@ impl Terminal {
         self.stale = true;
         self.moods.key(now);
         Sent::Yes
+    }
+
+    /// Goes to the newest line, where it was scrolled back.
+    pub fn to_newest(&mut self) {
+        if self.screen.scrolled_back > 0
+            && let Some(shell) = self.shell()
+        {
+            shell.scroll(Scroll::Bottom);
+            self.stale = true;
+        }
     }
 
     /// Notes that its program wrote something.
