@@ -317,4 +317,11 @@ mod tests {
             assert_eq!(asks(&screen), None, "{line}");
         }
     }
+
+    #[test]
+    fn the_phone_gets_it_as_its_page_reads_it() {
+        let ask = read(&rows("Go?\n❯ 1. Yes\n  2. No,\n     later")).unwrap();
+        let wanted = r#"{"text":"Go?","choices":["Yes","No, later"],"at":1,"lines":[[1,1],[2,3]]}"#;
+        assert_eq!(serde_json::to_string(&ask).unwrap(), wanted);
+    }
 }

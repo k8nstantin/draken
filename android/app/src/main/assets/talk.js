@@ -1,10 +1,10 @@
 // The line of the open terminal, spoken or typed: what is heard, what it means, and the way to the terminal.
 import {$, S, app, best, buzz, byId, el, isAway, now, says, state, still} from './base.js';
-import {keysNow, press} from './deck.js';
+import {isShownFor, keysNow, press, showAll, showOnly} from './deck.js';
 import {closeKeys} from './disc.js';
-import {isDrum, keyOf, nameOf} from './means.js';
+import {choiceOf, isDrum, keyOf, nameOf} from './means.js';
 import {bottom, cursorAt} from './screen.js';
-import {key, line} from './sending.js';
+import {choose, key, line} from './sending.js';
 import {go, leave} from './terminal.js';
 import {fresh, isYoung} from './touch.js';
 
@@ -60,7 +60,21 @@ export function enterLine() {
   const text = field.value.trim(), from = field.getBoundingClientRect();
   buzz(10);
   if (!text) return key(p, 'enter');
-  dropped = null; field.value = ''; grow(); line(p, text); flies(text, from);
+  // Words that are a choice take it. Those that stand below the keys they could mean go as they are.
+  const is = isAsked(p) && !isShownFor(text) ? choiceOf(text, p.ask.choices) : null;
+  if (is?.either) return whichOne(is.either, text);
+  dropped = null; field.value = ''; grow(); showAll();
+  if (is) choose(p, is.one); else line(p, text);
+  flies(text, from);
+}
+const isAsked = p => state(p) === 'asks' && !!p.ask;
+
+// Two choices could be meant: nothing is sent, and those are the keys above the words.
+export function whichOne(ns, text) {
+  const isAll = ns.length === now().ask.choices.length;
+  meant = null; field.value = isAll ? '' : text; grow();
+  if (isAll) showAll(); else showOnly(ns, text);
+  note('Which one do you mean?');
 }
 
 // What was typed is seen to go up into the terminal.
@@ -82,7 +96,7 @@ $('hears').append(...[0, .2, .45, .1, .35].map(late => { const i = el('i'); i.st
 
 function listen(isFree, ahead = '') {
   clearTimeout(noted); $('note').hidden = true; closeKeys(); field.blur();
-  hears = {since: Date.now(), isFree, ahead, p: now()}; meant = null; dropped = null; field.value = ahead; field.readOnly = true; buzz(18);
+  showAll(); hears = {since: Date.now(), isFree, ahead, p: now()}; meant = null; dropped = null; field.value = ahead; field.readOnly = true; buzz(18);
   look.add('hears'); $('hears').hidden = false; field.placeholder = 'Listening'; face(); grow();
   app.say(isFree ? 'listen free' : 'listen');
 }
@@ -104,6 +118,7 @@ export function heard({text, done}) {
   if (!text.trim()) { field.value = ahead; grow(); return note('I heard nothing. Hold, speak, let go.'); }
   if (ahead) { field.value = ahead + ' ' + text; return grow(); }
   const what = understood(text);
+  if (what?.either) return whichOne(what.either, asWord);
   field.value = what ? what.t : asWord; meant = what; grow();
   // A touch in this time ends it: then what is meant is another thing.
   if (what) setTimeout(() => { if (meant !== what || S.open === null) return; wordsMean(null); what.does(); }, LIGHTS);
@@ -117,7 +132,9 @@ export function deaf(why) {
 // A key of the moment, or a command to Draken; else it is words for this terminal. A shell has commands of its own.
 function understood(text) {
   const p = now(), keys = keysNow(), isShell = p.what !== 'agent' && !p.whole;
-  const at = isShell ? null : keyOf(text, keys.map(k => k.t));
+  const is = isAsked(p) ? choiceOf(text, p.ask.choices) : null;
+  if (is?.either) return is;
+  const at = is ? is.one : isShell || isAsked(p) ? null : keyOf(text, keys.map(k => k.t));
   if (at !== null) return {t: keys[at].t, key: at, does: () => press(at)};
   if (isDrum(text)) return S.isWide ? null : {t: 'Back to the drum', does: leave};
   return opens(text);

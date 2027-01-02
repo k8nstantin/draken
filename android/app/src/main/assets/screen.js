@@ -134,6 +134,15 @@ export function far() {
   return {isFar: by > FAR, isNear: by < NEAR, hasNewest: by >= NEWEST};
 }
 
+// The choice of a question whose row this is. The row has to show its number: what the Mac says of a card and of a
+// screen does not come at the same moment.
+export function choiceAt(row, ask) {
+  const {page, screen} = shown(), lines = page?.lines || [], back = screen?.back || 0, at = lines.indexOf(row) - back;
+  const n = (ask.lines || []).findIndex(([first, last]) => at >= first && at <= last);
+  const shows = n < 0 ? '' : lines[ask.lines[n][0] + back]?.textContent || '';
+  return lines.includes(row) && new RegExp(`(^|\\D)${n + 1}[.)]\\s`).test(shows) ? n : null;
+}
+
 let finger = null;
 export const stopsFinger = () => { finger = null; };
 export function listenTo(pages) {

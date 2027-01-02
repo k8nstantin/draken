@@ -7,6 +7,7 @@ let under = null, onKey = false, lifted = () => {};
 const came = new WeakMap();
 export const isOnKey = () => onKey;
 export const isYoung = since => Date.now() - since < DEAF;
+export const isDeaf = b => isYoung(came.get(b) || 0);
 export function onLift(does) { lifted = does; }
 
 // It has come or changed: seen to come, and deaf until then.
@@ -17,7 +18,7 @@ export function fresh(...buttons) {
 for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { if (onKey) { onKey = false; setTimeout(lifted); } }, true);
 document.addEventListener('pointerdown', e => {
   under = e.target.closest?.('button') || null; onKey = !!under?.closest('#deck');
-  if (under && isYoung(came.get(under) || 0)) { under = null; onKey = false; e.preventDefault(); e.stopImmediatePropagation(); }
+  if (under && isDeaf(under)) { under = null; onKey = false; e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button');

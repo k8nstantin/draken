@@ -4,9 +4,10 @@ import {drawDeck} from './deck.js';
 import {closeKeys} from './disc.js';
 import {comesBack, inFront, turnToId} from './drum.js';
 import {hushDrum} from './drumtalk.js';
-import {bottom, draw, far, lettersChanged, listenTo, newest, onMove, size, staysLow, stopsFinger} from './screen.js';
-import {others, settle, undo} from './sending.js';
+import {bottom, choiceAt, draw, far, lettersChanged, listenTo, newest, onMove, size, staysLow, stopsFinger} from './screen.js';
+import {choose, others, settle, undo} from './sending.js';
 import {changeWords, endHearing} from './talk.js';
+import {isDeaf} from './touch.js';
 
 const pages = $('pages'), look = $('terminal').classList;
 let aim = null, settles = 0, told = '', tabs = '';
@@ -110,6 +111,13 @@ pages.addEventListener('scroll', () => {
   if (i !== S.shown && i < byId(S.open).parts.length) settles = setTimeout(() => { if (S.open !== null) { S.shown = i; around(); tellOpen(); } }, 90);
 });
 listenTo(pages);
+// A touch on a row of a choice takes it. It is deaf as long as the keys of that question are.
+pages.addEventListener('click', e => {
+  const p = now(), row = e.target.closest?.('.r'), key = $('deck').firstElementChild;
+  if (!row || isAway() || !p?.ask || state(p) !== 'asks' || (key && isDeaf(key))) return;
+  const n = choiceAt(row, p.ask);
+  if (n !== null) { choose(p, n); bottom(); }
+});
 new ResizeObserver(() => { if (S.open !== null) staysLow(); }).observe(pages);
 
 // From the first split, a swipe to the right leads back to the drum.

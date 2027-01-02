@@ -39,12 +39,12 @@ export function choose(p, n) {
 
 // A line of the operator: `words` are those that stand unsent again when it is taken back.
 export function line(p, text, words = text) {
+  waits.set(p.id, text);
   if (p.what !== 'agent') { settle(); keep(p, text); return app.tell({type: {id: p.id, text}}); }
   if (state(p) === 'asks' && p.ask) later(p, {answer: {id: p.id, asked: asked(p.ask), with: {words: text}}}, text, words);
   else later(p, {type: {id: p.id, text}}, text, words);
-  waits.set(p.id, text);
 }
-const waits = new Map(); // the words of the last line to each agent, until it is known what came of them
+const waits = new Map(); // the words of the last line to each terminal, until it is known what came of them
 
 function keep(p, text) { S.sent.set(p.id, [text, ...(S.sent.get(p.id) || []).filter(one => one !== text)].slice(0, 9)); }
 
