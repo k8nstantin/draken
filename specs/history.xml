@@ -16,4 +16,5 @@
   <spec issue="38" name="38_release_0_2_0" day="2026-12-29">Release 0.2.0, with a film that shows what Draken can do</spec>
   <spec issue="41" name="41_draken_on_a_phone" day="2026-12-29">Feature: Draken on a phone: Control remotely, the last line of the menu, spins the drum to a new QR code; an Android app for many phones and tablets that is the drum, upright and in landscape, made for a thumb, shows who is looking for the operator and types into the real terminals; the finger when it is opened</spec>
   <spec issue="43" name="43_menu_letters_of_a_new_window" day="2026-12-29">Fix: the menu has tiny letters in a window that opened for a virtual terminal</spec>
+  <spec issue="45" name="45_answer_an_agent" day="2027-01-02">Fix: answer the question of an agent from the phone, by key, by touch and by voice</spec>
 </history>
