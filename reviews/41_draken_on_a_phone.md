@@ -4,8 +4,8 @@ file: Cargo.lock f6eca8e34dae145d9aa43455deee665427359fde532933a97fece37ca24867f
 file: Cargo.toml 18540b66cf12523f0bdc6eb72195fe87982e03eceea7ef1cb19d8988faad2866
 file: NOTICE fdff947a058c7a1e6b99b90769c183ac9a6331f066903d0eec4f46cdd2a32f2c
 file: android/.gitignore 2d0878510193195108ec17b8957ec6ca0dbf80c13cb25d27fd63177b6366d872
-file: android/app/build.gradle.kts 3a6ab4c1227b43143b68fa1a616024577d36b9d92d1056cbbc981df8b5c2a94d
-file: android/app/src/main/AndroidManifest.xml 3ec133b5af046fd6c8842d6fbbacd6d3e9345876a1a119d35b410a58e3cad615
+file: android/app/build.gradle.kts 5c3ae58650fb97ac57121d99e80e7788eedf5f1128e2be421b7d454322a164d4
+file: android/app/src/main/AndroidManifest.xml 2d5b1531b59ce5635faccc3641414da1f1d79e9bfa6eafb034ceba6fae6f0da6
 file: android/app/src/main/assets/base.js e26397a8661337e92acbb96ff0c77002bd68f6e243617f749f562fac9da47dd6
 file: android/app/src/main/assets/deck.js 9ec291ef9f6daacd285426cd48b40f496dd81a7e77e6ff1c0d7677ad86ea9aed
 file: android/app/src/main/assets/disc.js ca2f487dd30adecd00d053c6aa25cd120199828abf0054c98c09ad42e183642e
@@ -33,8 +33,8 @@ file: android/app/src/main/kotlin/local/draken/phone/Hearing.kt e397cdd45064f567
 file: android/app/src/main/kotlin/local/draken/phone/Keys.kt 52421e66fa23e5adf25b1921ff5d889d32912becd7b4c363aa943b825960e99c
 file: android/app/src/main/kotlin/local/draken/phone/Letters64.kt 84295dc5b06b75e292d566a2132ea28547e8b121d3323fd14c30595f84a24897
 file: android/app/src/main/kotlin/local/draken/phone/Link.kt beaa52605c87c1cd50538c3a6cae0cbed39ef71325a9ccd57583f688a0d441ae
-file: android/app/src/main/kotlin/local/draken/phone/Mac.kt a8246f2b293bfbd50ee7a84100f2e4f41e6f37bcd226a2ab3af5025bfdd9c237
-file: android/app/src/main/kotlin/local/draken/phone/MainActivity.kt 5af21ac28955c586016f19bab1f03885c9848aa69ad0828f0a59f029d4611d44
+file: android/app/src/main/kotlin/local/draken/phone/Mac.kt ed4801096950ef21f9b4ae882b78d027fed963c7a0e39c02ed72d6dd9f302a3d
+file: android/app/src/main/kotlin/local/draken/phone/MainActivity.kt b08bfad3ebbb6499204bb38cdb42c7139a270b2147a1d005a714204a7e0b28bc
 file: android/app/src/main/kotlin/local/draken/phone/Post.kt 3ec12d2a93a406b34a83c6b30729ecb2d8a535637652432c334c0a74a5386605
 file: android/app/src/main/kotlin/local/draken/phone/Scan.kt fbc5202b8240d35bd5bf6ebfc5a4cb65461370e70f9cd82ce0cb315e352532fb
 file: android/app/src/main/kotlin/local/draken/phone/Undo.kt 9ebe8f496d974285d2c65e1783cd9420c03156cf4c0aebaef24eab6bd6fb2da0
@@ -49,7 +49,7 @@ file: android/app/src/test/kotlin/local/draken/phone/CourseTest.kt 65d698339023f
 file: android/app/src/test/kotlin/local/draken/phone/HearingTest.kt b55da17c39e7b13df8f8a81f58bde79441c312bd12f1c9392ea7abb052c03911
 file: android/app/src/test/kotlin/local/draken/phone/LinkTest.kt ceba76fd149fb82ba5c83e772ad5015e12474867a49bc5469f3897cfa8379ae0
 file: android/app/src/test/kotlin/local/draken/phone/UndoTest.kt da3a004ecc464c24bf97f4f5e896a10791cded91ee846142ace7e40dc25f88ec
-file: android/app/src/test/kotlin/local/draken/phone/WordsTest.kt 20688d23e03aeaf83d33aa876a11e5a9601ac2d949266f2ff885646fa4ffb0d2
+file: android/app/src/test/kotlin/local/draken/phone/WordsTest.kt 43ae695dad34cf790e475831075716c5b095a354900952331680b4fd7e661caa
 file: android/build.gradle.kts 950bcaba4ed8cf4c8811b9af4f975d71ed05eb7f0138140289e807ab528fe214
 file: android/gradle.properties 11dd647bfd9f681453926a7a7f632776d2095c7bf83da0db3489a4250078216b
 file: android/gradle/verification-metadata.xml d592c1e78837e257016cd19262eb7e430f5451c48cceb50fef4ba357785ee596
@@ -60,7 +60,7 @@ file: android/settings.gradle.kts f69acb759067fafbae6d5192319d5781410a9e5c3cd437
 file: config.example.toml 1a13250a7e56e843d109ce7a6e97c73f38049d7b3535e127f991608c7081a306
 file: docs/phone/index.html 417e319eb70f251988e24201187cad6daed9040caefb6d42b123123cebf6ec27
 file: docs/phone/install.css b92bb04acbe308d64837b2c196924a8f6b0730163f9fcc7eb766c4103b0aa31c
-file: docs/phone/install.js 3f5a336ca68cca01e88bfb0c31c2c75e5effb37f03456cc0a080704072bf1eb6
+file: docs/phone/install.js 142d913b07c2837b9984984d92bf3572568cb6ff32612042f6839a85d09f1d29
 file: docs/pictures/drum.png 0408aa7912b79c65c1bb606e04d6845b8eaaa40f576dd766234a1c963c9af748
 file: docs/pictures/menu.png 90f549e99cb55b89fe2bc275e0c1ab9b280594f3cd0f373710d4a8600e25901f
 file: docs/pictures/phone/app.png 03ea40cbf18072ba78687495da9f44e83999ca16ceb2e231c582338903c500a5
@@ -235,7 +235,7 @@ file: tests/whole/typing.rs 03b0dbac0e44e33e7628fee77a931ae0b823e914be067ed8c599
 file: tests/whole/windows.rs 589291798cfc99448c4b273f04242bc6d0b3859eaa787809601d2450cb124d22
 file: tests/whole/wireless.rs 757445e53cb64cb2acec4bbdf82e96ff36a244b1ef4f5feb88a673f1106826b3
 file: tools/phone/beside.sh 5d9c5ced13a834ad7d5ebc1d3080466be2005e475ab80c39a11221ee577fb163
-file: tools/phone/drive.mjs 64d1303a8321fe0d04dab0c58340df1ebfb462f4dcea0e6bd123b18153a9d4cf
+file: tools/phone/drive.mjs 0a39a017c65746bad5ed5e1fc13628d6849ded8429ab635a816ced5ff9b5cead
 file: tools/phone/mac.mjs 68b8da052376d93a2afa5c38715a875cdb4e88875c22988c7c1d4f62cebdaf51
 file: tools/phone/run.sh e396f109c6d53928baa70acf5ad62b131a2b6fb2587fa2b13ba2af2f23c004cf
 file: tools/pictures/draw.py b1e3acf563dbb549e7e2f4c5bdb73200041d98a2cff448e7de863b95cad7fc22
@@ -270,7 +270,7 @@ file: tools/qa/script.rs d44b9289606d994e89d0b07d4831613afce3067fbc55b2f262f1a02
 - [ok] nothing-is-dropped-in-silence: src/air/hall.rs:201 a stranger who is not heard is in the log at its finest, since they could fill it otherwise; a phone whose 64 turns are taken is told, a full mail shuts the door with a line, and names and rows are cut to the lengths of the spec
 - [ok] secrets-stay-out-of-the-code: src/phone/told.rs:1 code, random numbers, keys and what is typed are Told or print as hidden, with tests; the key for signing the app is not in the project
 - [ok] outside-input-is-checked-at-the-edge: src/phone/words.rs:164 a message is refused by its length before it is there and then becomes a FromPhone; keys, signatures and codes are read by their exact lengths; phone.toml is parsed whole or called damaged; the page draws what the Mac says as text and never as markup, which the part markup tries
-- [ok] least-privilege: android/app/src/main/AndroidManifest.xml:4 network, camera, microphone, vibration and fingerprint, each used, and the camera and the microphone are asked for at their first use; files on the Mac are 0600 in a folder of 0700; Draken listens at one address and only while there is a phone or a code
+- [ok] least-privilege: android/app/src/main/AndroidManifest.xml:4 network, camera, microphone, vibration and fingerprint, each used, and the camera and the microphone are asked for at their first use; files on the Mac are 0600 in a folder of 0700; Draken listens at one address and only while there is a phone or a code; on 2027-01-02 only the name of the link in the manifest changed, and no right came
 - [ok] use-what-the-workspace-holds: src/phone/letters64.rs:1 base64url is written by hand in 40 lines, as the libraries that are there do not give it to others; the rest is rustls, ring, rcgen, qrcode and serde
 - [ok] a-new-dependency-is-the-operators: Cargo.toml:26 six libraries, approved on 2026-12-29, with 31 packages in Cargo.lock; since then no package came, and one part more, NSProcessInfo, of a library that was there
 - [ok] dependencies-are-audited: Cargo.lock:2263 cargo audit ran on this Cargo.lock and exited with 0; its one warning, RUSTSEC-2026-0192 on ttf-parser, is older than this change
@@ -280,7 +280,7 @@ file: tools/qa/script.rs d44b9289606d994e89d0b07d4831613afce3067fbc55b2f262f1a02
 - [ok] a-log-answers-what-happened: src/air/hall.rs:392 it was used so today: that two simulated devices took turns and the slow way back in were both found from it, by phone, cause and seconds
 - [ok] a-failure-log-says-what-next: src/air/tower.rs:271 all 13 warns of the talk were listed by a script and read: each has the cause and a next
 - [ok] logs-hold-no-content: src/air/hall.rs:364 the fields are addresses, numbers of phones, times, counts and causes; no name of a phone or a terminal and no line of a screen; the app logs the class of a fault alone
-- [breach] a-test-for-every-behaviour: android/app/src/main/kotlin/local/draken/phone/Keys.kt:1 the Mac, the course of the app, its connection and its page have tests; Keys, Finger, Scan, Ear, Bridge and MainActivity need a device and have no automatic one: they were tried by scripts on a simulated phone and tablet, speech and the camera not at all; of 14 budgets two missed in the whole run, the drawing of three terminals with 8.7 of 8 ms and the memory of each further terminal with 76 of 75 MiB; in three rounds against the published version the new one took 7.0 to 7.4 ms and 69 to 79 MiB, and the published one 7.6 to 10.9 ms and 80 to 85 MiB
+- [breach] a-test-for-every-behaviour: android/app/src/main/kotlin/local/draken/phone/Keys.kt:1 the Mac, the course of the app, its connection and its page have tests; Keys, Finger, Scan, Ear, Bridge and MainActivity need a device and have no automatic one: they were tried by scripts on a simulated phone and tablet, speech and the camera not at all; of 14 budgets two missed in the whole run, the drawing of three terminals with 8.7 of 8 ms and the memory of each further terminal with 76 of 75 MiB; in three rounds against the published version the new one took 7.0 to 7.4 ms and 69 to 79 MiB, and the published one 7.6 to 10.9 ms and 80 to 85 MiB; on 2027-01-02 the link of a missing, an older and the newest app was tried by hand in Chrome on the simulated phone, and has no automatic test
 - [ok] a-test-can-fail: tests/air/talk.rs:437 the one for the first drum was seen to fail before the correction, the one for the quick Mac fails without the line in tower.rs, the ones for many phones fail with the gate of before, which knew one, and three faults put into Link on purpose were each caught by their own test; it was not shown for each test, and the pull request says so
 - [ok] the-failures-are-tested: tests/air/talk.rs:882 a file that cannot be written or deleted, a damaged one, no Wi-Fi, a taken port, a program that hangs, a phone that is silent or reads nothing, and one removed while it is in
 - [ok] tests-touch-nothing-real: tests/air/talk.rs:102 free ports of 127.0.0.1, files under target/tmp, a made-up Mac for the page; the scripts for the simulated devices use a home of their own and are not in the project
@@ -292,4 +292,4 @@ file: tools/qa/script.rs d44b9289606d994e89d0b07d4831613afce3067fbc55b2f262f1a02
 - [ok] nothing-left-behind-on-the-machine: android/gradle/wrapper/gradle-wrapper.properties:3 the hand-over lists the Android packages, the simulated phone, the caches of Gradle and the scratch folder; what was started is stopped by its id
 - [ok] the-diff-is-only-the-task: specs/41_draken_on_a_phone.xml:124 every path is named there; the check of the rules compares it at every edit
 - [ok] no-code-before-an-approved-spec: specs/41_draken_on_a_phone.xml:160 the spec was committed first and approved; pieces 2 and 3 are not there yet and come after the operator tried this one
-- [ok] a-spec-leaves-no-choice-open: android/app/src/main/kotlin/local/draken/phone/MainActivity.kt:120 decided by the builder and listed in the pull request: 400 and 1,500 ms until a keyboard counts as gone, 1.5 s after a refused login, 64 waiting turns for each phone, a second device of one name gets a number
+- [ok] a-spec-leaves-no-choice-open: android/app/src/main/kotlin/local/draken/phone/MainActivity.kt:120 decided by the builder and listed in the pull request: 400 and 1,500 ms until a keyboard counts as gone, 1.5 s after a refused login, 64 waiting turns for each phone, a second device of one name gets a number; on 2027-01-02 the number in the link, its one place and the http page are in item 40 and faults F7 and F8

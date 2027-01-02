@@ -36,7 +36,8 @@ class WordsTest {
         val link = "https://k8nstantin.github.io/draken/phone/#" + good.removePrefix("draken:")
         assertEquals("my-mac.local" to code, Scanned.read(link)?.let { it.mac.name to it.code })
         assertEquals(Scanned.Not.DRAKEN, not("https://example.com/#" + good.dropLast(1).removePrefix("draken:")))
-        assertEquals(Scanned.Not.DRAKEN, not(link.replace("https", "http")))
+        assertEquals(code, Scanned.read(link.replace("https", "http"))?.code)
+        assertEquals(Scanned.Not.DRAKEN, not(link.replace("https", "ftp")))
     }
 
     @Test
