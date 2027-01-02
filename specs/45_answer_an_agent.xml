@@ -9,10 +9,10 @@
     <item id="2">When it is gone from the screen the keys go too (A2).</item>
     <item id="3">In the open terminal a touch on a row of a choice takes that choice; all its rows count (A3). A touch on any other row does nothing (A4).</item>
     <item id="4">Words that are exactly one choice take that one, also when others begin with them (A5). So does its number: "three", "number three", "the third one" (A6).</item>
-    <item id="5">Own words that clearly mean one choice take it (A7). Where two could be meant nothing is sent: the phone shows those as keys, with "Which one do you mean?", and a key "All choices" (A8).</item>
+    <item id="5">Own words that clearly mean one choice take it (A7). Where two could be meant nothing is sent: the phone shows those as keys, with "Which one do you mean?", and a key "All choices" (A8). The words stay in the line below them: a key answers, and Send gives the words as they are. Yes with other words that fit nothing is such a case, as Esc would undo the yes.</item>
     <item id="6">What begins with no, don't, do not, stop, never or cancel never takes a choice that begins with yes or its like (A9).</item>
     <item id="7">Words that fit no choice are the operator's own, as today: they stand there until Send, and then Esc goes first and the words after it (A10).</item>
-    <item id="8">The same holds for words that are typed, or spoken in two goes, once Send is touched. Words that were shown two choices and are sent a second time as they are go as the operator's own.</item>
+    <item id="8">The same holds for words that are typed, or spoken in two goes, once Send is touched.</item>
     <item id="9">While a question stands on a screen no line is typed there. One that comes to stand between a line and its Return keeps that Return back. The phone says so and has the words again (A11).</item>
     <item id="10">Before an answer is typed Draken looks again whether that question still stands there, as today (A12), and every answer can be taken back as today (A13).</item>
   </wanted>
@@ -36,6 +36,7 @@
     <file>src/desk/phone.rs</file>
     <file>src/desk/remote.rs</file>
     <file>tests/whole/remote.rs</file>
+    <file>tests/whole/support/world.rs</file>
     <file>android/app/src/main/assets/means.js</file>
     <file>android/app/src/main/assets/deck.js</file>
     <file>android/app/src/main/assets/talk.js</file>
@@ -44,9 +45,10 @@
     <file>android/app/src/main/assets/terminal.js</file>
     <file>android/app/src/main/assets/sending.js</file>
     <file>android/app/src/main/assets/touch.js</file>
+    <file>android/app/src/main/assets/page.css</file>
     <file>docs/phone/install.js</file>
     <file>tools/phone/drive.mjs</file>
-    <file>tools/phone/mac.mjs</file>
+    <file>tools/phone/run.sh</file>
     <file>reviews/45_answer_an_agent.md</file>
   </files>
 
@@ -57,8 +59,8 @@
     <step id="2">src/phone/standing.rs, new: the question of a terminal over time, without a clock of its own. It counts from the second look that finds the same choices, so that one that is half drawn is none, and it goes with the second look that misses it, so that a screen drawn anew for the size of the phone makes no flicker. Since when it stands is the time of the first look. After an answer it is quiet until it is gone, until another question stands there, or for three times phone_check_ms.</step>
     <step id="3">src/desk/phone.rs: every time the cards are put together, which is every phone_drum_ms while a phone is in, each terminal with an agent or a program is looked at, unless its view is scrolled back: then the last look holds. A question whose mark is another sign counts only after the mark needs-you of the agent, as today. A terminal with a question that counts is sent as an agent that asks, whatever its marks said.</step>
     <step id="4">src/desk/remote.rs: before the question on the screen is read for an answer or a line, a view that is scrolled back goes to the newest line. A line for an agent or a program at which a question stands is not typed, and the phone is told "not sent". Return after a line is an input of its own, which looks the same way. An answer that did not work lets the question count again.</step>
-    <step id="5">android means.js: `choiceOf(words, choices)` answers with one choice, with those that could be meant, or with none. In this order: a number; the exact words; yes or no with nothing of weight behind it; and then the words of weight. A choice is clear when at least three of five of them stand in it, when no other has as many, and when both or neither say "not". Choices of the other side, yes against no, are never taken; where one of them fits best it is shown with the others.</step>
-    <step id="6">android deck.js: the keys of a question, or only those that could be meant. talk.js and drumtalk.js: what is heard at a question goes through step 5; from the drum two that could be meant open the terminal. talk.js: so do words that Send gives. terminal.js and screen.js: the touch on a row. The row has to show the number of that choice, so that a screen newer than the card takes nothing wrong, and it is deaf as long as the keys are.</step>
+    <step id="5">android means.js: `choiceOf(words, choices)` answers with one choice, with those that could be meant, or with none. In this order: the exact words; a number; yes or no with nothing of weight behind it; and then the words of weight. A choice is clear when at least three of five of them stand in it, when no other has as many, and when both or neither say "not". Choices of the other side, yes against no, are never taken; where one of them fits best it is shown with the others.</step>
+    <step id="6">android deck.js and page.css: the keys of a question, or only those that could be meant, which are seen above the line too. talk.js and drumtalk.js: what is heard at a question goes through step 5; from the drum two that could be meant open the terminal. talk.js: so do words that Send gives. terminal.js and screen.js: the touch on a row. The row has to show the number of that choice, so that a screen newer than the card takes nothing wrong, and it is deaf as long as the keys are.</step>
     <step id="7">docs/phone/install.js: the app gets number 3.</step>
   </how>
 
