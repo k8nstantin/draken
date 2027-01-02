@@ -15,6 +15,7 @@ pub mod order;
 pub mod plain;
 pub mod proof;
 pub mod rows;
+pub mod standing;
 pub mod told;
 pub mod turns;
 pub mod waits;

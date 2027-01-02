@@ -30,9 +30,14 @@ pub struct Ask {
     pub question: Question,
     /// The number of the choice that the mark stands at.
     pub at: usize,
+    /// The first and the last row of each choice.
+    pub lines: Vec<[usize; 2]>,
     /// The row it begins with.
     #[serde(skip)]
     pub row: usize,
+    /// Whether its mark is one that only agents draw.
+    #[serde(skip)]
+    pub has_own_mark: bool,
 }
 
 /// A row that begins a choice.
@@ -41,8 +46,12 @@ struct Item<'a> {
     column: usize,
     number: usize,
     text: &'a str,
-    is_marked: bool,
+    /// The mark before it, when it has one.
+    mark: Option<char>,
 }
+
+/// The marks that only agents draw. The others stand in many a text.
+const OWN: [char; 2] = ['❯', '›'];
 
 /// A row without the blanks and the frame around it, and the column in which it begins.
 fn inside(row: &str) -> (usize, &str) {
@@ -55,8 +64,9 @@ fn inside(row: &str) -> (usize, &str) {
 /// Reads "❯ 2. Yes, and do not ask again" and its like.
 fn item(row: &str) -> Option<Item<'_>> {
     let (mut column, mut text) = inside(row);
-    let unmarked = text.strip_prefix(['❯', '›', '>', '*']);
-    if let Some(rest) = unmarked {
+    let mark = text.chars().next();
+    let mark = mark.filter(|sign| OWN.contains(sign) || matches!(sign, '>' | '*'));
+    if let Some(rest) = mark.and_then(|sign| text.strip_prefix(sign)) {
         text = rest.trim_start();
         column += 1 + rest.chars().count() - text.chars().count();
     }
@@ -68,37 +78,75 @@ fn item(row: &str) -> Option<Item<'_>> {
         column,
         number: number.parse().ok()?, // safe-because: what is no number begins no choice
         text: Some(text.trim()).filter(|text| is_apart && !text.is_empty())?,
-        is_marked: unmarked.is_some(),
+        mark,
     })
 }
 
+/// A choice as it was read: its words, its rows, and its mark.
+struct Choice {
+    words: String,
+    lines: [usize; 2],
+    mark: Option<char>,
+}
+
 /// The last question of a screen: the last rows that count 1, 2, 3 without a gap, one of them marked, and the words
-/// right above them.
+/// right above them. Above the line that the operator types into there is none.
 #[must_use]
 pub fn read(rows: &[String]) -> Option<Ask> {
+    let choices = choices(rows)?;
+    let (at, mark) = choices
+        .iter()
+        .enumerate()
+        .find_map(|(place, choice)| Some((place + 1, choice.mark?)))?;
+    let (first, last) = (choices.first()?.lines[0], choices.last()?.lines[1]);
+    let is_typed = |row: &String| inside(row).1.starts_with(['❯', '›', '>']);
+    if rows.iter().skip(last + 1).any(is_typed) {
+        return None;
+    }
+    let (row, text) = question(rows.get(..first)?);
+    if text.is_empty() {
+        return None;
+    }
+    let lines = choices.iter().map(|choice| choice.lines).collect();
+    let choices = choices.into_iter().map(|choice| choice.words).collect();
+    Some(Ask {
+        question: Question { text, choices },
+        at,
+        lines,
+        row,
+        has_own_mark: OWN.contains(&mark),
+    })
+}
+
+/// The last rows that count down to 1 without a gap, the first choice first.
+fn choices(rows: &[String]) -> Option<Vec<Choice>> {
     let last = rows.iter().rposition(|row| item(row).is_some())?;
     let count = item(rows.get(last)?)?.number;
     if !(2..=CHOICES).contains(&count) {
         return None;
     }
-    let mut choices = Vec::new();
-    let (mut at, mut first) = (None, last);
+    let mut choices: Vec<Choice> = Vec::with_capacity(count);
+    let mut first = last;
     // What stands further in, below a choice, goes on with it.
     let mut more = below(rows, last);
     for (place, row) in rows.iter().enumerate().take(last + 1).rev() {
         let wanted = count - choices.len();
         match item(row) {
             Some(item) if item.number == wanted => {
-                let words = std::iter::once(item.text).chain(more.drain(..).rev());
-                let words: Vec<&str> = words.collect();
-                choices.push(cut(&words.join(" "), CHOICE));
-                if item.is_marked {
-                    at = Some(wanted);
-                }
+                let end = more.first().map_or(place, |(end, _)| *end);
+                let after = more.drain(..).rev().map(|(_, words)| words);
+                let words: Vec<&str> = std::iter::once(item.text).chain(after).collect();
+                choices.push(Choice {
+                    words: cut(&words.join(" "), CHOICE),
+                    lines: [place, end],
+                    mark: item.mark,
+                });
                 first = place;
             }
             _ if inside(row).1.is_empty() => {}
-            _ if inside(row).0 > item(rows.get(first)?)?.column => more.push(inside(row).1),
+            _ if inside(row).0 > item(rows.get(first)?)?.column => {
+                more.push((place, inside(row).1));
+            }
             _ => return None,
         }
         if choices.len() == count {
@@ -106,19 +154,17 @@ pub fn read(rows: &[String]) -> Option<Ask> {
         }
     }
     choices.reverse();
-    let (row, text) = question(rows.get(..first)?);
-    let is_whole = choices.len() == count && !text.is_empty();
-    let question = Question { text, choices };
-    at.filter(|_| is_whole).map(|at| Ask { question, at, row })
+    Some(choices).filter(|choices| choices.len() == count)
 }
 
 /// The rows right below the last choice that go on with it, the last one first.
-fn below(rows: &[String], last: usize) -> Vec<&str> {
+fn below(rows: &[String], last: usize) -> Vec<(usize, &str)> {
     let column = rows.get(last).and_then(|row| item(row));
     let column = column.map_or(0, |item| item.column);
-    let after = rows.iter().skip(last + 1).map(|row| inside(row));
-    let goes_on = after.take_while(|(at, text)| !text.is_empty() && *at > column);
-    let mut words: Vec<&str> = goes_on.map(|(_, text)| text).collect();
+    let after = rows.iter().enumerate().skip(last + 1);
+    let after = after.map(|(place, row)| (place, inside(row)));
+    let goes_on = after.take_while(|(_, (at, text))| !text.is_empty() && *at > column);
+    let mut words: Vec<(usize, &str)> = goes_on.map(|(place, (_, text))| (place, text)).collect();
     words.reverse();
     words
 }
@@ -234,5 +280,41 @@ mod tests {
         let moved = long.replace("❯ 1", "  1").replace("  2", "❯ 2");
         let second = read(&rows(&moved)).unwrap();
         assert_eq!((second.at, second.question), (2, first.question));
+    }
+
+    /// As it stood on the phone on 2027-01-02, with other names.
+    const PERMISSION: &str = "● Bash(cargo test)\n  ⎿  Running…\n\n────────────────────────\n Bash command\n\n   cargo test --all\n   Run the tests\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for:\n      cargo test\n   3. Yes, and switch to auto mode\n   4. No\n\n Esc to cancel · Tab to amend";
+
+    #[test]
+    fn a_permission_with_four_choices_has_the_rows_of_each() {
+        let ask = read(&rows(PERMISSION)).unwrap();
+        assert_eq!(ask.question.text, "Do you want to proceed?");
+        let wanted = [
+            "Yes",
+            "Yes, and don't ask again for: cargo test",
+            "Yes, and switch to auto mode",
+            "No",
+        ];
+        assert_eq!(ask.question.choices, wanted);
+        assert_eq!(ask.lines, [[10, 10], [11, 12], [13, 13], [14, 14]]);
+        assert_eq!((ask.at, ask.has_own_mark), (1, true));
+    }
+
+    #[test]
+    fn rows_that_go_on_below_the_last_choice_are_its_own() {
+        let ask = read(&rows(
+            "Which?\n> 1. one\n\n  2. two\n     and more\n\nEnter",
+        ))
+        .unwrap();
+        assert_eq!(ask.lines, [[1, 1], [3, 4]]);
+        assert!(!ask.has_own_mark);
+    }
+
+    #[test]
+    fn a_list_above_the_line_to_type_in_is_no_question() {
+        for line in ["❯ ", "> and then", "│ › │"] {
+            let screen = format!("Shall I?\n❯ 1. Yes\n  2. No\n\n{line}\n  ? for shortcuts");
+            assert_eq!(asks(&screen), None, "{line}");
+        }
     }
 }

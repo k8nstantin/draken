@@ -101,7 +101,11 @@ impl Shell for PuppetShell {
     }
 
     fn scroll(&mut self, by: Scroll) {
-        self.0.lock().unwrap().scrolled.push(by);
+        let mut puppet = self.0.lock().unwrap();
+        if by == Scroll::Bottom {
+            puppet.screen.scrolled_back = 0;
+        }
+        puppet.scrolled.push(by);
     }
 
     fn keep(&mut self, keeps: Keeps) {

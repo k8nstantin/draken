@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use super::{Desk, Order};
 use crate::cluster::Place;
-use crate::phone::ask::read;
-use crate::phone::card::{Card, Part, State, name, says, says_of, speaks};
+use crate::phone::ask::{Ask, read};
+use crate::phone::card::{Card, Part, State, What, name, says, says_of, speaks};
 use crate::phone::face::{Face, Stands};
 use crate::phone::order::AirOrder;
 use crate::phone::plain::{above_box, rows};
 use crate::stack::Number;
-use crate::terminal::Life;
+use crate::terminal::{Life, Terminal};
 use crate::turn::{Drum, Shows};
 
 /// So long the card says that the phone has come, and then the drum closes. constant: the spec of issue 41.
@@ -110,34 +110,35 @@ impl Desk {
     pub fn phone_cards(&mut self, began: Instant, now: Instant) -> Vec<Card> {
         for one in self.terminals.values_mut() {
             one.refresh(now, &self.config);
+            look_at(one, now);
         }
         let all = self.clusters.keys();
-        all.filter_map(|root| self.phone_card(*root, began))
+        all.filter_map(|root| self.phone_card(*root, began, now))
             .collect()
     }
 
-    fn phone_card(&self, root: Number, began: Instant) -> Option<Card> {
+    fn phone_card(&self, root: Number, began: Instant, now: Instant) -> Option<Card> {
         let cluster = &self.clusters.get(&root)?.cluster;
         let is_shown = self.shows_root() == Some(root);
         let seen: Vec<Number> = cluster.places().iter().filter_map(Place::number).collect();
         let part = |id: Number| {
             let one = self.terminals.get(&id)?;
-            let state = match one.life {
-                Life::Ended { .. } => State::Ended,
-                Life::Starting | Life::Running(_) => one.moods.state(),
-            };
-            let since = one.moods.since().saturating_duration_since(began);
+            let Stance {
+                state,
+                what,
+                since,
+                ask,
+            } = stance(one, now);
+            let since = since.saturating_duration_since(began);
             Some(Part {
                 id,
                 name: name(one.title.as_deref(), one.folder.as_deref(), id),
                 state,
                 since_ms: u64::try_from(since.as_millis()).unwrap_or(u64::MAX),
                 is_virtual: !is_shown || !seen.contains(&id),
-                what: one.moods.what(),
+                what,
                 is_whole: one.modes().full_screen,
-                ask: (state == State::Asks)
-                    .then(|| read(&rows(&one.screen)))
-                    .flatten(),
+                ask,
             })
         };
         let parts: Vec<Part> = cluster.numbers().filter_map(part).collect();
@@ -156,5 +157,51 @@ impl Desk {
             said,
             last,
         })
+    }
+}
+
+/// How a terminal stands for a phone.
+struct Stance {
+    state: State,
+    what: What,
+    since: Instant,
+    ask: Option<Ask>,
+}
+
+/// Looks whether a question stands on the screen of a terminal. A view that is scrolled back shows what was before.
+fn look_at(one: &mut Terminal, now: Instant) {
+    if one.screen.scrolled_back > 0 {
+        return;
+    }
+    one.standing.look(asked_on(one), now);
+}
+
+/// The question on the screen of a terminal at this moment. A shell at its prompt asks nothing, and a list with a mark
+/// that others draw too is one only when the agent has told that it asks.
+pub(super) fn asked_on(one: &Terminal) -> Option<Ask> {
+    let has_told = one.moods.state() == State::Asks;
+    let screen = Some(&one.screen).filter(|_| one.moods.what() != What::Shell)?;
+    read(&rows(screen)).filter(|ask| ask.has_own_mark || has_told)
+}
+
+/// A question on the screen says more than the marks of an agent, which may have none.
+fn stance(one: &Terminal, now: Instant) -> Stance {
+    let of_marks = |state| Stance {
+        state,
+        what: one.moods.what(),
+        since: one.moods.since(),
+        ask: (state == State::Asks)
+            .then(|| read(&rows(&one.screen)))
+            .flatten(),
+    };
+    match (&one.life, one.standing.asks(now)) {
+        (Life::Ended { .. }, _) => of_marks(State::Ended),
+        (Life::Starting | Life::Running(_), Some((ask, since))) => Stance {
+            state: State::Asks,
+            what: What::Agent,
+            since,
+            ask: Some(ask.clone()),
+        },
+        (Life::Starting | Life::Running(_), None) => of_marks(one.moods.state()),
     }
 }
