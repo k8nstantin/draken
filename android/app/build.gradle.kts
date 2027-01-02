@@ -2,6 +2,10 @@ plugins {
     id("com.android.application")
 }
 
+// The page that installs the app opens it by a link with this number: an older app has no such link, and is replaced.
+val page = providers.fileContents(rootProject.layout.projectDirectory.file("../docs/phone/install.js")).asText
+val number = page.map { Regex("""const APP = (\d+);""").find(it)!!.groupValues[1].toInt() }.get()
+
 android {
     namespace = "local.draken.phone"
     compileSdk = 36
@@ -10,8 +14,9 @@ android {
         applicationId = "local.draken.phone"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = number
+        versionName = "0.$number"
+        manifestPlaceholders["link"] = "draken$number"
     }
 
     // The key of the operator lies outside of the project. Without it the release form is built and not signed.

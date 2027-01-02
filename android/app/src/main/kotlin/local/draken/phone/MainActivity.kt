@@ -111,7 +111,8 @@ class MainActivity : Activity() {
         // Taken from the recent apps it has the link of the last time, and that code is used.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val letters = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        val acts = Scanned.read(letters)?.let(course::opened) ?: return
+        // The scheme has the number of the app after the name, and Android has compared it.
+        val acts = Scanned.read("draken:" + letters.substringAfter(':'))?.let(course::opened) ?: return
         if (isReady) carryOut(acts)
     }
 

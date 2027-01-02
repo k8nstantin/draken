@@ -205,12 +205,12 @@ const parts = {
     is('without a code it installs alone', [await js(`document.getElementById('connect').hidden`), await text('#says')], [true, 'On your Mac: right click, Control remotely. Then scan the code there.']);
     await shot('alone');
     const stands = async letters => { await js(`location.hash = ${JSON.stringify(letters)}`); await wait(200); return js(`document.getElementById('connect').hidden ? '' : document.getElementById('connect').href.split('S.browser')[0]`); };
-    is('with a code it connects', await stands(code), `intent:${code}#Intent;scheme=draken;package=local.draken.phone;`);
+    is('with a code it connects', await stands(code), `intent:${code}#Intent;scheme=draken2;package=local.draken.phone;`);
     is('and offers Connect alone', [await js(`document.getElementById('install').hidden`), await text('#says')], [true, 'The drum of your Mac, on your phone']);
     is('without the app the phone comes back with ?get', (await js(`document.getElementById('connect').href`)).includes(encodeURIComponent(`?get#${code}`)), true);
     await shot('code');
     await js(`history.replaceState(null, '', '?get' + location.hash); dispatchEvent(new HashChangeEvent('hashchange'))`);
-    is('then it offers Install too', [await js(`document.getElementById('install').hidden`), await js(`document.getElementById('connect').hidden`), await text('#says')], [false, false, 'Draken is not on this phone yet']);
+    is('then it offers Install too', [await js(`document.getElementById('install').hidden`), await js(`document.getElementById('connect').hidden`), await text('#says')], [false, false, 'Install the newest Draken, then tap Connect']);
     await shot('get');
     for (const wrong of [code.slice(1), code.replace('1:', '2:'), code + ';end', code.replace('my-mac', 'my%22mac'), '<b>']) is(`not with ${wrong.slice(0, 24)}`, await stands(wrong), '');
     is('no request holds the letters', asked.filter(file => !['index.html', 'install.css', 'install.js', 'favicon.ico'].includes(file)), []);

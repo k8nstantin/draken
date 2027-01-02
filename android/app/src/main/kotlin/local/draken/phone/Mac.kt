@@ -37,7 +37,8 @@ class Scanned private constructor(val mac: Mac, val code: String) {
          * [not].
          */
         fun read(text: String, not: (Not) -> Unit = {}): Scanned? {
-            val letters = if (text.startsWith("https://")) "draken:" + text.substringAfter('#', "") else text
+            val isLink = text.startsWith("https://") || text.startsWith("http://")
+            val letters = if (isLink) "draken:" + text.substringAfter('#', "") else text
             val parts = letters.take(MOST + 1).split(':')
             val number = parts.getOrNull(1)?.toIntOrNull()
             if (letters.length > MOST || parts[0] != "draken" || number == null) {
